@@ -1,0 +1,572 @@
+{
+  "id": "lru-cache",
+  "kind": "ood",
+  "title": "Design an LRU cache",
+  "order": 9,
+  "relatedTopics": [],
+  "sourceUrl": "https://github.com/donnemartin/system-design-primer/blob/ae9bbd7b02d90b9866215de185217d33f39ab733/solutions/object_oriented_design/lru_cache/lru_cache.ipynb",
+  "problem": [
+    {
+      "type": "paragraph",
+      "spans": [
+        {
+          "text": "Design an LRU cache"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "constraints-and-assumptions",
+      "title": "Constraints and assumptions",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "What are we caching?"
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "We are caching the results of web queries"
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Can we assume inputs are valid or do we have to validate them?"
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Assume they're valid"
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Can we assume this fits memory?"
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Yes"
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Solution",
+      "blocks": [
+        {
+          "type": "code",
+          "lang": "python",
+          "code": "class Node(object):\n\n    def __init__(self, results):\n        self.results = results\n        self.next = next\n\n\nclass LinkedList(object):\n\n    def __init__(self):\n        self.head = None\n        self.tail = None\n\n    def move_to_front(self, node):\n        pass\n\n    def append_to_front(self, node):\n        pass\n\n    def remove_from_tail(self):\n        pass\n\n\nclass Cache(object):\n\n    def __init__(self, MAX_SIZE):\n        self.MAX_SIZE = MAX_SIZE\n        self.size = 0\n        self.lookup = {}  # key: query, value: node\n        self.linked_list = LinkedList()\n\n    def get(self, query):\n        \"\"\"Get the stored query result from the cache.\n\n        Accessing a node updates its position to the front of the LRU list.\n        \"\"\"\n        node = self.lookup.get(query)\n        if node is None:\n            return None\n        self.linked_list.move_to_front(node)\n        return node.results\n\n    def set(self, results, query):\n        \"\"\"Set the result for the given query key in the cache.\n\n        When updating an entry, updates its position to the front of the LRU list.\n        If the entry is new and the cache is at capacity, removes the oldest entry\n        before the new entry is added.\n        \"\"\"\n        node = self.lookup.get(query)\n        if node is not None:\n            # Key exists in cache, update the value\n            node.results = results\n            self.linked_list.move_to_front(node)\n        else:\n            # Key does not exist in cache\n            if self.size == self.MAX_SIZE:\n                # Remove the oldest entry from the linked list and lookup\n                self.lookup.pop(self.linked_list.tail.query, None)\n                self.linked_list.remove_from_tail()\n            else:\n                self.size += 1\n            # Add the new key and value\n            new_node = Node(results)\n            self.linked_list.append_to_front(new_node)\n            self.lookup[query] = new_node",
+          "tokens": [
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "Node",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, results)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.results = results\n        self.next = next\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "LinkedList",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.head = "
+            },
+            {
+              "text": "None",
+              "kind": "literal"
+            },
+            {
+              "text": "\n        self.tail = "
+            },
+            {
+              "text": "None",
+              "kind": "literal"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "move_to_front",
+              "kind": "title"
+            },
+            {
+              "text": "(self, node)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "append_to_front",
+              "kind": "title"
+            },
+            {
+              "text": "(self, node)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "remove_from_tail",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "Cache",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, MAX_SIZE)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.MAX_SIZE = MAX_SIZE\n        self.size = "
+            },
+            {
+              "text": "0",
+              "kind": "number"
+            },
+            {
+              "text": "\n        self.lookup = {}  "
+            },
+            {
+              "text": "# key: query, value: node",
+              "kind": "comment"
+            },
+            {
+              "text": "\n        self.linked_list = LinkedList()\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "get",
+              "kind": "title"
+            },
+            {
+              "text": "(self, query)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "\"\"\"Get the stored query result from the cache.\n\n        Accessing a node updates its position to the front of the LRU list.\n        \"\"\"",
+              "kind": "string"
+            },
+            {
+              "text": "\n        node = self.lookup.get(query)\n        "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " node "
+            },
+            {
+              "text": "is",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "None",
+              "kind": "literal"
+            },
+            {
+              "text": ":\n            "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "None",
+              "kind": "literal"
+            },
+            {
+              "text": "\n        self.linked_list.move_to_front(node)\n        "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " node.results\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "set",
+              "kind": "title"
+            },
+            {
+              "text": "(self, results, query)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "\"\"\"Set the result for the given query key in the cache.\n\n        When updating an entry, updates its position to the front of the LRU list.\n        If the entry is new and the cache is at capacity, removes the oldest entry\n        before the new entry is added.\n        \"\"\"",
+              "kind": "string"
+            },
+            {
+              "text": "\n        node = self.lookup.get(query)\n        "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " node "
+            },
+            {
+              "text": "is",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "not",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "None",
+              "kind": "literal"
+            },
+            {
+              "text": ":\n            "
+            },
+            {
+              "text": "# Key exists in cache, update the value",
+              "kind": "comment"
+            },
+            {
+              "text": "\n            node.results = results\n            self.linked_list.move_to_front(node)\n        "
+            },
+            {
+              "text": "else",
+              "kind": "keyword"
+            },
+            {
+              "text": ":\n            "
+            },
+            {
+              "text": "# Key does not exist in cache",
+              "kind": "comment"
+            },
+            {
+              "text": "\n            "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " self.size == self.MAX_SIZE:\n                "
+            },
+            {
+              "text": "# Remove the oldest entry from the linked list and lookup",
+              "kind": "comment"
+            },
+            {
+              "text": "\n                self.lookup.pop(self.linked_list.tail.query, "
+            },
+            {
+              "text": "None",
+              "kind": "literal"
+            },
+            {
+              "text": ")\n                self.linked_list.remove_from_tail()\n            "
+            },
+            {
+              "text": "else",
+              "kind": "keyword"
+            },
+            {
+              "text": ":\n                self.size += "
+            },
+            {
+              "text": "1",
+              "kind": "number"
+            },
+            {
+              "text": "\n            "
+            },
+            {
+              "text": "# Add the new key and value",
+              "kind": "comment"
+            },
+            {
+              "text": "\n            new_node = Node(results)\n            self.linked_list.append_to_front(new_node)\n            self.lookup[query] = new_node"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2730 @@
+{
+  "id": "database",
+  "track": "data",
+  "title": "Database",
+  "summary": "A relational database like SQL is a collection of data items organized in tables.",
+  "core": true,
+  "order": 12,
+  "words": 2036,
+  "estMinutes": 11,
+  "sourceUrl": "https://github.com/donnemartin/system-design-primer/blob/ae9bbd7b02d90b9866215de185217d33f39ab733/README.md#database",
+  "sections": [
+    {
+      "id": "database.overview",
+      "title": "Overview",
+      "level": 0,
+      "kind": "lesson",
+      "words": 8,
+      "blocks": [
+        {
+          "type": "figure",
+          "image": "xkm5cxz",
+          "alt": "Diagram: Database",
+          "source": {
+            "title": "Scaling up to your first 10 million users",
+            "url": "https://www.youtube.com/watch?v=kKjm4ehYiMs"
+          }
+        }
+      ]
+    },
+    {
+      "id": "database.relational-database-management-system-rdbms",
+      "title": "Relational database management system (RDBMS)",
+      "level": 1,
+      "kind": "lesson",
+      "words": 89,
+      "sourceAnchor": "relational-database-management-system-rdbms",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "A relational database like SQL is a collection of data items organized in tables."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "ACID",
+              "strong": true
+            },
+            {
+              "text": " is a set of properties of relational database "
+            },
+            {
+              "text": "transactions",
+              "link": {
+                "kind": "url",
+                "url": "https://en.wikipedia.org/wiki/Database_transaction"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Atomicity",
+                    "strong": true
+                  },
+                  {
+                    "text": " - Each transaction is all or nothing"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Consistency",
+                    "strong": true
+                  },
+                  {
+                    "text": " - Any transaction will bring the database from one valid state to another"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Isolation",
+                    "strong": true
+                  },
+                  {
+                    "text": " - Executing transactions concurrently has the same results as if the transactions were executed serially"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Durability",
+                    "strong": true
+                  },
+                  {
+                    "text": " - Once a transaction has been committed, it will remain so"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "There are many techniques to scale a relational database: "
+            },
+            {
+              "text": "master-slave replication",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "master-master replication",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "federation",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "sharding",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "denormalization",
+              "strong": true
+            },
+            {
+              "text": ", and "
+            },
+            {
+              "text": "SQL tuning",
+              "strong": true
+            },
+            {
+              "text": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.master-slave-replication",
+      "title": "Master-slave replication",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.relational-database-management-system-rdbms",
+      "words": 60,
+      "sourceAnchor": "master-slave-replication",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "The master serves reads and writes, replicating writes to one or more slaves, which serve only reads. Slaves can also replicate to additional slaves in a tree-like fashion. If the master goes offline, the system can continue to operate in read-only mode until a slave is promoted to a master or a new master is provisioned."
+            }
+          ]
+        },
+        {
+          "type": "figure",
+          "image": "c9iogtn",
+          "alt": "Diagram: Database — Master-slave replication",
+          "source": {
+            "title": "Scalability, availability, stability, patterns",
+            "url": "http://www.slideshare.net/jboner/scalability-availability-stability-patterns/"
+          }
+        }
+      ]
+    },
+    {
+      "id": "database.disadvantages-master-slave-replication",
+      "title": "Disadvantage(s): master-slave replication",
+      "level": 3,
+      "kind": "tradeoffs",
+      "parent": "database.master-slave-replication",
+      "words": 23,
+      "sourceAnchor": "disadvantages-master-slave-replication",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Additional logic is needed to promote a slave to a master."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "See "
+                  },
+                  {
+                    "text": "Disadvantage(s): replication",
+                    "link": {
+                      "kind": "section",
+                      "id": "database.disadvantages-replication"
+                    }
+                  },
+                  {
+                    "text": " for points related to "
+                  },
+                  {
+                    "text": "both",
+                    "strong": true
+                  },
+                  {
+                    "text": " master-slave and master-master."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.master-master-replication",
+      "title": "Master-master replication",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.relational-database-management-system-rdbms",
+      "words": 33,
+      "sourceAnchor": "master-master-replication",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Both masters serve reads and writes and coordinate with each other on writes. If either master goes down, the system can continue to operate with both reads and writes."
+            }
+          ]
+        },
+        {
+          "type": "figure",
+          "image": "krahlgg",
+          "alt": "Diagram: Database — Master-master replication",
+          "source": {
+            "title": "Scalability, availability, stability, patterns",
+            "url": "http://www.slideshare.net/jboner/scalability-availability-stability-patterns/"
+          }
+        }
+      ]
+    },
+    {
+      "id": "database.disadvantages-master-master-replication",
+      "title": "Disadvantage(s): master-master replication",
+      "level": 3,
+      "kind": "tradeoffs",
+      "parent": "database.master-master-replication",
+      "words": 65,
+      "sourceAnchor": "disadvantages-master-master-replication",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You'll need a load balancer or you'll need to make changes to your application logic to determine where to write."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Most master-master systems are either loosely consistent (violating ACID) or have increased write latency due to synchronization."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Conflict resolution comes more into play as more write nodes are added and as latency increases."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "See "
+                  },
+                  {
+                    "text": "Disadvantage(s): replication",
+                    "link": {
+                      "kind": "section",
+                      "id": "database.disadvantages-replication"
+                    }
+                  },
+                  {
+                    "text": " for points related to "
+                  },
+                  {
+                    "text": "both",
+                    "strong": true
+                  },
+                  {
+                    "text": " master-slave and master-master."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.disadvantages-replication",
+      "title": "Disadvantage(s): replication",
+      "level": 3,
+      "kind": "tradeoffs",
+      "parent": "database.master-master-replication",
+      "words": 102,
+      "sourceAnchor": "disadvantages-replication",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "There is a potential for loss of data if the master fails before any newly written data can be replicated to other nodes."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Writes are replayed to the read replicas. If there are a lot of writes, the read replicas can get bogged down with replaying writes and can't do as many reads."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "The more read slaves, the more you have to replicate, which leads to greater replication lag."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "On some systems, writing to the master can spawn multiple threads to write in parallel, whereas read replicas only support writing sequentially with a single thread."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Replication adds more hardware and additional complexity."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-replication",
+      "title": "Source(s) and further reading: replication",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.master-master-replication",
+      "words": 6,
+      "sourceAnchor": "sources-and-further-reading-replication",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Scalability, availability, stability, patterns",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://www.slideshare.net/jboner/scalability-availability-stability-patterns/"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Multi-master replication",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://en.wikipedia.org/wiki/Multi-master_replication"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.federation",
+      "title": "Federation",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.relational-database-management-system-rdbms",
+      "words": 87,
+      "sourceAnchor": "federation",
+      "blocks": [
+        {
+          "type": "figure",
+          "image": "u3qv33e",
+          "alt": "Diagram: Database — Federation",
+          "source": {
+            "title": "Scaling up to your first 10 million users",
+            "url": "https://www.youtube.com/watch?v=kKjm4ehYiMs"
+          }
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Federation (or functional partitioning) splits up databases by function. For example, instead of a single, monolithic database, you could have three databases: "
+            },
+            {
+              "text": "forums",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "users",
+              "strong": true
+            },
+            {
+              "text": ", and "
+            },
+            {
+              "text": "products",
+              "strong": true
+            },
+            {
+              "text": ", resulting in less read and write traffic to each database and therefore less replication lag. Smaller databases result in more data that can fit in memory, which in turn results in more cache hits due to improved cache locality. With no single central master serializing writes you can write in parallel, increasing throughput."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.disadvantages-federation",
+      "title": "Disadvantage(s): federation",
+      "level": 3,
+      "kind": "tradeoffs",
+      "parent": "database.federation",
+      "words": 46,
+      "sourceAnchor": "disadvantages-federation",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Federation is not effective if your schema requires huge functions or tables."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You'll need to update your application logic to determine which database to read and write."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Joining data from two databases is more complex with a "
+                  },
+                  {
+                    "text": "server link",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://stackoverflow.com/questions/5145637/querying-data-by-joining-two-tables-in-two-database-on-different-servers"
+                    }
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Federation adds more hardware and additional complexity."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-federation",
+      "title": "Source(s) and further reading: federation",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.federation",
+      "words": 8,
+      "sourceAnchor": "sources-and-further-reading-federation",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Scaling up to your first 10 million users",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.youtube.com/watch?v=kKjm4ehYiMs"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sharding",
+      "title": "Sharding",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.relational-database-management-system-rdbms",
+      "words": 138,
+      "sourceAnchor": "sharding",
+      "blocks": [
+        {
+          "type": "figure",
+          "image": "wu8x5id",
+          "alt": "Diagram: Database — Sharding",
+          "source": {
+            "title": "Scalability, availability, stability, patterns",
+            "url": "http://www.slideshare.net/jboner/scalability-availability-stability-patterns/"
+          }
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Sharding distributes data across different databases such that each database can only manage a subset of the data. Taking a users database as an example, as the number of users increases, more shards are added to the cluster."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Similar to the advantages of "
+            },
+            {
+              "text": "federation",
+              "link": {
+                "kind": "section",
+                "id": "database.federation"
+              }
+            },
+            {
+              "text": ", sharding results in less read and write traffic, less replication, and more cache hits. Index size is also reduced, which generally improves performance with faster queries. If one shard goes down, the other shards are still operational, although you'll want to add some form of replication to avoid data loss. Like federation, there is no single central master serializing writes, allowing you to write in parallel with increased throughput."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Common ways to shard a table of users is either through the user's last name initial or the user's geographic location."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.disadvantages-sharding",
+      "title": "Disadvantage(s): sharding",
+      "level": 3,
+      "kind": "tradeoffs",
+      "parent": "database.sharding",
+      "words": 80,
+      "sourceAnchor": "disadvantages-sharding",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You'll need to update your application logic to work with shards, which could result in complex SQL queries."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Data distribution can become lopsided in a shard. For example, a set of power users on a shard could result in increased load to that shard compared to others."
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Rebalancing adds additional complexity. A sharding function based on "
+                        },
+                        {
+                          "text": "consistent hashing",
+                          "link": {
+                            "kind": "url",
+                            "url": "http://www.paperplanes.de/2011/12/9/the-magic-of-consistent-hashing.html"
+                          }
+                        },
+                        {
+                          "text": " can reduce the amount of transferred data."
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Joining data from multiple shards is more complex."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Sharding adds more hardware and additional complexity."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-sharding",
+      "title": "Source(s) and further reading: sharding",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.sharding",
+      "words": 10,
+      "sourceAnchor": "sources-and-further-reading-sharding",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "The coming of the shard",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://highscalability.com/blog/2009/8/6/an-unorthodox-approach-to-database-design-the-coming-of-the.html"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Shard database architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://en.wikipedia.org/wiki/Shard_(database_architecture)"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Consistent hashing",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://www.paperplanes.de/2011/12/9/the-magic-of-consistent-hashing.html"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.denormalization",
+      "title": "Denormalization",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.relational-database-management-system-rdbms",
+      "words": 113,
+      "sourceAnchor": "denormalization",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Denormalization attempts to improve read performance at the expense of some write performance. Redundant copies of the data are written in multiple tables to avoid expensive joins. Some RDBMS such as "
+            },
+            {
+              "text": "PostgreSQL",
+              "link": {
+                "kind": "url",
+                "url": "https://en.wikipedia.org/wiki/PostgreSQL"
+              }
+            },
+            {
+              "text": " and Oracle support "
+            },
+            {
+              "text": "materialized views",
+              "link": {
+                "kind": "url",
+                "url": "https://en.wikipedia.org/wiki/Materialized_view"
+              }
+            },
+            {
+              "text": " which handle the work of storing redundant information and keeping redundant copies consistent."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Once data becomes distributed with techniques such as "
+            },
+            {
+              "text": "federation",
+              "link": {
+                "kind": "section",
+                "id": "database.federation"
+              }
+            },
+            {
+              "text": " and "
+            },
+            {
+              "text": "sharding",
+              "link": {
+                "kind": "section",
+                "id": "database.sharding"
+              }
+            },
+            {
+              "text": ", managing joins across data centers further increases complexity. Denormalization might circumvent the need for such complex joins."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "In most systems, reads can heavily outnumber writes 100:1 or even 1000:1. A read resulting in a complex database join can be very expensive, spending a significant amount of time on disk operations."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.disadvantages-denormalization",
+      "title": "Disadvantage(s): denormalization",
+      "level": 3,
+      "kind": "tradeoffs",
+      "parent": "database.denormalization",
+      "words": 34,
+      "sourceAnchor": "disadvantages-denormalization",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Data is duplicated."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Constraints can help redundant copies of information stay in sync, which increases complexity of the database design."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "A denormalized database under heavy write load might perform worse than its normalized counterpart."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-denormalization",
+      "title": "Source(s) and further reading: denormalization",
+      "level": 4,
+      "kind": "furtherReading",
+      "parent": "database.disadvantages-denormalization",
+      "words": 1,
+      "sourceAnchor": "sources-and-further-reading-denormalization",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Denormalization",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://en.wikipedia.org/wiki/Denormalization"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sql-tuning",
+      "title": "SQL tuning",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.relational-database-management-system-rdbms",
+      "words": 58,
+      "sourceAnchor": "sql-tuning",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "SQL tuning is a broad topic and many "
+            },
+            {
+              "text": "books",
+              "link": {
+                "kind": "url",
+                "url": "https://www.amazon.com/s/ref=nb_sb_noss_2?url=search-alias%3Daps&field-keywords=sql+tuning"
+              }
+            },
+            {
+              "text": " have been written as reference."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "It's important to "
+            },
+            {
+              "text": "benchmark",
+              "strong": true
+            },
+            {
+              "text": " and "
+            },
+            {
+              "text": "profile",
+              "strong": true
+            },
+            {
+              "text": " to simulate and uncover bottlenecks."
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Benchmark",
+                    "strong": true
+                  },
+                  {
+                    "text": " - Simulate high-load situations with tools such as "
+                  },
+                  {
+                    "text": "ab",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://httpd.apache.org/docs/2.2/programs/ab.html"
+                    }
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Profile",
+                    "strong": true
+                  },
+                  {
+                    "text": " - Enable tools such as the "
+                  },
+                  {
+                    "text": "slow query log",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://dev.mysql.com/doc/refman/5.7/en/slow-query-log.html"
+                    }
+                  },
+                  {
+                    "text": " to help track performance issues."
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Benchmarking and profiling might point you to the following optimizations."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.tighten-up-the-schema",
+      "title": "Tighten up the schema",
+      "level": 3,
+      "kind": "lesson",
+      "parent": "database.sql-tuning",
+      "words": 152,
+      "sourceAnchor": "tighten-up-the-schema",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "MySQL dumps to disk in contiguous blocks for fast access."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Use "
+                  },
+                  {
+                    "text": "CHAR",
+                    "code": true
+                  },
+                  {
+                    "text": " instead of "
+                  },
+                  {
+                    "text": "VARCHAR",
+                    "code": true
+                  },
+                  {
+                    "text": " for fixed-length fields."
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "CHAR",
+                          "code": true
+                        },
+                        {
+                          "text": " effectively allows for fast, random access, whereas with "
+                        },
+                        {
+                          "text": "VARCHAR",
+                          "code": true
+                        },
+                        {
+                          "text": ", you must find the end of a string before moving onto the next one."
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Use "
+                  },
+                  {
+                    "text": "TEXT",
+                    "code": true
+                  },
+                  {
+                    "text": " for large blocks of text such as blog posts. "
+                  },
+                  {
+                    "text": "TEXT",
+                    "code": true
+                  },
+                  {
+                    "text": " also allows for boolean searches. Using a "
+                  },
+                  {
+                    "text": "TEXT",
+                    "code": true
+                  },
+                  {
+                    "text": " field results in storing a pointer on disk that is used to locate the text block."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Use "
+                  },
+                  {
+                    "text": "INT",
+                    "code": true
+                  },
+                  {
+                    "text": " for larger numbers up to 2^32 or 4 billion."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Use "
+                  },
+                  {
+                    "text": "DECIMAL",
+                    "code": true
+                  },
+                  {
+                    "text": " for currency to avoid floating point representation errors."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Avoid storing large "
+                  },
+                  {
+                    "text": "BLOBS",
+                    "code": true
+                  },
+                  {
+                    "text": ", store the location of where to get the object instead."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "VARCHAR(255)",
+                    "code": true
+                  },
+                  {
+                    "text": " is the largest number of characters that can be counted in an 8 bit number, often maximizing the use of a byte in some RDBMS."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Set the "
+                  },
+                  {
+                    "text": "NOT NULL",
+                    "code": true
+                  },
+                  {
+                    "text": " constraint where applicable to "
+                  },
+                  {
+                    "text": "improve search performance",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://stackoverflow.com/questions/1017239/how-do-null-values-affect-performance-in-a-database-search"
+                    }
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.use-good-indices",
+      "title": "Use good indices",
+      "level": 3,
+      "kind": "lesson",
+      "parent": "database.sql-tuning",
+      "words": 83,
+      "sourceAnchor": "use-good-indices",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Columns that you are querying ("
+                  },
+                  {
+                    "text": "SELECT",
+                    "code": true
+                  },
+                  {
+                    "text": ", "
+                  },
+                  {
+                    "text": "GROUP BY",
+                    "code": true
+                  },
+                  {
+                    "text": ", "
+                  },
+                  {
+                    "text": "ORDER BY",
+                    "code": true
+                  },
+                  {
+                    "text": ", "
+                  },
+                  {
+                    "text": "JOIN",
+                    "code": true
+                  },
+                  {
+                    "text": ") could be faster with indices."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Indices are usually represented as self-balancing "
+                  },
+                  {
+                    "text": "B-tree",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://en.wikipedia.org/wiki/B-tree"
+                    }
+                  },
+                  {
+                    "text": " that keeps data sorted and allows searches, sequential access, insertions, and deletions in logarithmic time."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Placing an index can keep the data in memory, requiring more space."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Writes could also be slower since the index also needs to be updated."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "When loading large amounts of data, it might be faster to disable indices, load the data, then rebuild the indices."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.avoid-expensive-joins",
+      "title": "Avoid expensive joins",
+      "level": 3,
+      "kind": "lesson",
+      "parent": "database.sql-tuning",
+      "words": 5,
+      "sourceAnchor": "avoid-expensive-joins",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Denormalize",
+                    "link": {
+                      "kind": "section",
+                      "id": "database.denormalization"
+                    }
+                  },
+                  {
+                    "text": " where performance demands it."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.partition-tables",
+      "title": "Partition tables",
+      "level": 3,
+      "kind": "lesson",
+      "parent": "database.sql-tuning",
+      "words": 18,
+      "sourceAnchor": "partition-tables",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Break up a table by putting hot spots in a separate table to help keep it in memory."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.tune-the-query-cache",
+      "title": "Tune the query cache",
+      "level": 3,
+      "kind": "lesson",
+      "parent": "database.sql-tuning",
+      "words": 11,
+      "sourceAnchor": "tune-the-query-cache",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "In some cases, the "
+                  },
+                  {
+                    "text": "query cache",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://dev.mysql.com/doc/refman/5.7/en/query-cache.html"
+                    }
+                  },
+                  {
+                    "text": " could lead to "
+                  },
+                  {
+                    "text": "performance issues",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.percona.com/blog/2016/10/12/mysql-5-7-performance-tuning-immediately-after-installation/"
+                    }
+                  },
+                  {
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-sql-tuning",
+      "title": "Source(s) and further reading: SQL tuning",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.sql-tuning",
+      "words": 26,
+      "sourceAnchor": "sources-and-further-reading-sql-tuning",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Tips for optimizing MySQL queries",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://aiddroid.com/10-tips-optimizing-mysql-queries-dont-suck/"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Is there a good reason i see VARCHAR(255) used so often?",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://stackoverflow.com/questions/1217466/is-there-a-good-reason-i-see-varchar255-used-so-often-as-opposed-to-another-l"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "How do null values affect performance?",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://stackoverflow.com/questions/1017239/how-do-null-values-affect-performance-in-a-database-search"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Slow query log",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://dev.mysql.com/doc/refman/5.7/en/slow-query-log.html"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.nosql",
+      "title": "NoSQL",
+      "level": 1,
+      "kind": "lesson",
+      "words": 148,
+      "sourceAnchor": "nosql",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "NoSQL is a collection of data items represented in a "
+            },
+            {
+              "text": "key-value store",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "document store",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "wide column store",
+              "strong": true
+            },
+            {
+              "text": ", or a "
+            },
+            {
+              "text": "graph database",
+              "strong": true
+            },
+            {
+              "text": ". Data is denormalized, and joins are generally done in the application code. Most NoSQL stores lack true ACID transactions and favor "
+            },
+            {
+              "text": "eventual consistency",
+              "link": {
+                "kind": "section",
+                "id": "consistency-patterns.eventual-consistency"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "BASE",
+              "strong": true
+            },
+            {
+              "text": " is often used to describe the properties of NoSQL databases. In comparison with the "
+            },
+            {
+              "text": "CAP Theorem",
+              "link": {
+                "kind": "section",
+                "id": "availability-vs-consistency.cap-theorem"
+              }
+            },
+            {
+              "text": ", BASE chooses availability over consistency."
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Basically available",
+                    "strong": true
+                  },
+                  {
+                    "text": " - the system guarantees availability."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Soft state",
+                    "strong": true
+                  },
+                  {
+                    "text": " - the state of the system may change over time, even without input."
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Eventual consistency",
+                    "strong": true
+                  },
+                  {
+                    "text": " - the system will become consistent over a period of time, given that the system doesn't receive input during that period."
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "In addition to choosing between "
+            },
+            {
+              "text": "SQL or NoSQL",
+              "link": {
+                "kind": "section",
+                "id": "database.sql-or-nosql"
+              }
+            },
+            {
+              "text": ", it is helpful to understand which type of NoSQL database best fits your use case(s). We'll review "
+            },
+            {
+              "text": "key-value stores",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "document stores",
+              "strong": true
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "wide column stores",
+              "strong": true
+            },
+            {
+              "text": ", and "
+            },
+            {
+              "text": "graph databases",
+              "strong": true
+            },
+            {
+              "text": " in the next section."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.key-value-store",
+      "title": "Key-value store",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.nosql",
+      "words": 113,
+      "sourceAnchor": "key-value-store",
+      "blocks": [
+        {
+          "type": "quote",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "text": "Abstraction: hash table"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "A key-value store generally allows for O(1) reads and writes and is often backed by memory or SSD. Data stores can maintain keys in "
+            },
+            {
+              "text": "lexicographic order",
+              "link": {
+                "kind": "url",
+                "url": "https://en.wikipedia.org/wiki/Lexicographical_order"
+              }
+            },
+            {
+              "text": ", allowing efficient retrieval of key ranges. Key-value stores can allow for storing of metadata with a value."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Key-value stores provide high performance and are often used for simple data models or for rapidly-changing data, such as an in-memory cache layer. Since they offer only a limited set of operations, complexity is shifted to the application layer if additional operations are needed."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "A key-value store is the basis for more complex systems such as a document store, and in some cases, a graph database."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-key-value-store",
+      "title": "Source(s) and further reading: key-value store",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.key-value-store",
+      "words": 10,
+      "sourceAnchor": "sources-and-further-reading-key-value-store",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Key-value database",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://en.wikipedia.org/wiki/Key-value_database"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Disadvantages of key-value stores",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://stackoverflow.com/questions/4056093/what-are-the-disadvantages-of-using-a-key-value-table-over-nullable-columns-or"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Redis architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://qnimate.com/overview-of-redis-architecture/"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Memcached architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://adayinthelifeof.nl/2011/02/06/memcache-internals/"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.document-store",
+      "title": "Document store",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.nosql",
+      "words": 138,
+      "sourceAnchor": "document-store",
+      "blocks": [
+        {
+          "type": "quote",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "text": "Abstraction: key-value store with documents stored as values"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "A document store is centered around documents (XML, JSON, binary, etc), where a document stores all information for a given object. Document stores provide APIs or a query language to query based on the internal structure of the document itself. "
+            },
+            {
+              "text": "Note, many key-value stores include features for working with a value's metadata, blurring the lines between these two storage types.",
+              "em": true
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Based on the underlying implementation, documents are organized by collections, tags, metadata, or directories. Although documents can be organized or grouped together, documents may have fields that are completely different from each other."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Some document stores like "
+            },
+            {
+              "text": "MongoDB",
+              "link": {
+                "kind": "url",
+                "url": "https://www.mongodb.com/mongodb-architecture"
+              }
+            },
+            {
+              "text": " and "
+            },
+            {
+              "text": "CouchDB",
+              "link": {
+                "kind": "url",
+                "url": "https://blog.couchdb.org/2016/08/01/couchdb-2-0-architecture/"
+              }
+            },
+            {
+              "text": " also provide a SQL-like language to perform complex queries. "
+            },
+            {
+              "text": "DynamoDB",
+              "link": {
+                "kind": "url",
+                "url": "http://www.read.seas.harvard.edu/~kohler/class/cs239-w08/decandia07dynamo.pdf"
+              }
+            },
+            {
+              "text": " supports both key-values and documents."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Document stores provide high flexibility and are often used for working with occasionally changing data."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-document-store",
+      "title": "Source(s) and further reading: document store",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.document-store",
+      "words": 8,
+      "sourceAnchor": "sources-and-further-reading-document-store",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Document-oriented database",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://en.wikipedia.org/wiki/Document-oriented_database"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "MongoDB architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.mongodb.com/mongodb-architecture"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "CouchDB architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://blog.couchdb.org/2016/08/01/couchdb-2-0-architecture/"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Elasticsearch architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.elastic.co/blog/found-elasticsearch-from-the-bottom-up"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.wide-column-store",
+      "title": "Wide column store",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.nosql",
+      "words": 139,
+      "sourceAnchor": "wide-column-store",
+      "blocks": [
+        {
+          "type": "figure",
+          "image": "n16iogk",
+          "alt": "Diagram: Database — Wide column store",
+          "source": {
+            "title": "SQL & NoSQL, a brief history",
+            "url": "http://blog.grio.com/2015/11/sql-nosql-a-brief-history.html"
+          }
+        },
+        {
+          "type": "quote",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "text": "Abstraction: nested map "
+                },
+                {
+                  "text": "ColumnFamily<RowKey, Columns<ColKey, Value, Timestamp>>",
+                  "code": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "A wide column store's basic unit of data is a column (name/value pair). A column can be grouped in column families (analogous to a SQL table). Super column families further group column families. You can access each column independently with a row key, and columns with the same row key form a row. Each value contains a timestamp for versioning and for conflict resolution."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Google introduced "
+            },
+            {
+              "text": "Bigtable",
+              "link": {
+                "kind": "url",
+                "url": "http://www.read.seas.harvard.edu/~kohler/class/cs239-w08/chang06bigtable.pdf"
+              }
+            },
+            {
+              "text": " as the first wide column store, which influenced the open-source "
+            },
+            {
+              "text": "HBase",
+              "link": {
+                "kind": "url",
+                "url": "https://www.edureka.co/blog/hbase-architecture/"
+              }
+            },
+            {
+              "text": " often-used in the Hadoop ecosystem, and "
+            },
+            {
+              "text": "Cassandra",
+              "link": {
+                "kind": "url",
+                "url": "http://docs.datastax.com/en/cassandra/3.0/cassandra/architecture/archIntro.html"
+              }
+            },
+            {
+              "text": " from Facebook. Stores such as BigTable, HBase, and Cassandra maintain keys in lexicographic order, allowing efficient retrieval of selective key ranges."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Wide column stores offer high availability and high scalability. They are often used for very large data sets."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-wide-column-store",
+      "title": "Source(s) and further reading: wide column store",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.wide-column-store",
+      "words": 11,
+      "sourceAnchor": "sources-and-further-reading-wide-column-store",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "SQL & NoSQL, a brief history",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://blog.grio.com/2015/11/sql-nosql-a-brief-history.html"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Bigtable architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://www.read.seas.harvard.edu/~kohler/class/cs239-w08/chang06bigtable.pdf"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "HBase architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.edureka.co/blog/hbase-architecture/"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Cassandra architecture",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://docs.datastax.com/en/cassandra/3.0/cassandra/architecture/archIntro.html"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.graph-database",
+      "title": "Graph database",
+      "level": 2,
+      "kind": "lesson",
+      "parent": "database.nosql",
+      "words": 82,
+      "sourceAnchor": "graph-database",
+      "blocks": [
+        {
+          "type": "figure",
+          "image": "fncl65g",
+          "alt": "Diagram: Database — Graph database",
+          "source": {
+            "title": "Graph database",
+            "url": "https://en.wikipedia.org/wiki/File:GraphDatabase_PropertyGraph.png"
+          }
+        },
+        {
+          "type": "quote",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "spans": [
+                {
+                  "text": "Abstraction: graph"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "In a graph database, each node is a record and each arc is a relationship between two nodes. Graph databases are optimized to represent complex relationships with many foreign keys or many-to-many relationships."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Graphs databases offer high performance for data models with complex relationships, such as a social network. They are relatively new and are not yet widely-used; it might be more difficult to find development tools and resources. Many graphs can only be accessed with "
+            },
+            {
+              "text": "REST APIs",
+              "link": {
+                "kind": "section",
+                "id": "communication.representational-state-transfer-rest"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-graph",
+      "title": "Source(s) and further reading: graph",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.graph-database",
+      "words": 4,
+      "sourceAnchor": "sources-and-further-reading-graph",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Graph database",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://en.wikipedia.org/wiki/Graph_database"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Neo4j",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://neo4j.com/"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "FlockDB",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://blog.twitter.com/2010/introducing-flockdb"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-nosql",
+      "title": "Source(s) and further reading: NoSQL",
+      "level": 2,
+      "kind": "furtherReading",
+      "parent": "database.nosql",
+      "words": 17,
+      "sourceAnchor": "sources-and-further-reading-nosql",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Explanation of base terminology",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://stackoverflow.com/questions/3342497/explanation-of-base-terminology"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "NoSQL databases a survey and decision guidance",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://medium.com/baqend-blog/nosql-databases-a-survey-and-decision-guidance-ea7823a822d#.wskogqenq"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Scalability",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://web.archive.org/web/20220602114024/https://www.lecloud.net/post/7994751381/scalability-for-dummies-part-2-database"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Introduction to NoSQL",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.youtube.com/watch?v=qI_g07C_Q5I"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "NoSQL patterns",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://horicky.blogspot.com/2009/11/nosql-patterns.html"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sql-or-nosql",
+      "title": "SQL or NoSQL",
+      "level": 1,
+      "kind": "lesson",
+      "words": 98,
+      "sourceAnchor": "sql-or-nosql",
+      "blocks": [
+        {
+          "type": "figure",
+          "image": "wxgqg5f",
+          "alt": "Diagram: Database — SQL or NoSQL",
+          "source": {
+            "title": "Transitioning from RDBMS to NoSQL",
+            "url": "https://www.infoq.com/articles/Transition-RDBMS-NoSQL/"
+          }
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Reasons for "
+            },
+            {
+              "text": "SQL",
+              "strong": true
+            },
+            {
+              "text": ":"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Structured data"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Strict schema"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Relational data"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Need for complex joins"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Transactions"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Clear patterns for scaling"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "More established: developers, community, code, tools, etc"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Lookups by index are very fast"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Reasons for "
+            },
+            {
+              "text": "NoSQL",
+              "strong": true
+            },
+            {
+              "text": ":"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Semi-structured data"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Dynamic or flexible schema"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Non-relational data"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "No need for complex joins"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Store many TB (or PB) of data"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Very data intensive workload"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Very high throughput for IOPS"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Sample data well-suited for NoSQL:"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Rapid ingest of clickstream and log data"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Leaderboard or scoring data"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Temporary data, such as a shopping cart"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Frequently accessed ('hot') tables"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Metadata/lookup tables"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database.sources-and-further-reading-sql-or-nosql",
+      "title": "Source(s) and further reading: SQL or NoSQL",
+      "level": 3,
+      "kind": "furtherReading",
+      "parent": "database.sql-or-nosql",
+      "words": 12,
+      "sourceAnchor": "sources-and-further-reading-sql-or-nosql",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Scaling up to your first 10 million users",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.youtube.com/watch?v=kKjm4ehYiMs"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "SQL vs NoSQL differences",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.sitepoint.com/sql-vs-nosql-differences/"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

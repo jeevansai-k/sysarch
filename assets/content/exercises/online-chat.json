@@ -1,0 +1,1068 @@
+{
+  "id": "online-chat",
+  "kind": "ood",
+  "title": "Design an online chat",
+  "order": 13,
+  "relatedTopics": [],
+  "sourceUrl": "https://github.com/donnemartin/system-design-primer/blob/ae9bbd7b02d90b9866215de185217d33f39ab733/solutions/object_oriented_design/online_chat/online_chat.ipynb",
+  "problem": [
+    {
+      "type": "paragraph",
+      "spans": [
+        {
+          "text": "Design an online chat"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "constraints-and-assumptions",
+      "title": "Constraints and assumptions",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Assume we'll focus on the following workflows:"
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Text conversations only"
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Users"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "list",
+                      "ordered": false,
+                      "items": [
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Add a user"
+                              }
+                            ]
+                          }
+                        ],
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Remove a user"
+                              }
+                            ]
+                          }
+                        ],
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Update a user"
+                              }
+                            ]
+                          }
+                        ],
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Add to a user's friends list"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "list",
+                            "ordered": false,
+                            "items": [
+                              [
+                                {
+                                  "type": "paragraph",
+                                  "spans": [
+                                    {
+                                      "text": "Add friend request"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "list",
+                                  "ordered": false,
+                                  "items": [
+                                    [
+                                      {
+                                        "type": "paragraph",
+                                        "spans": [
+                                          {
+                                            "text": "Approve friend request"
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "type": "paragraph",
+                                        "spans": [
+                                          {
+                                            "text": "Reject friend request"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  ]
+                                }
+                              ]
+                            ]
+                          }
+                        ],
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Remove from a user's friends list"
+                              }
+                            ]
+                          }
+                        ]
+                      ]
+                    }
+                  ],
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Create a group chat"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "list",
+                      "ordered": false,
+                      "items": [
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Invite friends to a group chat"
+                              }
+                            ]
+                          }
+                        ],
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Post a message to a group chat"
+                              }
+                            ]
+                          }
+                        ]
+                      ]
+                    }
+                  ],
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Private 1-1 chat"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "list",
+                      "ordered": false,
+                      "items": [
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Invite a friend to a private chat"
+                              }
+                            ]
+                          }
+                        ],
+                        [
+                          {
+                            "type": "paragraph",
+                            "spans": [
+                              {
+                                "text": "Post a meesage to a private chat"
+                              }
+                            ]
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "No need to worry about scaling initially"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Solution",
+      "blocks": [
+        {
+          "type": "code",
+          "lang": "python",
+          "code": "from abc import ABCMeta\nfrom enum import Enum\n\n\nclass UserService(object):\n\n    def __init__(self):\n        self.users_by_id = {}  # key: user id, value: User\n\n    def add_user(self, user_id, name, pass_hash):\n        pass\n\n    def remove_user(self, user_id):\n        pass\n\n    def add_friend_request(self, from_user_id, to_user_id):\n        pass\n\n    def approve_friend_request(self, from_user_id, to_user_id):\n        pass\n\n    def reject_friend_request(self, from_user_id, to_user_id):\n        pass\n\n\nclass User(object):\n\n    def __init__(self, user_id, name, pass_hash):\n        self.user_id = user_id\n        self.name = name\n        self.pass_hash = pass_hash\n        self.friends_by_id = {}  # key: friend id, value: User\n        self.friend_ids_to_private_chats = {}  # key: friend id, value: private chats\n        self.group_chats_by_id = {}  # key: chat id, value: GroupChat\n        self.received_friend_requests_by_friend_id = {}  # key: friend id, value: AddRequest\n        self.sent_friend_requests_by_friend_id = {}  # key: friend id, value: AddRequest\n\n    def message_user(self, friend_id, message):\n        pass\n\n    def message_group(self, group_id, message):\n        pass\n\n    def send_friend_request(self, friend_id):\n        pass\n\n    def receive_friend_request(self, friend_id):\n        pass\n\n    def approve_friend_request(self, friend_id):\n        pass\n\n    def reject_friend_request(self, friend_id):\n        pass\n\n\nclass Chat(metaclass=ABCMeta):\n\n    def __init__(self, chat_id):\n        self.chat_id = chat_id\n        self.users = []\n        self.messages = []\n\n\nclass PrivateChat(Chat):\n\n    def __init__(self, first_user, second_user):\n        super(PrivateChat, self).__init__()\n        self.users.append(first_user)\n        self.users.append(second_user)\n\n\nclass GroupChat(Chat):\n\n    def add_user(self, user):\n        pass\n\n    def remove_user(self, user):\n        pass\n\n\nclass Message(object):\n\n    def __init__(self, message_id, message, timestamp):\n        self.message_id = message_id\n        self.message = message\n        self.timestamp = timestamp\n\n\nclass AddRequest(object):\n\n    def __init__(self, from_user_id, to_user_id, request_status, timestamp):\n        self.from_user_id = from_user_id\n        self.to_user_id = to_user_id\n        self.request_status = request_status\n        self.timestamp = timestamp\n\n\nclass RequestStatus(Enum):\n\n    UNREAD = 0\n    READ = 1\n    ACCEPTED = 2\n    REJECTED = 3",
+          "tokens": [
+            {
+              "text": "from",
+              "kind": "keyword"
+            },
+            {
+              "text": " abc "
+            },
+            {
+              "text": "import",
+              "kind": "keyword"
+            },
+            {
+              "text": " ABCMeta\n"
+            },
+            {
+              "text": "from",
+              "kind": "keyword"
+            },
+            {
+              "text": " enum "
+            },
+            {
+              "text": "import",
+              "kind": "keyword"
+            },
+            {
+              "text": " Enum\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "UserService",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.users_by_id = {}  "
+            },
+            {
+              "text": "# key: user id, value: User",
+              "kind": "comment"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "add_user",
+              "kind": "title"
+            },
+            {
+              "text": "(self, user_id, name, pass_hash)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "remove_user",
+              "kind": "title"
+            },
+            {
+              "text": "(self, user_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "add_friend_request",
+              "kind": "title"
+            },
+            {
+              "text": "(self, from_user_id, to_user_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "approve_friend_request",
+              "kind": "title"
+            },
+            {
+              "text": "(self, from_user_id, to_user_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "reject_friend_request",
+              "kind": "title"
+            },
+            {
+              "text": "(self, from_user_id, to_user_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "User",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, user_id, name, pass_hash)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.user_id = user_id\n        self.name = name\n        self.pass_hash = pass_hash\n        self.friends_by_id = {}  "
+            },
+            {
+              "text": "# key: friend id, value: User",
+              "kind": "comment"
+            },
+            {
+              "text": "\n        self.friend_ids_to_private_chats = {}  "
+            },
+            {
+              "text": "# key: friend id, value: private chats",
+              "kind": "comment"
+            },
+            {
+              "text": "\n        self.group_chats_by_id = {}  "
+            },
+            {
+              "text": "# key: chat id, value: GroupChat",
+              "kind": "comment"
+            },
+            {
+              "text": "\n        self.received_friend_requests_by_friend_id = {}  "
+            },
+            {
+              "text": "# key: friend id, value: AddRequest",
+              "kind": "comment"
+            },
+            {
+              "text": "\n        self.sent_friend_requests_by_friend_id = {}  "
+            },
+            {
+              "text": "# key: friend id, value: AddRequest",
+              "kind": "comment"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "message_user",
+              "kind": "title"
+            },
+            {
+              "text": "(self, friend_id, message)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "message_group",
+              "kind": "title"
+            },
+            {
+              "text": "(self, group_id, message)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "send_friend_request",
+              "kind": "title"
+            },
+            {
+              "text": "(self, friend_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "receive_friend_request",
+              "kind": "title"
+            },
+            {
+              "text": "(self, friend_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "approve_friend_request",
+              "kind": "title"
+            },
+            {
+              "text": "(self, friend_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "reject_friend_request",
+              "kind": "title"
+            },
+            {
+              "text": "(self, friend_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "Chat",
+              "kind": "title"
+            },
+            {
+              "text": "(metaclass=ABCMeta)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, chat_id)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.chat_id = chat_id\n        self.users = []\n        self.messages = []\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "PrivateChat",
+              "kind": "title"
+            },
+            {
+              "text": "(Chat)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, first_user, second_user)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        super(PrivateChat, self).__init__()\n        self.users.append(first_user)\n        self.users.append(second_user)\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "GroupChat",
+              "kind": "title"
+            },
+            {
+              "text": "(Chat)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "add_user",
+              "kind": "title"
+            },
+            {
+              "text": "(self, user)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "remove_user",
+              "kind": "title"
+            },
+            {
+              "text": "(self, user)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "Message",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, message_id, message, timestamp)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.message_id = message_id\n        self.message = message\n        self.timestamp = timestamp\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "AddRequest",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, from_user_id, to_user_id, request_status, timestamp)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.from_user_id = from_user_id\n        self.to_user_id = to_user_id\n        self.request_status = request_status\n        self.timestamp = timestamp\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "RequestStatus",
+              "kind": "title"
+            },
+            {
+              "text": "(Enum)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    UNREAD = "
+            },
+            {
+              "text": "0",
+              "kind": "number"
+            },
+            {
+              "text": "\n    READ = "
+            },
+            {
+              "text": "1",
+              "kind": "number"
+            },
+            {
+              "text": "\n    ACCEPTED = "
+            },
+            {
+              "text": "2",
+              "kind": "number"
+            },
+            {
+              "text": "\n    REJECTED = "
+            },
+            {
+              "text": "3",
+              "kind": "number"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

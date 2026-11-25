@@ -1,0 +1,309 @@
+{
+  "id": "asynchronism",
+  "track": "data",
+  "title": "Asynchronism",
+  "summary": "Asynchronous workflows help reduce request times for expensive operations that would otherwise be performed in-line.",
+  "core": true,
+  "order": 14,
+  "words": 378,
+  "estMinutes": 2,
+  "sourceUrl": "https://github.com/donnemartin/system-design-primer/blob/ae9bbd7b02d90b9866215de185217d33f39ab733/README.md#asynchronism",
+  "sections": [
+    {
+      "id": "asynchronism.overview",
+      "title": "Overview",
+      "level": 0,
+      "kind": "lesson",
+      "words": 37,
+      "blocks": [
+        {
+          "type": "figure",
+          "image": "54gyssx",
+          "alt": "Diagram: Asynchronism",
+          "source": {
+            "title": "Intro to architecting systems for scale",
+            "url": "http://lethain.com/introduction-to-architecting-systems-for-scale/#platform_layer"
+          }
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Asynchronous workflows help reduce request times for expensive operations that would otherwise be performed in-line. They can also help by doing time-consuming work in advance, such as periodic aggregation of data."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asynchronism.message-queues",
+      "title": "Message queues",
+      "level": 1,
+      "kind": "lesson",
+      "words": 173,
+      "sourceAnchor": "message-queues",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Message queues receive, hold, and deliver messages. If an operation is too slow to perform inline, you can use a message queue with the following workflow:"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "An application publishes a job to the queue, then notifies the user of job status"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "A worker picks up the job from the queue, processes it, then signals the job is complete"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "The user is not blocked and the job is processed in the background. During this time, the client might optionally do a small amount of processing to make it seem like the task has completed. For example, if posting a tweet, the tweet could be instantly posted to your timeline, but it could take some time before your tweet is actually delivered to all of your followers."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Redis",
+              "strong": true,
+              "link": {
+                "kind": "url",
+                "url": "https://redis.io/"
+              }
+            },
+            {
+              "text": " is useful as a simple message broker but messages can be lost."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "RabbitMQ",
+              "strong": true,
+              "link": {
+                "kind": "url",
+                "url": "https://www.rabbitmq.com/"
+              }
+            },
+            {
+              "text": " is popular but requires you to adapt to the 'AMQP' protocol and manage your own nodes."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Amazon SQS",
+              "strong": true,
+              "link": {
+                "kind": "url",
+                "url": "https://aws.amazon.com/sqs/"
+              }
+            },
+            {
+              "text": " is hosted but can have high latency and has the possibility of messages being delivered twice."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asynchronism.task-queues",
+      "title": "Task queues",
+      "level": 1,
+      "kind": "lesson",
+      "words": 39,
+      "sourceAnchor": "task-queues",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Tasks queues receive tasks and their related data, runs them, then delivers their results. They can support scheduling and can be used to run computationally-intensive jobs in the background."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "Celery",
+              "strong": true,
+              "link": {
+                "kind": "url",
+                "url": "https://docs.celeryproject.org/en/stable/"
+              }
+            },
+            {
+              "text": " has support for scheduling and primarily has python support."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asynchronism.back-pressure",
+      "title": "Back pressure",
+      "level": 1,
+      "kind": "lesson",
+      "words": 81,
+      "sourceAnchor": "back-pressure",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "If queues start to grow significantly, the queue size can become larger than memory, resulting in cache misses, disk reads, and even slower performance. "
+            },
+            {
+              "text": "Back pressure",
+              "link": {
+                "kind": "url",
+                "url": "http://mechanical-sympathy.blogspot.com/2012/05/apply-back-pressure-when-overloaded.html"
+              }
+            },
+            {
+              "text": " can help by limiting the queue size, thereby maintaining a high throughput rate and good response times for jobs already in the queue. Once the queue fills up, clients get a server busy or HTTP 503 status code to try again later. Clients can retry the request at a later time, perhaps with "
+            },
+            {
+              "text": "exponential backoff",
+              "link": {
+                "kind": "url",
+                "url": "https://en.wikipedia.org/wiki/Exponential_backoff"
+              }
+            },
+            {
+              "text": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asynchronism.disadvantages-asynchronism",
+      "title": "Disadvantage(s): asynchronism",
+      "level": 1,
+      "kind": "tradeoffs",
+      "words": 24,
+      "sourceAnchor": "disadvantages-asynchronism",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Use cases such as inexpensive calculations and realtime workflows might be better suited for synchronous operations, as introducing queues can add delays and complexity."
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asynchronism.sources-and-further-reading",
+      "title": "Source(s) and further reading",
+      "level": 1,
+      "kind": "furtherReading",
+      "words": 24,
+      "sourceAnchor": "sources-and-further-reading-11",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "It's all a numbers game",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.youtube.com/watch?v=1KRYH75wgy4"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Applying back pressure when overloaded",
+                    "link": {
+                      "kind": "url",
+                      "url": "http://mechanical-sympathy.blogspot.com/2012/05/apply-back-pressure-when-overloaded.html"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Little's law",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://en.wikipedia.org/wiki/Little%27s_law"
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "What is the difference between a message queue and a task queue?",
+                    "link": {
+                      "kind": "url",
+                      "url": "https://www.quora.com/What-is-the-difference-between-a-message-queue-and-a-task-queue-Why-would-a-task-queue-require-a-message-broker-like-RabbitMQ-Redis-Celery-or-IronMQ-to-function"
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

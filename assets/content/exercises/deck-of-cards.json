@@ -1,0 +1,1169 @@
+{
+  "id": "deck-of-cards",
+  "kind": "ood",
+  "title": "Design a deck of cards",
+  "order": 11,
+  "relatedTopics": [],
+  "sourceUrl": "https://github.com/donnemartin/system-design-primer/blob/ae9bbd7b02d90b9866215de185217d33f39ab733/solutions/object_oriented_design/deck_of_cards/deck_of_cards.ipynb",
+  "problem": [
+    {
+      "type": "paragraph",
+      "spans": [
+        {
+          "text": "Design a deck of cards"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "constraints-and-assumptions",
+      "title": "Constraints and assumptions",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Is this a generic deck of cards for games like poker and black jack?"
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Yes, design a generic deck then extend it to black jack"
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Can we assume the deck has 52 cards (2-10, Jack, Queen, King, Ace) and 4 suits?"
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Yes"
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Can we assume inputs are valid or do we have to validate them?"
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "type": "paragraph",
+                      "spans": [
+                        {
+                          "text": "Assume they're valid"
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Solution",
+      "blocks": [
+        {
+          "type": "code",
+          "lang": "python",
+          "code": "from abc import ABCMeta, abstractmethod\nfrom enum import Enum\nimport sys\n\n\nclass Suit(Enum):\n\n    HEART = 0\n    DIAMOND = 1\n    CLUBS = 2\n    SPADE = 3\n\n\nclass Card(metaclass=ABCMeta):\n\n    def __init__(self, value, suit):\n        self.value = value\n        self.suit = suit\n        self.is_available = True\n\n    @property\n    @abstractmethod\n    def value(self):\n        pass\n\n    @value.setter\n    @abstractmethod\n    def value(self, other):\n        pass\n\n\nclass BlackJackCard(Card):\n\n    def __init__(self, value, suit):\n        super(BlackJackCard, self).__init__(value, suit)\n\n    def is_ace(self):\n        return True if self._value == 1 else False\n\n    def is_face_card(self):\n        \"\"\"Jack = 11, Queen = 12, King = 13\"\"\"\n        return True if 10 < self._value <= 13 else False\n\n    @property\n    def value(self):\n        if self.is_ace() == 1:\n            return 1\n        elif self.is_face_card():\n            return 10\n        else:\n            return self._value\n\n    @value.setter\n    def value(self, new_value):\n        if 1 <= new_value <= 13:\n            self._value = new_value\n        else:\n            raise ValueError('Invalid card value: {}'.format(new_value))\n\n\nclass Hand(object):\n\n    def __init__(self, cards):\n        self.cards = cards\n\n    def add_card(self, card):\n        self.cards.append(card)\n\n    def score(self):\n        total_value = 0\n        for card in self.cards:\n            total_value += card.value\n        return total_value\n\n\nclass BlackJackHand(Hand):\n\n    BLACKJACK = 21\n\n    def __init__(self, cards):\n        super(BlackJackHand, self).__init__(cards)\n\n    def score(self):\n        min_over = sys.MAXSIZE\n        max_under = -sys.MAXSIZE\n        for score in self.possible_scores():\n            if self.BLACKJACK < score < min_over:\n                min_over = score\n            elif max_under < score <= self.BLACKJACK:\n                max_under = score\n        return max_under if max_under != -sys.MAXSIZE else min_over\n\n    def possible_scores(self):\n        \"\"\"Return a list of possible scores, taking Aces into account.\"\"\"\n        pass\n\n\nclass Deck(object):\n\n    def __init__(self, cards):\n        self.cards = cards\n        self.deal_index = 0\n\n    def remaining_cards(self):\n        return len(self.cards) - self.deal_index\n\n    def deal_card(self):\n        try:\n            card = self.cards[self.deal_index]\n            card.is_available = False\n            self.deal_index += 1\n        except IndexError:\n            return None\n        return card\n\n    def shuffle(self):\n        pass",
+          "tokens": [
+            {
+              "text": "from",
+              "kind": "keyword"
+            },
+            {
+              "text": " abc "
+            },
+            {
+              "text": "import",
+              "kind": "keyword"
+            },
+            {
+              "text": " ABCMeta, abstractmethod\n"
+            },
+            {
+              "text": "from",
+              "kind": "keyword"
+            },
+            {
+              "text": " enum "
+            },
+            {
+              "text": "import",
+              "kind": "keyword"
+            },
+            {
+              "text": " Enum\n"
+            },
+            {
+              "text": "import",
+              "kind": "keyword"
+            },
+            {
+              "text": " sys\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "Suit",
+              "kind": "title"
+            },
+            {
+              "text": "(Enum)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    HEART = "
+            },
+            {
+              "text": "0",
+              "kind": "number"
+            },
+            {
+              "text": "\n    DIAMOND = "
+            },
+            {
+              "text": "1",
+              "kind": "number"
+            },
+            {
+              "text": "\n    CLUBS = "
+            },
+            {
+              "text": "2",
+              "kind": "number"
+            },
+            {
+              "text": "\n    SPADE = "
+            },
+            {
+              "text": "3",
+              "kind": "number"
+            },
+            {
+              "text": "\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "Card",
+              "kind": "title"
+            },
+            {
+              "text": "(metaclass=ABCMeta)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, value, suit)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.value = value\n        self.suit = suit\n        self.is_available = "
+            },
+            {
+              "text": "True",
+              "kind": "literal"
+            },
+            {
+              "text": "\n\n"
+            },
+            {
+              "text": "    @property",
+              "kind": "meta"
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "text": "    @abstractmethod",
+              "kind": "meta"
+            },
+            {
+              "text": "\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "value",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n"
+            },
+            {
+              "text": "    @value.setter",
+              "kind": "meta"
+            },
+            {
+              "text": "\n"
+            },
+            {
+              "text": "    @abstractmethod",
+              "kind": "meta"
+            },
+            {
+              "text": "\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "value",
+              "kind": "title"
+            },
+            {
+              "text": "(self, other)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "BlackJackCard",
+              "kind": "title"
+            },
+            {
+              "text": "(Card)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, value, suit)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        super(BlackJackCard, self).__init__(value, suit)\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "is_ace",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "True",
+              "kind": "literal"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " self._value == "
+            },
+            {
+              "text": "1",
+              "kind": "number"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "else",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "False",
+              "kind": "literal"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "is_face_card",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "\"\"\"Jack = 11, Queen = 12, King = 13\"\"\"",
+              "kind": "string"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "True",
+              "kind": "literal"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "10",
+              "kind": "number"
+            },
+            {
+              "text": " < self._value <= "
+            },
+            {
+              "text": "13",
+              "kind": "number"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "else",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "False",
+              "kind": "literal"
+            },
+            {
+              "text": "\n\n"
+            },
+            {
+              "text": "    @property",
+              "kind": "meta"
+            },
+            {
+              "text": "\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "value",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " self.is_ace() == "
+            },
+            {
+              "text": "1",
+              "kind": "number"
+            },
+            {
+              "text": ":\n            "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "1",
+              "kind": "number"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "elif",
+              "kind": "keyword"
+            },
+            {
+              "text": " self.is_face_card():\n            "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "10",
+              "kind": "number"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "else",
+              "kind": "keyword"
+            },
+            {
+              "text": ":\n            "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " self._value\n\n"
+            },
+            {
+              "text": "    @value.setter",
+              "kind": "meta"
+            },
+            {
+              "text": "\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "value",
+              "kind": "title"
+            },
+            {
+              "text": "(self, new_value)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "1",
+              "kind": "number"
+            },
+            {
+              "text": " <= new_value <= "
+            },
+            {
+              "text": "13",
+              "kind": "number"
+            },
+            {
+              "text": ":\n            self._value = new_value\n        "
+            },
+            {
+              "text": "else",
+              "kind": "keyword"
+            },
+            {
+              "text": ":\n            "
+            },
+            {
+              "text": "raise",
+              "kind": "keyword"
+            },
+            {
+              "text": " ValueError("
+            },
+            {
+              "text": "'Invalid card value: {}'",
+              "kind": "string"
+            },
+            {
+              "text": ".format(new_value))\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "Hand",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, cards)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.cards = cards\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "add_card",
+              "kind": "title"
+            },
+            {
+              "text": "(self, card)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.cards.append(card)\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "score",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        total_value = "
+            },
+            {
+              "text": "0",
+              "kind": "number"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "for",
+              "kind": "keyword"
+            },
+            {
+              "text": " card "
+            },
+            {
+              "text": "in",
+              "kind": "keyword"
+            },
+            {
+              "text": " self.cards:\n            total_value += card.value\n        "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " total_value\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "BlackJackHand",
+              "kind": "title"
+            },
+            {
+              "text": "(Hand)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    BLACKJACK = "
+            },
+            {
+              "text": "21",
+              "kind": "number"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, cards)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        super(BlackJackHand, self).__init__(cards)\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "score",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        min_over = sys.MAXSIZE\n        max_under = -sys.MAXSIZE\n        "
+            },
+            {
+              "text": "for",
+              "kind": "keyword"
+            },
+            {
+              "text": " score "
+            },
+            {
+              "text": "in",
+              "kind": "keyword"
+            },
+            {
+              "text": " self.possible_scores():\n            "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " self.BLACKJACK < score < min_over:\n                min_over = score\n            "
+            },
+            {
+              "text": "elif",
+              "kind": "keyword"
+            },
+            {
+              "text": " max_under < score <= self.BLACKJACK:\n                max_under = score\n        "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " max_under "
+            },
+            {
+              "text": "if",
+              "kind": "keyword"
+            },
+            {
+              "text": " max_under != -sys.MAXSIZE "
+            },
+            {
+              "text": "else",
+              "kind": "keyword"
+            },
+            {
+              "text": " min_over\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "possible_scores",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "\"\"\"Return a list of possible scores, taking Aces into account.\"\"\"",
+              "kind": "string"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            },
+            {
+              "text": "\n\n\n"
+            },
+            {
+              "text": "class",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "class"
+            },
+            {
+              "text": "Deck",
+              "kind": "title"
+            },
+            {
+              "text": "(object)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "class"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "__init__",
+              "kind": "title"
+            },
+            {
+              "text": "(self, cards)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        self.cards = cards\n        self.deal_index = "
+            },
+            {
+              "text": "0",
+              "kind": "number"
+            },
+            {
+              "text": "\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "remaining_cards",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " len(self.cards) - self.deal_index\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "deal_card",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "try",
+              "kind": "keyword"
+            },
+            {
+              "text": ":\n            card = self.cards[self.deal_index]\n            card.is_available = "
+            },
+            {
+              "text": "False",
+              "kind": "literal"
+            },
+            {
+              "text": "\n            self.deal_index += "
+            },
+            {
+              "text": "1",
+              "kind": "number"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "except",
+              "kind": "keyword"
+            },
+            {
+              "text": " IndexError:\n            "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "None",
+              "kind": "literal"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "return",
+              "kind": "keyword"
+            },
+            {
+              "text": " card\n\n    "
+            },
+            {
+              "text": "def",
+              "kind": "keyword"
+            },
+            {
+              "text": " ",
+              "kind": "function"
+            },
+            {
+              "text": "shuffle",
+              "kind": "title"
+            },
+            {
+              "text": "(self)",
+              "kind": "params"
+            },
+            {
+              "text": ":",
+              "kind": "function"
+            },
+            {
+              "text": "\n        "
+            },
+            {
+              "text": "pass",
+              "kind": "keyword"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
