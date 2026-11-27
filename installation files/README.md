@@ -1,6 +1,6 @@
 # Sysarch installation files
 
-Built installers for Sysarch 1.0.0 (Phase 2 build). The binaries themselves
+Built installers for Sysarch 1.0.0 (commit `ec15085`: Phase 2 + Block icon + fixes). The binaries themselves
 are **not committed** to git (see `.gitignore`); this README is.
 
 | File | Platform | How to install |
@@ -8,7 +8,7 @@ are **not committed** to git (see `.gitignore`); this README is.
 | `Sysarch-1.0.0.apk` | Android 7.0+ (arm64, armv7, x86_64) | Copy to the phone and open it (allow "Install unknown apps"), or `adb install Sysarch-1.0.0.apk` |
 | `sysarch_1.0.0_amd64.deb` | Debian / Ubuntu / Pop!_OS (x86_64) | `sudo apt install ./sysarch_1.0.0_amd64.deb` — then open **Sysarch** from the app menu |
 | `Sysarch-1.0.0-x86_64.AppImage` | Any modern x86_64 Linux | `chmod +x Sysarch-1.0.0-x86_64.AppImage && ./Sysarch-1.0.0-x86_64.AppImage` |
-| `Sysarch-1.0.0-windows-x64.zip` | Windows 10/11 (x64) | Unzip anywhere and run `sysarch.exe` (keep the DLLs and `data` folder next to it) |
+| `Sysarch-1.0.0-windows-x64.zip` | Windows 10/11 (x64) | Unzip, open the `Sysarch` folder and run `sysarch.exe` (keep the DLLs and `data` folder next to it) |
 
 ## Notes
 
@@ -23,7 +23,7 @@ are **not committed** to git (see `.gitignore`); this README is.
   menu entry. Remove with `sudo apt remove sysarch`.
 - **Data:** lessons are bundled; progress is stored locally (Linux:
   `~/.local/share/dev.sysarch.app/`). Nothing is sent anywhere.
-- The app icon is a placeholder until the Phase 6 icon design.
+- Verify downloads with `sha256sum -c SHA256SUMS`.
 
 ## Rebuilding
 
