@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../materials/glass.dart';
 import '../theme/app_theme.dart';
 import '../tokens/app_metrics.dart';
+import 'controls.dart';
 
 OverlayEntry? _toast;
 Timer? _toastTimer;
@@ -91,77 +94,130 @@ void showToast(BuildContext context, String message, {IconData? icon}) {
   });
 }
 
-/// Modal panel: a bottom sheet on phones, a centered card on wide screens.
-/// Enters and leaves along the same path (spatial consistency).
+/// Modal panel. Phones: a bottom sheet that slides up and back down.
+/// Wider screens: a centered card, or — with [sideSheet] — a full-height
+/// sheet that slides in from the trailing edge (where toolbar buttons live)
+/// and slides back out the same way (spatial consistency, apple-design §7).
 Future<T?> showPanel<T>(
   BuildContext context, {
   required String title,
   required WidgetBuilder builder,
+  bool sideSheet = false,
 }) {
   final compact = LayoutSize.fromContext(context) == LayoutSize.compact;
+  final side = sideSheet && !compact;
   final reduce = context.reduceMotion;
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close $title',
     barrierColor: context.colors.scrim,
-    transitionDuration: Duration(milliseconds: reduce ? 150 : 320),
+    transitionDuration: Duration(
+      milliseconds: reduce ? 150 : (side ? 380 : 320),
+    ),
     pageBuilder: (ctx, _, _) {
       final c = ctx.colors;
-      final panel = ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: compact ? double.infinity : 460,
-          maxHeight: MediaQuery.sizeOf(ctx).height * 0.8,
-        ),
-        child: GlassMaterial(
-          kind: GlassKind.popover,
-          shape: compact
-              ? const RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(AppRadii.sheet),
-                  ),
-                )
-              : AppRadii.shape(AppRadii.card),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (compact)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: SizedBox(
-                        width: 36,
-                        height: 5,
-                        child: DecoratedBox(
-                          decoration: ShapeDecoration(
-                            color: c.fillStrong,
-                            shape: const StadiumBorder(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                  child: Semantics(
-                    header: true,
-                    child: Text(title, style: ctx.text.headline),
-                  ),
-                ),
-                Flexible(child: builder(ctx)),
-              ],
+      void close() => Navigator.of(ctx).maybePop();
+      final header = Padding(
+        padding: EdgeInsets.fromLTRB(20, side ? 12 : 16, side ? 8 : 20, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title, style: ctx.text.headline),
+              ),
             ),
-          ),
+            if (side)
+              AppIconButton(
+                icon: CupertinoIcons.xmark,
+                label: 'Close $title',
+                onPressed: close,
+              ),
+          ],
         ),
       );
-      return SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: compact ? Alignment.bottomCenter : Alignment.center,
-          child: panel,
+      final content = Column(
+        mainAxisSize: side ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (compact)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  width: 36,
+                  height: 5,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: c.fillStrong,
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          header,
+          Flexible(child: builder(ctx)),
+        ],
+      );
+      final Widget panel;
+      if (side) {
+        panel = Padding(
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: SizedBox(
+            width: 380,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: AppRadii.shape(AppRadii.sheet),
+                shadows: [
+                  BoxShadow(
+                    color: c.shadow,
+                    blurRadius: 32,
+                    offset: const Offset(-4, 8),
+                  ),
+                ],
+              ),
+              child: GlassMaterial(
+                kind: GlassKind.popover,
+                shape: AppRadii.shape(AppRadii.sheet),
+                child: SafeArea(left: false, child: content),
+              ),
+            ),
+          ),
+        );
+      } else {
+        panel = ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: compact ? double.infinity : 460,
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.8,
+          ),
+          child: GlassMaterial(
+            kind: GlassKind.popover,
+            shape: compact
+                ? const RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(AppRadii.sheet),
+                    ),
+                  )
+                : AppRadii.shape(AppRadii.card),
+            child: SafeArea(top: false, child: content),
+          ),
+        );
+      }
+      return CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): close},
+        child: Focus(
+          autofocus: true,
+          child: SafeArea(
+            bottom: false,
+            child: Align(
+              alignment: side
+                  ? AlignmentDirectional.centerEnd
+                  : (compact ? Alignment.bottomCenter : Alignment.center),
+              child: panel,
+            ),
+          ),
         ),
       );
     },
@@ -172,10 +228,11 @@ Future<T?> showPanel<T>(
         reverseCurve: Curves.easeInCubic,
       );
       if (reduce) return FadeTransition(opacity: curved, child: child);
-      if (compact) {
+      if (compact || side) {
+        final rtl = Directionality.of(ctx) == TextDirection.rtl;
         return SlideTransition(
           position: Tween(
-            begin: const Offset(0, 1),
+            begin: side ? Offset(rtl ? -1.05 : 1.05, 0) : const Offset(0, 1),
             end: Offset.zero,
           ).animate(curved),
           child: child,

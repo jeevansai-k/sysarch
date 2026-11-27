@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:sysarch/data/db/app_database.dart';
@@ -195,6 +196,43 @@ void main() {
     await tester.tap(find.text('Latency vs throughput'));
     await settle(tester);
     expect(find.textContaining('0 of 1 section read'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('desktop: Contents slides in from the right and back out', (
+    tester,
+  ) async {
+    await start(tester, '/learn/topic/cache', desktop: true);
+    await tester.tap(find.bySemanticsLabel('Contents'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120)); // mid-animation
+    final title = find.text('Contents');
+    final midX = tester.getTopLeft(title).dx;
+    await tester.pumpAndSettle();
+    final restX = tester.getTopLeft(title).dx;
+    expect(midX, greaterThan(restX)); // arriving from the right edge
+    expect(restX, greaterThan(1280 - 400)); // docked on the trailing side
+    expect(
+      tester.getSize(find.byType(SafeArea).last).height,
+      greaterThan(700),
+    ); // full height
+
+    await tester.tap(find.bySemanticsLabel('Close Contents').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(
+      tester.getTopLeft(title).dx,
+      greaterThan(restX),
+    ); // leaving to the right
+    await tester.pumpAndSettle();
+    expect(find.text('Contents'), findsNothing);
+
+    // Escape closes it too.
+    await tester.tap(find.bySemanticsLabel('Contents'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Contents'), findsNothing);
     await unmount(tester);
   });
 

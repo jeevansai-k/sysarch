@@ -298,6 +298,7 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
 
   void _openContents(Set<String> read) {
     showPanel<void>(
+      sideSheet: true,
       context,
       title: 'Contents',
       builder: (ctx) {

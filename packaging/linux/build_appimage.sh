@@ -2,7 +2,8 @@
 # Packages build/linux/x64/release/bundle as an AppImage.
 #   packaging/linux/build_appimage.sh /path/to/appimagetool-x86_64.AppImage [out-dir]
 set -euo pipefail
-TOOL="$1"
+TOOL="${1:-}"
+[ -n "$TOOL" ] && [ -x "$TOOL" ] || { echo "error: appimagetool not found or not executable: ${TOOL:-<none>}" >&2; exit 1; }
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="${2:-$ROOT/installation files}"
 VERSION="$(grep '^version:' "$ROOT/pubspec.yaml" | sed 's/version: *//; s/+.*//')"
