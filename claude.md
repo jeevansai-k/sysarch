@@ -213,6 +213,18 @@ Use Conventional Commits:
 
 Do not commit generated build artifacts, secrets, API keys, or local databases.
 
+## Completion workflow (every phase or step)
+
+1. Finish the work and verify it (`flutter analyze`, `flutter test`, and the
+   pipeline checks when content changed).
+2. Show Jeevan the result and **wait for explicit approval**. Never commit
+   or push before that.
+3. After approval, commit with Conventional Commits and push to `main` of
+   https://github.com/jeevansai-k/sysarch. Never force-push.
+4. Then update the Notion project page with anything that changed (phase
+   status, decisions, open items, changelog with commit hashes):
+   https://app.notion.com/p/4237e7127275816da848e72c4849af2c
+
 ## Working with Claude
 
 - Ask before adding a new dependency.
