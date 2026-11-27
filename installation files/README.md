@@ -1,6 +1,6 @@
 # Sysarch installation files
 
-Built installers for Sysarch 1.0.0 (commit `ec15085`: Phase 2 + Block icon + fixes). The binaries themselves
+Built installers for Sysarch 1.0.0 (commit `c4d5971`: Phase 2 + Block icon + fixes + Linux freeze fix + slide-in Contents). The binaries themselves
 are **not committed** to git (see `.gitignore`); this README is.
 
 | File | Platform | How to install |
