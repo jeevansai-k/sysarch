@@ -2,7 +2,28 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'app/providers.dart';
+import 'app/startup.dart';
+import 'data/repositories/settings_repository.dart';
 
-void main() {
-  runApp(const ProviderScope(child: SysarchApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  installErrorHandlers();
+  registerLicenses();
+  final db = openAppDatabase();
+  var settings = const AppSettings();
+  try {
+    settings = await SettingsRepository(db).load();
+  } catch (e) {
+    debugPrint('Settings could not be loaded, using defaults: $e');
+  }
+  runApp(
+    ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        initialSettingsProvider.overrideWithValue(settings),
+      ],
+      child: const SysarchApp(),
+    ),
+  );
 }

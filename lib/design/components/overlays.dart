@@ -1,0 +1,193 @@
+import 'dart:async';
+
+import 'package:flutter/semantics.dart';
+import 'package:flutter/widgets.dart';
+
+import '../materials/glass.dart';
+import '../theme/app_theme.dart';
+import '../tokens/app_metrics.dart';
+
+OverlayEntry? _toast;
+Timer? _toastTimer;
+
+/// Brief capsule message at the bottom; announced to screen readers.
+void showToast(BuildContext context, String message, {IconData? icon}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  _toastTimer?.cancel();
+  _toast?.remove();
+  final colors = context.colors;
+  final text = context.text;
+  final bottom = MediaQuery.paddingOf(context).bottom + 24;
+  final entry = OverlayEntry(
+    builder: (_) => Positioned(
+      left: 24,
+      right: 24,
+      bottom: bottom,
+      child: IgnorePointer(
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, (1 - t) * 12),
+                child: child,
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: const StadiumBorder(),
+                shadows: [
+                  BoxShadow(
+                    color: colors.shadow,
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: GlassMaterial(
+                kind: GlassKind.popover,
+                shape: const StadiumBorder(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 18, color: colors.tint),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          message,
+                          style: text.subheadline.copyWith(color: colors.label),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  _toast = entry;
+  overlay.insert(entry);
+  final view = View.of(context);
+  SemanticsService.sendAnnouncement(view, message, Directionality.of(context));
+  _toastTimer = Timer(const Duration(milliseconds: 2600), () {
+    if (_toast == entry) {
+      entry.remove();
+      _toast = null;
+    }
+  });
+}
+
+/// Modal panel: a bottom sheet on phones, a centered card on wide screens.
+/// Enters and leaves along the same path (spatial consistency).
+Future<T?> showPanel<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+}) {
+  final compact = LayoutSize.fromContext(context) == LayoutSize.compact;
+  final reduce = context.reduceMotion;
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close $title',
+    barrierColor: context.colors.scrim,
+    transitionDuration: Duration(milliseconds: reduce ? 150 : 320),
+    pageBuilder: (ctx, _, _) {
+      final c = ctx.colors;
+      final panel = ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: compact ? double.infinity : 460,
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.8,
+        ),
+        child: GlassMaterial(
+          kind: GlassKind.popover,
+          shape: compact
+              ? const RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(AppRadii.sheet),
+                  ),
+                )
+              : AppRadii.shape(AppRadii.card),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (compact)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: SizedBox(
+                        width: 36,
+                        height: 5,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: c.fillStrong,
+                            shape: const StadiumBorder(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Semantics(
+                    header: true,
+                    child: Text(title, style: ctx.text.headline),
+                  ),
+                ),
+                Flexible(child: builder(ctx)),
+              ],
+            ),
+          ),
+        ),
+      );
+      return SafeArea(
+        bottom: false,
+        child: Align(
+          alignment: compact ? Alignment.bottomCenter : Alignment.center,
+          child: panel,
+        ),
+      );
+    },
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      if (reduce) return FadeTransition(opacity: curved, child: child);
+      if (compact) {
+        return SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      }
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.96, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}

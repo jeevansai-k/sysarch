@@ -1,0 +1,27 @@
+-- Full-text search (plan.md §7). Content rows are rebuilt on import; note
+-- rows are kept in sync by the triggers below.
+import 'tables.dart';
+
+CREATE VIRTUAL TABLE search_index USING fts5(
+  title,
+  body,
+  content_type UNINDEXED,
+  ref_id UNINDEXED,
+  topic_id UNINDEXED,
+  tokenize = 'porter unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER notes_ai AFTER INSERT ON notes BEGIN
+  INSERT INTO search_index(title, body, content_type, ref_id, topic_id)
+  VALUES (coalesce(new.quote_text, ''), new.body, 'note', new.id, '');
+END;
+
+CREATE TRIGGER notes_au AFTER UPDATE ON notes BEGIN
+  DELETE FROM search_index WHERE content_type = 'note' AND ref_id = old.id;
+  INSERT INTO search_index(title, body, content_type, ref_id, topic_id)
+  VALUES (coalesce(new.quote_text, ''), new.body, 'note', new.id, '');
+END;
+
+CREATE TRIGGER notes_ad AFTER DELETE ON notes BEGIN
+  DELETE FROM search_index WHERE content_type = 'note' AND ref_id = old.id;
+END;

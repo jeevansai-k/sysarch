@@ -1,0 +1,569 @@
+import 'dart:async';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
+
+import '../../app/providers.dart';
+import '../../data/repositories/progress_repository.dart';
+import '../../design/components/controls.dart';
+import '../../design/components/grouped_list.dart';
+import '../../design/components/overlays.dart';
+import '../../design/layout/app_page.dart';
+import '../../design/theme/app_theme.dart';
+import '../../design/tokens/app_metrics.dart';
+import '../../domain/models/blocks.dart';
+import '../../domain/models/content.dart';
+import '../common/link_actions.dart';
+import '../common/text_utils.dart';
+import 'block_views.dart';
+import 'image_viewer.dart';
+import 'reading_session.dart';
+import 'section_view.dart';
+
+/// Lesson reader (plan.md §11): one lazy scroll per topic, outline jumps,
+/// text size, automatic + manual read tracking, figures with zoom.
+class ReaderScreen extends ConsumerWidget {
+  const ReaderScreen({
+    super.key,
+    required this.topicId,
+    this.initialSectionId,
+    this.embedded = false,
+  });
+
+  final String topicId;
+  final String? initialSectionId;
+
+  /// Shown inside the desktop split view (no back button).
+  final bool embedded;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final topic = ref.watch(topicDetailProvider(topicId));
+    final images = ref.watch(imagesProvider);
+    return switch ((topic, images)) {
+      (AsyncData(value: final t?), AsyncData(value: final imgs)) => _Reader(
+        key: ValueKey('reader-$topicId'),
+        topic: t,
+        images: imgs,
+        initialSectionId: initialSectionId,
+        embedded: embedded,
+      ),
+      (AsyncData(value: null), _) => _Shell(
+        embedded: embedded,
+        child: const EmptyState(
+          icon: CupertinoIcons.book,
+          title: 'Lesson not found',
+          message: 'This lesson is not part of the current content.',
+        ),
+      ),
+      (AsyncError(), _) || (_, AsyncError()) => _Shell(
+        embedded: embedded,
+        child: EmptyState(
+          icon: CupertinoIcons.exclamationmark_circle,
+          title: 'Could not open this lesson',
+          action: AppButton(
+            label: 'Try again',
+            style: AppButtonStyle.tinted,
+            onPressed: () => ref.invalidate(topicDetailProvider(topicId)),
+          ),
+        ),
+      ),
+      _ => const _Shell(embedded: false, child: Center(child: AppSpinner())),
+    };
+  }
+}
+
+class _Shell extends StatelessWidget {
+  const _Shell({required this.child, required this.embedded});
+  final Widget child;
+  final bool embedded;
+  @override
+  Widget build(BuildContext context) => AppPage(
+    title: '',
+    largeTitle: false,
+    showBack: !embedded && Navigator.of(context).canPop(),
+    slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
+  );
+}
+
+class _Reader extends ConsumerStatefulWidget {
+  const _Reader({
+    super.key,
+    required this.topic,
+    required this.images,
+    this.initialSectionId,
+    required this.embedded,
+  });
+  final TopicDetail topic;
+  final Map<String, ImageMeta> images;
+  final String? initialSectionId;
+  final bool embedded;
+
+  @override
+  ConsumerState<_Reader> createState() => _ReaderState();
+}
+
+class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
+  final _scroll = ScrollController();
+  final _list = ListController();
+  final _rootKey = GlobalKey();
+  final _sectionKeys = <String, GlobalKey>{};
+  final _endKeys = <String, GlobalKey>{};
+  late ReadingSession _session;
+  late final ProgressRepository _repo;
+  Timer? _timer;
+  bool _foreground = true;
+  String? _current;
+  int _pendingStudySeconds = 0;
+
+  List<Section> get _sections => widget.topic.sections;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _repo = ref.read(progressRepositoryProvider);
+    for (final s in _sections) {
+      _sectionKeys[s.id] = GlobalKey(debugLabel: 'section ${s.id}');
+      _endKeys[s.id] = GlobalKey(debugLabel: 'end ${s.id}');
+    }
+    final read = ref.read(readSectionsProvider).value ?? const <String>{};
+    _session = ReadingSession(
+      words: {
+        for (final s in _sections)
+          if (s.countsForProgress) s.id: s.words,
+      },
+      alreadyRead: read,
+    );
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    unawaited(
+      ref
+          .read(progressRepositoryProvider)
+          .recordVisit(widget.topic.id, widget.initialSectionId),
+    );
+    if (widget.initialSectionId != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _jumpTo(widget.initialSectionId!, animate: false),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _flushStudyTime();
+    _scroll.dispose();
+    _list.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _flushStudyTime();
+  }
+
+  void _flushStudyTime() {
+    if (_pendingStudySeconds <= 0) return;
+    final s = _pendingStudySeconds;
+    _pendingStudySeconds = 0;
+    unawaited(_repo.addStudySeconds(s));
+  }
+
+  /// Once a second: which section is under the reading line, which section
+  /// ends are visible, and does any section now count as read?
+  void _tick() {
+    if (!mounted || !_foreground) return;
+    if (!TickerMode.valuesOf(context).enabled) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    final rootBox = _rootKey.currentContext?.findRenderObject() as RenderBox?;
+    if (rootBox == null || !rootBox.attached || !rootBox.hasSize) return;
+    final origin = rootBox.localToGlobal(Offset.zero);
+    final top =
+        origin.dy +
+        MediaQuery.paddingOf(context).top +
+        AppPage.barHeight(context);
+    final bottom =
+        origin.dy + rootBox.size.height - MediaQuery.paddingOf(context).bottom;
+    final line = top + (bottom - top) * 0.35;
+
+    String? current;
+    for (final e in _sectionKeys.entries) {
+      final box = e.value.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      final y = box.localToGlobal(Offset.zero).dy;
+      if (y <= line && y + box.size.height >= line) {
+        current = e.key;
+        break;
+      }
+    }
+    final visibleEnds = <String>[];
+    for (final e in _endKeys.entries) {
+      final box = e.value.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      final y = box.localToGlobal(Offset.zero).dy;
+      if (y >= top - 1 && y <= bottom) visibleEnds.add(e.key);
+    }
+    final newlyRead = _session.tick(
+      current: current,
+      visibleEnds: visibleEnds,
+      seconds: 1,
+    );
+    final repo = _repo;
+    for (final id in newlyRead) {
+      unawaited(repo.markRead(id, manual: false));
+    }
+    if (current != null && current != _current) {
+      _current = current;
+      unawaited(repo.recordVisit(widget.topic.id, current));
+    }
+    _pendingStudySeconds++;
+    if (_pendingStudySeconds >= 30) _flushStudyTime();
+  }
+
+  Future<void> _toggleRead(Section s, bool isRead) async {
+    final repo = _repo;
+    if (isRead) {
+      _session.setRead(s.id, false);
+      await repo.markUnread(s.id);
+    } else {
+      _session.setRead(s.id, true);
+      await repo.markRead(s.id, manual: true);
+      unawaited(HapticFeedback.selectionClick());
+    }
+  }
+
+  void _jumpTo(String sectionId, {bool animate = true}) {
+    final index = _sections.indexWhere((s) => s.id == sectionId);
+    if (index < 0 || !_scroll.hasClients || !_list.isAttached) return;
+    // Item 0 is the topic header; sections start at 1.
+    final itemIndex = index + 1;
+    final barOffset =
+        MediaQuery.paddingOf(context).top +
+        AppPage.barHeight(context) +
+        AppSpace.xs;
+    final reduce = context.reduceMotion;
+    void settle() {
+      if (!_scroll.hasClients) return;
+      final target = (_scroll.offset - barOffset).clamp(
+        0.0,
+        _scroll.position.maxScrollExtent,
+      );
+      _scroll.jumpTo(target);
+    }
+
+    if (!animate || reduce) {
+      _list.jumpToItem(
+        index: itemIndex,
+        scrollController: _scroll,
+        alignment: 0,
+      );
+      settle();
+      return;
+    }
+    _list.animateToItem(
+      index: itemIndex,
+      scrollController: _scroll,
+      alignment: 0,
+      duration: (d) =>
+          Duration(milliseconds: (220 + d / 12).clamp(220, 520).round()),
+      curve: (_) => Curves.easeInOutCubic,
+    );
+    Future<void>.delayed(const Duration(milliseconds: 560), () {
+      if (mounted) settle();
+    });
+  }
+
+  void _onLink(LinkTarget target) {
+    switch (target) {
+      case SectionLink(:final sectionId, :final topicId)
+          when topicId == widget.topic.id:
+        _jumpTo(sectionId);
+      case TopicLink(:final topicId) when topicId == widget.topic.id:
+        if (_scroll.hasClients) {
+          _scroll.animateTo(
+            0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      default:
+        handleLink(context, target);
+    }
+  }
+
+  void _openContents(Set<String> read) {
+    showPanel<void>(
+      context,
+      title: 'Contents',
+      builder: (ctx) {
+        final c = ctx.colors;
+        final items = _sections
+            .where((s) => s.kind != SectionKind.furtherReading)
+            .toList();
+        return ListView.builder(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.md,
+            0,
+            AppSpace.md,
+            AppSpace.lg,
+          ),
+          itemCount: items.length,
+          itemBuilder: (ctx, i) {
+            final s = items[i];
+            final isRead = read.contains(s.id);
+            final title = s.level == 0
+                ? 'Overview'
+                : displaySectionTitle(s.title);
+            return Padding(
+              padding: EdgeInsets.only(left: (s.level - 1).clamp(0, 3) * 16.0),
+              child: ListRow(
+                title: title,
+                chevron: false,
+                semanticLabel: '$title${isRead ? ', read' : ''}',
+                trailing: s.countsForProgress
+                    ? Icon(
+                        isRead
+                            ? CupertinoIcons.checkmark_circle_fill
+                            : CupertinoIcons.circle,
+                        size: 18,
+                        color: isRead ? c.success : c.tertiaryLabel,
+                      )
+                    : null,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _jumpTo(s.id),
+                  );
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openTextSize() {
+    showPanel<void>(
+      context,
+      title: 'Text size',
+      builder: (_) => const _TextSizePanel(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final read = ref.watch(readSectionsProvider).value ?? const <String>{};
+    final topics = ref.watch(topicsProvider).value ?? const <TopicSummary>[];
+    final t = widget.topic;
+    final idx = topics.indexWhere((x) => x.id == t.id);
+    final next = idx >= 0 && idx + 1 < topics.length ? topics[idx + 1] : null;
+    final c = context.colors;
+    final text = context.text;
+    final pad = contentPadding(context, maxWidth: text.readingMeasure);
+    final progressIds = [
+      for (final s in _sections)
+        if (s.countsForProgress) s.id,
+    ];
+    final readCount = progressIds.where(read.contains).length;
+
+    final header = Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t.track.title.toUpperCase(),
+            style: text.footnote.copyWith(
+              color: c.secondaryLabel,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Semantics(header: true, child: Text(t.title, style: text.title1)),
+          const SizedBox(height: 6),
+          Text(
+            '${t.summary.estMinutes} min read · $readCount of ${plural(progressIds.length, 'section')} read',
+            style: text.subheadline.copyWith(color: c.secondaryLabel),
+          ),
+        ],
+      ),
+    );
+
+    final footer = Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xxl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (next != null)
+            InsetSection(
+              header: 'Up next',
+              children: [
+                ListRow(
+                  title: next.title,
+                  subtitle:
+                      '${plural(next.sectionCount, 'section')} · ${next.estMinutes} min',
+                  onTap: () => goToTopic(context, next.id),
+                ),
+              ],
+            ),
+          const SizedBox(height: AppSpace.lg),
+          Center(
+            child: AppButton(
+              label: 'View the original on GitHub',
+              icon: CupertinoIcons.arrow_up_right,
+              style: AppButtonStyle.plain,
+              onPressed: () => handleLink(context, UrlLink(t.sourceUrl)),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return LinkScope(
+      onLink: _onLink,
+      onImage: (fig, meta, tag) => openImageViewer(context, fig, meta, tag),
+      child: ImageScope(
+        images: widget.images,
+        child: KeyedSubtree(
+          key: _rootKey,
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.equal, meta: true): () =>
+                  _scale(0.05),
+              const SingleActivator(
+                LogicalKeyboardKey.equal,
+                control: true,
+              ): () =>
+                  _scale(0.05),
+              const SingleActivator(LogicalKeyboardKey.minus, meta: true): () =>
+                  _scale(-0.05),
+              const SingleActivator(
+                LogicalKeyboardKey.minus,
+                control: true,
+              ): () =>
+                  _scale(-0.05),
+            },
+            child: AppPage(
+              title: t.title,
+              largeTitle: false,
+              fadeInTitle: true,
+              controller: _scroll,
+              showBack: widget.embedded ? false : null,
+              maxContentWidth: text.readingMeasure,
+              actions: [
+                AppIconButton(
+                  icon: CupertinoIcons.list_bullet,
+                  label: 'Contents',
+                  onPressed: () => _openContents(read),
+                ),
+                AppIconButton(
+                  icon: CupertinoIcons.textformat_size,
+                  label: 'Text size',
+                  onPressed: _openTextSize,
+                ),
+              ],
+              slivers: [
+                SliverPadding(
+                  padding: pad,
+                  sliver: SuperSliverList.builder(
+                    listController: _list,
+                    itemCount: _sections.length + 2,
+                    itemBuilder: (context, i) {
+                      if (i == 0) return header;
+                      if (i == _sections.length + 1) return footer;
+                      final s = _sections[i - 1];
+                      final isRead = read.contains(s.id);
+                      return KeyedSubtree(
+                        key: _sectionKeys[s.id],
+                        child: SectionView(
+                          section: s,
+                          isRead: isRead,
+                          endKey: _endKeys[s.id]!,
+                          onToggleRead: () => _toggleRead(s, isRead),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+              selectable: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _scale(double delta) {
+    ref
+        .read(settingsProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            readingScale: (s.readingScale + delta).clamp(0.85, 1.4),
+          ),
+        );
+  }
+}
+
+class _TextSizePanel extends ConsumerWidget {
+  const _TextSizePanel();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        0,
+        AppSpace.lg,
+        AppSpace.xl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Load balancers distribute incoming client requests to computing resources such as application servers and databases.',
+            style: context.text.reading,
+          ),
+          const SizedBox(height: AppSpace.md),
+          Row(
+            children: [
+              Text(
+                'A',
+                style: context.text.footnote.copyWith(color: c.secondaryLabel),
+              ),
+              Expanded(
+                child: CupertinoSlider(
+                  value: s.readingScale,
+                  min: 0.85,
+                  max: 1.4,
+                  divisions: 11,
+                  activeColor: c.tint,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .update((x) => x.copyWith(readingScale: v)),
+                ),
+              ),
+              Text(
+                'A',
+                style: context.text.title2.copyWith(color: c.secondaryLabel),
+              ),
+            ],
+          ),
+          Text(
+            '${(s.readingScale * 100).round()}% · also follows your system text size',
+            textAlign: TextAlign.center,
+            style: context.text.footnote.copyWith(color: c.secondaryLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
