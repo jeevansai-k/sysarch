@@ -26,6 +26,7 @@ class SettingsScreen extends ConsumerWidget {
     final c = context.colors;
     return AppPage(
       title: 'Settings',
+      maxContentWidth: 640,
       slivers: [
         SliverPadding(
           padding: contentPadding(context, maxWidth: 640),
@@ -149,6 +150,7 @@ class AboutScreen extends ConsumerWidget {
     final t = context.text;
     return AppPage(
       title: 'About',
+      maxContentWidth: 640,
       slivers: [
         SliverPadding(
           padding: contentPadding(context, maxWidth: 640),
@@ -156,22 +158,13 @@ class AboutScreen extends ConsumerWidget {
             children: [
               const SizedBox(height: AppSpace.md),
               Center(
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF5856D6), Color(0xFF007AFF)],
-                    ),
-                    shape: AppRadii.shape(22),
-                  ),
-                  child: const SizedBox.square(
-                    dimension: 88,
-                    child: Icon(
-                      CupertinoIcons.square_stack_3d_up,
-                      size: 44,
-                      color: Color(0xFFFFFFFF),
-                    ),
+                child: Semantics(
+                  label: 'Sysarch app icon',
+                  image: true,
+                  child: Image.asset(
+                    'assets/branding/sysarch-icon.png',
+                    width: 96,
+                    height: 96,
                   ),
                 ),
               ),

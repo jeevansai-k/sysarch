@@ -155,6 +155,49 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('fresh install: Today does not suggest the same topic twice', (
+    tester,
+  ) async {
+    await start(tester, '/today');
+    expect(find.text('START LEARNING'), findsOneWidget);
+    expect(find.text('Performance vs scalability'), findsOneWidget);
+    expect(find.text('Latency vs throughput'), findsOneWidget); // up next
+    await unmount(tester);
+  });
+
+  testWidgets('desktop split view keeps the list scroll position', (
+    tester,
+  ) async {
+    await start(tester, '/learn', desktop: true);
+    final list = find.byType(Scrollable).first;
+    await tester.drag(list, const Offset(0, -500));
+    await settle(tester);
+    final before = tester.state<ScrollableState>(list).position.pixels;
+    expect(before, greaterThan(200));
+    await tester.tap(find.text('Load balancer'));
+    await settle(tester);
+    final after = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect(after, closeTo(before, 1));
+    await unmount(tester);
+  });
+
+  testWidgets('section counts match between Learn and the reader', (
+    tester,
+  ) async {
+    await start(tester, '/learn');
+    expect(
+      find.textContaining('1 section · 1 min'),
+      findsWidgets,
+    ); // Latency vs throughput
+    await tester.tap(find.text('Latency vs throughput'));
+    await settle(tester);
+    expect(find.textContaining('0 of 1 section read'), findsOneWidget);
+    await unmount(tester);
+  });
+
   group('accessibility guidelines', () {
     for (final location in [
       '/today',

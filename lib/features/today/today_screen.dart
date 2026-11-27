@@ -41,6 +41,21 @@ const _months = [
 String formatToday(DateTime d) =>
     '${_weekdays[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
 
+/// The topic the first Today card shows: the last visited one, otherwise
+/// the first core topic that is not complete yet.
+String? primaryTopicId(ProgressOverview overview, TopicVisitRow? visit) {
+  if (visit != null && overview.topics.any((t) => t.id == visit.topicId)) {
+    return visit.topicId;
+  }
+  return startingTopic(overview)?.id;
+}
+
+TopicSummary? startingTopic(ProgressOverview overview) =>
+    overview.core
+        .where((t) => overview.of(t.id).status != TopicStatus.completed)
+        .firstOrNull ??
+    overview.core.firstOrNull;
+
 /// Today tab (plan.md §11): what to do now.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
@@ -63,7 +78,10 @@ class TodayScreen extends ConsumerWidget {
               const SizedBox(height: AppSpace.md),
               _ProgressCard(overview: value),
               const SizedBox(height: AppSpace.md),
-              _UpNextCard(overview: value, excludeTopicId: visit?.topicId),
+              _UpNextCard(
+                overview: value,
+                excludeTopicId: primaryTopicId(value, visit),
+              ),
             ],
           ),
         ),
@@ -180,7 +198,7 @@ class _ContinueCard extends ConsumerWidget {
       sectionId = visit!.sectionId;
     }
     final starting = topic == null;
-    topic ??= overview.core.firstOrNull;
+    topic ??= startingTopic(overview);
     if (topic == null) return const SizedBox.shrink();
     final p = overview.of(topic.id);
     final detail = sectionId == null

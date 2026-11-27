@@ -27,10 +27,18 @@ void main() {
     expect((await repo.tracks()).length, counts['tracks']);
     final topics = await repo.topics();
     expect(topics.length, counts['topics']);
+    final lessonSections =
+        await (db.select(db.sections)..where(
+              (s) =>
+                  s.kind.equals('furtherReading').not() &
+                  s.words.isBiggerThanValue(0),
+            ))
+            .get();
     expect(
       topics.fold<int>(0, (a, t) => a + t.sectionCount),
-      counts['sections'],
+      lessonSections.length,
     );
+    expect(await db.sections.count().getSingle(), counts['sections']);
     expect(
       await db.cards.count().getSingle(),
       counts['cardsAnki']! + counts['cardsDerived']!,

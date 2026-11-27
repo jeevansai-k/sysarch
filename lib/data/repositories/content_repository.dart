@@ -27,22 +27,20 @@ class ContentRepository {
     return rows.map(_track).toList();
   }
 
+  /// Topics with their lesson-section counts (sections that count towards
+  /// progress: not further reading, not empty).
   Future<List<TopicSummary>> topics() async {
-    final count = db.sections.id.count();
-    final q =
-        db.select(db.topics).join([
-            leftOuterJoin(
-              db.sections,
-              db.sections.topicId.equalsExp(db.topics.id),
-            ),
-          ])
-          ..addColumns([count])
-          ..groupBy([db.topics.id])
-          ..orderBy([OrderingTerm.asc(db.topics.orderIndex)]);
-    final rows = await q.get();
+    final rows = await db
+        .customSelect(
+          'SELECT t.*, (SELECT COUNT(*) FROM sections s WHERE s.topic_id = t.id '
+          "AND s.kind <> 'furtherReading' AND s.words > 0) AS lesson_sections "
+          'FROM topics t ORDER BY t.order_index',
+          readsFrom: {db.topics, db.sections},
+        )
+        .get();
     return [
       for (final r in rows)
-        _summary(r.readTable(db.topics), r.read(count) ?? 0),
+        _summary(db.topics.map(r.data), r.read<int>('lesson_sections')),
     ];
   }
 
@@ -84,7 +82,7 @@ class ContentRepository {
         ),
     ];
     return TopicDetail(
-      summary: _summary(t, rows.length),
+      summary: _summary(t, sections.where((s) => s.countsForProgress).length),
       track: _track(track),
       sections: sections,
       sourceUrl: t.sourceUrl,

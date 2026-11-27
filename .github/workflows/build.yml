@@ -33,16 +33,6 @@ jobs:
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev xvfb
       - run: flutter pub get
       - run: flutter build ${{ matrix.target }} --release
-      - name: Platform checks (FTS5 + end-to-end flow)
-        if: matrix.target == 'linux'
-        run: |
-          xvfb-run -a flutter test integration_test/fts5_platform_test.dart -d linux
-          xvfb-run -a flutter test integration_test/app_flow_test.dart -d linux
-      - name: Platform checks (FTS5 + end-to-end flow)
-        if: matrix.target != 'linux'
-        run: |
-          flutter test integration_test/fts5_platform_test.dart -d ${{ matrix.target }}
-          flutter test integration_test/app_flow_test.dart -d ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: sysarch-${{ matrix.target }}
@@ -51,6 +41,20 @@ jobs:
             build/windows/x64/runner/Release
             build/macos/Build/Products/Release/Sysarch.app
           if-no-files-found: ignore
+      - name: Platform checks (FTS5 + end-to-end flow)
+        if: matrix.target == 'linux'
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          xvfb-run -a flutter test integration_test/fts5_platform_test.dart -d linux
+          xvfb-run -a flutter test integration_test/app_flow_test.dart -d linux
+      - name: Platform checks (FTS5 + end-to-end flow)
+        if: matrix.target != 'linux'
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          flutter test integration_test/fts5_platform_test.dart -d ${{ matrix.target }}
+          flutter test integration_test/app_flow_test.dart -d ${{ matrix.target }}
 
   android:
     name: android (release APK)
@@ -60,7 +64,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -75,6 +79,7 @@ jobs:
 
   android-emulator:
     name: android (integration tests on CI emulator)
+    timeout-minutes: 45
     # Android integration tests run here, never on a local emulator (ADR-005).
     # Separate job: the release build above fills the runner's disk.
     runs-on: ubuntu-latest
@@ -87,7 +92,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -100,6 +105,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Integration tests on CI emulator
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

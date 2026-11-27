@@ -71,13 +71,45 @@ class LearnScreen extends StatelessWidget {
   }
 }
 
-class _LearnList extends ConsumerWidget {
+/// Remembers the Learn list's scroll offset, so choosing a topic in the
+/// desktop split view (a new page) keeps the list where it was.
+class LearnScrollMemory {
+  double offset = 0;
+}
+
+final learnScrollMemoryProvider = Provider<LearnScrollMemory>(
+  (ref) => LearnScrollMemory(),
+);
+
+class _LearnList extends ConsumerStatefulWidget {
   const _LearnList({required this.selectedId, required this.compactHeader});
   final String? selectedId;
   final bool compactHeader;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_LearnList> createState() => _LearnListState();
+}
+
+class _LearnListState extends ConsumerState<_LearnList> {
+  late final LearnScrollMemory _memory = ref.read(learnScrollMemoryProvider);
+  late final ScrollController _scroll =
+      ScrollController(initialScrollOffset: _memory.offset)..addListener(() {
+        if (_scroll.hasClients && _scroll.positions.length == 1) {
+          _memory.offset = _scroll.offset;
+        }
+      });
+
+  String? get selectedId => widget.selectedId;
+  bool get compactHeader => widget.compactHeader;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tracks = ref.watch(tracksProvider);
     final topics = ref.watch(topicsProvider);
     final progress = ref.watch(progressOverviewProvider).value;
@@ -154,6 +186,7 @@ class _LearnList extends ConsumerWidget {
     }
     return AppPage(
       title: 'Learn',
+      controller: _scroll,
       showBack: false,
       maxContentWidth: compactHeader ? 340 : 720,
       slivers: slivers,
