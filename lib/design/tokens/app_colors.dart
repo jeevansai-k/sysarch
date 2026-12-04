@@ -134,6 +134,8 @@ class AppColors {
         'purple': p(CupertinoColors.systemPurple),
         'green': p(CupertinoColors.systemGreen),
         'red': p(CupertinoColors.systemRed),
+        'pink': p(CupertinoColors.systemPink),
+        'yellow': p(CupertinoColors.systemYellow),
       },
       // Xcode's default source-editor palette.
       codeColors: dark

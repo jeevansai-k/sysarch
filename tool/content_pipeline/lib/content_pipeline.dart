@@ -1,12 +1,10 @@
-/// Sysarch content pipeline (plan.md §6).
+/// Sysarch course content pipeline (docs/CURRICULUM.md §6).
 library;
 
 export 'src/blocks.dart';
-export 'src/config.dart';
-export 'src/derive.dart' show Deriver, redact, formatNs, stableHash;
+export 'src/course/builder.dart';
+export 'src/course/lesson_parser.dart';
+export 'src/course/model.dart';
 export 'src/html_blocks.dart';
 export 'src/markdown_blocks.dart';
-export 'src/model.dart';
-export 'src/pipeline.dart';
-export 'src/readme.dart';
 export 'src/slug.dart';

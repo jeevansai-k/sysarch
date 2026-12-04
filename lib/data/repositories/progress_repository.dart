@@ -71,6 +71,13 @@ class ProgressRepository {
             ..limit(1))
           .watchSingleOrNull();
 
+  /// Study days (yyyy-MM-dd) with their activity, newest first.
+  Stream<List<DailyActivityRow>> watchActivity() =>
+      (db.select(db.dailyActivity)
+            ..orderBy([(t) => OrderingTerm.desc(t.day)])
+            ..limit(400))
+          .watch();
+
   Future<void> addStudySeconds(int seconds) =>
       _bumpActivity(clock.now(), studySeconds: seconds);
 

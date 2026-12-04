@@ -214,8 +214,11 @@ class _FurtherReadingState extends State<_FurtherReading> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    final title = widget.section.title.contains(':')
-        ? 'Further reading: ${widget.section.title.split(':').last.trim()}'
+    final raw = widget.section.title;
+    final title = raw.startsWith('Go deeper')
+        ? raw
+        : raw.contains(':')
+        ? 'Further reading: ${raw.split(':').last.trim()}'
         : 'Further reading';
     return DecoratedBox(
       decoration: ShapeDecoration(

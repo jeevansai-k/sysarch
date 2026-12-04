@@ -11,10 +11,10 @@ import '../../core/app_info.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/grouped_list.dart';
+import '../../design/components/overlays.dart';
 import '../../design/layout/app_page.dart';
 import '../../design/theme/app_theme.dart';
 import '../../design/tokens/app_metrics.dart';
-import '../common/link_actions.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -32,6 +32,77 @@ class SettingsScreen extends ConsumerWidget {
           padding: contentPadding(context, maxWidth: 640),
           sliver: SliverList.list(
             children: [
+              InsetSection(
+                header: 'Study',
+                footer:
+                    'Today recommends lessons from your path and estimates '
+                    'when you will finish at your daily goal.',
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.md,
+                      AppSpace.sm,
+                      AppSpace.md,
+                      AppSpace.xs,
+                    ),
+                    child: Text('Daily goal', style: context.text.body),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.sm,
+                      0,
+                      AppSpace.sm,
+                      AppSpace.sm,
+                    ),
+                    child: AppSegmented<int>(
+                      label: 'Daily goal',
+                      values: {
+                        for (final m in AppSettings.goalChoices) m: '$m min',
+                      },
+                      selected:
+                          AppSettings.goalChoices.contains(s.dailyGoalMinutes)
+                          ? s.dailyGoalMinutes
+                          : 40,
+                      onChanged: (v) =>
+                          ctl.update((x) => x.copyWith(dailyGoalMinutes: v)),
+                    ),
+                  ),
+                  ListRow(
+                    title: 'Study path',
+                    subtitle: s.studyPath.label,
+                    onTap: () => _pickPath(context, ref),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.md,
+                      AppSpace.sm,
+                      AppSpace.md,
+                      AppSpace.xs,
+                    ),
+                    child: Text(
+                      'New recall cards per day',
+                      style: context.text.body,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.sm,
+                      0,
+                      AppSpace.sm,
+                      AppSpace.sm,
+                    ),
+                    child: AppSegmented<int>(
+                      label: 'New recall cards per day',
+                      values: const {10: '10', 15: '15', 25: '25'},
+                      selected: const [10, 15, 25].contains(s.newCardsPerDay)
+                          ? s.newCardsPerDay
+                          : 15,
+                      onChanged: (v) =>
+                          ctl.update((x) => x.copyWith(newCardsPerDay: v)),
+                    ),
+                  ),
+                ],
+              ),
               InsetSection(
                 header: 'Appearance',
                 children: [
@@ -140,6 +211,47 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+void _pickPath(BuildContext context, WidgetRef ref) {
+  showPanel<void>(
+    context,
+    title: 'Study path',
+    builder: (ctx) {
+      final current = ref.read(settingsProvider).studyPath;
+      return ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.md,
+          0,
+          AppSpace.md,
+          AppSpace.lg,
+        ),
+        children: [
+          for (final p in StudyPath.values)
+            ListRow(
+              title: p.label,
+              subtitle: p.description,
+              chevron: false,
+              selected: p == current,
+              trailing: p == current
+                  ? Icon(
+                      CupertinoIcons.checkmark_alt,
+                      color: ctx.colors.tint,
+                      size: 20,
+                    )
+                  : null,
+              onTap: () {
+                ref
+                    .read(settingsProvider.notifier)
+                    .update((x) => x.copyWith(studyPath: p));
+                Navigator.of(ctx).pop();
+              },
+            ),
+        ],
+      );
+    },
+  );
+}
+
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
@@ -177,39 +289,24 @@ class AboutScreen extends ConsumerWidget {
                 ),
               ),
               InsetSection(
-                header: 'Content',
+                header: 'Course',
+                footer:
+                    'Lessons, diagrams, questions and exercises are original '
+                    'Sysarch material. The books are cited by chapter and '
+                    'page as recommended reading.',
                 children: [
                   const ListRow(
-                    title: 'Source',
-                    subtitle: 'The System Design Primer by Donne Martin',
-                    chevron: false,
-                  ),
-                  ListRow(
-                    title: 'License',
-                    subtitle: 'Creative Commons Attribution 4.0 (CC BY 4.0)',
-                    onTap: () => openExternal(
-                      context,
-                      'https://creativecommons.org/licenses/by/4.0/',
-                    ),
-                  ),
-                  ListRow(
-                    title: 'Upstream version',
-                    subtitle: info == null
-                        ? '—'
-                        : '${info.upstreamCommit.substring(0, info.upstreamCommit.length.clamp(0, 7))} · ${info.upstreamDate.split('T').first}',
+                    title: 'Recommended reading',
+                    subtitle:
+                        'Designing Data-Intensive Applications · System '
+                        'Design Interview Vol. 1 and 2 · Software '
+                        'Engineering at Google',
                     chevron: false,
                   ),
                   ListRow(
                     title: 'Content version',
                     subtitle: info?.contentVersion ?? '—',
                     chevron: false,
-                  ),
-                  ListRow(
-                    title: 'View the original on GitHub',
-                    onTap: () => openExternal(
-                      context,
-                      'https://github.com/donnemartin/system-design-primer',
-                    ),
                   ),
                 ],
               ),

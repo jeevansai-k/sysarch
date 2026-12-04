@@ -9,6 +9,7 @@ import '../../design/tokens/app_metrics.dart';
 import '../../domain/models/blocks.dart';
 import '../../domain/models/content.dart';
 import '../notes/highlights.dart';
+import 'course_blocks.dart';
 
 /// Handles taps on links inside content (provided by the reader).
 class LinkScope extends InheritedWidget {
@@ -118,6 +119,9 @@ class BlockView extends StatelessWidget {
         id: id,
         style: base,
       ),
+      CheckBlock() => CheckView(block: block as CheckBlock, id: id),
+      CalloutBlock() => CalloutView(block: block as CalloutBlock, id: id),
+      DiagramBlock() => DiagramView(block: block as DiagramBlock),
       RuleBlock() => Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: SizedBox(

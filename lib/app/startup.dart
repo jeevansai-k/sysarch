@@ -37,14 +37,7 @@ void registerLicenses() {
       final text = await rootBundle.loadString(file);
       yield LicenseEntryWithLineBreaks([pkg], text);
     }
-    yield const LicenseEntryWithLineBreaks(
-      ['The System Design Primer (content)'],
-      'Copyright 2017 Donne Martin.\n\nCreative Commons Attribution 4.0 International License (CC BY 4.0)\n'
-      'http://creativecommons.org/licenses/by/4.0/\n\n'
-      'Sysarch adapts this work: it is converted into lessons, cards and exercises, images are re-encoded, '
-      'and additional review questions are generated from the original text. Sysarch is not affiliated with '
-      'or endorsed by the original author.',
-    );
+
   });
 }
 

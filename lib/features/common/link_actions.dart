@@ -14,6 +14,11 @@ void goToTopic(BuildContext context, String topicId, {String? sectionId}) {
   context.go('/learn/topic/${Uri.encodeComponent(topicId)}$q');
 }
 
+/// Opens a course module (its lessons, quiz and exercise).
+void goToModule(BuildContext context, String moduleId) {
+  context.go('/learn/module/${Uri.encodeComponent(moduleId)}');
+}
+
 /// Opens an external URL in the system browser; copies it if that fails.
 Future<void> openExternal(BuildContext context, String url) async {
   final uri = Uri.tryParse(url);
@@ -49,8 +54,8 @@ void handleLink(BuildContext context, LinkTarget target) {
       goToTopic(context, topicId, sectionId: sectionId);
     case TopicLink(:final topicId):
       goToTopic(context, topicId);
-    case RouteLink(:final path) when path == '/learn':
-      context.go('/learn');
+    case RouteLink(:final path) when path.startsWith('/learn'):
+      context.go(path);
     case ExerciseLink() || RouteLink():
       showToast(
         context,

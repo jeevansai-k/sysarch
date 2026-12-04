@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../app/providers.dart';
@@ -22,6 +23,7 @@ import '../notes/highlights.dart';
 import '../notes/note_editor.dart';
 import '../notes/notes_screen.dart';
 import 'block_views.dart';
+import 'course_blocks.dart';
 import 'image_viewer.dart';
 import 'reading_session.dart';
 import 'section_view.dart';
@@ -467,6 +469,24 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
     unawaited(HapticFeedback.selectionClick());
   }
 
+  /// Saves a rendered diagram (PNG) into Notes.
+  Future<void> _saveDiagram(
+    Uint8List png,
+    double aspect,
+    String caption,
+  ) async {
+    await ref
+        .read(notesRepositoryProvider)
+        .addFigure(
+          topicId: widget.topic.id,
+          sectionId: _current,
+          bytes: png,
+          extension: 'png',
+          caption: caption,
+          aspect: aspect,
+        );
+  }
+
   void _openTextSize() {
     showPanel<void>(
       context,
@@ -478,11 +498,15 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final read = ref.watch(readSectionsProvider).value ?? const <String>{};
-    final topics = ref.watch(topicsProvider).value ?? const <TopicSummary>[];
+    final course = ref.watch(courseProvider).value;
     final t = widget.topic;
     final lessonNotes = ref.watch(topicNotesProvider(t.id)).value ?? const [];
-    final idx = topics.indexWhere((x) => x.id == t.id);
-    final next = idx >= 0 && idx + 1 < topics.length ? topics[idx + 1] : null;
+    final next = course?.lessonAfter(t.id);
+    final module = t.module;
+    final lastInModule =
+        module != null &&
+        module.lessonIds.isNotEmpty &&
+        module.lessonIds.last == t.id;
     final c = context.colors;
     final text = context.text;
     final pad = contentPadding(context, maxWidth: text.readingMeasure);
@@ -498,7 +522,10 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            t.track.title.toUpperCase(),
+            (module == null
+                    ? t.track.title
+                    : 'Lesson ${t.summary.code} · ${module.title}')
+                .toUpperCase(),
             style: text.footnote.copyWith(
               color: c.secondaryLabel,
               fontWeight: FontWeight.w600,
@@ -507,9 +534,29 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
           Semantics(header: true, child: Text(t.title, style: text.title1)),
           const SizedBox(height: 6),
           Text(
-            '${t.summary.estMinutes} min read · $readCount of ${plural(progressIds.length, 'section')} read',
+            '${t.summary.estMinutes} min · $readCount of ${plural(progressIds.length, 'section')} read',
             style: text.subheadline.copyWith(color: c.secondaryLabel),
           ),
+          if (t.prereq.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              runSpacing: 2,
+              children: [
+                Text(
+                  'Before you start:',
+                  style: text.footnote.copyWith(color: c.secondaryLabel),
+                ),
+                for (final p in t.prereq)
+                  AppButton(
+                    label: '${p.code} ${p.title}',
+                    style: AppButtonStyle.plain,
+                    onPressed: () => goToTopic(context, p.id),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -519,131 +566,157 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (lastInModule && (module.hasQuiz || module.hasExercise))
+            InsetSection(
+              header: 'Finish module ${module.code}',
+              children: [
+                if (module.hasQuiz)
+                  ListRow(
+                    title: 'Module quiz',
+                    subtitle: plural(module.quizSize, 'question'),
+                    onTap: () =>
+                        context.push('/learn/module/${module.id}/quiz'),
+                  ),
+                if (module.hasExercise)
+                  ListRow(
+                    title: 'Design exercise',
+                    subtitle: 'Put the module into practice',
+                    onTap: () =>
+                        context.push('/learn/module/${module.id}/exercise'),
+                  ),
+              ],
+            ),
           if (next != null)
             InsetSection(
               header: 'Up next',
               children: [
                 ListRow(
-                  title: next.title,
-                  subtitle:
-                      '${plural(next.sectionCount, 'section')} · ${next.estMinutes} min',
-                  onTap: () => goToTopic(context, next.id),
+                  title: '${next.code}  ${next.title}',
+                  subtitle: next.available
+                      ? '${next.estMinutes} min'
+                      : 'In preparation',
+                  onTap: next.available
+                      ? () => goToTopic(context, next.id)
+                      : () => goToModule(context, next.moduleId),
                 ),
               ],
             ),
-          const SizedBox(height: AppSpace.lg),
-          Center(
-            child: AppButton(
-              label: 'View the original on GitHub',
-              icon: CupertinoIcons.arrow_up_right,
-              style: AppButtonStyle.plain,
-              onPressed: () => handleLink(context, UrlLink(t.sourceUrl)),
+          if (module != null)
+            Center(
+              child: AppButton(
+                label: 'Back to module ${module.code}',
+                icon: CupertinoIcons.square_list,
+                style: AppButtonStyle.plain,
+                onPressed: () => goToModule(context, module.id),
+              ),
             ),
-          ),
         ],
       ),
     );
 
-    return LinkScope(
-      onLink: _onLink,
-      onImage: (fig, meta, tag) => openImageViewer(
-        context,
-        fig,
-        meta,
-        tag,
-        onAddToNotes: () => _saveFigure(fig, meta, tag),
-      ),
-      child: HighlightScope(
-        byBlock: highlightsByBlock(lessonNotes),
-        registry: _selection,
-        onTapHighlight: _openNote,
-        child: ImageScope(
-          images: widget.images,
-          child: KeyedSubtree(
-            key: _rootKey,
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(
-                  LogicalKeyboardKey.equal,
-                  meta: true,
-                ): () =>
-                    _scale(0.05),
-                const SingleActivator(
-                  LogicalKeyboardKey.equal,
-                  control: true,
-                ): () =>
-                    _scale(0.05),
-                const SingleActivator(
-                  LogicalKeyboardKey.minus,
-                  meta: true,
-                ): () =>
-                    _scale(-0.05),
-                const SingleActivator(
-                  LogicalKeyboardKey.minus,
-                  control: true,
-                ): () =>
-                    _scale(-0.05),
-                const SingleActivator(
-                  LogicalKeyboardKey.keyH,
-                  meta: true,
-                  shift: true,
-                ): _highlightSelection,
-                const SingleActivator(
-                  LogicalKeyboardKey.keyH,
-                  control: true,
-                  shift: true,
-                ): _highlightSelection,
-              },
-              child: AppPage(
-                title: t.title,
-                largeTitle: false,
-                fadeInTitle: true,
-                controller: _scroll,
-                showBack: widget.embedded ? false : null,
-                maxContentWidth: text.readingMeasure,
-                actions: [
-                  AppIconButton(
-                    icon: CupertinoIcons.list_bullet,
-                    label: 'Contents',
-                    onPressed: () => _openContents(read),
-                  ),
-                  AppIconButton(
-                    icon: CupertinoIcons.pencil_outline,
-                    label: 'Notes',
-                    onPressed: _openLessonNotes,
-                  ),
-                  AppIconButton(
-                    icon: CupertinoIcons.textformat_size,
-                    label: 'Text size',
-                    onPressed: _openTextSize,
-                  ),
-                ],
-                slivers: [
-                  SliverPadding(
-                    padding: pad,
-                    sliver: SuperSliverList.builder(
-                      listController: _list,
-                      itemCount: _sections.length + 2,
-                      itemBuilder: (context, i) {
-                        if (i == 0) return header;
-                        if (i == _sections.length + 1) return footer;
-                        final s = _sections[i - 1];
-                        final isRead = read.contains(s.id);
-                        return KeyedSubtree(
-                          key: _sectionKeys[s.id],
-                          child: SectionView(
-                            section: s,
-                            isRead: isRead,
-                            endKey: _endKeys[s.id]!,
-                            onToggleRead: () => _toggleRead(s, isRead),
-                          ),
-                        );
-                      },
+    return DiagramActions(
+      onSave: _saveDiagram,
+      child: LinkScope(
+        onLink: _onLink,
+        onImage: (fig, meta, tag) => openImageViewer(
+          context,
+          fig,
+          meta,
+          tag,
+          onAddToNotes: () => _saveFigure(fig, meta, tag),
+        ),
+        child: HighlightScope(
+          byBlock: highlightsByBlock(lessonNotes),
+          registry: _selection,
+          onTapHighlight: _openNote,
+          child: ImageScope(
+            images: widget.images,
+            child: KeyedSubtree(
+              key: _rootKey,
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(
+                    LogicalKeyboardKey.equal,
+                    meta: true,
+                  ): () =>
+                      _scale(0.05),
+                  const SingleActivator(
+                    LogicalKeyboardKey.equal,
+                    control: true,
+                  ): () =>
+                      _scale(0.05),
+                  const SingleActivator(
+                    LogicalKeyboardKey.minus,
+                    meta: true,
+                  ): () =>
+                      _scale(-0.05),
+                  const SingleActivator(
+                    LogicalKeyboardKey.minus,
+                    control: true,
+                  ): () =>
+                      _scale(-0.05),
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyH,
+                    meta: true,
+                    shift: true,
+                  ): _highlightSelection,
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyH,
+                    control: true,
+                    shift: true,
+                  ): _highlightSelection,
+                },
+                child: AppPage(
+                  title: t.title,
+                  largeTitle: false,
+                  fadeInTitle: true,
+                  controller: _scroll,
+                  showBack: widget.embedded ? false : null,
+                  maxContentWidth: text.readingMeasure,
+                  actions: [
+                    AppIconButton(
+                      icon: CupertinoIcons.list_bullet,
+                      label: 'Contents',
+                      onPressed: () => _openContents(read),
                     ),
-                  ),
-                ],
-                selectable: true,
-                contextMenuBuilder: _selectionMenu,
+                    AppIconButton(
+                      icon: CupertinoIcons.pencil_outline,
+                      label: 'Notes',
+                      onPressed: _openLessonNotes,
+                    ),
+                    AppIconButton(
+                      icon: CupertinoIcons.textformat_size,
+                      label: 'Text size',
+                      onPressed: _openTextSize,
+                    ),
+                  ],
+                  slivers: [
+                    SliverPadding(
+                      padding: pad,
+                      sliver: SuperSliverList.builder(
+                        listController: _list,
+                        itemCount: _sections.length + 2,
+                        itemBuilder: (context, i) {
+                          if (i == 0) return header;
+                          if (i == _sections.length + 1) return footer;
+                          final s = _sections[i - 1];
+                          final isRead = read.contains(s.id);
+                          return KeyedSubtree(
+                            key: _sectionKeys[s.id],
+                            child: SectionView(
+                              section: s,
+                              isRead: isRead,
+                              endKey: _endKeys[s.id]!,
+                              onToggleRead: () => _toggleRead(s, isRead),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  selectable: true,
+                  contextMenuBuilder: _selectionMenu,
+                ),
               ),
             ),
           ),

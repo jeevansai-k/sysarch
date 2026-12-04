@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../db/app_database.dart';
 
 /// Supported content schema (tool/content_pipeline `schemaVersion`).
-const supportedContentSchema = 1;
+const supportedContentSchema = 2;
 
 class ContentImportException implements Exception {
   ContentImportException(this.message);
@@ -82,6 +82,7 @@ class ContentImporter {
       );
       await db.batch((b) {
         b.insertAll(db.tracks, p.tracks);
+        b.insertAll(db.modules, p.modules);
         b.insertAll(db.topics, p.topics);
         b.insertAll(db.sections, p.sections);
         b.insertAll(db.contentImages, p.images);
@@ -120,6 +121,7 @@ class ContentImporter {
 
 class _Parsed {
   final tracks = <TracksCompanion>[];
+  final modules = <ModulesCompanion>[];
   final topics = <TopicsCompanion>[];
   final sections = <SectionsCompanion>[];
   final images = <ContentImagesCompanion>[];
@@ -145,8 +147,37 @@ _Parsed _parse(Map<String, String> raw) {
         tint: t['tint'] as String,
         isCore: t['core'] as bool,
         orderIndex: t['order'] as int,
+        code: Value(t['code'] as String? ?? ''),
+        summary: Value(t['summary'] as String? ?? ''),
       ),
     );
+  }
+
+  if (raw.containsKey('course.json')) {
+    final course = j('course.json') as Map<String, Object?>;
+    for (final m in (course['modules'] as List).cast<Map<String, Object?>>()) {
+      p.modules.add(
+        ModulesCompanion.insert(
+          id: m['id'] as String,
+          code: m['code'] as String,
+          trackId: m['part'] as String,
+          title: m['title'] as String,
+          refs: Value(m['refs'] as String?),
+          orderIndex: m['order'] as int,
+          hasExercise: m['exercise'] as bool? ?? false,
+          quizSize: m['quizSize'] as int? ?? 0,
+          summaryJson: jsonEncode(m['summary'] ?? const []),
+          lessonIdsJson: jsonEncode(m['lessons'] ?? const []),
+        ),
+      );
+      p.search.add([
+        m['title'] as String,
+        _plain(m['summary'] as List? ?? const []),
+        'module',
+        m['id'] as String,
+        '',
+      ]);
+    }
   }
 
   for (final f
@@ -164,8 +195,13 @@ _Parsed _parse(Map<String, String> raw) {
         words: t['words'] as int? ?? 0,
         estMinutes: t['estMinutes'] as int? ?? 1,
         sourceUrl: t['sourceUrl'] as String? ?? '',
+        moduleId: Value(t['module'] as String? ?? ''),
+        code: Value(t['code'] as String? ?? ''),
+        available: Value(t['available'] as bool? ?? true),
+        prereqJson: Value(jsonEncode(t['prereq'] ?? const [])),
       ),
     );
+    if (t['available'] == false) continue;
     p.search.add([
       t['title'] as String,
       t['summary'] as String? ?? '',
@@ -278,6 +314,8 @@ _Parsed _parse(Map<String, String> raw) {
           answer: q['answer'] as int,
           sourceSectionId: Value(q['source'] as String?),
           orderIndex: i,
+          explanationJson: Value(jsonEncode(q['explanation'] ?? const [])),
+          lessonId: Value(q['lesson'] as String?),
         ),
       );
     }
@@ -297,6 +335,8 @@ _Parsed _parse(Map<String, String> raw) {
         sourceUrl: e['sourceUrl'] as String? ?? '',
         problemJson: jsonEncode(e['problem']),
         stepsJson: jsonEncode(e['steps']),
+        moduleId: Value(e['module'] as String?),
+        rubricJson: Value(jsonEncode(e['rubric'] ?? const [])),
       ),
     );
     final steps = (e['steps'] as List).cast<Map<String, Object?>>();
@@ -365,8 +405,13 @@ String _plain(List blocks) {
           }
         case 'figure':
           out.write(b['caption'] ?? '');
-        case 'quote':
+        case 'quote' || 'callout':
           walk(b['blocks'] as List);
+        case 'check':
+          walk(b['prompt'] as List);
+          walk(b['explanation'] as List);
+        case 'diagram':
+          out.write(b['alt'] ?? '');
       }
       out.write('\n');
     }

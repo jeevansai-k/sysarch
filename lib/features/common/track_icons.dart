@@ -9,5 +9,9 @@ IconData trackIcon(String name) => switch (name) {
   'antenna' => CupertinoIcons.antenna_radiowaves_left_right,
   'person' => CupertinoIcons.person,
   'book' => CupertinoIcons.book,
+  'stream' => CupertinoIcons.arrow_right_arrow_left_circle,
+  'map' => CupertinoIcons.map,
+  'people' => CupertinoIcons.person_3,
+  'star' => CupertinoIcons.star,
   _ => CupertinoIcons.circle_grid_3x3,
 };

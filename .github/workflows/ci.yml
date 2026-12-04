@@ -31,7 +31,7 @@ jobs:
       - run: flutter test --exclude-tags golden
 
   content:
-    name: Content pipeline (test + reproducibility)
+    name: Course content (tests, validation, up to date)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,14 +40,6 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Install webp tools
-        run: sudo apt-get update && sudo apt-get install -y webp
-      - name: Clone upstream at the pinned commit
-        run: |
-          SHA=$(jq -r .upstreamCommit tool/content_pipeline/config/content.lock.json)
-          URL=$(jq -r .upstreamRepo tool/content_pipeline/config/content.lock.json)
-          git clone --filter=blob:none "$URL" resource/system-design-primer
-          git -C resource/system-design-primer checkout "$SHA"
       - name: Pipeline checks
         working-directory: tool/content_pipeline
         run: |
@@ -55,4 +47,4 @@ jobs:
           dart format --output=none --set-exit-if-changed bin lib test
           dart analyze --fatal-infos
           dart test
-          dart run bin/build_content.dart --check
+          dart run bin/build_course.dart --check

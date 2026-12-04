@@ -18,7 +18,87 @@ class ContentRepository {
     tint: r.tint,
     isCore: r.isCore,
     order: r.orderIndex,
+    code: r.code,
+    summary: r.summary,
   );
+
+  CourseModule _module(ModuleRow r) => CourseModule(
+    id: r.id,
+    code: r.code,
+    trackId: r.trackId,
+    title: r.title,
+    order: r.orderIndex,
+    hasExercise: r.hasExercise,
+    quizSize: r.quizSize,
+    summary: ContentBlock.listFromJson(jsonDecode(r.summaryJson)),
+    lessonIds: (jsonDecode(r.lessonIdsJson) as List).cast<String>(),
+    refs: r.refs,
+  );
+
+  /// All course modules in order.
+  Future<List<CourseModule>> modules() async {
+    final rows = await (db.select(
+      db.modules,
+    )..orderBy([(t) => OrderingTerm.asc(t.orderIndex)])).get();
+    return rows.map(_module).toList();
+  }
+
+  Future<CourseModule?> module(String id) async {
+    final r = await (db.select(
+      db.modules,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    return r == null ? null : _module(r);
+  }
+
+  QuizQuestion _question(QuizQuestionRow r) => QuizQuestion(
+    id: r.id,
+    moduleId: r.topicId,
+    prompt: ContentBlock.listFromJson(jsonDecode(r.promptJson)),
+    options: (jsonDecode(r.optionsJson) as List).cast<String>(),
+    answer: r.answer,
+    explanation: ContentBlock.listFromJson(jsonDecode(r.explanationJson)),
+    lessonId: r.lessonId,
+  );
+
+  /// Quiz questions for the given modules, in module then question order.
+  Future<List<QuizQuestion>> quizQuestions(List<String> moduleIds) async {
+    final rows =
+        await (db.select(db.quizQuestions)
+              ..where((q) => q.topicId.isIn(moduleIds))
+              ..orderBy([
+                (q) => OrderingTerm.asc(q.topicId),
+                (q) => OrderingTerm.asc(q.orderIndex),
+              ]))
+            .get();
+    final order = {for (var i = 0; i < moduleIds.length; i++) moduleIds[i]: i};
+    final qs = rows.map(_question).toList()
+      ..sort((a, b) => order[a.moduleId]!.compareTo(order[b.moduleId]!));
+    return qs;
+  }
+
+  /// The design exercise of a module, if it has one.
+  Future<DesignExercise?> exercise(String moduleId) async {
+    final r = await (db.select(
+      db.exercises,
+    )..where((e) => e.moduleId.equals(moduleId))).getSingleOrNull();
+    if (r == null) return null;
+    return DesignExercise(
+      id: r.id,
+      moduleId: moduleId,
+      title: r.title,
+      problem: ContentBlock.listFromJson(jsonDecode(r.problemJson)),
+      steps: [
+        for (final s in (jsonDecode(r.stepsJson) as List).cast<Map>())
+          ExerciseStep(
+            id: s['id'] as String,
+            title: s['title'] as String,
+            prompt: ContentBlock.listFromJson(s['blocks']),
+            model: ContentBlock.listFromJson(s['model']),
+          ),
+      ],
+      rubric: (jsonDecode(r.rubricJson) as List).cast<String>(),
+    );
+  }
 
   Future<List<Track>> tracks() async {
     final rows = await (db.select(
@@ -53,6 +133,9 @@ class ContentRepository {
     order: t.orderIndex,
     estMinutes: t.estMinutes,
     sectionCount: sectionCount,
+    code: t.code,
+    moduleId: t.moduleId,
+    available: t.available,
   );
 
   Future<TopicDetail?> topic(String id) async {
@@ -81,11 +164,23 @@ class ContentRepository {
           blocks: ContentBlock.listFromJson(jsonDecode(s.blocksJson)),
         ),
     ];
+    final prereqIds = (jsonDecode(t.prereqJson) as List).cast<String>();
+    final prereqRows = prereqIds.isEmpty
+        ? const <TopicRow>[]
+        : await (db.select(
+            db.topics,
+          )..where((x) => x.id.isIn(prereqIds))).get();
+    final byId = {for (final r in prereqRows) r.id: r};
     return TopicDetail(
       summary: _summary(t, sections.where((s) => s.countsForProgress).length),
       track: _track(track),
       sections: sections,
       sourceUrl: t.sourceUrl,
+      module: t.moduleId.isEmpty ? null : await module(t.moduleId),
+      prereq: [
+        for (final id in prereqIds)
+          if (byId[id] case final r?) (id: r.id, code: r.code, title: r.title),
+      ],
     );
   }
 
