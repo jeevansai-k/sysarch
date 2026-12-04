@@ -4,13 +4,670 @@
  "track": "part-2",
  "module": "encoding-and-evolution",
  "title": "Language formats, JSON, XML and binary variants",
- "summary": "",
+ "summary": "Built-in language serialisers are convenient and dangerous. JSON, XML and CSV are universal but vague about numbers and binary data. Binary JSON variants save a little space but still repeat field names.",
  "core": false,
  "order": 46,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 908,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "why-encoding-matters-compatibility-in-both-directions"
+ ],
+ "sections": [
+  {
+   "id": "language-formats-json-xml-and-binary-variants.overview",
+   "title": "Language formats, JSON, XML and binary variants",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are many ways to encode data. This lesson covers the two families most programmers meet first: the serialisers built into programming languages, and the human-readable text formats that dominate the web."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "language-formats-json-xml-and-binary-variants.built-in-language-serialisers",
+   "title": "Built-in language serialisers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 192,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many languages come with built-in support for turning objects into bytes: Java's "
+      },
+      {
+       "text": "Serializable",
+       "code": true
+      },
+      {
+       "text": ", Python's "
+      },
+      {
+       "text": "pickle",
+       "code": true
+      },
+      {
+       "text": ", Ruby's "
+      },
+      {
+       "text": "Marshal",
+       "code": true
+      },
+      {
+       "text": ", and third-party libraries for most others. They are convenient: a single call saves and restores an object graph with almost no code. But they come with deep problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Language lock-in.",
+          "strong": true
+         },
+         {
+          "text": " The encoding is tied to one language. Reading it from another is very hard, which makes it awkward to integrate with other teams' systems."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security.",
+          "strong": true
+         },
+         {
+          "text": " To restore objects, the decoder must be able to instantiate "
+         },
+         {
+          "text": "arbitrary classes",
+          "strong": true
+         },
+         {
+          "text": ". If an attacker can make your application decode bytes they control, they may be able to make it instantiate classes of their choosing, which has repeatedly led to remote code execution vulnerabilities."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Versioning is an afterthought.",
+          "strong": true
+         },
+         {
+          "text": " These libraries rarely make forward and backward compatibility easy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Efficiency is often poor.",
+          "strong": true
+         },
+         {
+          "text": " Some built-in serialisers are notorious for slow encoding and bloated output."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Never decode untrusted bytes with a native serialiser",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Passing user-supplied data to "
+        },
+        {
+         "text": "pickle.loads",
+         "code": true
+        },
+        {
+         "text": " or a Java object stream is a classic security hole. Use a data-only format such as JSON or Protocol Buffers for anything that crosses a trust boundary."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For these reasons, built-in serialisation is generally a bad idea except for very transient purposes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "language-formats-json-xml-and-binary-variants.json-xml-and-csv",
+   "title": "JSON, XML and CSV",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 369,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Moving to standardised encodings readable by many languages, the obvious candidates are "
+      },
+      {
+       "text": "JSON",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "XML",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "CSV",
+       "strong": true
+      },
+      {
+       "text": ". They are widely supported, and they are textual, so humans can read them, which is useful for debugging. They also have real weaknesses:"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Numbers are ambiguous"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In XML and CSV you cannot tell a number from a string of digits without an external schema."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "JSON distinguishes strings from numbers, but not "
+         },
+         {
+          "text": "integers from floating-point numbers",
+          "strong": true
+         },
+         {
+          "text": ", and it says nothing about precision."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That matters for large numbers. Many JSON parsers (notably JavaScript's) represent every number as a 64-bit float, which only represents integers exactly up to 2⁵³. A 64-bit ID such as "
+      },
+      {
+       "text": "1873465234872364561",
+       "code": true
+      },
+      {
+       "text": " gets silently rounded. A common workaround is to send large IDs "
+      },
+      {
+       "text": "twice",
+       "strong": true
+      },
+      {
+       "text": ", once as a number and once as a string, or only as strings."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A service returns user IDs as 64-bit integers in JSON, and a web client sometimes displays the wrong ID. What is the likely cause?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The server's database is corrupt"
+       }
+      ],
+      [
+       {
+        "text": "The JavaScript client parses numbers as 64-bit floats, which cannot exactly represent integers above 2⁵³"
+       }
+      ],
+      [
+       {
+        "text": "JSON forbids numbers"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Large integers lose precision as floats. Sending such IDs as strings avoids the problem."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "No binary strings"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "JSON and XML support Unicode text well but not raw binary data. The usual workaround encodes binary as "
+      },
+      {
+       "text": "Base64",
+       "strong": true
+      },
+      {
+       "text": " text and records in a schema that it should be decoded. It works, but it is hacky and makes the data about "
+      },
+      {
+       "text": "33% larger",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Optional, complicated schemas"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both XML and JSON have optional schema languages (XML Schema, JSON Schema). They are powerful but complicated to learn and implement. Many JSON-based tools ignore schemas altogether, so the correct interpretation of the data (number formats, which fields are required) ends up hard-coded in applications."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "CSV is vague"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CSV has no schema at all, so the application decides what each column means. A new column or row must be handled manually. And CSV is a surprisingly vague format: what happens when a value contains a comma, a quote or a newline? Escaping rules exist, but not every parser implements them correctly."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Good enough for many purposes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For all their warts, these formats do the job in most situations and are not going away, above all for "
+      },
+      {
+       "text": "exchanging data across company boundaries",
+       "strong": true
+      },
+      {
+       "text": ". There, getting everyone to agree on "
+      },
+      {
+       "text": "any",
+       "em": true
+      },
+      {
+       "text": " format often matters more than how pretty or efficient it is."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "language-formats-json-xml-and-binary-variants.binary-encodings-of-json",
+   "title": "Binary encodings of JSON",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 234,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Inside a single company you are free to pick something other than the most widely understood format. A more compact or faster-to-parse format can pay off with large datasets."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "JSON is terser than XML, yet both are bulky next to binary encodings. That observation led to binary variants of JSON, such as MessagePack, BSON, BJSON, CBOR and others (and binary variants of XML too). They keep JSON's data model and some add useful types (separate integers and floats, binary strings)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But they do "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " prescribe a schema, so they must include "
+      },
+      {
+       "text": "all the field names",
+       "strong": true
+      },
+      {
+       "text": " in the encoded data. Consider this small record:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "json",
+     "code": "{\"runner\": \"Mina\", \"weekly_km\": 42, \"shoes\": [\"trail\", \"road\"]}",
+     "tokens": [
+      {
+       "text": "{"
+      },
+      {
+       "text": "\"runner\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"Mina\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"weekly_km\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "42",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"shoes\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": ["
+      },
+      {
+       "text": "\"trail\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"road\"",
+       "kind": "string"
+      },
+      {
+       "text": "]}"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As compact JSON (no whitespace) it is about 63 bytes. A binary encoding such as MessagePack shrinks it only modestly, to roughly 50 bytes, because the strings "
+      },
+      {
+       "text": "\"runner\"",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"weekly_km\"",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "\"shoes\"",
+       "code": true
+      },
+      {
+       "text": " are still stored in full. The next lesson shows how schema-based formats get the same record down to about half that."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Text vs binary",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Text formats are human-readable, universal and easy to debug, but verbose, vague about numbers and poor at binary data. Binary JSON variants keep the familiar model with modest savings; schema-based binary formats save much more, at the cost of readability."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does a binary JSON variant such as MessagePack save only a little space?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Without a schema it must still store every field name as a string inside each record; it mainly saves on punctuation and number encoding."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "language-formats-json-xml-and-binary-variants.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Native language serialisers lock you into one language, invite security holes, neglect versioning and are often slow."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "JSON, XML and CSV are universal and readable, but ambiguous about numbers, poor at binary, and their schemas are optional and complex."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large integers in JSON can lose precision in clients that parse numbers as floats."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Binary JSON variants save a little space but still repeat field names in every record."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "language-formats-json-xml-and-binary-variants.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 4 · Language-Specific Formats; JSON, XML, and Binary Variants · pp. 113–117"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

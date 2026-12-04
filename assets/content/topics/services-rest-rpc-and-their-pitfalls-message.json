@@ -4,13 +4,817 @@
  "track": "part-2",
  "module": "encoding-and-evolution",
  "title": "Services: REST, RPC and their pitfalls; message passing and actors",
- "summary": "",
+ "summary": "Services talk through REST or RPC; a network call is not a local function call. Message brokers and actors decouple senders from receivers. Each mode has its own compatibility rules.",
  "core": true,
  "order": 51,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1273,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "dataflow-through-databases"
+ ],
+ "sections": [
+  {
+   "id": "services-rest-rpc-and-their-pitfalls-message.overview",
+   "title": "Services: REST, RPC and their pitfalls; message passing and actors",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When processes communicate over a network, the most common arrangement is "
+      },
+      {
+       "text": "clients and servers",
+       "strong": true
+      },
+      {
+       "text": ". Servers expose an API over the network; clients connect and make requests. The API a server exposes is called a "
+      },
+      {
+       "text": "service",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The web works this way: browsers request resources from web servers using standards such as HTTP, URLs and JSON. But browsers are not the only clients. Mobile apps and JavaScript single-page applications make requests to servers, and "
+      },
+      {
+       "text": "servers are often clients of other services",
+       "strong": true
+      },
+      {
+       "text": " too. Splitting a big application into separate services along functional lines, each run by its own team, is known as "
+      },
+      {
+       "text": "service-oriented architecture",
+       "strong": true
+      },
+      {
+       "text": ", nowadays usually called "
+      },
+      {
+       "text": "microservices",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A key design goal is to make each service "
+      },
+      {
+       "text": "independently deployable and evolvable",
+       "strong": true
+      },
+      {
+       "text": ". Teams release new versions without coordinating with every other team. That requires the encoding of requests and responses to stay compatible across versions of each API."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "services-rest-rpc-and-their-pitfalls-message.rest-and-soap",
+   "title": "REST and SOAP",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 116,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "REST",
+       "strong": true
+      },
+      {
+       "text": " is not a protocol but a design philosophy built on the principles of HTTP: simple data formats, URLs to identify resources, HTTP features such as caching, authentication and content types. A REST API is easy to try with a browser or "
+      },
+      {
+       "text": "curl",
+       "code": true
+      },
+      {
+       "text": ", and description formats such as OpenAPI document them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SOAP",
+       "strong": true
+      },
+      {
+       "text": " is an XML-based protocol for network API requests that tries to be independent of HTTP and comes with a sprawling set of related standards (the WS-* family). Its API is described with WSDL, which enables code generation, but SOAP messages are too complex to construct by hand and interoperability between vendors' implementations was often painful. It is now mostly found in older enterprise systems."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "services-rest-rpc-and-their-pitfalls-message.rpc-the-location-transparency-illusion",
+   "title": "RPC: the location-transparency illusion",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 361,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Remote procedure call (RPC)",
+       "strong": true
+      },
+      {
+       "text": " has been around since the 1970s. The idea is to make a request to a remote service look like calling a function in your own process, an abstraction called "
+      },
+      {
+       "text": "location transparency",
+       "strong": true
+      },
+      {
+       "text": ". Many RPC systems have come and gone (CORBA, Java RMI, DCOM, among others)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The idea is appealing but fundamentally flawed. A network request differs from a local function call in important ways:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It can fail in ways you don't control.",
+          "strong": true
+         },
+         {
+          "text": " Messages vanish, the other machine is slow or down. A local call either succeeds or throws an exception based on parameters you control."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It may time out with no result.",
+          "strong": true
+         },
+         {
+          "text": " You do not know whether the request got through and was processed. A local call never returns \"nothing at all\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retrying may repeat the action.",
+          "strong": true
+         },
+         {
+          "text": " If the request succeeded but the response was lost, retrying performs the action twice, unless you build "
+         },
+         {
+          "text": "idempotence",
+          "strong": true
+         },
+         {
+          "text": " into the protocol (for example with request IDs, Module 6.7)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency varies wildly.",
+          "strong": true
+         },
+         {
+          "text": " A local call takes about the same time each time; a network call may take a millisecond or a second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large objects must be encoded.",
+          "strong": true
+         },
+         {
+          "text": " You can pass a local function a pointer; a network call must send all the bytes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Types must be translated",
+          "strong": true
+         },
+         {
+          "text": " if client and server use different languages, which can be ugly (recall the JSON large-number problem)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A client's RPC to charge a card times out. Why is simply retrying risky?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The server may be down"
+       }
+      ],
+      [
+       {
+        "text": "The first request may have succeeded and only the response was lost, so a retry could charge twice"
+       }
+      ],
+      [
+       {
+        "text": "Retries are always slower"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A timeout tells you nothing about whether the action happened. Safe retries need idempotence, such as a unique request ID the server deduplicates."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It is better to admit that a remote call is a network request, not pretend otherwise. Modern RPC frameworks such as "
+      },
+      {
+       "text": "gRPC",
+       "strong": true
+      },
+      {
+       "text": " (on Protocol Buffers), Thrift and Avro RPC do this: they offer "
+      },
+      {
+       "text": "futures",
+       "em": true
+      },
+      {
+       "text": " (promises) for asynchronous results, "
+      },
+      {
+       "text": "streams",
+       "strong": true
+      },
+      {
+       "text": " of requests and responses, and "
+      },
+      {
+       "text": "service discovery",
+       "strong": true
+      },
+      {
+       "text": " so a client can find which address a service lives at."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "RPC with a binary encoding can outperform JSON over REST, but REST's advantages remain: easy experimentation and debugging, universal support, and a large ecosystem of tools (caches, proxies, gateways). REST dominates for "
+      },
+      {
+       "text": "public APIs",
+       "strong": true
+      },
+      {
+       "text": "; RPC is common for "
+      },
+      {
+       "text": "requests between services inside one organisation",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "services-rest-rpc-and-their-pitfalls-message.compatibility-for-services",
+   "title": "Compatibility for services",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For services, you can usually assume "
+      },
+      {
+       "text": "servers are updated first",
+       "strong": true
+      },
+      {
+       "text": ", and clients after. So you need:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "backward compatibility on requests",
+          "strong": true
+         },
+         {
+          "text": ": new servers must accept requests from old clients;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "forward compatibility on responses",
+          "strong": true
+         },
+         {
+          "text": ": old clients must handle responses from new servers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The compatibility properties follow from the encoding: protobuf and Avro RPC follow their schema rules; JSON over REST typically allows adding optional request parameters and new response fields."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because service providers often cannot force clients (especially external ones) to upgrade, compatibility must be maintained for a long time, often indefinitely. If a breaking change is unavoidable, providers run "
+      },
+      {
+       "text": "multiple API versions",
+       "strong": true
+      },
+      {
+       "text": " side by side, identified by a version number in the URL, an HTTP header, or per API key."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Additive changes only",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "For a public API, treat every change as additive: new optional parameters, new response fields, new endpoints. Breaking changes get a new version, and the old one keeps working until clients migrate."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "services-rest-rpc-and-their-pitfalls-message.message-passing",
+   "title": "Message passing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 396,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Asynchronous message passing",
+       "strong": true
+      },
+      {
+       "text": " sits between RPC and databases. As with RPC, a "
+      },
+      {
+       "text": "message",
+       "em": true
+      },
+      {
+       "text": " reaches another process quickly. As with a database, it passes through a middleman, a "
+      },
+      {
+       "text": "message broker",
+       "strong": true
+      },
+      {
+       "text": " (a queueing service), which holds it for a while."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Using a broker has several advantages over direct RPC:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "absorbs",
+          "strong": true
+         },
+         {
+          "text": " messages while the receiver is down or busy, so nothing is dropped."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It can "
+         },
+         {
+          "text": "redeliver",
+          "strong": true
+         },
+         {
+          "text": " messages to a process that crashed, so messages are not lost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The sender does not need to know the recipient's "
+         },
+         {
+          "text": "address",
+          "strong": true
+         },
+         {
+          "text": " (useful in cloud deployments where machines come and go)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One message can be sent to "
+         },
+         {
+          "text": "several recipients",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "decouples",
+          "strong": true
+         },
+         {
+          "text": " sender and recipient: the sender just publishes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Communication is usually "
+      },
+      {
+       "text": "one-way",
+       "strong": true
+      },
+      {
+       "text": ": the sender does not wait for a reply. A process can reply by sending a message to another queue, but that is asynchronous."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Brokers typically do not enforce a data model; a message is a sequence of bytes, so any encoding works. If the encoding is compatible in both directions, publishers and consumers can be deployed independently. The unknown-fields warning from the previous lesson applies here too: a consumer that republishes messages to another topic must preserve fields it does not understand."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 5.2 covers messaging systems in depth, and Module 5.4 designs a distributed message queue."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Distributed actors"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "actor model",
+       "strong": true
+      },
+      {
+       "text": " structures concurrency within one process: logic lives in actors, each with local state, communicating only by asynchronous messages, with no shared memory and no locks. "
+      },
+      {
+       "text": "Distributed actor frameworks",
+       "strong": true
+      },
+      {
+       "text": " (such as Akka, Orleans and Erlang/OTP) extend this across nodes: the same message passing works whether the recipient is local or remote, encoded into bytes when it crosses the network."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hiding where an actor lives is less dangerous than in RPC, since actors are "
+      },
+      {
+       "text": "designed from the start for messages that might never arrive",
+       "strong": true
+      },
+      {
+       "text": ". Rolling upgrades still require compatible message encodings, since old and new nodes exchange messages."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Synchronous calls vs messages",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "RPC and REST give an immediate answer and simple request-response code, but couple the caller to the callee's availability and latency. Message passing decouples them, buffers load and survives crashes, but replies are asynchronous and the system needs a broker and idempotent consumers."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Servers are upgraded before clients. Which compatibility does a service need on requests and on responses?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Backward compatibility on requests (new servers accept old clients' requests) and forward compatibility on responses (old clients handle new servers' responses)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "services-rest-rpc-and-their-pitfalls-message.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Services expose APIs; microservices aim for independent deployment, which needs compatible encodings."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "REST builds on HTTP and dominates public APIs; SOAP is a heavyweight XML protocol from older systems."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "RPC's location transparency is an illusion: network calls are unpredictable, can time out without a result, and need idempotence for retries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Modern RPC (gRPC and others) embraces asynchrony, streams and service discovery; common inside organisations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Servers update first: backward-compatible requests, forward-compatible responses; version APIs for breaking changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Message brokers buffer, redeliver, decouple and fan out; distributed actors extend message passing across nodes."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "services-rest-rpc-and-their-pitfalls-message.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 4 · Dataflow Through Services: REST and RPC; Message-Passing Dataflow · pp. 131–146"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

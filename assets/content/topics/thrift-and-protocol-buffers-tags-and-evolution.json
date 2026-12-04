@@ -4,13 +4,790 @@
  "track": "part-2",
  "module": "encoding-and-evolution",
  "title": "Thrift and Protocol Buffers: tags and evolution",
- "summary": "",
+ "summary": "Thrift and Protocol Buffers describe data with a schema in which every field has a number. Encoded data carries numbers instead of names, which makes it compact and lets schemas evolve safely.",
  "core": true,
  "order": 47,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 805,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "language-formats-json-xml-and-binary-variants"
+ ],
+ "sections": [
+  {
+   "id": "thrift-and-protocol-buffers-tags-and-evolution.overview",
+   "title": "Thrift and Protocol Buffers: tags and evolution",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 46,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Apache Thrift",
+       "strong": true
+      },
+      {
+       "text": " (originally developed at Facebook) and "
+      },
+      {
+       "text": "Protocol Buffers",
+       "strong": true
+      },
+      {
+       "text": " (protobuf, from Google) are binary encoding libraries built on the same principle: you describe the data in a "
+      },
+      {
+       "text": "schema",
+       "strong": true
+      },
+      {
+       "text": ", a code generator produces classes for your languages, and the library encodes and decodes records against that schema."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "thrift-and-protocol-buffers-tags-and-evolution.a-schema-with-field-tags",
+   "title": "A schema with field tags",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The workout record from the previous lesson, as a Protocol Buffers schema:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "protobuf",
+     "code": "syntax = \"proto3\";\n\nmessage Runner {\n  string name       = 1;\n  optional int64 weekly_km = 2;\n  repeated string shoes = 3;\n}",
+     "tokens": [
+      {
+       "text": "syntax = "
+      },
+      {
+       "text": "\"proto3\"",
+       "kind": "string"
+      },
+      {
+       "text": ";\n\n"
+      },
+      {
+       "text": "message",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "Runner",
+       "kind": "title"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "{\n  "
+      },
+      {
+       "text": "string",
+       "kind": "built_in"
+      },
+      {
+       "text": " name       = "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": ";\n  "
+      },
+      {
+       "text": "optional",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "int64",
+       "kind": "built_in"
+      },
+      {
+       "text": " weekly_km = "
+      },
+      {
+       "text": "2",
+       "kind": "number"
+      },
+      {
+       "text": ";\n  "
+      },
+      {
+       "text": "repeated",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "string",
+       "kind": "built_in"
+      },
+      {
+       "text": " shoes = "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ";\n}"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "And roughly the same in Thrift's interface definition language:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "struct Runner {\n  1: required string name,\n  2: optional i64    weeklyKm,\n  3: optional list<string> shoes\n}"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The crucial detail is the number next to each field: "
+      },
+      {
+       "text": "1",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "2",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "code": true
+      },
+      {
+       "text": ". These are "
+      },
+      {
+       "text": "field tags",
+       "strong": true
+      },
+      {
+       "text": ". The code generator turns the schema into classes in many languages; your code calls them to encode and decode records."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "thrift-and-protocol-buffers-tags-and-evolution.what-the-bytes-look-like",
+   "title": "What the bytes look like",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 156,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Instead of field names, the encoded record contains each field's "
+      },
+      {
+       "text": "tag number",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "type",
+       "strong": true
+      },
+      {
+       "text": ", followed by its value. Roughly, for each field:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A byte combining the field tag and a type indicator."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For strings and lists, the length."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The value itself, with integers stored as "
+         },
+         {
+          "text": "variable-length integers",
+          "strong": true
+         },
+         {
+          "text": " (small numbers take one byte, larger numbers more)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Field names never appear in the data. The record "
+      },
+      {
+       "text": "{name: \"Mina\", weekly_km: 42, shoes: [\"trail\", \"road\"]}",
+       "code": true
+      },
+      {
+       "text": " encodes to about "
+      },
+      {
+       "text": "20 bytes",
+       "strong": true
+      },
+      {
+       "text": " with Protocol Buffers, compared with roughly 63 as compact JSON and 50 as MessagePack. Thrift offers two binary encodings: "
+      },
+      {
+       "text": "BinaryProtocol",
+       "em": true
+      },
+      {
+       "text": ", which is simple but larger, and "
+      },
+      {
+       "text": "CompactProtocol",
+       "em": true
+      },
+      {
+       "text": ", which packs tag and type together and uses variable-length integers, ending up similar in size to protobuf."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a Protocol Buffers record so much smaller than the same record in JSON?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It compresses every value with gzip"
+       }
+      ],
+      [
+       {
+        "text": "It stores small numeric field tags instead of field names, and encodes integers in as few bytes as needed"
+       }
+      ],
+      [
+       {
+        "text": "It drops optional fields"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Tags replace names, and variable-length integers keep small numbers to a byte or two. Nothing about the values is lost."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "thrift-and-protocol-buffers-tags-and-evolution.how-schemas-evolve",
+   "title": "How schemas evolve",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 462,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Schemas inevitably change. Thrift and protobuf handle change while keeping backward and forward compatibility, and the field tags are the key."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Field names may change; tags may not"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An encoded record never refers to field names, only tags. So you can "
+      },
+      {
+       "text": "rename a field",
+       "strong": true
+      },
+      {
+       "text": " freely in the schema. But you "
+      },
+      {
+       "text": "cannot change a field's tag",
+       "strong": true
+      },
+      {
+       "text": ": that would make all existing data unreadable or, worse, misread."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Adding fields"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Add a new field with a "
+      },
+      {
+       "text": "new tag number",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Forward compatibility",
+          "strong": true
+         },
+         {
+          "text": ": old code reading new data meets a tag it does not know. The type indicator tells it how many bytes to skip, so it simply ignores the field."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Backward compatibility",
+          "strong": true
+         },
+         {
+          "text": ": new code reading old data finds the new field missing. That is fine as long as every new field is "
+         },
+         {
+          "text": "optional or has a default value",
+          "strong": true
+         },
+         {
+          "text": ". If you added a "
+         },
+         {
+          "text": "required",
+          "em": true
+         },
+         {
+          "text": " field, new code would fail on old data, so you can never add required fields."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Removing fields"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The mirror image: only "
+      },
+      {
+       "text": "optional",
+       "strong": true
+      },
+      {
+       "text": " fields may be dropped; a required one must stay forever because older readers insist on it. And you must "
+      },
+      {
+       "text": "never reuse its tag number",
+       "strong": true
+      },
+      {
+       "text": " for something else, because old data containing that tag still exists. Protobuf lets you mark removed numbers as "
+      },
+      {
+       "text": "reserved",
+       "code": true
+      },
+      {
+       "text": " so nobody reuses them by accident."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "protobuf",
+     "code": "message Runner {\n  reserved 4;            // was 'favourite_route', removed in v3\n  string name = 1;\n  ...\n}",
+     "tokens": [
+      {
+       "text": "message",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "Runner",
+       "kind": "title"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "{\n  reserved "
+      },
+      {
+       "text": "4",
+       "kind": "number"
+      },
+      {
+       "text": ";            "
+      },
+      {
+       "text": "// was 'favourite_route', removed in v3",
+       "kind": "comment"
+      },
+      {
+       "text": "\n  "
+      },
+      {
+       "text": "string",
+       "kind": "built_in"
+      },
+      {
+       "text": " name = "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": ";\n  ...\n}"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "The two rules of tag-based schemas",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Give every new field a new tag and make it optional (or give it a default). Never change or reuse a tag. Follow those, and old and new code can exchange data in both directions."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Changing a field's type"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Changing types is possible in limited cases but risky. Suppose you widen "
+      },
+      {
+       "text": "weekly_km",
+       "code": true
+      },
+      {
+       "text": " from a 32-bit to a 64-bit integer. New code reading old data is fine: it fills the wider type. But old code reading new data puts the value into a 32-bit variable; if the value does not fit, it is "
+      },
+      {
+       "text": "truncated",
+       "strong": true
+      },
+      {
+       "text": ", silently."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Protocol Buffers has no list type; instead a field is marked "
+      },
+      {
+       "text": "repeated",
+       "code": true
+      },
+      {
+       "text": ", meaning it may appear many times. One pleasant consequence: you can change an "
+      },
+      {
+       "text": "optional",
+       "code": true
+      },
+      {
+       "text": " single-valued field into a "
+      },
+      {
+       "text": "repeated",
+       "code": true
+      },
+      {
+       "text": " one. Newer readers see old data as a list of length zero or one; older readers given new data simply keep the final value. Thrift has a dedicated list type, which does not allow this evolution but does support nested lists."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Required fields are forever",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Many teams that used required fields came to regret them: a required field can never be removed. Protocol Buffers' newer syntax dropped the concept of required fields for exactly this reason."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team removes the optional field with tag 5 and later adds a new field "
+        },
+        {
+         "text": "cadence",
+         "code": true
+        },
+        {
+         "text": " reusing tag 5. What goes wrong?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Old records still contain values under tag 5 with the old meaning; new code will interpret them as cadence (possibly with the wrong type). Removed tags must never be reused; reserve them."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "thrift-and-protocol-buffers-tags-and-evolution.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Thrift and Protocol Buffers use a schema where every field has a numeric tag; code is generated from it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Encoded data carries tags and types instead of names, plus variable-length integers, so it is compact."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Renaming fields is safe; changing or reusing tags is not."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add fields with new tags as optional or defaulted; remove only optional fields and reserve their tags."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Type changes risk truncation in old code; protobuf allows optional → repeated."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "thrift-and-protocol-buffers-tags-and-evolution.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 4 · Thrift and Protocol Buffers · pp. 117–122"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

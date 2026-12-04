@@ -1,0 +1,64 @@
+summary: |
+  - **Encoding** converts in-memory objects to bytes; old and new code always coexist (rolling upgrades, slow client updates).
+  - **Backward compatibility:** new code reads old data. **Forward compatibility:** old code reads new data (ignore unknown fields; don't drop them on rewrite).
+  - **Language serialisers:** lock-in, security holes, poor versioning. **JSON/XML/CSV:** universal and readable; ambiguous numbers (2⁵³ problem), Base64 for binary (+33%), optional complex schemas. Binary JSON still repeats field names.
+  - **Thrift / Protocol Buffers:** numbered field tags; compact; rename freely, never change or reuse tags; new fields optional or defaulted; beware type changes.
+  - **Avro:** no tags, values in schema order (smallest); **writer's vs reader's schema** resolved by name; only add/remove fields with defaults; schema from file header, registry or negotiation; great for generated schemas.
+  - **Schemas:** compact, living documentation, compatibility checks, code generation.
+  - **Dataflow:** databases (a message to your future self; data outlives code), services (REST for public, RPC inside; remote calls ≠ local calls; servers first → backward requests, forward responses; version APIs), message brokers and actors (buffer, redeliver, decouple, fan out).
+quiz:
+  - q: An older release decodes records produced by a newer release. Which compatibility is that?
+    options: [Backward, Forward, Bidirectional, None]
+    answer: 1
+    why: Forward compatibility means older code tolerates newer data.
+    lesson: 2.3.1
+  - q: Why is decoding untrusted bytes with Python's pickle dangerous?
+    options: [It's slow, It can instantiate arbitrary objects and lead to code execution, It loses precision, It cannot handle Unicode]
+    answer: 1
+    why: Native object deserialisation can be exploited to run attacker-chosen code.
+    lesson: 2.3.2
+  - q: A JavaScript client shows the wrong value for a 64-bit ID received as a JSON number. Best fix?
+    options: [Compress the response, Send the ID as a string, Use XML, Round the ID]
+    answer: 1
+    why: Floats can't represent integers above 2⁵³ exactly; strings preserve them.
+    lesson: 2.3.2
+  - q: In Protocol Buffers, which change is safe?
+    options: [Reuse a removed field's tag, Rename a field, Change a field's tag, Add a required field]
+    answer: 1
+    why: Encoded data refers to tags, not names, so renaming is invisible on the wire.
+    lesson: 2.3.3
+  - q: Old code meets an unknown tag in a protobuf message. What does it do?
+    options: [Crash, Skip the field using its type to find its length, Treat it as a string, Ask the server]
+    answer: 1
+    why: Type information lets it skip unknown fields, giving forward compatibility.
+    lesson: 2.3.3
+  - q: How does Avro match fields between writer's and reader's schemas?
+    options: [By tag number, By field name, By position only, By type only]
+    answer: 1
+    why: Resolution is by name, so field order can differ.
+    lesson: 2.3.4
+  - q: Which Avro schema change keeps both forward and backward compatibility?
+    options: [Adding a field without a default, Removing a field without a default, Adding a field with a default, Changing a field to a non-null type]
+    answer: 2
+    why: Only fields with defaults can be added or removed safely in both directions.
+    lesson: 2.3.4
+  - q: Which is NOT a benefit of schema-based binary formats?
+    options: [Compact encoding, Always-current documentation, Automatic compatibility checks, Human readability with any text editor]
+    answer: 3
+    why: Binary formats trade readability for compactness and guarantees.
+    lesson: 2.3.5
+  - q: What does "data outlives code" imply?
+    options: [Code must be deleted after a year, Readers must handle every historical format still stored, Databases rewrite all rows on deploy, Schemas never change]
+    answer: 1
+    why: Stored records keep their original encoding unless explicitly migrated.
+    lesson: 2.3.6
+  - q: A payment RPC times out. What makes retrying it safe?
+    options: [Longer timeouts, An idempotency key the server uses to deduplicate, Switching to REST, Using JSON]
+    answer: 1
+    why: Without idempotence a retry may perform the charge twice.
+    lesson: 2.3.7
+  - q: If servers are always upgraded before clients, what must hold for responses?
+    options: [Backward compatibility, Forward compatibility, No compatibility, Strict equality]
+    answer: 1
+    why: Old clients must understand responses from new servers.
+    lesson: 2.3.7
