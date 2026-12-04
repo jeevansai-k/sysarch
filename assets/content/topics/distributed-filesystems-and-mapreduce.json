@@ -4,13 +4,767 @@
  "track": "part-5",
  "module": "batch-processing",
  "title": "Distributed filesystems and MapReduce",
- "summary": "",
+ "summary": "MapReduce brings the Unix pipeline idea to thousands of machines. Jobs read and write files on a distributed filesystem such as HDFS, which stores replicated or erasure-coded blocks on commodity disks, and the programmer writes only a mapper and a reducer.",
  "core": true,
  "order": 154,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 829,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "batch-with-unix-tools-the-unix-philosophy"
+ ],
+ "sections": [
+  {
+   "id": "distributed-filesystems-and-mapreduce.overview",
+   "title": "Distributed filesystems and MapReduce",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A Unix pipeline runs on one machine. "
+      },
+      {
+       "text": "MapReduce",
+       "strong": true
+      },
+      {
+       "text": " applies the same philosophy across "
+      },
+      {
+       "text": "thousands",
+       "strong": true
+      },
+      {
+       "text": " of machines: like a Unix tool, a MapReduce job is simple, doesn't modify its input, and produces output with no other side effects. Instead of stdin and stdout, it reads and writes "
+      },
+      {
+       "text": "files on a distributed filesystem",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "MapReduce itself, published by Google in 2004 and popularised by "
+      },
+      {
+       "text": "Hadoop",
+       "strong": true
+      },
+      {
+       "text": ", has largely been replaced by newer engines (Lesson 5.1.8). But its ideas underpin all of them, so it's worth understanding properly."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-filesystems-and-mapreduce.the-distributed-filesystem",
+   "title": "The distributed filesystem",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 286,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hadoop's filesystem is "
+      },
+      {
+       "text": "HDFS",
+       "strong": true
+      },
+      {
+       "text": ", an open-source take on the design Google published as the "
+      },
+      {
+       "text": "Google File System (GFS)",
+       "strong": true
+      },
+      {
+       "text": ". In the cloud, object stores (Amazon S3, Azure Blob Storage, Google Cloud Storage and others) usually fill the same role."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "HDFS follows a "
+      },
+      {
+       "text": "shared-nothing",
+       "strong": true
+      },
+      {
+       "text": " design (Lesson 3.1.1): ordinary machines with local disks, connected by an ordinary network, and no special storage hardware. Contrast that with "
+      },
+      {
+       "text": "shared-disk",
+       "strong": true
+      },
+      {
+       "text": " storage such as network-attached storage (NAS) or storage-area networks (SAN), which use centralised storage appliances and custom hardware."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How it's built"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "daemon",
+          "strong": true
+         },
+         {
+          "text": " runs on every machine, exposing a network service that lets other nodes read and write that machine's local files."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One coordinating server, the "
+         },
+         {
+          "text": "NameNode",
+          "strong": true
+         },
+         {
+          "text": ", keeps the map of "
+         },
+         {
+          "text": "which blocks of which file",
+          "strong": true
+         },
+         {
+          "text": " sit on "
+         },
+         {
+          "text": "which machines",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Conceptually, HDFS presents "
+         },
+         {
+          "text": "one big filesystem",
+          "strong": true
+         },
+         {
+          "text": " using the disks of every machine running the daemon."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A client asks the NameNode where a file's blocks live. The NameNode replies with block locations. The client then reads blocks directly from DataNodes on several machines, each block replicated on three machines.",
+     "caption": "The NameNode knows where blocks are; DataNodes serve them.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client / job",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "nn",
+       "label": "NameNode",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "file → block locations"
+      },
+      {
+       "id": "d1",
+       "label": "DataNode 1",
+       "kind": "store",
+       "row": 1,
+       "col": 0,
+       "note": "blocks A, C"
+      },
+      {
+       "id": "d2",
+       "label": "DataNode 2",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "blocks A, B"
+      },
+      {
+       "id": "d3",
+       "label": "DataNode 3",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "blocks B, C"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "nn",
+       "label": "where is file X?",
+       "dir": "both"
+      },
+      {
+       "from": "c",
+       "to": "d1",
+       "label": "read block"
+      },
+      {
+       "from": "c",
+       "to": "d2",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Surviving failures"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Machines and disks fail constantly at this scale, so file blocks are "
+      },
+      {
+       "text": "replicated",
+       "strong": true
+      },
+      {
+       "text": " on several machines (commonly three copies). Instead of full copies, a cluster can use "
+      },
+      {
+       "text": "erasure coding",
+       "strong": true
+      },
+      {
+       "text": " (Reed–Solomon, for example): extra parity blocks let lost data be rebuilt while using far less space than three full replicas, at the price of more CPU work. The techniques are like RAID, which gives redundancy across disks in one machine; the difference is that here it happens across machines over an ordinary network."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Scale"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The approach scales a long way: published HDFS clusters have reached "
+      },
+      {
+       "text": "tens of thousands of servers",
+       "strong": true
+      },
+      {
+       "text": " holding "
+      },
+      {
+       "text": "hundreds of petabytes",
+       "strong": true
+      },
+      {
+       "text": ". That's viable largely because storing and accessing data on commodity hardware with open-source software is "
+      },
+      {
+       "text": "far cheaper",
+       "strong": true
+      },
+      {
+       "text": " than equivalent capacity on dedicated storage appliances."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does the HDFS NameNode do?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Stores all file contents"
+       }
+      ],
+      [
+       {
+        "text": "Keeps track of which blocks of each file are stored on which machines"
+       }
+      ],
+      [
+       {
+        "text": "Runs the reduce tasks"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The NameNode holds metadata; DataNodes hold the actual blocks."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-filesystems-and-mapreduce.the-mapreduce-programming-model",
+   "title": "The MapReduce programming model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 362,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "MapReduce is a programming framework for writing code that processes large datasets on a distributed filesystem. Its structure mirrors the Unix log pipeline from Lesson 5.1.1:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Step"
+       }
+      ],
+      [
+       {
+        "text": "Unix pipeline"
+       }
+      ],
+      [
+       {
+        "text": "MapReduce"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1. Read input, break into records"
+        }
+       ],
+       [
+        {
+         "text": "Lines of the log file"
+        }
+       ],
+       [
+        {
+         "text": "Input files broken into records by an input format"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2. Extract a key and value from each record"
+        }
+       ],
+       [
+        {
+         "text": "awk '{print $4}'",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Mapper",
+         "strong": true
+        },
+        {
+         "text": " function"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3. Sort by key"
+        }
+       ],
+       [
+        {
+         "text": "sort",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Done "
+        },
+        {
+         "text": "implicitly",
+         "strong": true
+        },
+        {
+         "text": " by the framework"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4. Process all values for each key"
+        }
+       ],
+       [
+        {
+         "text": "uniq -c",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Reducer",
+         "strong": true
+        },
+        {
+         "text": " function"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Steps 2 and 4 are where you write custom code. Steps 1 and 3 are provided by the framework."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The mapper"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The framework hands it "
+      },
+      {
+       "text": "one record at a time",
+       "strong": true
+      },
+      {
+       "text": ". From each record it pulls out "
+      },
+      {
+       "text": "key-value pairs",
+       "strong": true
+      },
+      {
+       "text": " to emit: one, several, or none at all (filtering records out is fine). It keeps "
+      },
+      {
+       "text": "no state",
+       "strong": true
+      },
+      {
+       "text": " between records, so each record is handled independently."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The reducer"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "After sorting, the framework calls the reducer "
+      },
+      {
+       "text": "once per distinct key",
+       "strong": true
+      },
+      {
+       "text": ", handing it the key and an "
+      },
+      {
+       "text": "iterator",
+       "strong": true
+      },
+      {
+       "text": " that walks through every value emitted for it. The reducer can produce output records (for example, the count of occurrences of a URL)."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "map(record):\n    path = parse(record).path\n    if path.startswith(\"/products/\"):\n        emit(path, 1)\n\nreduce(path, counts):\n    emit(path, sum(counts))"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Running this as one MapReduce job produces view counts per product page. Getting the top ten needs a "
+      },
+      {
+       "text": "second",
+       "strong": true
+      },
+      {
+       "text": " job: its mapper emits "
+      },
+      {
+       "text": "(count, path)",
+       "code": true
+      },
+      {
+       "text": ", so the framework sorts by count, and its reducer keeps the top entries. Chaining jobs like this is common (Lesson 5.1.6)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In short: the "
+      },
+      {
+       "text": "mapper prepares data",
+       "strong": true
+      },
+      {
+       "text": " by putting it into a form suitable for sorting; the "
+      },
+      {
+       "text": "reducer processes the sorted data",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Distributed filesystem on commodity hardware",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Shared-nothing storage like HDFS scales to huge capacity cheaply and survives machine failures through replication or erasure coding. It gives up the simplicity and performance guarantees of specialised storage appliances, and needs careful operation (rebalancing, NameNode availability)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Write in words what the mapper and reducer would do to count how many orders each customer placed, given order records."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The mapper reads each order record and emits (customer_id, 1). The framework sorts and groups by customer_id. The reducer receives each customer_id with an iterator of 1s and emits (customer_id, sum of the values), the number of orders."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-filesystems-and-mapreduce.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "MapReduce applies the Unix philosophy at scale: simple jobs, immutable input, output files with no side effects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Jobs read and write a distributed filesystem: HDFS (from GFS) or object stores such as S3."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "HDFS is shared-nothing: a daemon per machine serves local blocks; a NameNode tracks block locations; blocks are replicated or erasure-coded."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Programmers write a mapper (extract key-value pairs from each record, statelessly) and a reducer (process all values for one key); the framework reads input, sorts and groups."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-step questions chain several MapReduce jobs."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-filesystems-and-mapreduce.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 10 · MapReduce and Distributed Filesystems · pp. 397–400"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

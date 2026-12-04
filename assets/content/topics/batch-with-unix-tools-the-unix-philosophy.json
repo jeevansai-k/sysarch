@@ -4,13 +4,848 @@
  "track": "part-5",
  "module": "batch-processing",
  "title": "Batch with Unix tools; the Unix philosophy",
- "summary": "",
+ "summary": "Batch jobs read a bounded pile of input and produce output, judged by throughput rather than latency. A pipeline of small Unix tools shows the core ideas, sorting that spills to disk, and composable programs with a uniform interface that never modify their input.",
  "core": true,
  "order": 153,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1059,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "how-to-read-engineering-blogs-and-papers",
+  "oltp-vs-olap-data-warehouses-and-etl"
+ ],
+ "sections": [
+  {
+   "id": "batch-with-unix-tools-the-unix-philosophy.overview",
+   "title": "Batch with Unix tools; the Unix philosophy",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Parts 3 and 4 were mostly about "
+      },
+      {
+       "text": "online",
+       "strong": true
+      },
+      {
+       "text": " systems: a request comes in, the system answers it, and someone is waiting. Part 5 turns to the other great family of data systems, the ones that "
+      },
+      {
+       "text": "derive",
+       "strong": true
+      },
+      {
+       "text": " new data from existing data. Search indexes built from documents, recommendation tables built from clicks, a data warehouse built from production databases: all are "
+      },
+      {
+       "text": "derived data",
+       "em": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "batch-with-unix-tools-the-unix-philosophy.three-kinds-of-system",
+   "title": "Three kinds of system",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 134,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It helps to distinguish three styles:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Style"
+       }
+      ],
+      [
+       {
+        "text": "Input"
+       }
+      ],
+      [
+       {
+        "text": "Measured by"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Service (online)",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "One request at a time"
+        }
+       ],
+       [
+        {
+         "text": "Response time",
+         "strong": true
+        },
+        {
+         "text": ", availability"
+        }
+       ],
+       [
+        {
+         "text": "An API that returns a user's profile"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Batch processing (offline)",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A large, "
+        },
+        {
+         "text": "bounded",
+         "strong": true
+        },
+        {
+         "text": " dataset"
+        }
+       ],
+       [
+        {
+         "text": "Throughput",
+         "strong": true
+        },
+        {
+         "text": ": how fast a given amount of input is processed"
+        }
+       ],
+       [
+        {
+         "text": "A nightly job that rebuilds a search index"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Stream processing (near-real-time)",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "An "
+        },
+        {
+         "text": "unbounded",
+         "strong": true
+        },
+        {
+         "text": " flow of events"
+        }
+       ],
+       [
+        {
+         "text": "Latency of results after events arrive"
+        }
+       ],
+       [
+        {
+         "text": "A job that flags suspicious card payments within seconds"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A batch job takes a fixed amount of input, runs for minutes or hours, and produces output. Nobody waits on it interactively; it usually runs on a "
+      },
+      {
+       "text": "schedule",
+       "strong": true
+      },
+      {
+       "text": ". Batch processing is old (punch-card tabulators did it in the 1890s), and it's still a building block of reliable, scalable systems. This module covers it; Module 5.2 covers streams."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "batch-with-unix-tools-the-unix-philosophy.a-batch-job-you-can-run-on-a-laptop",
+   "title": "A batch job you can run on a laptop",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 244,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before distributed frameworks, try the simplest batch tool chain: Unix command-line programs. Suppose an online shop writes one line per page view to an access log:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "2026-12-04T09:15:03Z 203.0.113.7  GET /products/tent-4p   200 18234 \"Mozilla/5.0 …\"\n2026-12-04T09:15:04Z 198.51.100.2 GET /products/stove-mini 200  9120 \"Mozilla/5.0 …\"\n2026-12-04T09:15:04Z 203.0.113.7  GET /cart                200  4410 \"Mozilla/5.0 …\""
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Question: "
+      },
+      {
+       "text": "which ten product pages were viewed most today?",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "grep ' /products/' access.log |   # keep product page views only\n  awk '{print $4}' |              # 4th field: the URL path\n  sort |                          # bring identical paths together\n  uniq -c |                       # count each run of identical lines\n  sort -rn |                      # order by count, largest first\n  head -n 10                      # keep the top ten"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Output looks like:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "48210 /products/tent-4p\n31877 /products/stove-mini\n29004 /products/headlamp\n…"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Six tiny programs, each doing one job, piped together. This processes gigabytes of logs in seconds, and it's easy to change: count by IP address instead, exclude bots, look only at errors."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the pipeline above, why must the paths be sorted before "
+        },
+        {
+         "text": "uniq -c",
+         "code": true
+        },
+        {
+         "text": "?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "uniq only works on numbers"
+       }
+      ],
+      [
+       {
+        "text": "uniq only merges adjacent identical lines, so identical paths must be grouped together first"
+       }
+      ],
+      [
+       {
+        "text": "Sorting makes the file smaller"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sorting brings all copies of each path next to each other so uniq can count them."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Pipeline vs a custom program"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You could write the same logic as a small program that keeps a "
+      },
+      {
+       "text": "hash map",
+       "strong": true
+      },
+      {
+       "text": " from path to count, reads the log line by line, and prints the top ten. Which is better?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the number of "
+         },
+         {
+          "text": "distinct",
+          "strong": true
+         },
+         {
+          "text": " paths is small enough to fit in memory, the hash map is fine and fast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If it "
+         },
+         {
+          "text": "isn't",
+          "strong": true
+         },
+         {
+          "text": " (say, counting distinct visitor IDs across years of logs), the in-memory map fails. The "
+         },
+         {
+          "text": "sort",
+          "code": true
+         },
+         {
+          "text": " approach still works: GNU "
+         },
+         {
+          "text": "sort",
+          "code": true
+         },
+         {
+          "text": " automatically "
+         },
+         {
+          "text": "spills to disk",
+          "strong": true
+         },
+         {
+          "text": ", sorting chunks in memory, writing them out as sorted runs and "
+         },
+         {
+          "text": "merging",
+          "strong": true
+         },
+         {
+          "text": " them, the same idea as SSTables and LSM-trees (Lesson 2.2.2). It also uses multiple CPU cores."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sorting is the bottleneck in such pipelines, but it scales to datasets much larger than memory, which is why sorting is central to batch frameworks too (Lesson 5.1.3)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "batch-with-unix-tools-the-unix-philosophy.the-unix-philosophy",
+   "title": "The Unix philosophy",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 509,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The power of the pipeline isn't an accident. Unix was designed around a few ideas, stated by its creators decades ago, that still read like modern engineering advice:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Small, focused programs.",
+          "strong": true
+         },
+         {
+          "text": " Each tool should do one job properly; a new job deserves a new tool, not another option bolted onto an old one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Output is someone else's input.",
+          "strong": true
+         },
+         {
+          "text": " Write output so that some future program, not yet imagined, can consume it. No decorative headers or chatter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Try it early.",
+          "strong": true
+         },
+         {
+          "text": " Get software into people's hands quickly, and rebuild the parts that turn out badly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Build tools to save effort",
+          "strong": true
+         },
+         {
+          "text": ", even when building the tool takes longer than doing the job once by hand."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Automation, rapid prototyping, incremental change and experimentation: much of what we now call agile and DevOps was already there."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "A uniform interface"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Programs can only be combined freely if they share an "
+      },
+      {
+       "text": "interface",
+       "strong": true
+      },
+      {
+       "text": ". In Unix, that interface is the "
+      },
+      {
+       "text": "file",
+       "strong": true
+      },
+      {
+       "text": ": an ordered sequence of bytes. Files, pipes, terminals, network sockets and device drivers all look the same to a program. And by convention, many tools treat that byte sequence as "
+      },
+      {
+       "text": "text lines",
+       "strong": true
+      },
+      {
+       "text": " separated by newlines, with fields separated by spaces or tabs."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That convention is wonderfully simple, but not very precise (the "
+      },
+      {
+       "text": "awk '{print $4}'",
+       "code": true
+      },
+      {
+       "text": " above breaks if the format changes). Still, the existence of "
+      },
+      {
+       "text": "one shared interface",
+       "strong": true
+      },
+      {
+       "text": " is what lets dozens of independent tools compose. Few systems since have matched it: many applications can't easily pipe data into one another."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Separating logic from wiring"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A Unix program reads "
+      },
+      {
+       "text": "stdin",
+       "strong": true
+      },
+      {
+       "text": " and writes "
+      },
+      {
+       "text": "stdout",
+       "strong": true
+      },
+      {
+       "text": " without knowing where they lead. The person running the command decides the wiring: a file, another program, the terminal. That's "
+      },
+      {
+       "text": "loose coupling",
+       "strong": true
+      },
+      {
+       "text": " (a form of inversion of control): programs focus on their logic, and the composition happens outside them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The limit: this works best for programs with "
+      },
+      {
+       "text": "one input and one output",
+       "strong": true
+      },
+      {
+       "text": ". Multiple inputs or outputs, or network connections, are awkward to wire with pipes."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Transparency and experimentation"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Unix tools are pleasant to experiment with because:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Input files are treated as immutable.",
+          "strong": true
+         },
+         {
+          "text": " You can run a command again and again without damaging the input."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "You can "
+         },
+         {
+          "text": "stop the pipeline at any point",
+          "strong": true
+         },
+         {
+          "text": " and inspect the output with "
+         },
+         {
+          "text": "less",
+          "code": true
+         },
+         {
+          "text": ", to check it looks right."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "You can "
+         },
+         {
+          "text": "write intermediate output to a file",
+          "strong": true
+         },
+         {
+          "text": " and start the next stage from that file, without rerunning everything."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The big limitation: Unix tools run on "
+      },
+      {
+       "text": "one machine",
+       "strong": true
+      },
+      {
+       "text": ". Distributed batch frameworks (Lesson 5.1.2) take the same ideas to thousands of machines."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Batch job",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A process that reads a bounded input dataset, computes over all of it, and writes output, without users waiting for it interactively. Its performance is measured in throughput (data processed per unit of time), not request latency."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name three properties of Unix tools that make them good for experimenting with data."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Inputs are treated as immutable, so commands can be re-run safely; you can stop a pipeline at any stage and inspect the output; and you can save intermediate output to a file and continue from it later. The uniform text-file interface also lets tools be combined freely."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "batch-with-unix-tools-the-unix-philosophy.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Online services are measured by response time; batch jobs by throughput over bounded input; stream jobs process unbounded events with low delay."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A Unix pipeline (grep, awk, sort, uniq, head) can answer real questions over gigabytes of logs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In-memory hash maps fail when the working set exceeds memory; sorting with spill-to-disk and merging scales."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The Unix philosophy: do one thing well, compose via a uniform interface (files and text lines), separate logic from wiring, keep inputs immutable, and make experimentation easy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Its main limit is running on a single machine."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "batch-with-unix-tools-the-unix-philosophy.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 10 · Batch Processing (introduction); Batch Processing with Unix Tools; Simple Log Analysis; The Unix Philosophy · pp. 389–399"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

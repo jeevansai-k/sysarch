@@ -4,13 +4,808 @@
  "track": "part-5",
  "module": "batch-processing",
  "title": "Graphs and iterative processing",
- "summary": "",
+ "summary": "Algorithms like PageRank walk a graph repeatedly until they converge, which fits MapReduce poorly. The Pregel model, bulk synchronous parallel, has each vertex keep state and exchange messages with neighbours in rounds, with checkpoints for fault tolerance and a hard partitioning problem.",
  "core": false,
  "order": 161,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1067,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "materializing-intermediate-state-dataflow-engines",
+  "property-graphs-and-cypher"
+ ],
+ "sections": [
+  {
+   "id": "graphs-and-iterative-processing.overview",
+   "title": "Graphs and iterative processing",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 2.1 used graphs for "
+      },
+      {
+       "text": "lookups",
+       "strong": true
+      },
+      {
+       "text": ": find a few vertices matching a pattern, quickly. Batch processing asks a different kind of question: what can we compute by considering the "
+      },
+      {
+       "text": "entire",
+       "strong": true
+      },
+      {
+       "text": " graph?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "PageRank",
+          "strong": true
+         },
+         {
+          "text": ": how important is each web page, judged by which pages link to it and how important "
+         },
+         {
+          "text": "they",
+          "em": true
+         },
+         {
+          "text": " are?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recommendations",
+          "strong": true
+         },
+         {
+          "text": ": accounts followed by similar people may interest you too."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fraud rings",
+          "strong": true
+         },
+         {
+          "text": ": groups of accounts passing money around in loops."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Network structure",
+          "strong": true
+         },
+         {
+          "text": ": connected components, shortest paths, communities."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graphs-and-iterative-processing.the-trouble-with-iteration",
+   "title": "The trouble with iteration",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 147,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These algorithms share a rhythm: every vertex looks at its neighbours, updates itself, and the whole process "
+      },
+      {
+       "text": "repeats until values stop changing much",
+       "strong": true
+      },
+      {
+       "text": ". PageRank, for instance, recomputes every page's score from the scores of the pages linking in, round after round, until the numbers settle."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A DAG of dataflow operators (Lesson 5.1.8) describes a computation that runs once from start to finish. \"Repeat until converged\" doesn't fit. The traditional workaround is a driver program outside the cluster:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Submit a batch job that performs "
+         },
+         {
+          "text": "one round",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When it finishes, check whether the values have converged."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If not, submit the job again."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It works, but think about the cost with MapReduce. Every round "
+      },
+      {
+       "text": "reads the whole graph from the filesystem",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "writes a complete new copy",
+       "strong": true
+      },
+      {
+       "text": ", even in late rounds where only a handful of vertices are still changing. Hundreds of rounds mean hundreds of full rewrites."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graphs-and-iterative-processing.thinking-like-a-vertex-the-pregel-model",
+   "title": "Thinking like a vertex: the Pregel model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 296,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Google's "
+      },
+      {
+       "text": "Pregel",
+       "strong": true
+      },
+      {
+       "text": " system popularised a better fit for this pattern, known in theory as "
+      },
+      {
+       "text": "bulk synchronous parallel (BSP)",
+       "strong": true
+      },
+      {
+       "text": " computation. Open-source descendants include Apache Giraph, Spark's GraphX and Flink's Gelly."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The programming model is small:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "You write "
+         },
+         {
+          "text": "one function",
+          "strong": true
+         },
+         {
+          "text": ", which the framework calls "
+         },
+         {
+          "text": "for a single vertex",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The function receives the "
+         },
+         {
+          "text": "messages sent to that vertex",
+          "strong": true
+         },
+         {
+          "text": " in the previous round."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It may "
+         },
+         {
+          "text": "update the vertex's value",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "send messages",
+          "strong": true
+         },
+         {
+          "text": " to other vertices, normally along its edges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The computation proceeds in numbered rounds called "
+         },
+         {
+          "text": "supersteps",
+          "strong": true
+         },
+         {
+          "text": ". A round ends only when every vertex has finished; then all messages are delivered and the next round starts."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's a family resemblance to MapReduce: a mapper emitting a key effectively \"addresses\" a message to the reducer call for that key. Pregel just makes the addressing explicit and graph-shaped."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The crucial improvement is "
+      },
+      {
+       "text": "persistent vertex state",
+       "strong": true
+      },
+      {
+       "text": ". Each vertex keeps its value "
+      },
+      {
+       "text": "in memory",
+       "strong": true
+      },
+      {
+       "text": " between rounds, so a round only does work for vertices that "
+      },
+      {
+       "text": "received messages",
+       "strong": true
+      },
+      {
+       "text": ". Regions of the graph that have gone quiet cost nothing."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can picture each vertex as a small actor (Lesson 2.3.7) with two important differences: its state and messages survive failures, and delivery follows a strict lock-step schedule, with everything sent in round "
+      },
+      {
+       "text": "n",
+       "em": true
+      },
+      {
+       "text": " arriving in round "
+      },
+      {
+       "text": "n + 1",
+       "em": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Three supersteps shown left to right. In each, every active vertex processes the messages it received in the previous round, updates its state, and sends messages to its neighbours. A barrier separates rounds; vertices that receive no messages do no work.",
+     "caption": "Rounds of compute-then-message, separated by a barrier.",
+     "nodes": [
+      {
+       "id": "s1",
+       "label": "Superstep 1",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "vertices compute, send"
+      },
+      {
+       "id": "b1",
+       "label": "Barrier",
+       "kind": "queue",
+       "row": 0,
+       "col": 1,
+       "note": "deliver all messages"
+      },
+      {
+       "id": "s2",
+       "label": "Superstep 2",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "process messages, update state"
+      },
+      {
+       "id": "b2",
+       "label": "Barrier",
+       "kind": "queue",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "s3",
+       "label": "Superstep 3 … until converged",
+       "kind": "service",
+       "row": 0,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "s1",
+       "to": "b1"
+      },
+      {
+       "from": "b1",
+       "to": "s2"
+      },
+      {
+       "from": "s2",
+       "to": "b2"
+      },
+      {
+       "from": "b2",
+       "to": "s3"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "A tiny example: connected components"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Give every vertex its own ID as a starting label. In each round, a vertex tells its neighbours its current label, and switches to the "
+      },
+      {
+       "text": "smallest",
+       "strong": true
+      },
+      {
+       "text": " label it hears. Small labels flood outward like dye. Once a whole round goes by with no label changing, the algorithm stops: every vertex now carries the smallest ID in its component."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the Pregel model, why doesn't every vertex do work in every superstep?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Vertices sleep randomly"
+       }
+      ],
+      [
+       {
+        "text": "A vertex keeps its state in memory and only needs to run when it has received new messages"
+       }
+      ],
+      [
+       {
+        "text": "Only leaf vertices compute"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Vertices with no incoming messages have nothing new to process."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graphs-and-iterative-processing.fault-tolerance",
+   "title": "Fault tolerance",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 138,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Vertices never read each other's state; they only "
+      },
+      {
+       "text": "send messages",
+       "strong": true
+      },
+      {
+       "text": ". That restriction pays off twice. Messages can be "
+      },
+      {
+       "text": "grouped into large batches",
+       "strong": true
+      },
+      {
+       "text": " for efficient network transfer, and the only synchronisation point is the barrier between rounds."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The framework hides network misbehaviour (lost, duplicated or delayed packets, Lesson 3.5.2) and promises that each message is handled "
+      },
+      {
+       "text": "exactly once",
+       "strong": true
+      },
+      {
+       "text": ", by its target vertex, in the next round."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For machine failures, the framework "
+      },
+      {
+       "text": "saves a checkpoint",
+       "strong": true
+      },
+      {
+       "text": " of every vertex's value to durable storage every so often, at the end of a round. If a worker dies and its vertices' in-memory state disappears, the straightforward recovery is to "
+      },
+      {
+       "text": "reset the entire computation",
+       "strong": true
+      },
+      {
+       "text": " to the latest checkpoint and continue from there. With deterministic code and logged messages, a smarter system can rebuild "
+      },
+      {
+       "text": "only the lost partition",
+       "strong": true
+      },
+      {
+       "text": ", much as dataflow engines do."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graphs-and-iterative-processing.where-vertices-live-and-why-that-hurts",
+   "title": "Where vertices live, and why that hurts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 306,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Your vertex function never knows which server it runs on; it sends messages to "
+      },
+      {
+       "text": "vertex IDs",
+       "strong": true
+      },
+      {
+       "text": " and the framework does the routing. So the framework is free to split the graph across machines any way it wants."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ideally, vertices that talk to each other a lot would share a machine. But computing a good partition of a huge irregular graph is itself a hard problem, so many systems just "
+      },
+      {
+       "text": "hash the vertex ID",
+       "strong": true
+      },
+      {
+       "text": ", scattering neighbours across the cluster. The result: a large fraction of messages cross the network, and the message volume per round can "
+      },
+      {
+       "text": "exceed the size of the graph itself",
+       "strong": true
+      },
+      {
+       "text": ". Network traffic often dominates the run time."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That leads to a slightly humbling rule of thumb. If a graph "
+      },
+      {
+       "text": "fits in one machine's memory",
+       "strong": true
+      },
+      {
+       "text": ", a well-written "
+      },
+      {
+       "text": "single-machine",
+       "strong": true
+      },
+      {
+       "text": " program (sometimes even single-threaded) frequently beats a distributed cluster. Even when the graph exceeds memory but fits on one machine's disks, single-machine engines such as GraphChi can do well. Reach for Pregel-style distribution when the graph genuinely won't fit on one box. Making graph algorithms scale efficiently across machines remains an open research area."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Distributed graph processing",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Pregel-style systems scale to graphs far beyond one machine and recover from failures with checkpoints. But arbitrary partitioning creates heavy cross-machine messaging, so a graph that fits on one large machine is often processed faster by a single-machine algorithm."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team wants to run PageRank on a graph with 200 million edges that fits in a large server's memory. Should they use a distributed Pregel cluster? Explain."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Probably not. Distributed graph processing pays heavy network costs because vertices that exchange many messages often end up on different machines, and messages can exceed the graph's size. A graph that fits in one machine's memory is usually processed faster by a single-machine (even single-threaded) implementation. Pregel-style systems are for graphs too big for one machine."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graphs-and-iterative-processing.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batch graph analytics (PageRank, recommendations, fraud rings, components) iterate until convergence."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Running one MapReduce job per iteration rereads and rewrites the whole graph each round."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pregel (bulk synchronous parallel): a per-vertex function processes last round's messages, updates in-memory state and sends messages; rounds are separated by barriers; idle vertices cost nothing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Messages are processed exactly once per round; recovery uses periodic checkpoints of vertex state."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hash partitioning scatters neighbours, making network traffic the bottleneck; graphs that fit on one machine are often faster there."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graphs-and-iterative-processing.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 10 · Graphs and Iterative Processing; The Pregel processing model; Fault tolerance; Parallel execution · pp. 424–427"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

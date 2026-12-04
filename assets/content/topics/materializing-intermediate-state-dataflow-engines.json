@@ -4,13 +4,1026 @@
  "track": "part-5",
  "module": "batch-processing",
  "title": "Materializing intermediate state; dataflow engines",
- "summary": "",
+ "summary": "MapReduce writes every intermediate result to replicated files, which wastes time and I/O. Dataflow engines such as Spark, Tez and Flink treat a whole workflow as one graph of operators, pass data directly between them, skip unnecessary sorts, and recover lost data by recomputing it.",
  "core": true,
  "order": 160,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1419,
+ "estMinutes": 9,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "hadoop-vs-mpp-databases"
+ ],
+ "sections": [
+  {
+   "id": "materializing-intermediate-state-dataflow-engines.overview",
+   "title": "Materializing intermediate state; dataflow engines",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "MapReduce made big-data processing popular, but it's only one way to run distributed computations, and not a very fast one. Its design choices made sense for Google's preempting clusters (Lesson 5.1.7). For many other environments, a different set of trade-offs works better."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing raw MapReduce jobs is also laborious: implementing even a simple join from scratch takes real effort. That's why higher-level tools appeared (Lesson 5.1.10). But the execution model underneath has problems of its own."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "materializing-intermediate-state-dataflow-engines.the-cost-of-writing-everything-down",
+   "title": "The cost of writing everything down",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 214,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each MapReduce job is independent. A workflow connects jobs through "
+      },
+      {
+       "text": "directories",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.1.3): job 1 writes files, job 2 reads them. Writing a job's whole output to the distributed filesystem before the next job starts is called "
+      },
+      {
+       "text": "materialising",
+       "strong": true
+      },
+      {
+       "text": " the intermediate state."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When output is a genuine dataset that many teams read, writing it down is right. But very often an intermediate dataset is used by "
+      },
+      {
+       "text": "exactly one",
+       "strong": true
+      },
+      {
+       "text": " next job and is just a hand-off between stages of one logical computation. Then materialising it has three costs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Waiting.",
+          "strong": true
+         },
+         {
+          "text": " A job can start only when "
+         },
+         {
+          "text": "all",
+          "strong": true
+         },
+         {
+          "text": " tasks of the previous job are finished. One slow straggler task holds up everything downstream. Unix pipes, by contrast, stream: the next process starts consuming as soon as the first lines appear."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Redundant mappers.",
+          "strong": true
+         },
+         {
+          "text": " Often the next job's mapper just "
+         },
+         {
+          "text": "re-reads",
+          "strong": true
+         },
+         {
+          "text": " a file the previous reducer wrote and passes the data through unchanged. That stage could have been folded into the previous reducer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Over-replication.",
+          "strong": true
+         },
+         {
+          "text": " Intermediate files on HDFS are "
+         },
+         {
+          "text": "replicated",
+          "strong": true
+         },
+         {
+          "text": " across several machines, like any precious dataset. That's a lot of disk and network traffic for data that will be deleted an hour later."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is materialising every intermediate result costly in a long workflow?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It needs more mappers than reducers"
+       }
+      ],
+      [
+       {
+        "text": "Each stage waits for the previous one to finish completely, extra pass-through mappers are run, and temporary data is replicated across machines"
+       }
+      ],
+      [
+       {
+        "text": "HDFS can't store intermediate files"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Waiting for stragglers, redundant map stages and replicating throwaway data all add up."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "materializing-intermediate-state-dataflow-engines.dataflow-engines",
+   "title": "Dataflow engines",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 426,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To fix this, a new generation of engines treats an entire workflow as "
+      },
+      {
+       "text": "one job",
+       "strong": true
+      },
+      {
+       "text": " instead of a chain of independent subjobs: "
+      },
+      {
+       "text": "Spark",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Tez",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "Flink",
+       "strong": true
+      },
+      {
+       "text": " are the best known. They differ in detail but share one idea: model the computation as a "
+      },
+      {
+       "text": "dataflow",
+       "strong": true
+      },
+      {
+       "text": ", a graph of operators through which data flows."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "As in MapReduce, your code still sees "
+         },
+         {
+          "text": "one record at a time",
+          "strong": true
+         },
+         {
+          "text": ", and the input is "
+         },
+         {
+          "text": "partitioned",
+          "strong": true
+         },
+         {
+          "text": " so many copies run side by side."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unlike MapReduce, the functions are "
+         },
+         {
+          "text": "not forced into strict map and reduce roles",
+          "strong": true
+         },
+         {
+          "text": ". They're general "
+         },
+         {
+          "text": "operators",
+          "strong": true
+         },
+         {
+          "text": ", and the engine decides how to connect them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When connecting one operator's output to another's input, the engine has options:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Repartition and sort by key",
+          "strong": true
+         },
+         {
+          "text": ", exactly like MapReduce's shuffle. That enables sort-merge joins and grouping."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Repartition without sorting",
+          "strong": true
+         },
+         {
+          "text": ". For hash joins and partitioned hash joins, the order doesn't matter, because the next operator builds a hash table anyway. Skipping the sort saves a lot of work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Broadcast",
+          "strong": true
+         },
+         {
+          "text": " the same output to every partition of the next operator (for broadcast hash joins, Lesson 5.1.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The model descends from research systems such as Dryad and Nephele."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A workflow compiled into one dataflow graph. Read operators feed a filter, then a repartition-without-sort into a hash join, which feeds a group-by with repartition-and-sort, then output. Data streams between operators, mostly in memory or on local disk, instead of being written to replicated files between separate jobs.",
+     "caption": "One graph of operators instead of a chain of separate jobs.",
+     "nodes": [
+      {
+       "id": "r1",
+       "label": "Read orders",
+       "kind": "store",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "r2",
+       "label": "Read products",
+       "kind": "store",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "f",
+       "label": "Filter",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "j",
+       "label": "Hash join",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "repartition, no sort"
+      },
+      {
+       "id": "g",
+       "label": "Group + sum",
+       "kind": "service",
+       "row": 0,
+       "col": 3,
+       "note": "repartition + sort"
+      },
+      {
+       "id": "o",
+       "label": "Write result",
+       "kind": "store",
+       "row": 0,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "r1",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "j"
+      },
+      {
+       "from": "r2",
+       "to": "j",
+       "label": "broadcast"
+      },
+      {
+       "from": "j",
+       "to": "g"
+      },
+      {
+       "from": "g",
+       "to": "o"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Advantages over MapReduce"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sort only when needed.",
+          "strong": true
+         },
+         {
+          "text": " Expensive work like sorting happens only where an operator actually requires it, not automatically at every map–reduce boundary."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No unnecessary map tasks.",
+          "strong": true
+         },
+         {
+          "text": " Work a mapper would do can often be fused into the previous operator, because a mapper doesn't change how data is partitioned."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Smarter scheduling.",
+          "strong": true
+         },
+         {
+          "text": " The engine sees the whole graph, so it knows which operator needs which data. It can place a consumer "
+         },
+         {
+          "text": "on the same machine",
+          "strong": true
+         },
+         {
+          "text": " as its producer and hand data over in memory instead of across the network."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Less replication.",
+          "strong": true
+         },
+         {
+          "text": " Intermediate state is usually kept "
+         },
+         {
+          "text": "in memory",
+          "strong": true
+         },
+         {
+          "text": " or on "
+         },
+         {
+          "text": "local disk",
+          "strong": true
+         },
+         {
+          "text": ", which needs far less I/O than writing to HDFS (with its replication to other machines)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Streaming between stages.",
+          "strong": true
+         },
+         {
+          "text": " An operator starts work as soon as the first input arrives, rather than waiting for its predecessor to finish entirely."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reused processes.",
+          "strong": true
+         },
+         {
+          "text": " Existing JVM processes can be reused, cutting startup overhead compared with MapReduce, which launches a new JVM per task."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because operators generalise map and reduce, the same processing code can run on either a dataflow engine or MapReduce. That's why a Hive or Pig workflow can usually move from MapReduce to Tez or Spark by flipping a setting, with its code untouched."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They vary in scope: Tez is a slim layer that leans on YARN to move data, while Spark and Flink are complete frameworks with their own networking, scheduling and programming APIs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "materializing-intermediate-state-dataflow-engines.fault-tolerance-without-materialising",
+   "title": "Fault tolerance without materialising",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 345,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "MapReduce gets fault tolerance for free from materialisation: if a task fails, rerun it on the same input, which sits safely on HDFS. Dataflow engines deliberately "
+      },
+      {
+       "text": "skip",
+       "strong": true
+      },
+      {
+       "text": " that step, so they need a different safety net."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If a machine fails and its intermediate state is lost, it's "
+      },
+      {
+       "text": "recomputed",
+       "strong": true
+      },
+      {
+       "text": " from earlier data that's still available: a previous intermediate stage if possible, or else the original input (which is normally on HDFS)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Recomputing requires a recipe: for each piece of data, the engine must remember "
+      },
+      {
+       "text": "which inputs and which operators",
+       "strong": true
+      },
+      {
+       "text": " produced it. Spark tracks this "
+      },
+      {
+       "text": "ancestry",
+       "strong": true
+      },
+      {
+       "text": " with the "
+      },
+      {
+       "text": "resilient distributed dataset (RDD)",
+       "strong": true
+      },
+      {
+       "text": " abstraction; Flink "
+      },
+      {
+       "text": "checkpoints",
+       "strong": true
+      },
+      {
+       "text": " operator state so it can resume from a recent checkpoint after a failure."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The determinism requirement"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When recomputing, it matters whether the computation is "
+      },
+      {
+       "text": "deterministic",
+       "strong": true
+      },
+      {
+       "text": ": given the same input data, do operators always produce the same output?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It matters because downstream operators may "
+      },
+      {
+       "text": "already have consumed",
+       "strong": true
+      },
+      {
+       "text": " part of the lost data. If the recomputed data differs from the original lost data, downstream operators have contradictions between old and new data. If the operators aren't deterministic, the usual remedy is to "
+      },
+      {
+       "text": "restart the downstream work too",
+       "strong": true
+      },
+      {
+       "text": ", so everything is based on the new data."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To avoid such cascading faults, it's better to make operators deterministic. Non-determinism sneaks in easily, though:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many languages don't guarantee "
+         },
+         {
+          "text": "hash table iteration order",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many probabilistic and statistical algorithms rely on "
+         },
+         {
+          "text": "random numbers",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reading the "
+         },
+         {
+          "text": "current time",
+          "strong": true
+         },
+         {
+          "text": ", or calling some outside service, gives different answers on different runs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These causes must be removed for reliable recovery: for example, generate pseudo-random numbers from a "
+      },
+      {
+       "text": "fixed seed",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Recovering by recomputation isn't always the right answer. When an intermediate result is "
+      },
+      {
+       "text": "far smaller",
+       "strong": true
+      },
+      {
+       "text": " than its inputs, or took "
+      },
+      {
+       "text": "a lot of CPU",
+       "strong": true
+      },
+      {
+       "text": " to produce, "
+      },
+      {
+       "text": "saving it to disk",
+       "strong": true
+      },
+      {
+       "text": " is usually cheaper than redoing the work."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Recompute vs materialise",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Recomputing lost partitions from lineage keeps the fast path free of disk writes, but requires deterministic operators and can be expensive after a failure. Materialising (checkpointing) costs I/O on every run but makes recovery cheap; it wins when intermediate data is small or expensive to produce."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "materializing-intermediate-state-dataflow-engines.materialisation-still-happens-where-it-must",
+   "title": "Materialisation still happens, where it must",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 238,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Back to the Unix analogy: MapReduce is like writing every pipeline stage to a temporary file. Dataflow engines are closer to "
+      },
+      {
+       "text": "Unix pipes",
+       "strong": true
+      },
+      {
+       "text": ". Flink in particular is built around pipelining: records flow on to the next operator as soon as they're produced."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some operations, like "
+      },
+      {
+       "text": "sorting",
+       "strong": true
+      },
+      {
+       "text": ", inherently need all their input before producing anything, since the very last input record might have the lowest key. Any operator that requires sorting must therefore "
+      },
+      {
+       "text": "accumulate state",
+       "strong": true
+      },
+      {
+       "text": ", at least temporarily. Most other operators, though, can stream."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When the job completes, its output must still be written somewhere "
+      },
+      {
+       "text": "durable",
+       "strong": true
+      },
+      {
+       "text": " so users can find and use it: most likely the distributed filesystem again. So with dataflow engines, "
+      },
+      {
+       "text": "inputs and final outputs",
+       "strong": true
+      },
+      {
+       "text": " are still files on HDFS, just as with MapReduce, and the files are still "
+      },
+      {
+       "text": "immutable",
+       "strong": true
+      },
+      {
+       "text": ". The improvement is that the engine is spared from writing "
+      },
+      {
+       "text": "intermediate",
+       "strong": true
+      },
+      {
+       "text": " state to the filesystem as well."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A Spark job loses an executor halfway through. How does Spark recover the lost partitions, and what property must the operators have for this to be clean?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Spark uses each RDD's recorded lineage (which input partitions and operators produced it) to recompute just the lost partitions from earlier intermediate data still available, or from the original input on HDFS. For downstream consumers to stay consistent, the operators must be deterministic (fixed random seeds, no reliance on hash-iteration order or the system clock); otherwise affected downstream tasks must be rerun too."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "materializing-intermediate-state-dataflow-engines.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Materialising every intermediate result makes stages wait for stragglers, adds pass-through mappers, and replicates throwaway data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dataflow engines (Spark, Tez, Flink) run a whole workflow as one graph of operators, choosing per edge whether to sort, repartition without sorting, or broadcast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Benefits: sort only when needed, fewer stages, locality-aware scheduling, intermediate data in memory or on local disk, pipelined execution, reused processes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fault tolerance comes from recomputing lost data via lineage (Spark RDDs) or from checkpoints (Flink); operators should be deterministic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sorting still needs all its input; final outputs are still immutable files on the distributed filesystem."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "materializing-intermediate-state-dataflow-engines.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 10 · Beyond MapReduce; Materialization of Intermediate State; Dataflow engines; Fault tolerance; Discussion of materialization · pp. 419–426"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

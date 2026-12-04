@@ -4,13 +4,786 @@
  "track": "part-5",
  "module": "batch-processing",
  "title": "High-level APIs and languages",
- "summary": "",
+ "summary": "Few people write raw MapReduce any more. High-level dataflow APIs and SQL let an optimiser choose joins and plans, columnar formats and vectorised execution close the speed gap with MPP databases, and batch processing remains a general platform for statistics, machine learning and search.",
  "core": false,
  "order": 162,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1060,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "graphs-and-iterative-processing"
+ ],
+ "sections": [
+  {
+   "id": "high-level-apis-and-languages.overview",
+   "title": "High-level APIs and languages",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Running batch jobs reliably on thousands of machines is, by now, a largely solved engineering problem; clusters well beyond ten thousand nodes process petabytes routinely. So the frontier has moved: towards "
+      },
+      {
+       "text": "nicer ways to express",
+       "strong": true
+      },
+      {
+       "text": " computations, "
+      },
+      {
+       "text": "faster execution",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "more kinds of problems",
+       "strong": true
+      },
+      {
+       "text": " that batch systems can tackle."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-apis-and-languages.write-what-not-how",
+   "title": "Write what, not how",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 129,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Almost nobody writes raw mapper and reducer classes today. From early on, "
+      },
+      {
+       "text": "Hive",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Pig",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Cascading",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "Crunch",
+       "strong": true
+      },
+      {
+       "text": " let people describe a workflow with familiar operations, and today "
+      },
+      {
+       "text": "Spark DataFrames",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Spark SQL",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "Flink's Table API",
+       "strong": true
+      },
+      {
+       "text": " fill the same role:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "join",
+          "strong": true
+         },
+         {
+          "text": " two datasets on a field,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "group",
+          "strong": true
+         },
+         {
+          "text": " by a key,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "filter",
+          "strong": true
+         },
+         {
+          "text": " rows by a condition,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "aggregate",
+          "strong": true
+         },
+         {
+          "text": " with counts, sums and so on."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Under the hood, these compile to the join and grouping strategies from Lessons 5.1.4 and 5.1.5. On the surface, they need far less code, and they invite an "
+      },
+      {
+       "text": "exploratory",
+       "strong": true
+      },
+      {
+       "text": " way of working: type a few lines into a notebook or shell, look at the result, refine. That's the Unix habit of building a pipeline step by step (Lesson 5.1.1), at cluster scale."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "orders\n  .join(products, \"product_id\")\n  .filter(col(\"country\") == \"BR\")\n  .groupBy(\"category\")\n  .agg(sum(\"quantity\").alias(\"units\"))\n  .orderBy(desc(\"units\"))"
+    }
+   ]
+  },
+  {
+   "id": "high-level-apis-and-languages.letting-the-optimiser-choose",
+   "title": "Letting the optimiser choose",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 379,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a join is written as a "
+      },
+      {
+       "text": "relational operation",
+       "strong": true
+      },
+      {
+       "text": " instead of hand-coded logic, the engine can inspect both inputs (their sizes, how they're partitioned and sorted) and "
+      },
+      {
+       "text": "pick the join algorithm for you",
+       "strong": true
+      },
+      {
+       "text": ". Hive, Spark and Flink include "
+      },
+      {
+       "text": "cost-based optimisers",
+       "strong": true
+      },
+      {
+       "text": " that do this and can also "
+      },
+      {
+       "text": "reorder joins",
+       "strong": true
+      },
+      {
+       "text": " so intermediate results stay small."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That matters, because the wrong join choice can make a job many times slower, and few people want to memorise every variant from this module. It's the same argument Lesson 2.1.5 made for SQL: say "
+      },
+      {
+       "text": "what",
+       "strong": true
+      },
+      {
+       "text": " result you want and let the system work out "
+      },
+      {
+       "text": "how",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's one big difference from pure SQL, though. Batch frameworks grew up around "
+      },
+      {
+       "text": "callbacks",
+       "strong": true
+      },
+      {
+       "text": ": functions you write that run on each record or group, and can do anything. That's a strength. Need to parse an odd log format, tokenise text, decode images, call a statistics library? Just use the library you'd use anywhere else. MPP databases do support user-defined functions, but writing, packaging and deploying them alongside ordinary code is usually clumsy. Easy access to arbitrary code has long been the defining advantage of the MapReduce lineage (Lesson 5.1.7)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Modern engines aim for the best of both:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Push simple logic into storage.",
+          "strong": true
+         },
+         {
+          "text": " A callback that only filters rows or picks a few fields is opaque to the optimiser, and calling it per record wastes CPU. Written declaratively, the same filter can be "
+         },
+         {
+          "text": "pushed down",
+          "strong": true
+         },
+         {
+          "text": " into a columnar file reader (Lesson 2.2.9), so only the needed columns, and often only the needed row groups, are read at all."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run hot loops efficiently.",
+          "strong": true
+         },
+         {
+          "text": " Engines such as Spark, Hive and Impala use "
+         },
+         {
+          "text": "vectorised execution",
+          "strong": true
+         },
+         {
+          "text": ": they process batches of column values in tight loops that keep CPU caches warm, instead of making a function call per row. Spark goes further and generates JVM bytecode for these loops; Impala compiles native code with LLVM."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With declarative APIs and good optimisers, batch frameworks now reach performance close to "
+      },
+      {
+       "text": "MPP databases",
+       "strong": true
+      },
+      {
+       "text": " on analytic queries, while keeping the freedom to run custom code over data in any format."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can a declarative \"filter on country\" run faster than the same filter written as an opaque callback?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Callbacks can't filter"
+       }
+      ],
+      [
+       {
+        "text": "The optimiser understands a declarative filter and can push it down into storage, reading only needed columns and skipping per-record function calls"
+       }
+      ],
+      [
+       {
+        "text": "Declarative filters skip the shuffle entirely in every case"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Expressed declaratively, the filter becomes something the optimiser can push into a columnar reader and vectorise."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-apis-and-languages.reusable-building-blocks-for-whole-domains",
+   "title": "Reusable building blocks for whole domains",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some kinds of processing show up so often that libraries package them:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reporting and BI",
+          "strong": true
+         },
+         {
+          "text": ": SQL engines on batch frameworks now compete with traditional warehouses."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Machine learning",
+          "strong": true
+         },
+         {
+          "text": ": libraries offer ready-made classification, clustering and recommendation algorithms. Mahout provided these for MapReduce, Spark and Flink; MADlib offers similar algorithms inside an MPP database."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Similarity search",
+          "strong": true
+         },
+         {
+          "text": ": finding the "
+         },
+         {
+          "text": "nearest neighbours",
+          "strong": true
+         },
+         {
+          "text": " of an item in a high-dimensional feature space, for example \"products most like this one\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fuzzy matching",
+          "strong": true
+         },
+         {
+          "text": ": genome analysis compares DNA sequences that are close but not identical, a task that needs approximate string search at enormous scale."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As batch engines gain declarative power and databases gain programmability, the line between the two keeps blurring. Both are, ultimately, systems for storing data and computing over it."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If an interviewer asks how you'd build a nightly aggregation or a recommendation table, mention a dataflow engine (Spark or Flink) with a DataFrame/SQL API over columnar files (Parquet) in object storage, orchestrated by a workflow scheduler (Airflow), with outputs written as new immutable datasets and swapped in. That one sentence touches most of this module."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-apis-and-languages.module-summary",
+   "title": "Module summary",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 213,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Across this module:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unix tools",
+          "strong": true
+         },
+         {
+          "text": " taught the design philosophy: immutable inputs, outputs that become inputs, small tools composed through a uniform interface."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "MapReduce",
+          "strong": true
+         },
+         {
+          "text": " applied it to clusters: partition the input, run mappers near the data, shuffle by key, reduce, and chain jobs into workflows."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Joins",
+          "strong": true
+         },
+         {
+          "text": " come in two families: reduce-side (sort-merge, general but costly) and map-side (broadcast hash, partitioned hash, merge; cheap but with preconditions)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Outputs",
+          "strong": true
+         },
+         {
+          "text": " are best built as new immutable datasets and swapped in, which makes mistakes reversible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hadoop vs MPP",
+          "strong": true
+         },
+         {
+          "text": " differs in storage flexibility, programmability and fault handling."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dataflow engines",
+          "strong": true
+         },
+         {
+          "text": " avoid unnecessary materialisation; "
+         },
+         {
+          "text": "Pregel",
+          "strong": true
+         },
+         {
+          "text": " handles iterative graph algorithms."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High-level APIs",
+          "strong": true
+         },
+         {
+          "text": " let optimisers choose plans, and declarative features bring MPP-like speed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One assumption runs underneath all of it: the input is "
+      },
+      {
+       "text": "bounded",
+       "strong": true
+      },
+      {
+       "text": ". A batch job's input has an end, so the job can sort all of it, and it eventually finishes. Module 5.2 removes that assumption. "
+      },
+      {
+       "text": "Stream processing",
+       "strong": true
+      },
+      {
+       "text": " deals with input that never ends."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What single assumption distinguishes batch processing from stream processing?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Batch processing assumes bounded input: a finite dataset whose end is known, so the job can finish (and can, for example, sort all of it). Stream processing handles unbounded input that never ends, so jobs run continuously and results must be produced without seeing all the data."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-apis-and-languages.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High-level dataflow APIs (Hive, Pig, Cascading, Crunch, Spark DataFrames and SQL, Flink Table API) describe joins, filters, grouping and aggregation, and support interactive exploration."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Declarative operators let cost-based optimisers choose join algorithms and orders automatically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Callbacks keep the power to run arbitrary code and libraries, the long-standing edge over MPP databases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pushdown into columnar formats and vectorised, code-generated execution bring MPP-like performance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reusable libraries cover BI, machine learning, similarity search and fuzzy matching; batch engines and MPP databases are converging."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batch input is bounded; streams (Module 5.2) are not."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-apis-and-languages.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 21,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 10 · High-Level APIs and Languages; The move toward declarative query languages; Specialization for different domains; Summary · pp. 427–431"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

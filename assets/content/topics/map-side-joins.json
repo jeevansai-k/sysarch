@@ -4,13 +4,718 @@
  "track": "part-5",
  "module": "batch-processing",
  "title": "Map-side joins",
- "summary": "",
+ "summary": "If you know something about how the inputs are laid out, you can join without a shuffle. Broadcast hash joins load a small input into every mapper's memory; partitioned hash joins match identically partitioned inputs; map-side merge joins exploit identically sorted ones. Layout knowledge becomes part of the metadata.",
  "core": false,
  "order": 157,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 910,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "reduce-side-joins-grouping-skew"
+ ],
+ "sections": [
+  {
+   "id": "map-side-joins.overview",
+   "title": "Map-side joins",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 109,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The reduce-side joins in Lesson 5.1.4 have a nice property: they make "
+      },
+      {
+       "text": "no assumptions",
+       "strong": true
+      },
+      {
+       "text": " about the inputs. Whatever the format and order, the mappers tag records, the shuffle groups them, done."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The downside is cost. Sorting, copying every record to a reducer, and merging the reducer inputs is expensive. With limited memory, the same data may hit the disk more than once before the join is done."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If you "
+      },
+      {
+       "text": "can",
+       "strong": true
+      },
+      {
+       "text": " make assumptions about the input, you can do faster "
+      },
+      {
+       "text": "map-side joins",
+       "strong": true
+      },
+      {
+       "text": ": a cut-down MapReduce job with "
+      },
+      {
+       "text": "no reducers and no sorting",
+       "strong": true
+      },
+      {
+       "text": ". Each mapper reads one input block and writes one output file directly to the distributed filesystem."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-side-joins.broadcast-hash-join",
+   "title": "Broadcast hash join",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 204,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest case: one input is "
+      },
+      {
+       "text": "large",
+       "strong": true
+      },
+      {
+       "text": ", the other is "
+      },
+      {
+       "text": "small enough to fit in memory",
+       "strong": true
+      },
+      {
+       "text": " on every mapper."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Back to the shop: order lines are huge, but the product catalogue might be a few hundred megabytes. So:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When each "
+         },
+         {
+          "text": "mapper",
+          "strong": true
+         },
+         {
+          "text": " starts, it reads the "
+         },
+         {
+          "text": "whole catalogue",
+          "strong": true
+         },
+         {
+          "text": " from HDFS into an "
+         },
+         {
+          "text": "in-memory hash table",
+          "strong": true
+         },
+         {
+          "text": " keyed by "
+         },
+         {
+          "text": "product_id",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It then scans its block of order lines and, for each line, looks up the product in the hash table."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The small product catalogue is loaded in full into an in-memory hash table inside every mapper. Each mapper then reads its own block of the large order-line dataset and joins each line by looking up the product in its local hash table, with no shuffle or reducers.",
+     "caption": "Copy the small side to every mapper; stream the big side.",
+     "nodes": [
+      {
+       "id": "cat",
+       "label": "Product catalogue",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "small"
+      },
+      {
+       "id": "m1",
+       "label": "Mapper 1",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "hash table + order block 1"
+      },
+      {
+       "id": "m2",
+       "label": "Mapper 2",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "hash table + order block 2"
+      },
+      {
+       "id": "m3",
+       "label": "Mapper 3",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "hash table + order block 3"
+      },
+      {
+       "id": "out",
+       "label": "Joined output",
+       "kind": "store",
+       "row": 2,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "cat",
+       "to": "m1",
+       "label": "broadcast"
+      },
+      {
+       "from": "cat",
+       "to": "m2"
+      },
+      {
+       "from": "cat",
+       "to": "m3"
+      },
+      {
+       "from": "m1",
+       "to": "out"
+      },
+      {
+       "from": "m2",
+       "to": "out"
+      },
+      {
+       "from": "m3",
+       "to": "out"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There can still be many map tasks: one per block of the large input. Each reads all of the small input. The word "
+      },
+      {
+       "text": "broadcast",
+       "strong": true
+      },
+      {
+       "text": " reflects that every partition of the large input receives the whole small input. "
+      },
+      {
+       "text": "Hash",
+       "strong": true
+      },
+      {
+       "text": " reflects the hash table."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pig (\"replicated join\"), Hive (\"MapJoin\"), Cascading, Crunch, and data-warehouse engines such as Impala support it. Instead of an in-memory table, the small input can also be kept in a "
+      },
+      {
+       "text": "read-only index on local disk",
+       "strong": true
+      },
+      {
+       "text": ": frequently used parts stay in the OS page cache, so it's nearly as fast without requiring the whole dataset to fit in memory."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When is a broadcast hash join a good choice?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "When both inputs are huge"
+       }
+      ],
+      [
+       {
+        "text": "When one input is small enough to load fully into each mapper's memory"
+       }
+      ],
+      [
+       {
+        "text": "When neither input is partitioned"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Every mapper loads the small side into a hash table and streams its share of the large side."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-side-joins.partitioned-hash-join",
+   "title": "Partitioned hash join",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 138,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What if both inputs are large, but were "
+      },
+      {
+       "text": "partitioned the same way",
+       "strong": true
+      },
+      {
+       "text": "? Suppose an earlier job wrote both datasets partitioned by the "
+      },
+      {
+       "text": "last digit of the product ID",
+       "strong": true
+      },
+      {
+       "text": ": order lines with product IDs ending in 3 are all in partition 3, and so are products whose IDs end in 3."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now mapper 3 can join "
+      },
+      {
+       "text": "partition 3 of each side",
+       "strong": true
+      },
+      {
+       "text": " on its own: build a hash table from the products ending in 3, then stream the order lines ending in 3 past it. Each hash table is a tenth of the catalogue."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trick depends on both sides being split into "
+      },
+      {
+       "text": "identical partitions",
+       "strong": true
+      },
+      {
+       "text": ": the same count, the same key, the same hash function. If the inputs came from earlier MapReduce jobs that already grouped by this key, that's natural. In Hive this is called a "
+      },
+      {
+       "text": "bucketed map join",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-side-joins.map-side-merge-join",
+   "title": "Map-side merge join",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Another variant: the inputs are partitioned the same way "
+      },
+      {
+       "text": "and",
+       "strong": true
+      },
+      {
+       "text": " each partition is "
+      },
+      {
+       "text": "sorted",
+       "strong": true
+      },
+      {
+       "text": " by the same key. Then the inputs don't even need to fit in memory: the mapper reads both files "
+      },
+      {
+       "text": "incrementally",
+       "strong": true
+      },
+      {
+       "text": ", in ascending key order, matching records with the same key, exactly like the merge step in a reducer."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When would this happen? Usually when a "
+      },
+      {
+       "text": "previous MapReduce job",
+       "strong": true
+      },
+      {
+       "text": " already produced these partitioned, sorted outputs. Should you then do the join in that earlier job's reduce stage? Possibly. Sometimes, but a separate map-only join is still useful when that sorted, partitioned output also feeds other jobs."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Reduce-side vs map-side joins",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Reduce-side joins assume nothing about inputs but pay for a full shuffle and sort. Map-side joins are much cheaper, but each variant needs a precondition: a small side (broadcast hash), identical partitioning (partitioned hash), or identical partitioning and sorting (merge)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-side-joins.layout-matters-for-the-workflow",
+   "title": "Layout matters for the workflow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 206,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The choice of join changes the "
+      },
+      {
+       "text": "output's structure",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "After a "
+         },
+         {
+          "text": "reduce-side",
+          "strong": true
+         },
+         {
+          "text": " join, output files are arranged "
+         },
+         {
+          "text": "by the join key",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "map-side",
+          "strong": true
+         },
+         {
+          "text": " join's output is partitioned and sorted "
+         },
+         {
+          "text": "the same way as the large input",
+          "strong": true
+         },
+         {
+          "text": " (one map task per block of the large side, regardless of the join strategy)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Map-side joins make "
+      },
+      {
+       "text": "assumptions",
+       "strong": true
+      },
+      {
+       "text": " about size, partitioning and sorting. Knowing how datasets are physically laid out becomes important when optimising join strategies. Beyond a dataset's location and file format, a job needs to know "
+      },
+      {
+       "text": "how many partitions",
+       "strong": true
+      },
+      {
+       "text": " it has and "
+      },
+      {
+       "text": "which keys",
+       "strong": true
+      },
+      {
+       "text": " it's partitioned and sorted by."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hadoop installations usually record these facts in a shared "
+      },
+      {
+       "text": "metadata catalogue",
+       "strong": true
+      },
+      {
+       "text": " such as the "
+      },
+      {
+       "text": "Hive metastore",
+       "strong": true
+      },
+      {
+       "text": " (exposed to other tools through HCatalog). Query planners read it to pick the cheapest join automatically."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two large datasets were both written by earlier jobs, partitioned into 64 buckets by customer_id with the same hash function, and sorted by customer_id within each bucket. Which join is cheapest, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A map-side merge join. Matching buckets can be paired up (bucket k with bucket k), and since each is sorted by customer_id, a mapper can stream through both files in order and match records without any shuffle, sort or in-memory hash table."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-side-joins.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 92,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reduce-side joins are general but pay for sorting, shuffling and merging."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Map-side joins have no reducers and no sort: each mapper reads its block and writes output directly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Broadcast hash join: load the small input into every mapper's hash table (or local read-only index) and stream the large one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partitioned hash join: both inputs partitioned identically, so each mapper joins one matching pair of partitions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Map-side merge join: inputs partitioned and sorted identically, so mappers merge them incrementally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Join strategy determines output layout; partitioning metadata (HCatalog, Hive metastore) lets planners choose joins."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-side-joins.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 10 · Map-Side Joins; Broadcast hash joins; Partitioned hash joins; Map-side merge joins; MapReduce workflows with map-side joins · pp. 408–411"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

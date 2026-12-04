@@ -4,13 +4,708 @@
  "track": "part-5",
  "module": "batch-processing",
  "title": "MapReduce job execution",
- "summary": "",
+ "summary": "MapReduce runs mappers next to their input blocks, partitions mapper output by key hash, sorts it on local disk, and lets reducers fetch and merge their partitions in the shuffle. Real analyses chain many jobs into workflows run by schedulers.",
  "core": false,
  "order": 155,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 942,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "distributed-filesystems-and-mapreduce"
+ ],
+ "sections": [
+  {
+   "id": "mapreduce-job-execution.overview",
+   "title": "MapReduce job execution",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 65,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A Unix pipeline uses one machine. A MapReduce job may use five hundred, and the person who wrote the mapper and reducer never writes a line of code about that. The two callbacks see one record (or one key) at a time; the framework decides which machine runs what, moves the data around, and survives the failures. This lesson follows a job through a cluster."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mapreduce-job-execution.step-1-map-tasks-go-to-the-data",
+   "title": "Step 1: map tasks go to the data",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 161,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Take the order-count job from Lesson 5.1.2, over a 2 TB directory of order files in HDFS."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "HDFS stores those files as "
+         },
+         {
+          "text": "blocks",
+          "strong": true
+         },
+         {
+          "text": " of, say, 128 MB, so the job sees about 16,000 blocks. Each block becomes the input of one "
+         },
+         {
+          "text": "map task",
+          "strong": true
+         },
+         {
+          "text": ". The number of map tasks is therefore fixed by the input's size, not chosen by you."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each block already lives (replicated) on two or three machines. The scheduler prefers to run a block's map task "
+         },
+         {
+          "text": "on one of those machines",
+          "strong": true
+         },
+         {
+          "text": ", if it has free CPU and memory. Shipping a few kilobytes of code to the data is far cheaper than shipping 128 MB of data to the code. This is often summed up as "
+         },
+         {
+          "text": "move the computation, not the data",
+          "em": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Before starting, the framework distributes the job's code (in Hadoop, its JAR files) to the machines that will run tasks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "number of reduce tasks",
+          "strong": true
+         },
+         {
+          "text": " is a setting the job author picks, for example 200."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mapreduce-job-execution.step-2-partition-and-sort-on-the-mapper-side",
+   "title": "Step 2: partition and sort on the mapper side",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every key must end up at exactly one reducer, no matter which mapper produced it. The rule is simple and deterministic: "
+      },
+      {
+       "text": "reducer = hash(key) mod number_of_reducers",
+       "strong": true
+      },
+      {
+       "text": ". Customer 4821 always goes to the same reducer, from every mapper."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each map task therefore splits its output into one bucket per reducer. It sorts each bucket by key and writes it to "
+      },
+      {
+       "text": "its own local disk",
+       "strong": true
+      },
+      {
+       "text": " (not HDFS). The sorting works like building SSTables (Lesson 2.2.2): accumulate in memory, sort, spill to disk, merge spills."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mapreduce-job-execution.step-3-the-shuffle",
+   "title": "Step 3: the shuffle",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a map task finishes, the scheduler tells the reducers its output is ready. Each reducer then contacts "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " mapper and downloads "
+      },
+      {
+       "text": "its own bucket",
+       "strong": true
+      },
+      {
+       "text": " from each. This copying step, together with the partitioning and sorting that prepared it, is called the "
+      },
+      {
+       "text": "shuffle",
+       "strong": true
+      },
+      {
+       "text": ". Despite the name, nothing is random: it's a carefully ordered redistribution."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Three map tasks each read an input block on the same machine, partition their output by key hash and sort each partition on local disk. Two reduce tasks each fetch their partition from every mapper (the shuffle), merge the sorted files, run the reducer, and write output to the distributed filesystem.",
+     "caption": "Map locally, partition and sort, shuffle, merge, reduce.",
+     "nodes": [
+      {
+       "id": "m1",
+       "label": "Map task 1",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "input block 1"
+      },
+      {
+       "id": "m2",
+       "label": "Map task 2",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "input block 2"
+      },
+      {
+       "id": "m3",
+       "label": "Map task 3",
+       "kind": "service",
+       "row": 2,
+       "col": 0,
+       "note": "input block 3"
+      },
+      {
+       "id": "r1",
+       "label": "Reduce task 1",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "keys with hash → 1"
+      },
+      {
+       "id": "r2",
+       "label": "Reduce task 2",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "keys with hash → 2"
+      },
+      {
+       "id": "out",
+       "label": "Output files",
+       "kind": "store",
+       "row": 1,
+       "col": 3,
+       "note": "on HDFS"
+      }
+     ],
+     "edges": [
+      {
+       "from": "m1",
+       "to": "r1"
+      },
+      {
+       "from": "m1",
+       "to": "r2"
+      },
+      {
+       "from": "m2",
+       "to": "r1"
+      },
+      {
+       "from": "m2",
+       "to": "r2"
+      },
+      {
+       "from": "m3",
+       "to": "r1"
+      },
+      {
+       "from": "m3",
+       "to": "r2"
+      },
+      {
+       "from": "r1",
+       "to": "out"
+      },
+      {
+       "from": "r2",
+       "to": "out"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mapreduce-job-execution.step-4-merge-and-reduce",
+   "title": "Step 4: merge and reduce",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 124,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A reducer now holds many sorted files, one per mapper. It "
+      },
+      {
+       "text": "merge-sorts",
+       "strong": true
+      },
+      {
+       "text": " them into one sorted stream, so every record for customer 4821, from whichever mapper, sits in one contiguous run."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The framework then calls the reducer once per key, passing an "
+      },
+      {
+       "text": "iterator",
+       "strong": true
+      },
+      {
+       "text": " over that key's values. The iterator streams from disk, so a key with ten million values doesn't need to fit in memory. Whatever the reducer emits is written to a new file in HDFS, which by default stores the first replica on the reducer's own machine and further replicas elsewhere."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How does MapReduce guarantee that all values for one key reach the same reducer?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Mappers send each key to a random reducer and reducers exchange data"
+       }
+      ],
+      [
+       {
+        "text": "Each mapper assigns keys to reducers by hashing the key, so every mapper sends a given key to the same reducer"
+       }
+      ],
+      [
+       {
+        "text": "There is only ever one reducer"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A deterministic hash of the key picks the partition, so identical keys from all mappers land together."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mapreduce-job-execution.from-jobs-to-workflows",
+   "title": "From jobs to workflows",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 346,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One job answers one narrow question. \"Top ten customers by order count\" needs "
+      },
+      {
+       "text": "two",
+       "strong": true
+      },
+      {
+       "text": ": the first counts orders per customer; the second takes those counts, uses the count as the key so the framework sorts by it, and keeps the top ten. Real pipelines are much longer: recommendation systems routinely chain "
+      },
+      {
+       "text": "dozens of jobs",
+       "strong": true
+      },
+      {
+       "text": ", sometimes 50 to 100, and different teams consume one another's outputs."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hadoop itself doesn't know about these chains. The glue is a "
+      },
+      {
+       "text": "directory naming convention",
+       "strong": true
+      },
+      {
+       "text": ": job 1 writes "
+      },
+      {
+       "text": "/data/order_counts/2026-12-04/",
+       "code": true
+      },
+      {
+       "text": ", job 2 is configured to read that directory. To the framework they're unrelated."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two consequences follow:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Job 2 "
+         },
+         {
+          "text": "can't start until job 1 has completely succeeded",
+          "strong": true
+         },
+         {
+          "text": ", because its input directory isn't valid until then. If job 1 fails, its partial output is thrown away. This is like a Unix pipeline where each stage writes its whole result to a file before the next stage runs (Lesson 5.1.8 looks at the cost)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Something has to run jobs in the right order, retry failures and show what's going on. That's the job of "
+         },
+         {
+          "text": "workflow schedulers",
+          "strong": true
+         },
+         {
+          "text": ": Airflow, Luigi, Oozie, Azkaban and Pinball are well-known examples. They model the workflow as a dependency graph and start each job when its inputs are ready."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Higher-level tools such as Pig, Hive, Cascading, Crunch and FlumeJava go further: you describe the whole computation, and they "
+      },
+      {
+       "text": "generate",
+       "strong": true
+      },
+      {
+       "text": " the chain of MapReduce stages for you (Lesson 5.1.10)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A workflow where job 1 writes to directory A, job 2 reads A and writes to directory B, job 3 reads A and another input and writes C, and job 4 reads B and C. A workflow scheduler starts each job when its inputs are complete.",
+     "caption": "Jobs chained through directories, orchestrated by a scheduler.",
+     "nodes": [
+      {
+       "id": "j1",
+       "label": "Job 1",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "a",
+       "label": "dir A",
+       "kind": "store",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "j2",
+       "label": "Job 2",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "j3",
+       "label": "Job 3",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "j4",
+       "label": "Job 4",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "s",
+       "label": "Workflow scheduler",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "Airflow, Oozie…"
+      }
+     ],
+     "edges": [
+      {
+       "from": "j1",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "j2"
+      },
+      {
+       "from": "a",
+       "to": "j3"
+      },
+      {
+       "from": "j2",
+       "to": "j4"
+      },
+      {
+       "from": "j3",
+       "to": "j4"
+      },
+      {
+       "from": "s",
+       "to": "j1",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Materialised steps between jobs",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Writing each job's output fully to the distributed filesystem makes jobs independent, restartable and inspectable, like saving a pipeline stage to a file. The cost is latency and I/O: the next job can't start until the previous one finishes, and intermediate data is replicated even if it's thrown away soon after."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't a later MapReduce job in a workflow start before the earlier one completes?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Jobs are chained through directories on the distributed filesystem. The next job reads the previous job's output directory, and that output is only complete (and considered valid) once the previous job has finished successfully; partial output from failed jobs is discarded."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mapreduce-job-execution.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One map task per input block, scheduled near a replica of that block when possible; the job author chooses the number of reducers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mappers bucket output by hash(key) mod reducers and sort each bucket on local disk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The shuffle copies each reducer's bucket from every mapper; the reducer merge-sorts them and calls the reduce function per key with a streaming iterator."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Output is written to the distributed filesystem with replication."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Workflows chain jobs through directories; schedulers such as Airflow run them in dependency order, and higher-level tools generate the stages."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mapreduce-job-execution.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 10 · MapReduce Job Execution; Distributed execution of MapReduce; MapReduce workflows · pp. 399–403"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
