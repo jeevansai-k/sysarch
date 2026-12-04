@@ -1,0 +1,71 @@
+summary: |
+  **Single leader:** writes to the leader, change stream to followers, reads anywhere. Synchronous = no loss but blocking; asynchronous = fast but may lose acknowledged writes; semi-synchronous is the middle ground. New followers: snapshot + catch-up. Failover: detect by timeout, promote the most up-to-date replica, reconfigure; beware lost writes, split brain, bad timeouts.
+
+  **Replication logs:** statement-based (nondeterminism breaks it), WAL shipping (tied to storage version), logical row-based (portable; change data capture), triggers (flexible, costly).
+
+  **Replication lag anomalies:** read-your-writes (read own data from leader or wait for your write position), monotonic reads (pin a user to one replica), consistent prefix (causally related writes in one partition). Ask how the app behaves under minutes of lag.
+
+  **Multi-leader:** for multiple data centers, offline clients, collaborative editing. Conflicts: avoid (home leader), converge (LWW loses data), merge, record siblings, CRDTs/operational transformation. Topologies: circular/star (single points of failure) vs all-to-all (out-of-order delivery).
+
+  **Leaderless:** write to and read from several replicas; version numbers; read repair + anti-entropy; quorums w + r > n (not a hard guarantee); sloppy quorums + hinted handoff for availability; concurrency via happens-before and version vectors.
+quiz:
+  - q: Why is it impractical for every follower to be synchronous?
+    options: [It wastes disk, Any one slow or failed follower would block all writes, Followers can't serve reads, It breaks the replication log]
+    answer: 1
+    why: The leader would wait for every follower on every write.
+    lesson: 3.1.1
+  - q: Which follower should usually be promoted in a failover?
+    options: [The one with the most CPU, The most up-to-date one, A random one, The newest one]
+    answer: 1
+    why: It minimises the number of acknowledged writes that the new leader never received.
+    lesson: 3.1.2
+  - q: Which replication method lets followers run a different database version from the leader most easily?
+    options: [WAL shipping, Logical (row-based) log, Statement-based, Disk mirroring]
+    answer: 1
+    why: Logical logs are decoupled from the storage engine's internal format.
+    lesson: 3.1.3
+  - q: A user changes their avatar and immediately sees the old one. Which guarantee is missing?
+    options: [Monotonic reads, Read-your-writes, Consistent prefix, Linearizability of others' writes]
+    answer: 1
+    why: The user's own write is not visible to their next read.
+    lesson: 3.1.4
+  - q: How do you provide monotonic reads?
+    options: [Read everything from the leader always, Route each user's reads to the same replica, Use LWW, Use larger timeouts]
+    answer: 1
+    why: One replica never moves backwards in time for that user.
+    lesson: 3.1.5
+  - q: Which is NOT a typical reason to use multi-leader replication?
+    options: [Multiple data centers, Offline-capable clients, Collaborative editing, Making a single-datacenter database simpler]
+    answer: 3
+    why: Multi-leader adds complexity; within one data center it rarely pays off.
+    lesson: 3.1.6
+  - q: What is the drawback of last write wins?
+    options: [It never converges, It silently discards acknowledged concurrent writes, It requires a leader, It needs CRDTs]
+    answer: 1
+    why: Losing writes are dropped even though users were told they succeeded.
+    lesson: 3.1.7
+  - q: What problem do all-to-all topologies have that circular ones mostly don't?
+    options: [Single points of failure, Writes arriving out of causal order over faster links, Infinite loops, No fault tolerance]
+    answer: 1
+    why: Messages take different paths and can overtake each other.
+    lesson: 3.1.8
+  - q: With n = 3 replicas, which settings guarantee read and write quorums overlap?
+    options: [w = 1, r = 1, w = 2, r = 2, w = 1, r = 2, w = 0, r = 3]
+    answer: 1
+    why: 2 + 2 > 3.
+    lesson: 3.1.9
+  - q: What keeps rarely read values complete on all replicas in a leaderless store?
+    options: [Read repair, Anti-entropy background process, Hinted handoff only, Quorum writes]
+    answer: 1
+    why: Read repair only fixes values when they are read.
+    lesson: 3.1.9
+  - q: What is a sloppy quorum?
+    options: [A quorum with w + r < n, Accepting writes on reachable nodes outside the key's home nodes, A quorum without version numbers, A read-only quorum]
+    answer: 1
+    why: It improves write availability; hinted handoff later moves data home.
+    lesson: 3.1.10
+  - q: Two operations are concurrent when
+    options: [They happen in the same millisecond, Neither knew about the other, They hit the same replica, They use the same key]
+    answer: 1
+    why: Concurrency is about causality (happens-before), not wall-clock time.
+    lesson: 3.1.10

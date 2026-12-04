@@ -4,13 +4,843 @@
  "track": "part-3",
  "module": "replication",
  "title": "Quorum limits, sloppy quorums, hinted handoff, concurrent writes and version vectors",
- "summary": "",
+ "summary": "Quorums are not a consistency guarantee. Sloppy quorums trade consistency for write availability. Concurrent writes need the happens-before relation and version vectors, not timestamps.",
  "core": true,
  "order": 61,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1463,
+ "estMinutes": 9,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "leaderless-replication-quorums-read-repair"
+ ],
+ "sections": [
+  {
+   "id": "quorum-limits-sloppy-quorums-hinted-handoff-concurrent.overview",
+   "title": "Quorum limits, sloppy quorums, hinted handoff, concurrent writes and version vectors",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The quorum rule w + r > n sounds like it guarantees that every read returns the latest write. In practice it does not. This lesson covers why, how some systems deliberately loosen quorums, and how to reason about writes that happen at the same time."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quorum-limits-sloppy-quorums-hinted-handoff-concurrent.why-quorums-dont-guarantee-freshness",
+   "title": "Why quorums don't guarantee freshness",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 267,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even with w + r > n there are edge cases where a stale value can be returned:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sloppy quorums",
+          "strong": true
+         },
+         {
+          "text": " (below) may put the w writes on different nodes from the r reads, so they no longer overlap."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concurrent writes",
+          "strong": true
+         },
+         {
+          "text": ": if two writes happen at the same time, it is unclear which came first. The safest solution is to merge them. Choosing the winner by timestamp can drop writes when machines' clocks "
+         },
+         {
+          "text": "disagree",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A write concurrent with a read",
+          "strong": true
+         },
+         {
+          "text": ": the write may have reached only some replicas, so the read may or may not see it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A partially failed write",
+          "strong": true
+         },
+         {
+          "text": ": a write that reached fewer than w replicas counts as failed, yet the copies it did reach "
+         },
+         {
+          "text": "stay in place",
+          "strong": true
+         },
+         {
+          "text": ". Later reads may or may not return it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Restoring from a stale replica",
+          "strong": true
+         },
+         {
+          "text": ": rebuilding a crashed node from a copy that predates a write can leave that write on fewer than w nodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Timing edge cases",
+          "strong": true
+         },
+         {
+          "text": " even when everything works correctly."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the arithmetic looks like a promise of fresh reads, but reality has many loopholes. Systems in the Dynamo family are built for workloads that can "
+      },
+      {
+       "text": "live with eventual consistency",
+       "strong": true
+      },
+      {
+       "text": ". Tuning w and r changes how "
+      },
+      {
+       "text": "likely",
+       "em": true
+      },
+      {
+       "text": " a stale read is; treat them as knobs on probability, not as promises. In particular, these systems usually do "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " give the read-your-writes, monotonic-reads or consistent-prefix guarantees from Lessons 3.1.4–3.1.5."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Monitor staleness",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In leader-based systems you can measure replication lag by comparing log positions. In leaderless systems there is no fixed order of writes, which makes monitoring harder. Still, measure how stale replicas are; \"eventual\" should be quantified."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quorum-limits-sloppy-quorums-hinted-handoff-concurrent.sloppy-quorums-and-hinted-handoff",
+   "title": "Sloppy quorums and hinted handoff",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 297,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Quorums tolerate failed nodes without failover. In a big cluster, a network split might leave a client able to reach plenty of machines, just not the n that are responsible for a particular key. Then the database designer faces a choice:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "refuse",
+          "strong": true
+         },
+         {
+          "text": " any request that can't gather w or r responses from the key's own nodes; or"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "take the write anyway",
+          "strong": true
+         },
+         {
+          "text": ", parking it on reachable machines that are not the key's usual n \"home\" nodes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The latter is a "
+      },
+      {
+       "text": "sloppy quorum",
+       "strong": true
+      },
+      {
+       "text": ": the counts w and r still apply, but substitute machines are allowed to make up the numbers. It is like being locked out of your house and asking a neighbour to keep your post for a while."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When connectivity returns, each substitute passes the writes it was holding to their rightful owners. This is called "
+      },
+      {
+       "text": "hinted handoff",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The point of sloppy quorums is "
+      },
+      {
+       "text": "keeping writes flowing",
+       "strong": true
+      },
+      {
+       "text": ": any w live machines are enough to accept a write. The price: w + r > n no longer ensures a fresh read, since the newest copy may sit on a substitute. Think of it as a durability promise (w machines somewhere have the data) rather than a true quorum, because readers may not find it until the handoff finishes."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "During a network partition a sloppy quorum stores a write on two \"neighbour\" nodes. Can a quorum read of the home nodes miss it?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "No"
+       }
+      ],
+      [
+       {
+        "text": "quorums always overlap"
+       }
+      ],
+      [
+       {
+        "text": "Yes"
+       }
+      ],
+      [
+       {
+        "text": "until hinted handoff copies it to the home nodes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The write's w acknowledgements came from nodes outside the home set, so the usual read set may not overlap them."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Leaderless replication also suits "
+      },
+      {
+       "text": "multi-datacenter",
+       "strong": true
+      },
+      {
+       "text": " operation: concurrent writes, network interruptions and latency spikes are already part of the model. Some systems keep n replicas spread across data centers and let each write wait only for a quorum within its local data center, replicating to other data centers asynchronously."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quorum-limits-sloppy-quorums-hinted-handoff-concurrent.detecting-concurrent-writes",
+   "title": "Detecting concurrent writes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 749,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because any replica accepts writes, two clients can update one key at the same moment, so conflicts occur even with strict quorums, as in multi-leader replication. Read repair and handoff can also surface them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The root issue is that replicas may "
+      },
+      {
+       "text": "see the same writes in different orders",
+       "strong": true
+      },
+      {
+       "text": ". If each node simply overwrote the value whenever it received a write, the nodes would become permanently inconsistent. To become eventually consistent, replicas must converge on the same value."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Last write wins"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One approach: each replica stores only the \"most recent\" value and allows older values to be overwritten. But \"most recent\" is ill-defined when writes are concurrent: their order is undefined. "
+      },
+      {
+       "text": "Last write wins (LWW)",
+       "strong": true
+      },
+      {
+       "text": " forces an order by attaching a timestamp to each write and keeping the biggest. It achieves convergence at the "
+      },
+      {
+       "text": "cost of durability",
+       "strong": true
+      },
+      {
+       "text": ": if several writes are concurrent, only one survives and the others are "
+      },
+      {
+       "text": "silently discarded",
+       "strong": true
+      },
+      {
+       "text": ", even though each was reported successful. With skewed clocks it can even discard a write that clearly came later (Lesson 3.5.5)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "LWW is acceptable when losing data is acceptable, such as caching. The only safe way to use a database with LWW is to ensure a key is "
+      },
+      {
+       "text": "written only once",
+       "strong": true
+      },
+      {
+       "text": " and then treated as immutable, for example by giving each write a unique key such as a UUID."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The happens-before relationship"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So what does \"concurrent\" actually mean?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "happens before",
+          "strong": true
+         },
+         {
+          "text": " B when B was performed with knowledge of A: it read A's result, depends on it, or extends it. Example: one client inserts a value and another increments it; the increment depends on the insert."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A and B are "
+         },
+         {
+          "text": "concurrent",
+          "strong": true
+         },
+         {
+          "text": " when "
+         },
+         {
+          "text": "no such link exists in either direction",
+          "strong": true
+         },
+         {
+          "text": ": neither knows about the other."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Any pair of operations falls into exactly one of three cases: A happened before B, B happened before A, or they are concurrent. If one happened before the other, the later one should overwrite the earlier. If they are concurrent, there is a conflict that must be resolved."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Concurrent operations",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two operations are concurrent when neither knew about the other when it was performed, regardless of the exact wall-clock times. Because clocks are unreliable, concurrency is defined by causality, not by time."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Capturing happens-before with version numbers"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An algorithm for a single replica, illustrated with two clients adding items to a shared shopping basket:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The server keeps a "
+         },
+         {
+          "text": "version number",
+          "strong": true
+         },
+         {
+          "text": " for every key, incremented on every write, and stores it with the value."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": " returns every value not yet superseded, along with the current version number. Writers always read first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a client "
+         },
+         {
+          "text": "writes",
+          "strong": true
+         },
+         {
+          "text": ", it must include the version number from its prior read, and it must "
+         },
+         {
+          "text": "merge",
+          "strong": true
+         },
+         {
+          "text": " all values it received in that read."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An incoming write carrying version v "
+         },
+         {
+          "text": "replaces every value at v or older",
+          "strong": true
+         },
+         {
+          "text": " (the client merged them), while values "
+         },
+         {
+          "text": "newer than v stay",
+          "strong": true
+         },
+         {
+          "text": ", because the writer never saw them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Values kept side by side because they were written concurrently are called "
+      },
+      {
+       "text": "siblings",
+       "strong": true
+      },
+      {
+       "text": ". Merging siblings is the application's job: for a shopping basket, take the union of items. A removal cannot simply be expressed by deleting an item from one sibling, because the union would bring it back; instead the deletion is recorded as a marker with a version number, a "
+      },
+      {
+       "text": "tombstone",
+       "strong": true
+      },
+      {
+       "text": ". CRDTs (Lesson 3.1.7) handle such merges automatically."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Version vectors"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With several replicas and no leader, one version number is not enough. Every replica counts its own writes to a key and remembers the latest count it has seen from each peer. The collection of version numbers from all replicas is a "
+      },
+      {
+       "text": "version vector",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Like a single version number, version vectors are sent to clients on reads and sent back on writes. With them the database can tell a genuine "
+      },
+      {
+       "text": "replacement",
+       "strong": true
+      },
+      {
+       "text": " from a "
+      },
+      {
+       "text": "concurrent",
+       "strong": true
+      },
+      {
+       "text": " write, even when a client reads from one replica and writes to another. (Version vectors are related to, but not quite the same as, "
+      },
+      {
+       "text": "vector clocks",
+       "em": true
+      },
+      {
+       "text": ".)"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "LWW vs version vectors",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Last write wins is simple and always converges, but silently drops concurrent and sometimes even sequential writes. Version vectors detect true concurrency and keep every sibling, at the cost of extra metadata and application merge logic (or CRDTs)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two clients each read a shopping basket at version 3 and both write back with version 3. What must the server do with the second write?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The two writes are concurrent (neither saw the other). It keeps both values as siblings, so the next reader receives both and merges them; it must not let one silently overwrite the other."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quorum-limits-sloppy-quorums-hinted-handoff-concurrent.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "w + r > n reduces but does not eliminate stale reads: sloppy quorums, concurrency, partial failures and restores break it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sloppy quorums accept writes on nodes outside the home set for availability; hinted handoff moves them back later."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concurrency is defined by happens-before (did either know about the other?), not wall-clock time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Last write wins converges but loses data; use it only when writes are immutable or losses are acceptable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version numbers and version vectors distinguish overwrites from concurrent writes; siblings are merged by the application or by CRDTs."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quorum-limits-sloppy-quorums-hinted-handoff-concurrent.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Limitations of Quorum Consistency; Sloppy Quorums and Hinted Handoff; Detecting Concurrent Writes · pp. 181–197"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

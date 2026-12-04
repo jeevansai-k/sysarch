@@ -4,13 +4,589 @@
  "track": "part-3",
  "module": "replication",
  "title": "Monotonic reads and consistent prefix reads",
- "summary": "",
+ "summary": "Two more lag anomalies, seeing time go backwards and seeing effects before their causes, and the fixes, plus how to think about stronger guarantees.",
  "core": true,
  "order": 56,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 822,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "replication-lag-reading-your-own-writes"
+ ],
+ "sections": [
+  {
+   "id": "monotonic-reads-and-consistent-prefix-reads.overview",
+   "title": "Monotonic reads and consistent prefix reads",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read-your-writes covers a user's own updates. Replication lag causes other strange effects when users read data written by others."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monotonic-reads-and-consistent-prefix-reads.problem-2-time-going-backwards",
+   "title": "Problem 2: time going backwards",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 228,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose a user refreshes a page twice, and each request is routed to a "
+      },
+      {
+       "text": "different",
+       "strong": true
+      },
+      {
+       "text": " follower. The first follower has little lag; the second has much more. The user first sees a new comment, then refreshes and the comment is "
+      },
+      {
+       "text": "gone",
+       "strong": true
+      },
+      {
+       "text": ", because the second follower has not received it yet."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A reader's first request goes to a nearly up-to-date follower and sees a new comment; the second request goes to a lagging follower and the comment disappears.",
+     "caption": "Two reads, two replicas, and the data moves backwards in time.",
+     "nodes": [
+      {
+       "id": "r",
+       "label": "Reader",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "f1",
+       "label": "Follower A",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "lag 0.1 s"
+      },
+      {
+       "id": "f2",
+       "label": "Follower B",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "lag 20 s"
+      }
+     ],
+     "edges": [
+      {
+       "from": "r",
+       "to": "f1",
+       "label": "1st read: comment shown"
+      },
+      {
+       "from": "r",
+       "to": "f2",
+       "label": "2nd read: comment gone"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That is confusing, and it can be worse than confusing: a user who sees an order marked \"shipped\" and then \"processing\" may contact support."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The guarantee that prevents this is "
+      },
+      {
+       "text": "monotonic reads",
+       "strong": true
+      },
+      {
+       "text": ". It is weaker than strong consistency but stronger than eventual consistency: one person's successive reads "
+      },
+      {
+       "text": "never step back",
+       "strong": true
+      },
+      {
+       "text": " to an older state. They will never read older data after having read newer data. They may still see stale data, just never "
+      },
+      {
+       "text": "staler",
+       "em": true
+      },
+      {
+       "text": " than what they already saw."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How to provide monotonic reads"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Make sure "
+      },
+      {
+       "text": "each user always reads from the same replica",
+       "strong": true
+      },
+      {
+       "text": ". Other users may well be pinned to other replicas. The replica can be chosen by hashing the user ID rather than at random. If that replica fails, the user's reads must be rerouted to another replica, and some care is needed then."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user refreshes a feed three times and each refresh hits a random follower. Which guarantee can be violated?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Read-your-writes"
+       }
+      ],
+      [
+       {
+        "text": "Monotonic reads"
+       }
+      ],
+      [
+       {
+        "text": "Durability"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Different followers have different lag, so later reads can return older data than earlier ones. Pinning each user to one replica prevents it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monotonic-reads-and-consistent-prefix-reads.problem-3-effects-before-causes",
+   "title": "Problem 3: effects before causes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 234,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The third anomaly concerns the "
+      },
+      {
+       "text": "order",
+       "strong": true
+      },
+      {
+       "text": " of writes. Consider a short conversation between two people:"
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ana:",
+         "strong": true
+        },
+        {
+         "text": " How long until the ride arrives? "
+        },
+        {
+         "text": "Ben (support):",
+         "strong": true
+        },
+        {
+         "text": " About four minutes, Ana."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ana's question and Ben's answer are written in that order. Now imagine an observer reading the conversation through followers. Ana's message happens to sit on a partition with a lot of lag; Ben's sits on one with little lag. The observer sees:"
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ben (support):",
+         "strong": true
+        },
+        {
+         "text": " About four minutes, Ana. "
+        },
+        {
+         "text": "Ana:",
+         "strong": true
+        },
+        {
+         "text": " How long until the ride arrives?"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To the observer it looks as if Ben answered a question before it was asked."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Preventing this requires "
+      },
+      {
+       "text": "consistent prefix reads",
+       "strong": true
+      },
+      {
+       "text": ": writes that happened in some order are "
+      },
+      {
+       "text": "seen in that order",
+       "strong": true
+      },
+      {
+       "text": " by every reader."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sharded",
+       "strong": true
+      },
+      {
+       "text": " databases (Module 3.2) are especially exposed. If the database always applied writes in one order, readers would always see a consistent prefix. Yet shards commonly run independently, so "
+      },
+      {
+       "text": "no single order of writes",
+       "strong": true
+      },
+      {
+       "text": " exists across them. A reader can then catch one shard ahead of another."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How to provide consistent prefix reads"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Make sure writes that are "
+         },
+         {
+          "text": "causally related",
+          "strong": true
+         },
+         {
+          "text": " are written to the "
+         },
+         {
+          "text": "same partition",
+          "strong": true
+         },
+         {
+          "text": ". That is not always efficient, or even possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use algorithms that explicitly track causal dependencies (Lesson 3.1.10 and Module 3.6)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Causally related writes",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two writes where one depends on the other, for example an answer and the question it answers. Readers should never see the effect without its cause."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monotonic-reads-and-consistent-prefix-reads.solutions-for-replication-lag-the-bigger-picture",
+   "title": "Solutions for replication lag: the bigger picture",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 259,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When working with an eventually consistent system, ask yourself: "
+      },
+      {
+       "text": "how does the application behave if replication lag grows to several minutes or hours?",
+       "strong": true
+      },
+      {
+       "text": " If the answer is \"no problem\", great. If users would be hurt, build in a stronger guarantee such as read-your-writes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pretending that replication is synchronous when it is in fact asynchronous is a recipe for trouble later."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Applications can layer stronger guarantees on a weaker database, as the techniques above show. Doing it by hand, though, is "
+      },
+      {
+       "text": "fiddly and bug-prone",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It would be better if application developers did not have to worry about subtle replication issues and could simply trust their database to \"do the right thing\". That is why "
+      },
+      {
+       "text": "transactions",
+       "strong": true
+      },
+      {
+       "text": " exist: they let the database carry guarantees so application code doesn't have to (Module 3.4). On one machine, transactions are decades old. Many distributed stores dropped them, arguing they were too slow, hurt availability, and that scale makes eventual consistency unavoidable. There is some truth in that, but it is overly simplistic; Modules 3.4 and 3.6 develop a more nuanced view."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Guarantees vs cost",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each stronger guarantee (read-your-writes, monotonic reads, consistent prefix) closes a class of anomalies but usually costs routing flexibility, extra leader load or coordination. Choose based on how users would experience minutes of lag."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ana's question and Ben's answer are stored on different partitions. What guarantee ensures no one ever sees the answer before the question, and how can it be provided?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Consistent prefix reads. Provide it by writing causally related data to the same partition, or by tracking causal dependencies explicitly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monotonic-reads-and-consistent-prefix-reads.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monotonic reads: a user's successive reads never go back in time. Provide it by pinning each user to one replica."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistent prefix reads: writes are seen in the order they happened. A particular issue for partitioned databases without global ordering."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ask how the application behaves under minutes of lag; don't pretend asynchronous replication is synchronous."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Application-level fixes are subtle; transactions and stronger database guarantees make applications simpler."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monotonic-reads-and-consistent-prefix-reads.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Monotonic Reads; Consistent Prefix Reads; Solutions for Replication Lag · pp. 164–167"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,690 @@
  "track": "part-3",
  "module": "replication",
  "title": "Handling write conflicts",
- "summary": "",
+ "summary": "With several leaders, two users can change the same thing at once. Avoid conflicts where you can, otherwise converge deterministically, merge, or keep both versions for the application to resolve.",
  "core": false,
  "order": 58,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 903,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "multi-leader-use-cases"
+ ],
+ "sections": [
+  {
+   "id": "handling-write-conflicts.overview",
+   "title": "Handling write conflicts",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Multi-leader setups live or die by how they deal with "
+      },
+      {
+       "text": "conflicting writes",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consider a shared trip-planning page edited by two people. The title is \"Lisbon trip\". User 1 changes it to \"Lisbon & Porto\" while user 2, at the same moment, changes it to \"Portugal 2026\". Each change is applied successfully on that user's local leader. But when the changes are replicated, each leader discovers a conflicting write from the other."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "User 1 changes the title to \"Lisbon & Porto\" on leader A, while user 2 changes it to \"Portugal 2026\" on leader B. When the leaders exchange changes, they find a conflict.",
+     "caption": "Both writes succeed locally; the conflict appears only during replication.",
+     "nodes": [
+      {
+       "id": "u1",
+       "label": "User 1",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "u2",
+       "label": "User 2",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "A",
+       "label": "Leader A",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "Lisbon & Porto"
+      },
+      {
+       "id": "B",
+       "label": "Leader B",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "Portugal 2026"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u1",
+       "to": "A",
+       "label": "set title"
+      },
+      {
+       "from": "u2",
+       "to": "B",
+       "label": "set title"
+      },
+      {
+       "from": "A",
+       "to": "B",
+       "label": "conflict!",
+       "style": "dashed",
+       "dir": "both"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "handling-write-conflicts.synchronous-vs-asynchronous-conflict-detection",
+   "title": "Synchronous vs asynchronous conflict detection",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With one leader, the second editor would have "
+      },
+      {
+       "text": "waited",
+       "strong": true
+      },
+      {
+       "text": " or been "
+      },
+      {
+       "text": "rejected",
+       "strong": true
+      },
+      {
+       "text": " and asked to retry. Here, both edits succeed locally and the clash only surfaces "
+      },
+      {
+       "text": "later",
+       "strong": true
+      },
+      {
+       "text": ", during replication. By then it may be too late to ask either user to resolve it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You could make conflict detection synchronous: hold every write until all replicas have it before confirming. But that throws away the main advantage of multi-leader replication, letting each replica accept writes independently. If you want synchronous detection, you might as well use single-leader replication."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "handling-write-conflicts.strategy-1-avoid-conflicts",
+   "title": "Strategy 1: avoid conflicts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 100,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest strategy is to "
+      },
+      {
+       "text": "avoid",
+       "strong": true
+      },
+      {
+       "text": " them. If every write to a given record is routed through "
+      },
+      {
+       "text": "one particular leader",
+       "strong": true
+      },
+      {
+       "text": ", two leaders can never disagree about it. Since many multi-leader implementations handle conflicts badly, avoidance is a frequently recommended approach."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: each user has a \"home\" data center, and all writes to that user's own data are routed there. From that user's point of view, the configuration is single-leader."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Avoidance breaks down when you must "
+      },
+      {
+       "text": "change the designated leader",
+       "strong": true
+      },
+      {
+       "text": ", because a data center failed or the user moved to another region. Then concurrent writes on different leaders become possible again."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "handling-write-conflicts.strategy-2-converge-on-a-consistent-state",
+   "title": "Strategy 2: converge on a consistent state",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 219,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With one leader there is a single sequence of writes: when several updates touch the same field, the last one determines the final value. A multi-leader database has no defined order, so it is unclear what the final value should be: \"Lisbon & Porto\" at leader A, \"Portugal 2026\" at leader B."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replicas that just applied writes in arrival order would "
+      },
+      {
+       "text": "disagree forever",
+       "strong": true
+      },
+      {
+       "text": ". Since replicas must eventually "
+      },
+      {
+       "text": "agree",
+       "strong": true
+      },
+      {
+       "text": ", conflicts need a "
+      },
+      {
+       "text": "convergent",
+       "strong": true
+      },
+      {
+       "text": " resolution: all replicas arrive at the same final value once all changes have replicated."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ways to converge:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tag writes with comparable IDs",
+          "strong": true
+         },
+         {
+          "text": " (timestamps, random numbers, UUIDs) and keep only the largest. If a timestamp is used, this is "
+         },
+         {
+          "text": "last write wins (LWW)",
+          "strong": true
+         },
+         {
+          "text": ". It is popular, but "
+         },
+         {
+          "text": "prone to data loss",
+          "strong": true
+         },
+         {
+          "text": ": the losing write disappears even though its user was told it succeeded."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rank the replicas",
+          "strong": true
+         },
+         {
+          "text": ", and let the higher-ranked replica's write win. Also loses data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Merge the values",
+          "strong": true
+         },
+         {
+          "text": ": for example order them alphabetically and concatenate (\"Lisbon & Porto / Portugal 2026\")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep every conflicting version",
+          "strong": true
+         },
+         {
+          "text": " in a structure designed for it, and let application code (or the user) settle it later."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Leader A and leader B apply conflicting title changes in different orders and never reconcile. What is wrong?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nothing; each user sees their own change"
+       }
+      ],
+      [
+       {
+        "text": "The replicas diverge permanently, violating the requirement that replicas eventually converge"
+       }
+      ],
+      [
+       {
+        "text": "The writes are lost on both"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Conflict resolution must be convergent so all replicas end up with the same final value once every change has been replicated."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "handling-write-conflicts.strategy-3-custom-conflict-resolution-logic",
+   "title": "Strategy 3: custom conflict-resolution logic",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 210,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most appropriate resolution often depends on the application, so many systems let you supply "
+      },
+      {
+       "text": "application code",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On write",
+          "strong": true
+         },
+         {
+          "text": ": when the database detects a conflict in the replication log, it calls a conflict handler. The handler typically runs in the background and cannot prompt a user."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On read",
+          "strong": true
+         },
+         {
+          "text": ": every conflicting version is kept; the next read hands the application "
+         },
+         {
+          "text": "all of them",
+          "strong": true
+         },
+         {
+          "text": ", and it resolves them (automatically or by asking the user) and writes the result back."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Resolution normally works per row or per document, not per transaction."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Automatic conflict resolution"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing custom resolution code is error-prone. Research has produced data structures that resolve conflicts automatically and sensibly:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Conflict-free replicated data types (CRDTs)",
+          "strong": true
+         },
+         {
+          "text": ": data structures such as counters, sets, maps and ordered lists that can be edited concurrently by many users and automatically merge in a sensible way."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mergeable persistent data structures",
+          "strong": true
+         },
+         {
+          "text": ": track history explicitly, like a version-control system, and use three-way merges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Operational transformation",
+          "strong": true
+         },
+         {
+          "text": ": the algorithm behind many collaborative editors, designed for concurrent editing of ordered lists such as the characters of a document."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "CRDT",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A conflict-free replicated data type: a data structure designed so that concurrent updates made on different replicas can always be merged automatically into the same result, regardless of the order in which replicas receive them."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "handling-write-conflicts.what-counts-as-a-conflict",
+   "title": "What counts as a conflict?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 140,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some conflicts are obvious: two writes changing the same field to different values. Others are subtle. Consider a room-booking system: two bookings for the same room at overlapping times, made on different leaders, are a conflict even though they are "
+      },
+      {
+       "text": "different records",
+       "strong": true
+      },
+      {
+       "text": ". Each booking looks valid locally; the conflict only exists across them. Module 3.4 discusses this kind of problem (write skew)."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Picking a strategy",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Avoiding conflicts by routing each record's writes to one leader is simplest but fails when that leader changes. Last write wins is easy and convergent but silently drops data. CRDTs and merge logic keep all intent but need data types or code designed for merging."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is \"last write wins\" described as prone to data loss?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Concurrent writes that lose the comparison are discarded even though each was acknowledged to its user, so updates can silently disappear."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "handling-write-conflicts.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-leader systems detect conflicts asynchronously, after both writes succeeded."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoid conflicts by sending all writes for a record to one leader (e.g. a home data center) where possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Resolution must be convergent: last write wins (loses data), replica priority, merging, or recording conflicts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Custom handlers run on write or on read; CRDTs, mergeable structures and operational transformation resolve automatically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Conflicts can span different records, like overlapping bookings."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "handling-write-conflicts.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Handling Write Conflicts · pp. 171–175"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

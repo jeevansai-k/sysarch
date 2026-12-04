@@ -4,13 +4,573 @@
  "track": "part-3",
  "module": "replication",
  "title": "Multi-leader: use cases (multi-DC, offline, collaboration)",
- "summary": "",
+ "summary": "Letting more than one node accept writes helps with multiple data centers, offline-capable clients and real-time collaborative editing, at the price of write conflicts.",
  "core": true,
  "order": 57,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 750,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "monotonic-reads-and-consistent-prefix-reads"
+ ],
+ "sections": [
+  {
+   "id": "multi-leader-use-cases.overview",
+   "title": "Multi-leader: use cases (multi-DC, offline, collaboration)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 89,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Single-leader replication has one major weakness: "
+      },
+      {
+       "text": "all writes go through one node",
+       "strong": true
+      },
+      {
+       "text": ". If you cannot reach the leader, perhaps because of a network interruption between you and it, you cannot write at all."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A natural extension is to let "
+      },
+      {
+       "text": "more than one node accept writes",
+       "strong": true
+      },
+      {
+       "text": ". Replication still works the same way: each node that processes a write forwards the change to every other node. This is called "
+      },
+      {
+       "text": "multi-leader",
+       "strong": true
+      },
+      {
+       "text": " replication (also "
+      },
+      {
+       "text": "master–master",
+       "em": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "active/active",
+       "em": true
+      },
+      {
+       "text": "). Each leader acts at the same time as a follower of the other leaders."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-use-cases.when-does-it-make-sense",
+   "title": "When does it make sense?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 599,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Within a single data center, multi-leader replication rarely pays for its complexity. It becomes interesting in three situations."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. Multiple data centers"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a database with replicas in Europe, North America and Asia. With single-leader replication, the leader sits in one of them, and every write from anywhere must travel there."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With multi-leader replication, you can put "
+      },
+      {
+       "text": "a leader in each data center",
+       "strong": true
+      },
+      {
+       "text": ". Inside a data center things work as before (one leader, several followers); across data centers the leaders exchange changes with each other."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two data centers, each with its own leader and followers. Each leader handles local writes and replicates asynchronously to the other leader.",
+     "caption": "One leader per data center; leaders replicate to each other.",
+     "nodes": [
+      {
+       "id": "eu",
+       "label": "EU leader",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "euf",
+       "label": "EU followers",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "us",
+       "label": "US leader",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "usf",
+       "label": "US followers",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "eu",
+       "to": "euf"
+      },
+      {
+       "from": "us",
+       "to": "usf"
+      },
+      {
+       "from": "eu",
+       "to": "us",
+       "label": "async, both ways",
+       "style": "dashed",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare the two designs:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Single leader"
+       }
+      ],
+      [
+       {
+        "text": "Multi-leader"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Performance",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Every write crosses the internet to the leader's data center, adding latency"
+        }
+       ],
+       [
+        {
+         "text": "Writes are processed locally and replicated asynchronously; inter-DC delay is hidden from users"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Data-center outage",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Failover promotes a follower in another data center"
+        }
+       ],
+       [
+        {
+         "text": "Each data center keeps operating independently; replication catches up when the failed one returns"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Network problems",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Inter-DC links are less reliable; any glitch hurts synchronous or asynchronous writes to the leader"
+        }
+       ],
+       [
+        {
+         "text": "A temporary inter-DC interruption doesn't stop writes"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some databases support multi-leader configurations natively; for others there are external tools. The big downside, common to every use case below, is that the same data may be "
+      },
+      {
+       "text": "modified concurrently in two places",
+       "strong": true
+      },
+      {
+       "text": ", and those "
+      },
+      {
+       "text": "write conflicts",
+       "strong": true
+      },
+      {
+       "text": " must be resolved (next lesson)."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Retrofitted multi-leader",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Multi-leader replication is often an add-on to databases designed for one leader, and it interacts poorly with features such as auto-incrementing keys, triggers and integrity constraints. Many practitioners consider it dangerous territory to avoid if possible."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can multi-leader replication across data centers hide inter-region latency from users?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It compresses all writes"
+       }
+      ],
+      [
+       {
+        "text": "Each write is accepted by the local data center's leader and replicated to the others asynchronously in the background"
+       }
+      ],
+      [
+       {
+        "text": "It uses a faster network"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Users only wait for the local leader. Cross-region replication happens after the write is acknowledged."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. Clients with offline operation"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some applications must keep working while disconnected from the internet. Think of a calendar app on a phone and a laptop: you need to see meetings and add new ones while offline, and changes must sync when the device reconnects."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each device keeps a local database that accepts writes",
+       "strong": true
+      },
+      {
+       "text": ", and the devices sync with one another asynchronously whenever they can. Replication lag may be hours or days, depending on when you get online again."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Architecturally, this is the same as multi-leader replication between data centers, taken to an extreme: each device is a \"data center\", and the network between them is extremely unreliable. The long history of broken calendar sync shows that getting this right is hard. Tools and databases designed for this setting (sometimes called "
+      },
+      {
+       "text": "local-first",
+       "em": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "sync engines",
+       "em": true
+      },
+      {
+       "text": ") aim to make it easier."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. Collaborative editing"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real-time collaborative editing",
+       "strong": true
+      },
+      {
+       "text": " applications let several people edit a document at the same time: shared online documents, whiteboards and design tools."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each keystroke takes effect "
+      },
+      {
+       "text": "immediately in the editor's local copy",
+       "strong": true
+      },
+      {
+       "text": " and travels to the server and the other editors in the background."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One way to rule out conflicts is to "
+      },
+      {
+       "text": "lock",
+       "strong": true
+      },
+      {
+       "text": " the document while one person edits, making everyone else wait. That amounts to a single leader with transactions. For faster collaboration you want the unit of change to be very small, a single keystroke, and to "
+      },
+      {
+       "text": "avoid locking",
+       "strong": true
+      },
+      {
+       "text": ". Then many people can type at once, and you inherit every multi-leader headache, conflict resolution included."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Why accept conflicts?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Multi-leader setups give local write latency, tolerance of data-center and network outages, and offline or collaborative editing. The cost is that concurrent writes to the same data in different places produce conflicts that must be detected and resolved."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In what sense is an offline-capable calendar app a multi-leader system?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each device keeps a local database that accepts writes (acts as a leader) and later synchronises asynchronously with the other devices' replicas, possibly after hours or days of being offline."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-use-cases.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 49,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-leader replication lets several nodes accept writes, each replicating to the others."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Main use cases: multiple data centers, offline-capable clients, real-time collaborative editing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Benefits: local write latency, independence during outages, tolerance of unreliable networks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The central problem: concurrent writes in different places create conflicts; retrofitted multi-leader support is risky."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-use-cases.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 3,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Multi-Leader Replication; Use Cases for Multi-Leader Replication · pp. 168–171"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

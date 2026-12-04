@@ -4,13 +4,673 @@
  "track": "part-3",
  "module": "replication",
  "title": "How replication logs work (statement, WAL, logical, triggers)",
- "summary": "",
+ "summary": "Leaders can replicate SQL statements, physical storage changes, logical row changes, or let application triggers decide. Each trades simplicity against portability and correctness.",
  "core": false,
  "order": 54,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 812,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "adding-followers-handling-outages-failover"
+ ],
+ "sections": [
+  {
+   "id": "how-replication-logs-work.overview",
+   "title": "How replication logs work (statement, WAL, logical, triggers)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"The leader sends its changes to followers\" hides an important question: "
+      },
+      {
+       "text": "what exactly",
+       "em": true
+      },
+      {
+       "text": " does it send? There are several approaches, and the choice affects whether replicas stay identical, whether you can upgrade without downtime, and whether other systems can read the stream."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-replication-logs-work.1-statement-based-replication",
+   "title": "1. Statement-based replication",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 201,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest idea: the leader logs every write "
+      },
+      {
+       "text": "request",
+       "strong": true
+      },
+      {
+       "text": " it executes and sends that statement to followers. For a relational database, every "
+      },
+      {
+       "text": "INSERT",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "UPDATE",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "DELETE",
+       "code": true
+      },
+      {
+       "text": " statement is forwarded, and each follower executes it as if a client had sent it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It sounds reasonable but breaks in several ways:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nondeterministic functions.",
+          "strong": true
+         },
+         {
+          "text": " A statement such as "
+         },
+         {
+          "text": "UPDATE rides SET ended_at = NOW()",
+          "code": true
+         },
+         {
+          "text": " or one using "
+         },
+         {
+          "text": "RANDOM()",
+          "code": true
+         },
+         {
+          "text": " produces a different value on each replica."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Order-dependent effects.",
+          "strong": true
+         },
+         {
+          "text": " Statements with auto-incrementing columns, or that depend on existing data ("
+         },
+         {
+          "text": "UPDATE … WHERE score > (SELECT AVG(score) …)",
+          "code": true
+         },
+         {
+          "text": "), must run in exactly the same order on every replica. That limits concurrency on followers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Side effects.",
+          "strong": true
+         },
+         {
+          "text": " Triggers, stored procedures and user-defined functions may have side effects that differ per replica unless they are perfectly deterministic."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Workarounds exist: the leader can replace nondeterministic calls with fixed return values before logging. But there are so many edge cases that most databases now prefer other methods. MySQL used statement-based replication in older versions; today it switches to row-based replication whenever a statement is nondeterministic."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A statement "
+        },
+        {
+         "text": "UPDATE trips SET fare = fare * RANDOM_SURGE()",
+         "code": true
+        },
+        {
+         "text": " is replicated by statement. What happens?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "All replicas compute the same fares"
+       }
+      ],
+      [
+       {
+        "text": "Each replica calls the function itself and may store different fares"
+       }
+      ],
+      [
+       {
+        "text": "The statement is rejected"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Re-executing a nondeterministic statement on each replica produces different results, so replicas silently diverge."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-replication-logs-work.2-write-ahead-log-wal-shipping",
+   "title": "2. Write-ahead log (WAL) shipping",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 141,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 2.2.3 showed that storage engines already write every change to an append-only "
+      },
+      {
+       "text": "write-ahead log",
+       "strong": true
+      },
+      {
+       "text": ": LSM-trees log every write before it reaches the memtable, and B-trees log every page change before applying it. The log already contains all the bytes needed to reproduce the database."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the leader can simply "
+      },
+      {
+       "text": "send its WAL",
+       "strong": true
+      },
+      {
+       "text": " to followers. A follower processing the log builds exactly the same data structures. PostgreSQL and Oracle, among others, use this method."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The drawback: the log describes data at a "
+      },
+      {
+       "text": "very low level",
+       "strong": true
+      },
+      {
+       "text": ", for example which bytes changed in which disk blocks. Replication is then welded to one engine's internals: when a new release alters the on-disk layout, the leader and followers usually cannot run different versions. That rules out the attractive zero-downtime upgrade, where you upgrade followers first and then fail over to one of them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-replication-logs-work.3-logical-row-based-log-replication",
+   "title": "3. Logical (row-based) log replication",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 195,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The alternative is to use a "
+      },
+      {
+       "text": "different log format",
+       "strong": true
+      },
+      {
+       "text": " for replication than for storage, decoupling the two. This is called a "
+      },
+      {
+       "text": "logical log",
+       "strong": true
+      },
+      {
+       "text": ". In a relational database that typically means one entry per changed "
+      },
+      {
+       "text": "row",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "an "
+         },
+         {
+          "text": "inserted",
+          "strong": true
+         },
+         {
+          "text": " row: the new values of all columns;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a "
+         },
+         {
+          "text": "deleted",
+          "strong": true
+         },
+         {
+          "text": " row: enough to identify it, typically the primary key;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "an "
+         },
+         {
+          "text": "updated",
+          "strong": true
+         },
+         {
+          "text": " row: enough to identify it, plus the new values of the changed columns."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A transaction that touches several rows produces several records, followed by one marking the commit. MySQL's binlog in row-based mode works this way."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A logical log has two big benefits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Backward compatibility is easier",
+          "strong": true
+         },
+         {
+          "text": ", so leader and followers can run different versions or even different storage engines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "External applications can parse it.",
+          "strong": true
+         },
+         {
+          "text": " Sending the contents of a database to a data warehouse, a search index or a cache becomes a matter of consuming the log. This technique is called "
+         },
+         {
+          "text": "change data capture",
+          "strong": true
+         },
+         {
+          "text": " (Module 5.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The leader emits a logical, row-level change log. Followers apply it, and the same stream also feeds a search index and a data warehouse.",
+     "caption": "One logical log, many consumers.",
+     "nodes": [
+      {
+       "id": "L",
+       "label": "Leader",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "log",
+       "label": "Row-level change log",
+       "kind": "queue",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "F",
+       "label": "Followers",
+       "kind": "db",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "S",
+       "label": "Search index",
+       "kind": "store",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "W",
+       "label": "Warehouse",
+       "kind": "store",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "L",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "F"
+      },
+      {
+       "from": "log",
+       "to": "S"
+      },
+      {
+       "from": "log",
+       "to": "W"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Physical vs logical logs",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "WAL shipping is simple and exact but ties replicas to the same engine version. Logical row-based logs are independent of storage internals, enable rolling version upgrades, and can feed other systems, at the cost of a separate log to produce."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-replication-logs-work.4-trigger-based-replication",
+   "title": "4. Trigger-based replication",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 163,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All of the above is implemented by the database. Sometimes you need more flexibility: replicate only a subset of the data, replicate between different kinds of database, or apply conflict resolution logic. Then replication can move up to the "
+      },
+      {
+       "text": "application layer",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One way is "
+      },
+      {
+       "text": "triggers",
+       "strong": true
+      },
+      {
+       "text": ": custom code that runs automatically when data changes. A trigger can log a change into a separate table, from which an external process reads, applies custom logic and replicates to another system."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It costs more and breaks more easily than native replication; sometimes the flexibility justifies that."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Choosing in practice",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Use your database's built-in replication for replicas of the same database. When other systems need the data, prefer a logical change feed (change data capture) over dual writes from application code."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does WAL shipping make zero-downtime version upgrades difficult?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The WAL records low-level storage details (bytes in disk blocks) that may change between versions, so a follower running a newer version may be unable to apply the older leader's log."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-replication-logs-work.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Statement-based replication re-executes SQL on followers and breaks on nondeterminism and side effects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WAL shipping sends the storage engine's own log: exact, but tied to one storage format and version."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Logical (row-based) logs decouple replication from storage, enable mixed versions and feed other systems (change data capture)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trigger-based replication moves replication into application-level code for maximum flexibility at a cost."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-replication-logs-work.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Implementation of Replication Logs · pp. 158–161"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

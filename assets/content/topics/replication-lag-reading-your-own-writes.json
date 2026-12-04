@@ -4,13 +4,559 @@
  "track": "part-3",
  "module": "replication",
  "title": "Replication lag: reading your own writes",
- "summary": "",
+ "summary": "Reading from asynchronous followers means reading slightly old data. The first guarantee users notice is missing is seeing their own changes; here is how to provide it.",
  "core": true,
  "order": 55,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 829,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "how-replication-logs-work"
+ ],
+ "sections": [
+  {
+   "id": "replication-lag-reading-your-own-writes.overview",
+   "title": "Replication lag: reading your own writes",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fault tolerance is one reason to replicate. The other is scaling reads: add followers, spread reads across them, and the leader handles only writes. This "
+      },
+      {
+       "text": "read-scaling",
+       "strong": true
+      },
+      {
+       "text": " architecture works well for workloads that are mostly reads, as many web workloads are."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There is a catch. Read-scaling only works with "
+      },
+      {
+       "text": "asynchronous",
+       "strong": true
+      },
+      {
+       "text": " replication: if every follower were synchronous, a single failed node would block all writes. And asynchronous followers can be "
+      },
+      {
+       "text": "behind",
+       "strong": true
+      },
+      {
+       "text": " the leader."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "replication-lag-reading-your-own-writes.eventual-consistency",
+   "title": "Eventual consistency",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 134,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If you read from a follower that is behind, you see outdated information. Ask the leader and a follower the same question at the same instant and the answers can differ. This inconsistency is temporary: if writes stop for a while, the followers eventually catch up. That effect is called "
+      },
+      {
+       "text": "eventual consistency",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Eventually\" is deliberately vague. In normal operation the "
+      },
+      {
+       "text": "replication lag",
+       "strong": true
+      },
+      {
+       "text": ", the delay between a write on the leader and its appearance on a follower, may be a fraction of a second, not noticeable in practice. But if the system is near capacity or the network is struggling, lag can grow to seconds or minutes. Then the inconsistencies stop being theoretical and become real problems for applications."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson and the next describe three anomalies caused by lag and how to prevent them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "replication-lag-reading-your-own-writes.problem-1-you-cant-see-what-you-just-did",
+   "title": "Problem 1: you can't see what you just did",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 132,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many applications let a user submit data and then show it back to them. A rider rates a driver and then views their trip history. A user edits their display name and the profile page reloads."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With read-scaling, the write goes to the leader, but the following read may go to a follower that has not yet received it. To the user, it looks as if their change was "
+      },
+      {
+       "text": "lost",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A user saves a new display name to the leader, then reloads the profile from a follower that has not yet received the change, and sees the old name.",
+     "caption": "Replication lag makes your own write vanish.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "L",
+       "label": "Leader",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "name = \"Sam K.\""
+      },
+      {
+       "id": "F",
+       "label": "Follower",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "still: Sam"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "L",
+       "label": "1. save new name"
+      },
+      {
+       "from": "u",
+       "to": "F",
+       "label": "2. reload profile"
+      },
+      {
+       "from": "L",
+       "to": "F",
+       "label": "lagging",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The guarantee we want is "
+      },
+      {
+       "text": "read-after-write consistency",
+       "strong": true
+      },
+      {
+       "text": ", also called "
+      },
+      {
+       "text": "read-your-writes consistency",
+       "strong": true
+      },
+      {
+       "text": ": if a user reloads the page, they always see any updates "
+      },
+      {
+       "text": "they themselves",
+       "em": true
+      },
+      {
+       "text": " submitted. It makes no promise about other users' updates, which may still appear later."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Read-your-writes consistency guarantees which of these?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Every user immediately sees every other user's changes"
+       }
+      ],
+      [
+       {
+        "text": "A user always sees the updates they themselves made"
+       }
+      ],
+      [
+       {
+        "text": "Followers never lag"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It is a per-user guarantee about one's own writes. Other users' changes may still appear with a delay."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "replication-lag-reading-your-own-writes.ways-to-provide-read-your-writes",
+   "title": "Ways to provide read-your-writes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 402,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Several techniques work with leader-based replication:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read anything the user might have modified from the leader",
+          "strong": true
+         },
+         {
+          "text": "; everything else from followers. This needs a way to know what "
+         },
+         {
+          "text": "might",
+          "em": true
+         },
+         {
+          "text": " have been modified without querying for it. Example: a user's own profile can only be edited by its owner, so always read your own profile from the leader and other people's profiles from followers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Track the time of the last update.",
+          "strong": true
+         },
+         {
+          "text": " If most things are editable by the user, rule 1 sends almost everything to the leader. Instead, for one minute after a user's last write, read from the leader. You can also monitor lag and avoid any follower more than a minute behind."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Remember the user's last write position.",
+          "strong": true
+         },
+         {
+          "text": " The client records a "
+         },
+         {
+          "text": "timestamp or log position",
+          "strong": true
+         },
+         {
+          "text": " of its most recent write. The system then ensures the replica serving that user's reads has caught up to at least that point; if not, the read goes to another replica or waits. The timestamp can be a logical one, such as a log sequence number."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple data centers",
+          "strong": true
+         },
+         {
+          "text": " add complexity: any request that must be served by the leader has to be routed to the data center containing it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Pass the write position back to the client",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "After a write, return the leader's log position (or a version number) to the client; the client includes it in later reads. Any replica can then check \"have I applied at least this?\" before answering. This works across stateless servers."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Across devices"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There is an extra twist when the same user uses several devices, say a phone and a laptop. That calls for "
+      },
+      {
+       "text": "cross-device read-after-write consistency",
+       "strong": true
+      },
+      {
+       "text": ": if I change something on my phone, I should see it on my laptop."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Approaches that remember the user's last update time on the "
+         },
+         {
+          "text": "device",
+          "strong": true
+         },
+         {
+          "text": " don't work: one device does not know what the other did. The metadata must be "
+         },
+         {
+          "text": "centralised",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If replicas are in different data centers, there is no guarantee that two devices are routed to the same one (a phone on mobile data and a laptop on home broadband may take different routes). Techniques that rely on the leader may force you to send "
+         },
+         {
+          "text": "every device of a user",
+          "strong": true
+         },
+         {
+          "text": " to one data center."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does remembering the last write time in the browser fail for cross-device read-after-write consistency?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The other device doesn't have that timestamp, so its reads can't know they must wait for or bypass lagging replicas; the information has to be stored centrally per user."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "replication-lag-reading-your-own-writes.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read-scaling uses many asynchronous followers, so reads can be stale; consistency is only eventual."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replication lag is usually tiny but can grow to seconds or minutes under load or network trouble."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read-your-writes consistency: users always see their own updates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Techniques: read modifiable data from the leader, use the leader for a short window after writes, require replicas to reach the user's last write position."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Across devices, keep the metadata centrally and route a user's devices consistently."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "replication-lag-reading-your-own-writes.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Problems with Replication Lag; Reading Your Own Writes · pp. 161–164"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

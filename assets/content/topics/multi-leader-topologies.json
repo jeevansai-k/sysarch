@@ -4,13 +4,653 @@
  "track": "part-3",
  "module": "replication",
  "title": "Multi-leader topologies",
- "summary": "",
+ "summary": "The paths along which leaders forward writes form a topology. Circular and star topologies have single points of failure; all-to-all is robust but can deliver causally related writes out of order.",
  "core": false,
  "order": 59,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 709,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "handling-write-conflicts"
+ ],
+ "sections": [
+  {
+   "id": "multi-leader-topologies.overview",
+   "title": "Multi-leader topologies",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "topology",
+       "strong": true
+      },
+      {
+       "text": " is the map of which leader forwards writes to which. With two leaders there is only one plausible topology: each sends its writes to the other. With more than two, several arrangements are possible."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-topologies.three-common-topologies",
+   "title": "Three common topologies",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 121,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Three topologies. Circular, where each leader forwards to the next in a ring. Star, where one root leader forwards to all others. All-to-all, where every leader sends to every other.",
+     "caption": "Circular, star and all-to-all.",
+     "nodes": [
+      {
+       "id": "a1",
+       "label": "A",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "b1",
+       "label": "B",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c1",
+       "label": "C",
+       "kind": "db",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "r",
+       "label": "Root",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "x",
+       "label": "X",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "p",
+       "label": "P",
+       "kind": "db",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "q",
+       "label": "Q",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "a1",
+       "to": "b1"
+      },
+      {
+       "from": "b1",
+       "to": "c1"
+      },
+      {
+       "from": "c1",
+       "to": "a1"
+      },
+      {
+       "from": "r",
+       "to": "x",
+       "dir": "both"
+      },
+      {
+       "from": "p",
+       "to": "q",
+       "dir": "both"
+      }
+     ],
+     "groups": [
+      {
+       "label": "Circular",
+       "nodes": [
+        "a1",
+        "b1",
+        "c1"
+       ]
+      },
+      {
+       "label": "Star",
+       "nodes": [
+        "r",
+        "x"
+       ]
+      },
+      {
+       "label": "All-to-all",
+       "nodes": [
+        "p",
+        "q"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All-to-all",
+          "strong": true
+         },
+         {
+          "text": ": each leader talks directly to all the others. The most general topology."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Circular",
+          "strong": true
+         },
+         {
+          "text": ": leaders form a ring; each passes along what it receives, plus its own writes, to the next. Some databases use this by default."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Star",
+          "strong": true
+         },
+         {
+          "text": " (or tree): one designated root node forwards writes to all the others. It can be generalised to a tree."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Avoiding infinite loops"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a ring or star, a write hops through intermediaries to reach everyone. Intermediaries therefore relay other nodes' changes. To stop writes looping forever, every node has an "
+      },
+      {
+       "text": "ID",
+       "strong": true
+      },
+      {
+       "text": ", and each write "
+      },
+      {
+       "text": "carries the list of IDs it has visited",
+       "strong": true
+      },
+      {
+       "text": ". When a node receives a change already tagged with its own identifier, it ignores it, because it has processed it before."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-topologies.fault-tolerance",
+   "title": "Fault tolerance",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rings and stars are fragile: "
+      },
+      {
+       "text": "one dead relay",
+       "strong": true
+      },
+      {
+       "text": " can cut off replication between nodes that are themselves healthy. Rerouting around it is usually a manual job."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Densely connected layouts such as all-to-all cope better: there are many routes, so no relay is critical."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a circular topology of five leaders, one node crashes. What happens?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nothing; messages take another path"
+       }
+      ],
+      [
+       {
+        "text": "Replication between some of the remaining leaders stops until the ring is repaired or reconfigured"
+       }
+      ],
+      [
+       {
+        "text": "All leaders stop accepting writes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each node forwards to exactly one successor, so a missing node breaks the ring for messages that must pass through it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-topologies.the-ordering-problem-in-all-to-all-topologies",
+   "title": "The ordering problem in all-to-all topologies",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 284,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All-to-all topologies have their own issue: some network links may be "
+      },
+      {
+       "text": "faster than others",
+       "strong": true
+      },
+      {
+       "text": ", so replication messages can "
+      },
+      {
+       "text": "overtake",
+       "strong": true
+      },
+      {
+       "text": " each other."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example, with three leaders A, B and C:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A client inserts a row on leader A: "
+         },
+         {
+          "text": "trip 42 created",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Another client, having seen that row on leader B, updates it on leader B: "
+         },
+         {
+          "text": "trip 42 renamed",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leader C may receive B's "
+         },
+         {
+          "text": "update before A's insert",
+          "strong": true
+         },
+         {
+          "text": ", because the link from A happens to be slower. C is asked to update a row that does not exist yet."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Leader A inserts a row; leader B updates it. Because the link from A to C is slow, C receives B's update before A's insert.",
+     "caption": "The update overtakes the insert it depends on.",
+     "nodes": [
+      {
+       "id": "A",
+       "label": "Leader A",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "insert trip 42"
+      },
+      {
+       "id": "B",
+       "label": "Leader B",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "rename trip 42"
+      },
+      {
+       "id": "C",
+       "label": "Leader C",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "A",
+       "to": "B",
+       "label": "fast"
+      },
+      {
+       "from": "B",
+       "to": "C",
+       "label": "2nd write, arrives 1st"
+      },
+      {
+       "from": "A",
+       "to": "C",
+       "label": "1st write, slow link",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's a "
+      },
+      {
+       "text": "causality",
+       "strong": true
+      },
+      {
+       "text": " issue, the same shape as consistent-prefix in Lesson 3.1.5: the update depends on the insert, so every node must process the insert first. Timestamps won't fix it, since machines' clocks drift apart (Lesson 3.5.4)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Version vectors",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.1.10) can capture the right order. Conflict detection in many multi-leader replication systems is poorly implemented, though; some products have documented, and others undocumented, cases where concurrent writes or out-of-order messages lead to anomalies."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Test it before trusting it",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If you use a system with multi-leader replication, read its documentation on conflict handling and ordering carefully, and test it thoroughly, including network partitions and slow links, to be sure it provides the guarantees you believe it does."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Sparse vs dense topologies",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Circular and star topologies send fewer messages and avoid many ordering races, but one failed node can stop replication. All-to-all survives individual failures, but messages can arrive out of causal order and must be ordered with version vectors or similar."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't a simple timestamp on each write solve out-of-order delivery in all-to-all replication?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Clocks on different nodes are not reliably synchronised, so timestamps can't be trusted to reflect the real order; causal dependencies need mechanisms like version vectors."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-topologies.choosing-in-practice",
+   "title": "Choosing in practice",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 113,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Bandwidth matters too. In all-to-all, every write crosses every inter-site link once; in a star, writes funnel through the hub, which can become a bottleneck but makes it easy to filter or transform changes centrally, for example to keep some data inside one region for legal reasons."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most products that offer multi-leader replication default to all-to-all between a small number of data centers, two to five, and add causality tracking to handle reordering. Rings and stars appear mainly in older setups or where bandwidth between sites is scarce. If your design has more than a handful of leaders, that is a sign to reconsider: leaderless replication or a consensus-based system may fit better."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-topologies.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A replication topology is the set of paths leaders use to forward writes: all-to-all, circular, star."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writes are tagged with the IDs of nodes they passed through to prevent infinite loops."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Circular and star topologies have single points of failure for replication."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All-to-all is more robust, but faster links let causally dependent writes arrive out of order; version vectors help."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-leader conflict handling is often fragile in practice; test it."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-leader-topologies.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Multi-Leader Replication Topologies · pp. 175–177"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

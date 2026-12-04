@@ -1,0 +1,405 @@
+{
+ "topic": "replication",
+ "questions": [
+  {
+   "id": "quiz-replication-1",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why is it impractical for every follower to be synchronous?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "It wastes disk",
+    "Any one slow or failed follower would block all writes",
+    "Followers can't serve reads",
+    "It breaks the replication log"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The leader would wait for every follower on every write."
+      }
+     ]
+    }
+   ],
+   "lesson": "leaders-and-followers-sync-vs-async"
+  },
+  {
+   "id": "quiz-replication-2",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which follower should usually be promoted in a failover?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "The one with the most CPU",
+    "The most up-to-date one",
+    "A random one",
+    "The newest one"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It minimises the number of acknowledged writes that the new leader never received."
+      }
+     ]
+    }
+   ],
+   "lesson": "adding-followers-handling-outages-failover"
+  },
+  {
+   "id": "quiz-replication-3",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which replication method lets followers run a different database version from the leader most easily?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "WAL shipping",
+    "Logical (row-based) log",
+    "Statement-based",
+    "Disk mirroring"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Logical logs are decoupled from the storage engine's internal format."
+      }
+     ]
+    }
+   ],
+   "lesson": "how-replication-logs-work"
+  },
+  {
+   "id": "quiz-replication-4",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A user changes their avatar and immediately sees the old one. Which guarantee is missing?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Monotonic reads",
+    "Read-your-writes",
+    "Consistent prefix",
+    "Linearizability of others' writes"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The user's own write is not visible to their next read."
+      }
+     ]
+    }
+   ],
+   "lesson": "replication-lag-reading-your-own-writes"
+  },
+  {
+   "id": "quiz-replication-5",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you provide monotonic reads?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Read everything from the leader always",
+    "Route each user's reads to the same replica",
+    "Use LWW",
+    "Use larger timeouts"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One replica never moves backwards in time for that user."
+      }
+     ]
+    }
+   ],
+   "lesson": "monotonic-reads-and-consistent-prefix-reads"
+  },
+  {
+   "id": "quiz-replication-6",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which is NOT a typical reason to use multi-leader replication?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Multiple data centers",
+    "Offline-capable clients",
+    "Collaborative editing",
+    "Making a single-datacenter database simpler"
+   ],
+   "answer": 3,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Multi-leader adds complexity; within one data center it rarely pays off."
+      }
+     ]
+    }
+   ],
+   "lesson": "multi-leader-use-cases"
+  },
+  {
+   "id": "quiz-replication-7",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the drawback of last write wins?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "It never converges",
+    "It silently discards acknowledged concurrent writes",
+    "It requires a leader",
+    "It needs CRDTs"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Losing writes are dropped even though users were told they succeeded."
+      }
+     ]
+    }
+   ],
+   "lesson": "handling-write-conflicts"
+  },
+  {
+   "id": "quiz-replication-8",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What problem do all-to-all topologies have that circular ones mostly don't?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Single points of failure",
+    "Writes arriving out of causal order over faster links",
+    "Infinite loops",
+    "No fault tolerance"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Messages take different paths and can overtake each other."
+      }
+     ]
+    }
+   ],
+   "lesson": "multi-leader-topologies"
+  },
+  {
+   "id": "quiz-replication-9",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With n = 3 replicas, which settings guarantee read and write quorums overlap?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "w = 1",
+    "r = 1",
+    "w = 2",
+    "r = 2",
+    "w = 1",
+    "r = 2",
+    "w = 0",
+    "r = 3"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2 + 2 > 3."
+      }
+     ]
+    }
+   ],
+   "lesson": "leaderless-replication-quorums-read-repair"
+  },
+  {
+   "id": "quiz-replication-10",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What keeps rarely read values complete on all replicas in a leaderless store?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Read repair",
+    "Anti-entropy background process",
+    "Hinted handoff only",
+    "Quorum writes"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read repair only fixes values when they are read."
+      }
+     ]
+    }
+   ],
+   "lesson": "leaderless-replication-quorums-read-repair"
+  },
+  {
+   "id": "quiz-replication-11",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a sloppy quorum?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "A quorum with w + r < n",
+    "Accepting writes on reachable nodes outside the key's home nodes",
+    "A quorum without version numbers",
+    "A read-only quorum"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It improves write availability; hinted handoff later moves data home."
+      }
+     ]
+    }
+   ],
+   "lesson": "quorum-limits-sloppy-quorums-hinted-handoff-concurrent"
+  },
+  {
+   "id": "quiz-replication-12",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two operations are concurrent when"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "They happen in the same millisecond",
+    "Neither knew about the other",
+    "They hit the same replica",
+    "They use the same key"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Concurrency is about causality (happens-before), not wall-clock time."
+      }
+     ]
+    }
+   ],
+   "lesson": "quorum-limits-sloppy-quorums-hinted-handoff-concurrent"
+  }
+ ]
+}
