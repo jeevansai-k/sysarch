@@ -1,0 +1,88 @@
+summary: |
+  **Scope and APIs:** web and mobile; publish posts and view friends' posts newest first; up to 5,000 friends; 10 million DAU; text, images, video. POST /v1/me/feed to publish, GET /v1/me/feed (cursor-paginated) to read; media through object storage and a CDN.
+
+  **Flows:** publishing = load balancer → web servers → post service (cache + DB), fan-out service (feed cache) and notification service. Building = news feed service reads post IDs from the feed cache and hydrates them.
+
+  **Fan-out:** on write (fast reads, hot keys and wasted work) vs on read (cheap writes, slow reads); hybrid pushes for most users and pulls celebrity posts at read time. Fan-out service: friend IDs from a graph DB, filter by settings (mutes), queue, workers append IDs to bounded per-user lists.
+
+  **Retrieval and caches:** IDs → posts and users from caches → JSON, media via CDN. Five cache layers: news feed, content (hot cache), social graph, action, counters. Scale with sharding, replication, stateless web tier, queues and monitoring.
+quiz:
+  - q: Which two APIs does the basic news feed design need?
+    options: [Login and logout, Publish a post and retrieve the feed, Upload and download, Follow and unfollow]
+    answer: 1
+    why: POST /v1/me/feed and GET /v1/me/feed.
+    lesson: 4.5.1
+  - q: Why paginate the feed with a cursor rather than page numbers?
+    options: [Cursors are shorter, New posts at the top would shift page-numbered pages, Page numbers are insecure, Cursors sort by likes]
+    answer: 1
+    why: A cursor continues from the last item seen regardless of new arrivals.
+    lesson: 4.5.1
+  - q: What does the fan-out service do?
+    options: [Stores images, Pushes new post IDs into friends' news feed caches, Authenticates users, Sends emails only]
+    answer: 1
+    why: It delivers a post to the feeds of the author's friends.
+    lesson: 4.5.2
+  - q: What does the news feed cache store per user?
+    options: [Rendered HTML, A list of post IDs, Every friend's full profile, Passwords]
+    answer: 1
+    why: IDs keep it compact; details are fetched separately.
+    lesson: 4.5.2
+  - q: What is the main problem with fan-out on write for celebrities?
+    options: [Slow reads, Hot keys: one post must be written to millions of feeds, No real-time delivery, It can't filter mutes]
+    answer: 1
+    why: The write cost scales with follower count.
+    lesson: 4.5.3
+  - q: In the hybrid model, how do celebrity posts reach followers?
+    options: [Pushed to every follower, Pulled on demand when followers load their feed, Emailed daily, Not shown]
+    answer: 1
+    why: Pulling avoids the massive fan-out for huge audiences.
+    lesson: 4.5.3
+  - q: Where does the fan-out service get friend relationships?
+    options: [The CDN, A graph database, The counters cache, Object storage]
+    answer: 1
+    why: Graph databases suit friendship data and recommendations.
+    lesson: 4.5.3
+  - q: Which cache layer stores whether a user liked a post?
+    options: [Content, Social graph, Action, Counters]
+    answer: 2
+    why: The action layer records users' interactions with posts.
+    lesson: 4.5.4
+  - q: Where are feed images and videos served from?
+    options: [The news feed cache, A CDN, The graph database, The web servers' disks]
+    answer: 1
+    why: A CDN delivers media quickly from locations near users.
+    lesson: 4.5.4
+exercise:
+  title: Design a news feed
+  problem: |
+    Design the news feed for a social app with 10 million daily active users on web and mobile. Users publish posts (text, images, video) and see posts from their friends, newest first. A user can have up to 5,000 friends, and some public accounts have tens of millions of followers.
+  steps:
+    - title: Scope and APIs
+      prompt: |
+        Confirm requirements, estimate load roughly, and define the APIs.
+      model: |
+        Publish + view friends' posts, reverse-chronological, 5,000-friend cap, 10M DAU, media. ~100M feed reads/day (~1,200/s average, higher at peak); few writes but amplified by fan-out. `POST /v1/me/feed` (content, auth token); `GET /v1/me/feed?cursor=&limit=`. Media uploaded to object storage, served via CDN.
+    - title: High-level design
+      prompt: |
+        Describe the publishing flow and the feed-building flow.
+      model: |
+        **Publish:** LB → web servers (auth, rate limit) → **post service** (post cache + DB), **fan-out service** (feed cache), **notification service**, the last two asynchronous. **Build:** LB → web servers → **news feed service** → post IDs from **news feed cache** → hydrate with post and user data.
+    - title: Fan-out deep dive
+      prompt: |
+        Compare fan-out on write and on read, choose an approach, and describe the fan-out service internals.
+      model: |
+        **Push**: real-time, fast reads; hot keys for celebrities, waste for inactive users. **Pull**: no waste, no hot keys; slow reads. **Hybrid**: push for most, pull celebrity posts at read time and merge; consistent hashing spreads load. Internals: friend IDs from a **graph DB** → filter with user settings (mutes, audiences) → **queue** → **workers** append post IDs to per-user lists, capped (e.g. 500) and IDs only.
+    - title: Retrieval, caching and scaling
+      prompt: |
+        Walk through retrieval, the cache layers, and how you'd scale.
+      model: |
+        Retrieval: IDs from feed cache → posts and authors from content/user caches (DB fallback) → JSON; media from CDN. Cache layers: **news feed**, **content** (+ hot cache), **social graph**, **action**, **counters** (shard or batch hot counters). Scaling: shard posts and feeds, replicas with read-your-writes, stateless web tier, multiple data centers, queues, monitoring of peak QPS and refresh latency; ranking as an extension.
+  rubric:
+    - Clarifies scope and defines publish and retrieve APIs with pagination
+    - Separates publishing and feed-building flows with the right services
+    - Explains fan-out on write and on read with their trade-offs
+    - Proposes the hybrid model for high-follower accounts
+    - Describes the fan-out service (graph DB, filtering, queue, workers)
+    - Keeps feed caches small (IDs only, capped lists) and hydrates on read
+    - Describes cache layers and media via CDN
+    - Discusses database and service scaling

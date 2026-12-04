@@ -4,13 +4,884 @@
  "track": "part-4",
  "module": "news-feed",
  "title": "Feed retrieval and cache layers",
- "summary": "",
+ "summary": "Retrieval reads post IDs from the feed cache, hydrates them with user and post data from their caches, and returns JSON, with media served by a CDN. The cache is layered (news feed, content, social graph, actions, counters), and the wrap-up covers scaling the database and stateless tiers.",
  "core": true,
  "order": 130,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 704,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "fan-out-on-write-vs-read-and"
+ ],
+ "sections": [
+  {
+   "id": "feed-retrieval-and-cache-layers.overview",
+   "title": "Feed retrieval and cache layers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With fan-out filling each user's feed cache, retrieval becomes a matter of "
+      },
+      {
+       "text": "reading IDs and filling in the details",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "feed-retrieval-and-cache-layers.retrieval-step-by-step",
+   "title": "Retrieval, step by step",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 155,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "The user requests their feed. The load balancer passes it to web servers, which call the news feed service. The service reads post IDs from the news feed cache, fetches post content from the post cache and author details from the user cache, and returns a hydrated feed as JSON. Images and videos are loaded from a CDN.",
+     "caption": "IDs from the feed cache, details from content caches, media from the CDN.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "cdn",
+       "label": "CDN",
+       "kind": "cdn",
+       "row": 1,
+       "col": 0,
+       "note": "images and video"
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "web",
+       "label": "Web servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "nf",
+       "label": "News feed service",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "nfc",
+       "label": "News feed cache",
+       "kind": "cache",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "pc",
+       "label": "Post cache + DB",
+       "kind": "cache",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "uc",
+       "label": "User cache + DB",
+       "kind": "cache",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb",
+       "label": "1"
+      },
+      {
+       "from": "lb",
+       "to": "web",
+       "label": "2"
+      },
+      {
+       "from": "web",
+       "to": "nf",
+       "label": "3"
+      },
+      {
+       "from": "nf",
+       "to": "nfc",
+       "label": "4. IDs",
+       "dir": "both"
+      },
+      {
+       "from": "nf",
+       "to": "pc",
+       "label": "5. posts",
+       "dir": "both"
+      },
+      {
+       "from": "nf",
+       "to": "uc",
+       "label": "5. users",
+       "dir": "both"
+      },
+      {
+       "from": "web",
+       "to": "u",
+       "label": "6. JSON",
+       "style": "dashed"
+      },
+      {
+       "from": "cdn",
+       "to": "u",
+       "label": "media",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The app calls "
+         },
+         {
+          "text": "GET /v1/me/feed",
+          "code": true
+         },
+         {
+          "text": ", usually with a cursor for paging."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It passes through a load balancer to one of the web servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The web tier asks the "
+         },
+         {
+          "text": "news feed service",
+          "strong": true
+         },
+         {
+          "text": " for that user's page of results."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The service reads the next slice of "
+         },
+         {
+          "text": "post IDs",
+          "strong": true
+         },
+         {
+          "text": " from the user's list in the "
+         },
+         {
+          "text": "news feed cache",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "IDs alone can't be displayed. The service batch-fetches the matching "
+         },
+         {
+          "text": "posts",
+          "strong": true
+         },
+         {
+          "text": " and their "
+         },
+         {
+          "text": "authors",
+          "strong": true
+         },
+         {
+          "text": " (names, avatars) from the content and user caches, falling back to the databases on a miss, and merges in any pulled celebrity posts (Lesson 4.5.3). The result is a "
+         },
+         {
+          "text": "fully hydrated",
+          "strong": true
+         },
+         {
+          "text": " page."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "That page goes back to the app as "
+         },
+         {
+          "text": "JSON",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Media",
+       "strong": true
+      },
+      {
+       "text": " content (images, videos) is stored in a "
+      },
+      {
+       "text": "CDN",
+       "strong": true
+      },
+      {
+       "text": " for fast delivery; the JSON only contains URLs."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does retrieval need a second step after reading the feed cache?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To re-sort the posts randomly"
+       }
+      ],
+      [
+       {
+        "text": "The feed cache only holds post IDs, so posts and author details must be fetched to hydrate the feed"
+       }
+      ],
+      [
+       {
+        "text": "To check the user's password"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Storing IDs keeps the feed cache small; hydration fills in the content."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "feed-retrieval-and-cache-layers.cache-architecture",
+   "title": "Cache architecture",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 184,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Caching is extremely important for a feed: it's read-heavy and latency-sensitive. The cache is divided into "
+      },
+      {
+       "text": "five layers",
+       "strong": true
+      },
+      {
+       "text": ", each holding a different kind of data:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Layer"
+       }
+      ],
+      [
+       {
+        "text": "Holds"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "News feed",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "The IDs of each user's feed entries"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Content",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Every post's data; "
+        },
+        {
+         "text": "popular",
+         "strong": true
+        },
+        {
+         "text": " content is kept in a separate "
+        },
+        {
+         "text": "hot cache",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Social graph",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "User relationship data: followers and following"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Action",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Whether a user liked, replied to or otherwise acted on a post"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Counters",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Counts of likes, replies, followers, following and so on"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Five stacked cache layers. News feed holds post IDs per user. Content holds post data, with a hot cache for popular posts. Social graph holds followers and following. Action holds likes and replies by user. Counters hold like, reply, follower and following counts.",
+     "caption": "Five cache layers, one per kind of data.",
+     "nodes": [
+      {
+       "id": "l1",
+       "label": "News feed",
+       "kind": "cache",
+       "row": 0,
+       "col": 0,
+       "note": "post IDs per user"
+      },
+      {
+       "id": "l2",
+       "label": "Content",
+       "kind": "cache",
+       "row": 1,
+       "col": 0,
+       "note": "post data · hot cache"
+      },
+      {
+       "id": "l3",
+       "label": "Social graph",
+       "kind": "cache",
+       "row": 2,
+       "col": 0,
+       "note": "followers · following"
+      },
+      {
+       "id": "l4",
+       "label": "Action",
+       "kind": "cache",
+       "row": 3,
+       "col": 0,
+       "note": "liked · replied · …"
+      },
+      {
+       "id": "l5",
+       "label": "Counters",
+       "kind": "cache",
+       "row": 4,
+       "col": 0,
+       "note": "likes · replies · follower counts"
+      }
+     ],
+     "edges": []
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why separate layers? Each has a different access pattern and lifetime. Feed lists change constantly; post content almost never changes once written; counters change often and are cheap to approximate; relationships change rarely. Separating them lets each be sized, sharded and expired on its own terms, and keeps a viral post's hot content from evicting everyone's feed lists."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Counter hot spots",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A viral post may get thousands of likes per second, all incrementing one counter. Shard the counter (several sub-counters summed on read, like the hot-key trick in Lesson 3.2.2), or batch increments in memory and flush periodically. Exact real-time like counts are rarely necessary."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "feed-retrieval-and-cache-layers.wrap-up-scaling-and-extras",
+   "title": "Wrap-up: scaling and extras",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 264,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The feed design has two parts, "
+      },
+      {
+       "text": "publishing",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "retrieval",
+       "strong": true
+      },
+      {
+       "text": ", each with its own scaling needs. With time left, discuss:"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scaling the database",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Vertical vs horizontal",
+          "strong": true
+         },
+         {
+          "text": " scaling (Lesson 1.2.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SQL vs NoSQL",
+          "strong": true
+         },
+         {
+          "text": " for posts, users and relationships (Module 2.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leader–follower replication",
+          "strong": true
+         },
+         {
+          "text": " for read scaling (Module 3.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read replicas",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "consistency",
+          "strong": true
+         },
+         {
+          "text": " models (Lesson 3.1.4: users should see their own new post)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database sharding",
+          "strong": true
+         },
+         {
+          "text": " (Module 3.2): posts by author or post ID, feeds by user ID."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Other talking points",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "stateless web tier",
+          "strong": true
+         },
+         {
+          "text": ", so capacity follows traffic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggressive caching",
+          "strong": true
+         },
+         {
+          "text": " at every layer above; the database should see a small fraction of reads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Several data centers",
+          "strong": true
+         },
+         {
+          "text": ", with users routed to the nearest and feeds replicated between them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queues between services",
+          "strong": true
+         },
+         {
+          "text": ", so a slow fan-out or notification path never blocks publishing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitoring",
+          "strong": true
+         },
+         {
+          "text": ": peak-hour request rates and feed-refresh latency above all."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ranking",
+          "strong": true
+         },
+         {
+          "text": ": most real feeds rank by predicted relevance rather than strict time; the fan-out design stays the same, with a ranking step during retrieval."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A complete news feed answer: two flows with two APIs, fan-out on write vs read with the hybrid for celebrities, IDs-only feed lists capped per user, hydration from content and user caches, media via CDN, the five-layer cache, and scaling through sharding, replication, stateless web servers and queues."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why keep a separate hot cache for popular content?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A few viral posts receive a huge share of reads. Giving them their own cache keeps them always in memory and stops their traffic from evicting the long tail of ordinary posts and feed lists from the main content cache."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "feed-retrieval-and-cache-layers.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retrieval: read post IDs from the feed cache, hydrate with post and user data from their caches, return JSON; media comes from a CDN."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Five cache layers: news feed, content (with a hot cache), social graph, action, counters."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate layers suit different access patterns and lifetimes; shard or batch hot counters."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale with sharding, replication, read replicas with read-your-writes, a stateless web tier, multiple data centers, queues and monitoring."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "feed-retrieval-and-cache-layers.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 11 · Newsfeed retrieval deep dive; Cache architecture; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
