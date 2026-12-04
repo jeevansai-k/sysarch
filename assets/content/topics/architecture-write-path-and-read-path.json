@@ -4,13 +4,996 @@
  "track": "part-3",
  "module": "design-a-key-value-store",
  "title": "Architecture, write path and read path (memtable, SSTables, Bloom filters)",
- "summary": "",
+ "summary": "Put it all together. Clients talk to any node acting as coordinator; nodes are peers on a ring. Writes go to a commit log, then a memtable, then sorted SSTables on disk; reads check the memtable, then use Bloom filters to find the right SSTables.",
  "core": true,
  "order": 105,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 740,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "failure-detection-and-temporary-permanent-failures",
+  "sstables-and-lsm-trees"
+ ],
+ "sections": [
+  {
+   "id": "architecture-write-path-and-read-path.overview",
+   "title": "Architecture, write path and read path (memtable, SSTables, Bloom filters)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Time to assemble the pieces from Lessons 3.7.1–3.7.5 into one architecture, and then follow a write and a read through a single node."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-write-path-and-read-path.the-architecture",
+   "title": "The architecture",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 136,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "A client sends get and put requests to a coordinator, which is just one of the nodes on a ring. Each key is replicated to several nodes clockwise. All nodes are peers with the same responsibilities.",
+     "caption": "Peers on a ring; any node can coordinate.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "co",
+       "label": "Coordinator node",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "any node can play this role"
+      },
+      {
+       "id": "n1",
+       "label": "Node",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "replica 1"
+      },
+      {
+       "id": "n2",
+       "label": "Node",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "replica 2"
+      },
+      {
+       "id": "n3",
+       "label": "Node",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "replica 3"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "co",
+       "label": "get / put",
+       "dir": "both"
+      },
+      {
+       "from": "co",
+       "to": "n1"
+      },
+      {
+       "from": "co",
+       "to": "n2"
+      },
+      {
+       "from": "co",
+       "to": "n3"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Main features:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple API.",
+          "strong": true
+         },
+         {
+          "text": " Clients use "
+         },
+         {
+          "text": "get(key)",
+          "code": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "put(key, value)",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Coordinator.",
+          "strong": true
+         },
+         {
+          "text": " For each request, one node fronts the operation, fanning it out to the replicas and gathering their answers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ring.",
+          "strong": true
+         },
+         {
+          "text": " Nodes are placed on a ring with consistent hashing (Lesson 3.7.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decentralised.",
+          "strong": true
+         },
+         {
+          "text": " Adding and moving nodes happens automatically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replicated.",
+          "strong": true
+         },
+         {
+          "text": " Each key is replicated across multiple nodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No single point of failure.",
+          "strong": true
+         },
+         {
+          "text": " There's no master: "
+         },
+         {
+          "text": "every node does the same jobs",
+          "strong": true
+         },
+         {
+          "text": ", so losing any one of them is survivable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because the design is fully decentralised, each node carries out all the jobs we've discussed:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Each node handles"
+       }
+      ],
+      [
+       {
+        "text": "Lesson"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Client API (get, put)"
+        }
+       ],
+       [
+        {
+         "text": "3.7.1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Failure detection (gossip)"
+        }
+       ],
+       [
+        {
+         "text": "3.7.5"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Conflict resolution (vector clocks)"
+        }
+       ],
+       [
+        {
+         "text": "3.7.4"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Failure repair (hinted handoff, anti-entropy)"
+        }
+       ],
+       [
+        {
+         "text": "3.7.5"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Replication"
+        }
+       ],
+       [
+        {
+         "text": "3.7.3"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Storage engine"
+        }
+       ],
+       [
+        {
+         "text": "below"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-write-path-and-read-path.the-write-path",
+   "title": "The write path",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 133,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What happens when a write reaches a node? The design follows "
+      },
+      {
+       "text": "Cassandra",
+       "strong": true
+      },
+      {
+       "text": ", which uses the log-structured approach from Lesson 2.2.2:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The write is appended to a "
+         },
+         {
+          "text": "commit log",
+          "strong": true
+         },
+         {
+          "text": " file on disk. This makes it durable: if the node crashes, the log is replayed on restart."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The data is saved in a "
+         },
+         {
+          "text": "memory cache",
+          "strong": true
+         },
+         {
+          "text": ", the "
+         },
+         {
+          "text": "memtable",
+          "strong": true
+         },
+         {
+          "text": ", a sorted in-memory structure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the memtable is full or reaches a threshold, it's "
+         },
+         {
+          "text": "flushed",
+          "strong": true
+         },
+         {
+          "text": " to an "
+         },
+         {
+          "text": "SSTable",
+          "strong": true
+         },
+         {
+          "text": " (sorted strings table) on disk. An SSTable is an immutable, sorted list of key-value pairs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A write request is first appended to the commit log on disk, then written to the in-memory memtable. When the memtable fills, it is flushed to an SSTable on disk.",
+     "caption": "Log for durability, memtable for speed, SSTables for storage.",
+     "nodes": [
+      {
+       "id": "w",
+       "label": "Write request",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "log",
+       "label": "Commit log",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "1. append (disk)"
+      },
+      {
+       "id": "mem",
+       "label": "Memtable",
+       "kind": "cache",
+       "row": 1,
+       "col": 1,
+       "note": "2. in memory"
+      },
+      {
+       "id": "ss",
+       "label": "SSTables",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "3. flush when full (disk)"
+      }
+     ],
+     "edges": [
+      {
+       "from": "w",
+       "to": "log"
+      },
+      {
+       "from": "w",
+       "to": "mem"
+      },
+      {
+       "from": "mem",
+       "to": "ss",
+       "label": "flush"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is why Dynamo-style stores handle heavy write loads well. Writes are fast because nothing is updated in place: an append to the log plus an in-memory insert. Background "
+      },
+      {
+       "text": "compaction",
+       "strong": true
+      },
+      {
+       "text": " later merges SSTables and drops overwritten or deleted values (Lesson 2.2.2)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-write-path-and-read-path.the-read-path",
+   "title": "The read path",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 188,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a read reaches a node:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Check the "
+         },
+         {
+          "text": "memtable",
+          "strong": true
+         },
+         {
+          "text": ". If the key is there, return it. Recently written data is often read soon after, so this hit is common and fast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If not, the key is in one or more SSTables. Checking every SSTable would be slow, so the node first consults a "
+         },
+         {
+          "text": "Bloom filter",
+          "strong": true
+         },
+         {
+          "text": " for each SSTable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A Bloom filter answers \"is this key "
+         },
+         {
+          "text": "possibly",
+          "strong": true
+         },
+         {
+          "text": " in this SSTable?\" with no false negatives. It quickly rules out the SSTables that definitely don't contain the key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The node reads the key from the remaining SSTables (newest first) and returns the result to the client."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A read for a key that was written long ago, and overwritten many times, may need to consult several SSTables before compaction merges them. That's one reason read latency in LSM stores depends on compaction keeping the number of files low."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A read first checks the memtable. On a miss, it consults Bloom filters to find which SSTables might hold the key, reads those SSTables, and returns the result.",
+     "caption": "Memtable first, then Bloom filters narrow the SSTables.",
+     "nodes": [
+      {
+       "id": "r",
+       "label": "Read request",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "mem",
+       "label": "Memtable",
+       "kind": "cache",
+       "row": 0,
+       "col": 1,
+       "note": "1. hit? return"
+      },
+      {
+       "id": "bf",
+       "label": "Bloom filters",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "2. which SSTables might have it"
+      },
+      {
+       "id": "ss",
+       "label": "SSTables",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "3. read candidates"
+      },
+      {
+       "id": "res",
+       "label": "Result",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "r",
+       "to": "mem"
+      },
+      {
+       "from": "mem",
+       "to": "bf",
+       "label": "miss"
+      },
+      {
+       "from": "bf",
+       "to": "ss"
+      },
+      {
+       "from": "ss",
+       "to": "res"
+      },
+      {
+       "from": "mem",
+       "to": "res",
+       "label": "hit",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Bloom filter",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A compact, probabilistic set. Asking \"is key k in the set?\" returns either \"definitely not\" or \"maybe\". It never misses a key that's present, but occasionally says \"maybe\" for one that isn't. That makes it ideal for skipping files that can't contain a key."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-write-path-and-read-path.the-whole-design-on-one-page",
+   "title": "The whole design on one page",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 175,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Goal or problem"
+       }
+      ],
+      [
+       {
+        "text": "Technique"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Store big data"
+        }
+       ],
+       [
+        {
+         "text": "Consistent hashing to spread load across servers"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "High availability for reads"
+        }
+       ],
+       [
+        {
+         "text": "Data replication, multi-data-center setup"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Highly available writes"
+        }
+       ],
+       [
+        {
+         "text": "Versioning and conflict resolution with vector clocks"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Dataset partitioning"
+        }
+       ],
+       [
+        {
+         "text": "Consistent hashing"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Incremental scalability"
+        }
+       ],
+       [
+        {
+         "text": "Consistent hashing"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Heterogeneity"
+        }
+       ],
+       [
+        {
+         "text": "Consistent hashing with virtual nodes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Tunable consistency"
+        }
+       ],
+       [
+        {
+         "text": "Quorum consensus (N, W, R)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Handling temporary failures"
+        }
+       ],
+       [
+        {
+         "text": "Sloppy quorum and hinted handoff"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Handling permanent failures"
+        }
+       ],
+       [
+        {
+         "text": "Merkle trees (anti-entropy)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Handling data-center outage"
+        }
+       ],
+       [
+        {
+         "text": "Cross-data-center replication"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "To close a key-value store interview, walk the summary table aloud: one technique per requirement. Then offer extensions: compaction strategies, read repair on every read, TTLs for expiring keys, rate limiting hot keys, and how you'd monitor replica lag and hinted-handoff queues."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why are writes fast in this design?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They skip durability"
+       }
+      ],
+      [
+       {
+        "text": "They append to a commit log and insert into an in-memory memtable; nothing is updated in place on disk"
+       }
+      ],
+      [
+       {
+        "text": "They go to only one replica"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sequential appends and in-memory inserts are cheap; sorted SSTables are written later in bulk."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A read misses the memtable. How does the node avoid scanning every SSTable?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It checks each SSTable's Bloom filter, which says definitively when a key is not in that SSTable. Only SSTables whose filter says \"maybe\" are read, newest first."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-write-path-and-read-path.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Architecture: get/put API, any node can coordinate, nodes on a consistent-hashing ring, replicated keys, decentralised, no single point of failure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every node does the same jobs: API, failure detection, conflict resolution, repair, replication, storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write path: commit log, then memtable, then flush to SSTables; compaction later."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read path: memtable, then Bloom filters to pick candidate SSTables, then read them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each requirement maps to one technique from this module."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-write-path-and-read-path.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 6 · System architecture diagram; Write path; Read path; Summary"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

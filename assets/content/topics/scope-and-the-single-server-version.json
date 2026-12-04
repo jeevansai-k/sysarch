@@ -4,13 +4,834 @@
  "track": "part-3",
  "module": "design-a-key-value-store",
  "title": "Scope and the single-server version",
- "summary": "",
+ "summary": "A key-value store maps unique keys to opaque values with put and get. Start by pinning down requirements, then see how far one server goes with an in-memory hash table, compression and disk spill, and why it stops being enough.",
  "core": true,
  "order": 100,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 719,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "membership-and-coordination-services",
+  "clarify-the-problem-and-the-scope"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-the-single-server-version.overview",
+   "title": "Scope and the single-server version",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 55,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Modules 3.1–3.6 gave you the theory: replication, partitioning, consistent hashing, quorums, failure detection. This module puts it together into one classic interview design: a "
+      },
+      {
+       "text": "distributed key-value store",
+       "strong": true
+      },
+      {
+       "text": ", in the spirit of Amazon's Dynamo, Apache Cassandra and Riak. Treat it as a worked example of the four-step interview method from Module 1.4."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-the-single-server-version.what-a-key-value-store-is",
+   "title": "What a key-value store is",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 108,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "key-value store",
+       "strong": true
+      },
+      {
+       "text": " is about the simplest database there is. It isn't relational; it just keeps pairs: a "
+      },
+      {
+       "text": "unique key",
+       "strong": true
+      },
+      {
+       "text": " and the "
+      },
+      {
+       "text": "value",
+       "strong": true
+      },
+      {
+       "text": " associated with it."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keys",
+          "strong": true
+         },
+         {
+          "text": " must be unique. They can be plain text ("
+         },
+         {
+          "text": "\"cart:7731\"",
+          "code": true
+         },
+         {
+          "text": ") or hashed ("
+         },
+         {
+          "text": "\"a3f9…\"",
+          "code": true
+         },
+         {
+          "text": "). Shorter keys perform better: less memory, faster comparison."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Values",
+          "strong": true
+         },
+         {
+          "text": " are usually "
+         },
+         {
+          "text": "opaque",
+          "strong": true
+         },
+         {
+          "text": ": the store doesn't look inside them. A value can be a string, a list, a serialised object, an image. Some products (Redis, for instance) do understand structured values, but the basic design treats them as blobs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The API is tiny:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "put(key, value)    # insert or overwrite the value for key\nget(key)           # return the value for key, or \"not found\""
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Well-known examples: Amazon "
+      },
+      {
+       "text": "DynamoDB",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Memcached",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "Redis",
+       "strong": true
+      },
+      {
+       "text": " (mostly in-memory), and "
+      },
+      {
+       "text": "Cassandra",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "Riak",
+       "strong": true
+      },
+      {
+       "text": " (Dynamo-style, on disk)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-the-single-server-version.step-1-pin-down-the-scope",
+   "title": "Step 1: pin down the scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 170,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's no perfect design, only one that fits its requirements. Each decision trades read, write and memory costs against each other, and consistency against availability. So ask first. For this module, assume the interviewer agrees on:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Requirement"
+       }
+      ],
+      [
+       {
+        "text": "Target"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Item size"
+        }
+       ],
+       [
+        {
+         "text": "Small, under about 10 KB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Data volume"
+        }
+       ],
+       [
+        {
+         "text": "Large: more than any single machine can hold"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Availability"
+        }
+       ],
+       [
+        {
+         "text": "High: respond quickly even during failures"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Scalability"
+        }
+       ],
+       [
+        {
+         "text": "Scale out to very large datasets and traffic"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Elasticity"
+        }
+       ],
+       [
+        {
+         "text": "Add or remove servers automatically as traffic changes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Consistency"
+        }
+       ],
+       [
+        {
+         "text": "Tunable",
+         "strong": true
+        },
+        {
+         "text": ": callers can choose stronger or weaker"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Latency"
+        }
+       ],
+       [
+        {
+         "text": "Low"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Write these down where both of you can see them; every later decision should point back to one of them. Two of these decide most of the design. "
+      },
+      {
+       "text": "\"More than one machine\"",
+       "strong": true
+      },
+      {
+       "text": " means partitioning (Module 3.2). "
+      },
+      {
+       "text": "\"Highly available, tunable consistency\"",
+       "strong": true
+      },
+      {
+       "text": " pushes us towards leaderless replication with quorums (Lesson 3.1.9) rather than a single leader."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which requirement most directly forces the store to be distributed?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Values are under 10 KB"
+       }
+      ],
+      [
+       {
+        "text": "The data set is larger than any single machine can hold"
+       }
+      ],
+      [
+       {
+        "text": "The API has only put and get"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If one machine can't hold the data, it must be partitioned across many."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-the-single-server-version.the-single-server-version",
+   "title": "The single-server version",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 308,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before going distributed, see how far one machine gets. The simplest implementation is an "
+      },
+      {
+       "text": "in-memory hash table",
+       "strong": true
+      },
+      {
+       "text": ": put and get are O(1) on average, and RAM is fast."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A single server holds an in-memory hash table mapping keys to values. Frequently used entries stay in memory; less used entries are spilled to disk, and values are compressed to save space.",
+     "caption": "One server: hash table in RAM, cold data on disk.\n",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s",
+       "label": "Server",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "hash table in RAM"
+      },
+      {
+       "id": "d",
+       "label": "Disk",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "cold or overflow data"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "s",
+       "label": "put / get",
+       "dir": "both"
+      },
+      {
+       "from": "s",
+       "to": "d",
+       "label": "spill",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Memory runs out quickly, though. Two tricks stretch it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compress values.",
+          "strong": true
+         },
+         {
+          "text": " Text and JSON often shrink to a third or less of their raw size. You pay some CPU per read and write."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep only hot data in memory.",
+          "strong": true
+         },
+         {
+          "text": " Recently used entries stay in RAM; the rest moves to disk, as in the log-structured and B-tree engines of Lesson 2.2.2 and 2.2.3. Reads for cold keys are slower but still work."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even so, a single server hits hard limits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Capacity.",
+          "strong": true
+         },
+         {
+          "text": " One machine has finite RAM and disk; the requirement says the data is larger than that."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Throughput.",
+          "strong": true
+         },
+         {
+          "text": " One machine's CPU and network card cap requests per second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability.",
+          "strong": true
+         },
+         {
+          "text": " One machine is a "
+         },
+         {
+          "text": "single point of failure",
+          "strong": true
+         },
+         {
+          "text": ": when it crashes or is patched, the store is down."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So we need many servers. The next five lessons walk through the decisions that follow, mostly by applying ideas you already know:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Concern"
+       }
+      ],
+      [
+       {
+        "text": "Technique"
+       }
+      ],
+      [
+       {
+        "text": "Where you learned it"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Spread data"
+        }
+       ],
+       [
+        {
+         "text": "Consistent hashing with virtual nodes"
+        }
+       ],
+       [
+        {
+         "text": "Module 3.3"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Survive failures"
+        }
+       ],
+       [
+        {
+         "text": "Replicate to N nodes"
+        }
+       ],
+       [
+        {
+         "text": "Module 3.1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Tune consistency"
+        }
+       ],
+       [
+        {
+         "text": "Quorums (N, W, R)"
+        }
+       ],
+       [
+        {
+         "text": "Lesson 3.1.9"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Detect conflicts"
+        }
+       ],
+       [
+        {
+         "text": "Vector clocks"
+        }
+       ],
+       [
+        {
+         "text": "Lessons 3.1.9, 3.6.6"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Detect failures"
+        }
+       ],
+       [
+        {
+         "text": "Gossip"
+        }
+       ],
+       [
+        {
+         "text": "Lesson 3.2.6"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Repair temporary failures"
+        }
+       ],
+       [
+        {
+         "text": "Sloppy quorum, hinted handoff"
+        }
+       ],
+       [
+        {
+         "text": "Lesson 3.1.9"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Repair permanent failures"
+        }
+       ],
+       [
+        {
+         "text": "Merkle-tree anti-entropy"
+        }
+       ],
+       [
+        {
+         "text": "Lesson 3.7.5"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Fast writes"
+        }
+       ],
+       [
+        {
+         "text": "Commit log, memtable, SSTables"
+        }
+       ],
+       [
+        {
+         "text": "Lesson 2.2.2"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the three limits that push a key-value store beyond one server."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Capacity (the data won't fit in one machine's memory and disk), throughput (one machine's CPU and network limit requests per second), and availability (a single server is a single point of failure)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-the-single-server-version.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A key-value store maps unique keys to opaque values through put and get."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fix requirements first: small items, huge data, high availability, scalability, elasticity, tunable consistency, low latency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One server can use an in-memory hash table, compression and disk spill, but runs out of capacity, throughput and availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The distributed design reuses partitioning, replication, quorums, vector clocks, gossip and LSM storage from earlier modules."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-the-single-server-version.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 6 · Understand the problem and establish design scope; Single server key-value store"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

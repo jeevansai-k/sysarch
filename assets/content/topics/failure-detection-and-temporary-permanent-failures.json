@@ -4,13 +4,945 @@
  "track": "part-3",
  "module": "design-a-key-value-store",
  "title": "Failure detection (gossip) and temporary/permanent failures (Merkle trees)",
- "summary": "",
+ "summary": "Nodes detect failures by gossiping heartbeat counters instead of pinging everyone. Temporary failures are handled with sloppy quorums and hinted handoff; permanent ones with Merkle-tree anti-entropy; whole data-center outages with cross-site replicas.",
  "core": true,
  "order": 104,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 919,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "consistency-models-and-versioning-with-vector-clocks",
+  "unreliable-networks-and-failure-detection"
+ ],
+ "sections": [
+  {
+   "id": "failure-detection-and-temporary-permanent-failures.overview",
+   "title": "Failure detection (gossip) and temporary/permanent failures (Merkle trees)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At scale, failures aren't rare events but a constant background noise (Lesson 3.5.1). A store with thousands of disks loses one most days. This lesson covers how our store "
+      },
+      {
+       "text": "notices",
+       "strong": true
+      },
+      {
+       "text": " failures, and how it handles "
+      },
+      {
+       "text": "temporary",
+       "strong": true
+      },
+      {
+       "text": " failures, "
+      },
+      {
+       "text": "permanent",
+       "strong": true
+      },
+      {
+       "text": " failures and whole "
+      },
+      {
+       "text": "data-center",
+       "strong": true
+      },
+      {
+       "text": " outages."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failure-detection-and-temporary-permanent-failures.failure-detection",
+   "title": "Failure detection",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 258,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One server saying \"B is down\" isn't enough: maybe only the link between them is broken (Lesson 3.5.2). The usual rule is that "
+      },
+      {
+       "text": "at least two independent sources",
+       "strong": true
+      },
+      {
+       "text": " must report a server as down before the cluster treats it as failed."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "All-to-all heartbeats don't scale"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The straightforward approach: every node sends heartbeats to every other node. With n nodes, that's n² messages per round. Fine for 10 nodes, wasteful for 1,000."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Four nodes each send heartbeats directly to every other node, producing a dense web of connections that grows with the square of the number of nodes.",
+     "caption": "All-to-all heartbeats grow as n².",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "s0",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "s1",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "c",
+       "label": "s2",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "d",
+       "label": "s3",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "b",
+       "dir": "both"
+      },
+      {
+       "from": "a",
+       "to": "c",
+       "dir": "both"
+      },
+      {
+       "from": "a",
+       "to": "d",
+       "dir": "both"
+      },
+      {
+       "from": "b",
+       "to": "c",
+       "dir": "both"
+      },
+      {
+       "from": "b",
+       "to": "d",
+       "dir": "both"
+      },
+      {
+       "from": "c",
+       "to": "d",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Gossip protocol"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "gossip protocol",
+       "strong": true
+      },
+      {
+       "text": " is the decentralised alternative:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each node keeps a "
+         },
+         {
+          "text": "membership list",
+          "strong": true
+         },
+         {
+          "text": ": every member's ID and its "
+         },
+         {
+          "text": "heartbeat counter",
+          "strong": true
+         },
+         {
+          "text": ", plus when that counter last changed locally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each node "
+         },
+         {
+          "text": "periodically increments",
+          "strong": true
+         },
+         {
+          "text": " its own heartbeat counter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each node periodically sends its membership list to a few "
+         },
+         {
+          "text": "random",
+          "strong": true
+         },
+         {
+          "text": " nodes, which pass updates on to a few random nodes of their own."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a node receives a list, it updates its own entries with any "
+         },
+         {
+          "text": "higher",
+          "strong": true
+         },
+         {
+          "text": " heartbeat counters."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If a member's counter "
+         },
+         {
+          "text": "hasn't increased",
+          "strong": true
+         },
+         {
+          "text": " for a predefined period, the member is considered "
+         },
+         {
+          "text": "offline",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For example, node s0 sees that s2's heartbeat counter has been stuck for a long time, longer than the threshold. It marks s2 as suspect and gossips that information; once other nodes confirm that s2's counter hasn't moved for them either, s2 is marked down."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Gossip spreads information in O(log n) rounds, needs no central coordinator, and keeps per-node traffic small."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a gossip-based failure detector, when is a node considered offline?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "When one peer can't ping it"
+       }
+      ],
+      [
+       {
+        "text": "When its heartbeat counter hasn't increased for longer than a threshold, as seen through gossip"
+       }
+      ],
+      [
+       {
+        "text": "When it reports itself offline"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A stalled counter, observed by members across the gossip network, signals failure without any single node's view deciding it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failure-detection-and-temporary-permanent-failures.handling-temporary-failures",
+   "title": "Handling temporary failures",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 158,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once a node is suspected down, what happens to requests that should go to it?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "strict quorum",
+       "strong": true
+      },
+      {
+       "text": " would block reads and writes that can't reach W or R of the key's designated replicas. That hurts availability. So, like Dynamo, our store uses a "
+      },
+      {
+       "text": "sloppy quorum",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.1.9):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The coordinator walks the ring and uses whichever servers are "
+         },
+         {
+          "text": "up",
+          "strong": true
+         },
+         {
+          "text": ": the first W reachable ones for a write, the first R for a read, skipping any that are down, even if they aren't the key's usual replicas."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If a server is unavailable, another server temporarily "
+         },
+         {
+          "text": "stands in",
+          "strong": true
+         },
+         {
+          "text": " and stores its writes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the failed server comes back, the stand-in pushes those writes back to it. This is "
+         },
+         {
+          "text": "hinted handoff",
+          "strong": true
+         },
+         {
+          "text": ": the stand-in keeps a \"hint\" saying which server the data really belongs to."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Server s2 is down. Writes meant for s2 go to s3 instead, tagged with a hint. When s2 recovers, s3 hands the data back to s2.",
+     "caption": "A stand-in keeps the data with a hint, then hands it back.",
+     "nodes": [
+      {
+       "id": "co",
+       "label": "Coordinator",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s1",
+       "label": "s1",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "s2",
+       "label": "s2",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "down"
+      },
+      {
+       "id": "s3",
+       "label": "s3",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "holds hint for s2"
+      }
+     ],
+     "edges": [
+      {
+       "from": "co",
+       "to": "s1"
+      },
+      {
+       "from": "co",
+       "to": "s2",
+       "label": "unreachable",
+       "style": "dashed"
+      },
+      {
+       "from": "co",
+       "to": "s3"
+      },
+      {
+       "from": "s3",
+       "to": "s2",
+       "label": "hand back on recovery",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sloppy quorums improve write availability but weaken the overlap guarantee: a read quorum may miss the stand-in that holds the latest write until handoff completes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failure-detection-and-temporary-permanent-failures.handling-permanent-failures",
+   "title": "Handling permanent failures",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 229,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hinted handoff covers short outages. If a replica is "
+      },
+      {
+       "text": "permanently",
+       "strong": true
+      },
+      {
+       "text": " lost (disk dead, machine replaced) or was down so long that hints expired, replicas must be "
+      },
+      {
+       "text": "resynchronised",
+       "strong": true
+      },
+      {
+       "text": ". Comparing every key between two replicas would move huge amounts of data. Instead, we use an "
+      },
+      {
+       "text": "anti-entropy",
+       "strong": true
+      },
+      {
+       "text": " protocol with a "
+      },
+      {
+       "text": "Merkle tree",
+       "strong": true
+      },
+      {
+       "text": " (hash tree)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How a Merkle tree works"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a "
+      },
+      {
+       "text": "Merkle tree",
+       "strong": true
+      },
+      {
+       "text": " (or hash tree), leaves hold hashes of data, and each node above them stores a hash computed from its children's hashes. Here's how two replicas use one:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Divide the key space into buckets.",
+          "strong": true
+         },
+         {
+          "text": " For example, keys 1–12 into 4 buckets of 3 keys each. (In practice, millions of keys and perhaps a million buckets.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hash each key",
+          "strong": true
+         },
+         {
+          "text": " in a bucket."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hash each bucket",
+          "strong": true
+         },
+         {
+          "text": ": one hash computed from all its keys' hashes. These are the leaves."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Build upwards",
+          "strong": true
+         },
+         {
+          "text": ": each parent node is the hash of its children, up to a single "
+         },
+         {
+          "text": "root hash",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To compare two replicas, compare their "
+      },
+      {
+       "text": "root hashes",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If they match, the replicas hold identical data. Done."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If not, compare the "
+         },
+         {
+          "text": "children",
+          "strong": true
+         },
+         {
+          "text": ", then the children's children, following only the subtrees whose hashes differ, down to the buckets that differ. Only those buckets' keys are synchronised."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two Merkle trees, one per replica. Their root hashes differ. Comparing children shows only the right subtree differs, and within it only bucket 4 differs, so only bucket 4's keys need to be synchronised.",
+     "caption": "Follow mismatching hashes down to the differing bucket.",
+     "nodes": [
+      {
+       "id": "r",
+       "label": "Root hashes",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "differ"
+      },
+      {
+       "id": "l",
+       "label": "Left subtree",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "match"
+      },
+      {
+       "id": "rt",
+       "label": "Right subtree",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "differ"
+      },
+      {
+       "id": "b3",
+       "label": "Bucket 3",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "match"
+      },
+      {
+       "id": "b4",
+       "label": "Bucket 4",
+       "kind": "store",
+       "row": 2,
+       "col": 2,
+       "note": "differs → sync"
+      }
+     ],
+     "edges": [
+      {
+       "from": "r",
+       "to": "l"
+      },
+      {
+       "from": "r",
+       "to": "rt"
+      },
+      {
+       "from": "rt",
+       "to": "b3"
+      },
+      {
+       "from": "rt",
+       "to": "b4"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The amount of data synchronised is proportional to the "
+      },
+      {
+       "text": "differences",
+       "strong": true
+      },
+      {
+       "text": " between replicas, not the total data. That's essential when each replica holds billions of keys and they usually differ only slightly."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failure-detection-and-temporary-permanent-failures.handling-a-data-center-outage",
+   "title": "Handling a data-center outage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 143,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An entire data center can go dark: power failure, network outage, natural disaster. To survive that, data must already be "
+      },
+      {
+       "text": "replicated across multiple data centers",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.7.3). When one site is unreachable, clients are served from another. The design also needs a plan for "
+      },
+      {
+       "text": "routing",
+       "strong": true
+      },
+      {
+       "text": " clients to healthy sites and for "
+      },
+      {
+       "text": "catching up",
+       "strong": true
+      },
+      {
+       "text": " the failed site afterwards, using hinted handoff and anti-entropy just as for individual nodes."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two replicas each hold a billion keys and differ in about a hundred of them. Why is a Merkle tree a good way to resync them?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Comparing root hashes shows instantly whether they differ. Following only mismatching subtrees down to the differing buckets means the replicas exchange a small number of hashes and then only the keys in the differing buckets, so data transferred is proportional to the hundred differences, not the billion keys."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failure-detection-and-temporary-permanent-failures.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Declare a node down only when multiple sources agree."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Gossip spreads heartbeat counters to random peers; a counter stuck past a threshold marks a node offline. It scales far better than all-to-all heartbeats."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Temporary failures: sloppy quorums use the first healthy servers; hinted handoff returns data on recovery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Permanent failures: Merkle-tree anti-entropy finds and syncs only differing buckets."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data-center outages: replicate across sites and route clients to healthy ones."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failure-detection-and-temporary-permanent-failures.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 6 · Handling failures; Failure detection; Handling temporary failures; Handling permanent failures; Handling data center outage"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

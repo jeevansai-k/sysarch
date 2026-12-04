@@ -4,13 +4,673 @@
  "track": "part-3",
  "module": "design-a-key-value-store",
  "title": "CAP choices in practice",
- "summary": "",
+ "summary": "In a distributed store, network partitions will happen, so the real choice is what to do during one. A CP store refuses some requests to stay consistent; an AP store keeps answering and reconciles later. Banks lean CP; shopping carts lean AP.",
  "core": true,
  "order": 101,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 739,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-the-single-server-version",
+  "the-cost-cap-properly-understood"
+ ],
+ "sections": [
+  {
+   "id": "cap-choices-in-practice.overview",
+   "title": "CAP choices in practice",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 3.6.5 explained what CAP really says. This lesson applies it to the key-value store we're designing, using the three-letter vocabulary interviewers expect."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cap-choices-in-practice.the-three-letters-interview-style",
+   "title": "The three letters, interview-style",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 155,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "C, consistency.",
+          "strong": true
+         },
+         {
+          "text": " Every client sees the same data at the same time, whichever node it talks to. (In the formal theorem, this means linearizability.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A, availability.",
+          "strong": true
+         },
+         {
+          "text": " Every request gets a response, even if some nodes are down."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "P, partition tolerance.",
+          "strong": true
+         },
+         {
+          "text": " The system keeps working even when the network splits nodes into groups that can't talk to each other."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The slogan says a store can have only two of the three. That gives three labels:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Label"
+       }
+      ],
+      [
+       {
+        "text": "Keeps"
+       }
+      ],
+      [
+       {
+        "text": "Gives up"
+       }
+      ],
+      [
+       {
+        "text": "Typical behaviour"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "CP",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Consistency, partition tolerance"
+        }
+       ],
+       [
+        {
+         "text": "Availability"
+        }
+       ],
+       [
+        {
+         "text": "During a split, refuse requests that can't be answered consistently"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "AP",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Availability, partition tolerance"
+        }
+       ],
+       [
+        {
+         "text": "Consistency"
+        }
+       ],
+       [
+        {
+         "text": "During a split, keep answering; data may be stale; reconcile later"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "CA",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Consistency, availability"
+        }
+       ],
+       [
+        {
+         "text": "Partition tolerance"
+        }
+       ],
+       [
+        {
+         "text": "Only possible if the network never fails"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CA doesn't exist in practice.",
+       "strong": true
+      },
+      {
+       "text": " Networks do fail (Lesson 3.5.2), so any real distributed system must tolerate partitions. The real question is only: "
+      },
+      {
+       "text": "when a partition happens, C or A?",
+       "strong": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cap-choices-in-practice.the-ideal-world",
+   "title": "The ideal world",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 43,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine three replicas, n1, n2 and n3, holding copies of the same keys. If the network "
+      },
+      {
+       "text": "never",
+       "strong": true
+      },
+      {
+       "text": " failed, every write to n1 would reach n2 and n3, and every read anywhere would return the latest value. We'd have consistency and availability at once."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Three replica nodes, n1, n2 and n3, all connected. A write to n1 is copied to n2 and n3, so all three hold the same value.",
+     "caption": "With a perfect network, consistency and availability coexist.",
+     "nodes": [
+      {
+       "id": "n1",
+       "label": "n1",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "n2",
+       "label": "n2",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "n3",
+       "label": "n3",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n2",
+       "dir": "both"
+      },
+      {
+       "from": "n1",
+       "to": "n3",
+       "dir": "both"
+      },
+      {
+       "from": "n2",
+       "to": "n3",
+       "dir": "both"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cap-choices-in-practice.the-real-world",
+   "title": "The real world",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 245,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now n3 is cut off from n1 and n2. Clients can still reach all three. A client writes to n1 or n2; n3 never hears about it. Meanwhile a client writes something to n3, which n1 and n2 never see. What should the store do?"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Choosing consistency (CP)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Block writes on n1 and n2 too (or any write that can't reach a majority), so the replicas can't diverge. Some requests now get "
+      },
+      {
+       "text": "errors",
+       "strong": true
+      },
+      {
+       "text": " until the network heals. That's the right call when wrong answers are worse than no answer."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: a "
+      },
+      {
+       "text": "bank balance",
+       "strong": true
+      },
+      {
+       "text": ". Showing a stale balance, or letting two withdrawals both succeed against money that only exists once, is far worse than telling the customer \"try again in a minute\". Banks keep account data CP; if a branch loses contact, it may refuse balance-changing operations until it's back in sync."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Choosing availability (AP)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keep accepting reads and writes everywhere, even though some reads will be stale and some writes will conflict. When the network heals, "
+      },
+      {
+       "text": "sync",
+       "strong": true
+      },
+      {
+       "text": " the replicas and resolve conflicts (Lesson 3.7.4)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: a "
+      },
+      {
+       "text": "shopping cart",
+       "strong": true
+      },
+      {
+       "text": ". If two replicas each accept an \"add item\", the cart can merge them later; a customer briefly seeing an older cart is fine, while refusing \"add to cart\" loses money. Dynamo was built for exactly this reason."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Node n3 is cut off from n1 and n2. In a CP design, writes that can't reach a majority are refused. In an AP design, all nodes keep accepting writes and reconcile once the network heals.",
+     "caption": "Same partition, two policies.",
+     "nodes": [
+      {
+       "id": "n1",
+       "label": "n1",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "n2",
+       "label": "n2",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "n3",
+       "label": "n3",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "cut off"
+      },
+      {
+       "id": "cp",
+       "label": "CP: refuse writes",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "errors until healed"
+      },
+      {
+       "id": "ap",
+       "label": "AP: accept everywhere",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "merge later"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n2",
+       "dir": "both"
+      },
+      {
+       "from": "n2",
+       "to": "n3",
+       "label": "split",
+       "style": "dashed",
+       "dir": "none"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An inventory service for concert tickets must never sell the same seat twice. During a partition, which choice fits?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "AP"
+       }
+      ],
+      [
+       {
+        "text": "keep selling everywhere and reconcile"
+       }
+      ],
+      [
+       {
+        "text": "CP"
+       }
+      ],
+      [
+       {
+        "text": "refuse sales that can't be confirmed consistently"
+       }
+      ],
+      [
+       {
+        "text": "CA"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Overselling unique seats is worse than temporarily rejecting purchases."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cap-choices-in-practice.which-one-for-our-store",
+   "title": "Which one for our store?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 192,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The requirements in Lesson 3.7.1 say "
+      },
+      {
+       "text": "highly available",
+       "strong": true
+      },
+      {
+       "text": " with "
+      },
+      {
+       "text": "tunable consistency",
+       "strong": true
+      },
+      {
+       "text": ". So the base design is "
+      },
+      {
+       "text": "AP",
+       "strong": true
+      },
+      {
+       "text": ", with knobs that let a caller ask for stronger behaviour (quorum reads and writes, Lesson 3.7.4) when they need it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is a deliberate trade: most key-value workloads (sessions, carts, preferences, feature flags) tolerate brief staleness far better than downtime. For the few that can't, the same cluster can serve stronger reads at higher latency, or those use cases can live in a CP system instead."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Don't recite \"pick two of three\". Say: \"Partitions will happen, so the choice is C or A during one. For this store I'd default to availability, because carts and sessions can be merged, and offer quorum settings for callers who need stronger reads.\" Then mention a CP example (balances, unique seats) to show you know when the other choice wins."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is \"CA\" not a real option for a distributed key-value store?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Choosing CA means assuming the network never partitions. Real networks do fail, so a distributed store must tolerate partitions, and the only real choice is between consistency and availability while one is happening."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cap-choices-in-practice.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "C means all clients see the same data, A means every request gets a response, P means surviving network splits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partitions are unavoidable, so CA isn't a real option; choose CP or AP behaviour during a partition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CP refuses some requests to avoid inconsistency (balances, unique seats)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "AP keeps serving and reconciles later (carts, sessions)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Our store defaults to AP with tunable quorums for stronger reads."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cap-choices-in-practice.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 6 · Distributed key-value store; CAP theorem; Ideal situation; Real-world distributed systems"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

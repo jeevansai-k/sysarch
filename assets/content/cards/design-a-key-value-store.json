@@ -1,0 +1,897 @@
+{
+ "deck": "design-a-key-value-store",
+ "title": "Design a key-value store",
+ "cards": [
+  {
+   "id": "card-scope-and-the-single-server-version-1",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "scope-and-the-single-server-version",
+   "order": 10000,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a key-value store?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A non-relational database storing unique keys mapped to (usually opaque) values, accessed with put and get."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scope-and-the-single-server-version-2",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "scope-and-the-single-server-version",
+   "order": 10001,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why are short keys preferred?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They use less memory and compare faster."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scope-and-the-single-server-version-3",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "scope-and-the-single-server-version",
+   "order": 10002,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which two requirements shape most of the key-value store design?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data bigger than one machine (forces partitioning) and high availability with tunable consistency (favours leaderless replication with quorums)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scope-and-the-single-server-version-4",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "scope-and-the-single-server-version",
+   "order": 10003,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How can a single-server store fit more data?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compress values and keep only frequently used data in memory, spilling the rest to disk."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scope-and-the-single-server-version-5",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "scope-and-the-single-server-version",
+   "order": 10004,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why isn't a single server enough?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Limited capacity, limited throughput, and it's a single point of failure."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-cap-choices-in-practice-1",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "cap-choices-in-practice",
+   "order": 10100,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Define C, A and P as used in system design interviews."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consistency (all clients see the same data at once), availability (every request gets a response), partition tolerance (the system works despite network splits)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-cap-choices-in-practice-2",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "cap-choices-in-practice",
+   "order": 10101,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does a CP system do during a partition?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Refuses requests that can't be served consistently, accepting reduced availability."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-cap-choices-in-practice-3",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "cap-choices-in-practice",
+   "order": 10102,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does an AP system do during a partition?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keeps serving reads and writes, possibly stale or conflicting, and reconciles after the network heals."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-cap-choices-in-practice-4",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "cap-choices-in-practice",
+   "order": 10103,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why doesn't CA exist in practice?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real networks partition, so a distributed system must tolerate it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-cap-choices-in-practice-5",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "cap-choices-in-practice",
+   "order": 10104,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Give one natural CP use case and one natural AP use case."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CP, bank balances or unique seat sales; AP, shopping carts or user sessions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-and-replicating-data-1",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "partitioning-and-replicating-data",
+   "order": 10200,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What two goals does partitioning serve in the key-value store?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Spread data evenly across servers and minimise data movement when servers join or leave."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-and-replicating-data-2",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "partitioning-and-replicating-data",
+   "order": 10201,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are replicas chosen for a key?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walk clockwise from the key's ring position and pick the first N unique physical servers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-and-replicating-data-3",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "partitioning-and-replicating-data",
+   "order": 10202,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why must replicas be on unique physical servers?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Virtual nodes of the same server could otherwise hold several copies, which would all be lost together."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-and-replicating-data-4",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "partitioning-and-replicating-data",
+   "order": 10203,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does heterogeneity mean for consistent hashing?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Servers with more capacity get more virtual nodes, so they own a larger share of keys."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-and-replicating-data-5",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "partitioning-and-replicating-data",
+   "order": 10204,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why place replicas in different data centers?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nodes in one data center can fail together (power, network, natural disasters)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-consistency-models-and-versioning-with-vector-clocks-1",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "consistency-models-and-versioning-with-vector-clocks",
+   "order": 10300,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What do N, W and R mean?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "N is the replica count, W the number of acknowledgements needed for a successful write, R the number of responses needed for a read."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-consistency-models-and-versioning-with-vector-clocks-2",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "consistency-models-and-versioning-with-vector-clocks",
+   "order": 10301,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why does W + R > N help consistency?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read and write quorums must overlap on at least one replica holding the latest acknowledged write."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-consistency-models-and-versioning-with-vector-clocks-3",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "consistency-models-and-versioning-with-vector-clocks",
+   "order": 10302,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does a coordinator do?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Acts as a proxy between client and replicas, forwarding requests and collecting the W or R responses."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-consistency-models-and-versioning-with-vector-clocks-4",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "consistency-models-and-versioning-with-vector-clocks",
+   "order": 10303,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a vector clock?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A set of per-server counters (server, counter pairs) attached to a data version, recording how many updates each server has applied."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-consistency-models-and-versioning-with-vector-clocks-5",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "consistency-models-and-versioning-with-vector-clocks",
+   "order": 10304,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When do two vector clocks conflict?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When each has at least one counter larger than the other's, so neither is an ancestor of the other."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-consistency-models-and-versioning-with-vector-clocks-6",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "consistency-models-and-versioning-with-vector-clocks",
+   "order": 10305,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Name two downsides of vector clocks."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clients must implement conflict resolution, and the clock grows with the number of servers (usually capped by trimming)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-failure-detection-and-temporary-permanent-failures-1",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "failure-detection-and-temporary-permanent-failures",
+   "order": 10400,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why is all-to-all heartbeating a poor fit for large clusters?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It sends n² messages per round, which becomes wasteful with many nodes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-failure-detection-and-temporary-permanent-failures-2",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "failure-detection-and-temporary-permanent-failures",
+   "order": 10401,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a gossip-based failure detector work?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nodes increment their heartbeat counters, periodically send membership lists to random peers, adopt higher counters, and mark members offline whose counters stop increasing for too long."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-failure-detection-and-temporary-permanent-failures-3",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "failure-detection-and-temporary-permanent-failures",
+   "order": 10402,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a sloppy quorum?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reads and writes use the first W or R healthy servers on the ring instead of insisting on the designated replicas."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-failure-detection-and-temporary-permanent-failures-4",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "failure-detection-and-temporary-permanent-failures",
+   "order": 10403,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is hinted handoff?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A stand-in server temporarily stores writes for a down replica, with a hint, and hands them back when the replica recovers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-failure-detection-and-temporary-permanent-failures-5",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "failure-detection-and-temporary-permanent-failures",
+   "order": 10404,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a Merkle tree?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A tree of hashes where each non-leaf node is the hash of its children; leaves hash buckets of keys."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-failure-detection-and-temporary-permanent-failures-6",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "failure-detection-and-temporary-permanent-failures",
+   "order": 10405,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why use Merkle trees for anti-entropy?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data transferred is proportional to the differences between replicas, not their total size."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-architecture-write-path-and-read-path-1",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "architecture-write-path-and-read-path",
+   "order": 10500,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What makes the key-value store architecture free of single points of failure?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every node has the same responsibilities, and any node can act as coordinator."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-architecture-write-path-and-read-path-2",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "architecture-write-path-and-read-path",
+   "order": 10501,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the three steps of the write path?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Append to the commit log, write to the memtable, flush the memtable to an SSTable when full."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-architecture-write-path-and-read-path-3",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "architecture-write-path-and-read-path",
+   "order": 10502,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is an SSTable?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An immutable file of key-value pairs sorted by key."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-architecture-write-path-and-read-path-4",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "architecture-write-path-and-read-path",
+   "order": 10503,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the steps of the read path?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Check the memtable; if missing, use Bloom filters to find candidate SSTables; read them and return the result."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-architecture-write-path-and-read-path-5",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "architecture-write-path-and-read-path",
+   "order": 10504,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does a Bloom filter guarantee?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "No false negatives; if it says a key is absent, it is. It may give false positives."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-architecture-write-path-and-read-path-6",
+   "deck": "design-a-key-value-store",
+   "origin": "course",
+   "topic": "architecture-write-path-and-read-path",
+   "order": 10505,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which technique handles permanent failures, and which handles temporary ones?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Merkle-tree anti-entropy for permanent; sloppy quorum with hinted handoff for temporary."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
