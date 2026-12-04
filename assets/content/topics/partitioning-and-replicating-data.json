@@ -4,13 +4,774 @@
  "track": "part-3",
  "module": "design-a-key-value-store",
  "title": "Partitioning and replicating data",
- "summary": "",
+ "summary": "The store spreads keys with consistent hashing and virtual nodes, and copies each key to the next N distinct servers clockwise on the ring, placing replicas in different data centers for safety.",
  "core": true,
  "order": 102,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 720,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "cap-choices-in-practice",
+  "virtual-nodes-and-finding-the-keys-that"
+ ],
+ "sections": [
+  {
+   "id": "partitioning-and-replicating-data.overview",
+   "title": "Partitioning and replicating data",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From here on, each lesson builds one component of the store. The full list of components:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data partitioning",
+          "strong": true
+         },
+         {
+          "text": " (this lesson)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data replication",
+          "strong": true
+         },
+         {
+          "text": " (this lesson)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistency",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "conflict resolution",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.7.4)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Failure detection",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "failure handling",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.7.5)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write path",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "read path",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.7.6)"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design follows Dynamo, Cassandra and Bigtable closely, because those are the systems that made these choices famous."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-and-replicating-data.partitioning-consistent-hashing",
+   "title": "Partitioning: consistent hashing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 125,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The data is too big for one server, so it must be split. Two goals:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Spread data evenly",
+          "strong": true
+         },
+         {
+          "text": " across servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Move as little data as possible",
+          "strong": true
+         },
+         {
+          "text": " when servers are added or removed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 3.3 built exactly the tool for this: "
+      },
+      {
+       "text": "consistent hashing",
+       "strong": true
+      },
+      {
+       "text": ". Servers are placed on a hash ring; each key goes to the first server clockwise from the key's hash."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Eight servers, s0 to s7, are placed around a hash ring. Key k0 hashes to a point on the ring and is stored on the first server clockwise, s1.",
+     "caption": "Keys go to the first server clockwise.",
+     "nodes": [
+      {
+       "id": "s0",
+       "label": "s0",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "s1",
+       "label": "s1",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "k0",
+       "label": "key k0",
+       "kind": "note",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "s2",
+       "label": "s2",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "s7",
+       "label": "s7",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "k0",
+       "to": "s1",
+       "label": "clockwise",
+       "style": "dashed"
+      },
+      {
+       "from": "s0",
+       "to": "s1",
+       "dir": "none"
+      },
+      {
+       "from": "s1",
+       "to": "s2",
+       "dir": "none"
+      },
+      {
+       "from": "s7",
+       "to": "s0",
+       "dir": "none"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With "
+      },
+      {
+       "text": "virtual nodes",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.3.3), we gain two properties the requirements ask for:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automatic scaling (elasticity).",
+          "strong": true
+         },
+         {
+          "text": " Servers can be added or removed and only a small slice of keys moves. New capacity starts taking traffic with little manual work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Heterogeneity.",
+          "strong": true
+         },
+         {
+          "text": " A server with more memory or disk gets "
+         },
+         {
+          "text": "more virtual nodes",
+          "strong": true
+         },
+         {
+          "text": ", so it owns proportionally more keys. Mixed hardware generations coexist."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-and-replicating-data.replication-n-copies-on-the-ring",
+   "title": "Replication: N copies on the ring",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 318,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For high availability and durability, each key is stored on "
+      },
+      {
+       "text": "N",
+       "strong": true
+      },
+      {
+       "text": " servers, where N is configurable (3 is common)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The placement rule is simple: after mapping a key to its position on the ring, "
+      },
+      {
+       "text": "walk clockwise and pick the first N servers",
+       "strong": true
+      },
+      {
+       "text": " you meet. Those N servers hold copies of the key."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Key k0 maps to a point on the ring. Walking clockwise, the first three servers met, s1, s2 and s3, each store a copy of k0.",
+     "caption": "With N = 3, the next three servers clockwise hold copies.",
+     "nodes": [
+      {
+       "id": "k0",
+       "label": "key k0",
+       "kind": "note",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s1",
+       "label": "s1",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "copy 1"
+      },
+      {
+       "id": "s2",
+       "label": "s2",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "copy 2"
+      },
+      {
+       "id": "s3",
+       "label": "s3",
+       "kind": "db",
+       "row": 0,
+       "col": 3,
+       "note": "copy 3"
+      }
+     ],
+     "edges": [
+      {
+       "from": "k0",
+       "to": "s1"
+      },
+      {
+       "from": "s1",
+       "to": "s2"
+      },
+      {
+       "from": "s2",
+       "to": "s3"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The virtual-node trap"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With virtual nodes, the first N "
+      },
+      {
+       "text": "positions",
+       "strong": true
+      },
+      {
+       "text": " clockwise may belong to fewer than N "
+      },
+      {
+       "text": "physical",
+       "strong": true
+      },
+      {
+       "text": " servers: walking past vnodes s1#14, s1#92 and s2#7 would put two of three copies on the same machine. When that machine dies, two copies vanish at once."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the rule is refined: walk clockwise and pick the first N "
+      },
+      {
+       "text": "unique physical servers",
+       "strong": true
+      },
+      {
+       "text": ", skipping any vnode whose server is already chosen. (Dynamo calls the resulting list of servers the key's "
+      },
+      {
+       "text": "preference list",
+       "strong": true
+      },
+      {
+       "text": ".)"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Spread across failure domains"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Servers in the same data center often fail together: a power outage, a network problem, a flood or a misconfigured switch can take out a whole rack or building. So production stores also make sure replicas land in "
+      },
+      {
+       "text": "different racks and different data centers",
+       "strong": true
+      },
+      {
+       "text": ", linked by high-speed networks. Cassandra calls this being "
+      },
+      {
+       "text": "rack-aware",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "data-center-aware",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Replicating across data centers",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Copies in separate data centers survive building-level disasters, and let users read from a nearby site. The cost is cross-site bandwidth and higher latency for any operation that must wait for a remote replica."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With virtual nodes and N = 3, why can't you simply take the next three positions clockwise as replicas?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It would be too slow"
+       }
+      ],
+      [
+       {
+        "text": "Several of those positions may belong to the same physical server, putting multiple copies on one machine"
+       }
+      ],
+      [
+       {
+        "text": "Virtual nodes can't store data"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Replicas must be on distinct physical servers (and ideally distinct racks and data centers) to survive failures."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A new server with twice the RAM of the others joins the cluster. How does the design let it take a bigger share of keys?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Give it more virtual nodes on the hash ring (for example twice as many). It then owns more and larger total arc length, so proportionally more keys are mapped to it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-and-replicating-data.a-quick-capacity-sanity-check",
+   "title": "A quick capacity sanity check",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 134,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Numbers keep the design honest (Module 1.3). Suppose the store must hold "
+      },
+      {
+       "text": "50 TB",
+       "strong": true
+      },
+      {
+       "text": " of user data and N = 3:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Raw storage needed: 50 TB × 3 = "
+         },
+         {
+          "text": "150 TB",
+          "strong": true
+         },
+         {
+          "text": ", plus perhaps 30% headroom for compaction and growth, so about "
+         },
+         {
+          "text": "200 TB",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With servers carrying 8 TB of usable disk each, that's roughly "
+         },
+         {
+          "text": "25 servers",
+          "strong": true
+         },
+         {
+          "text": " minimum, before considering throughput."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With 256 virtual nodes per server, the ring holds about 6,400 entries: a few hundred kilobytes of metadata in every node and client, refreshed whenever membership changes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If peak traffic is 200,000 requests per second and one server comfortably handles 10,000, throughput needs at least 20 servers' worth of capacity, and since every write touches N replicas, write-heavy loads need more. The larger of the storage and throughput estimates sets the cluster size."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-and-replicating-data.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Components: partitioning, replication, consistency, conflict resolution, failure handling, read and write paths."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partitioning uses consistent hashing so data spreads evenly and few keys move when servers change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Virtual nodes give elasticity and let bigger servers own more keys."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each key is copied to the first N unique physical servers clockwise from its position."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replicas should sit in different racks and data centers to survive correlated failures."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-and-replicating-data.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 6 · System components; Data partition; Data replication"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

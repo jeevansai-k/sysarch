@@ -1,0 +1,452 @@
+{
+ "id": "design-a-key-value-store-exercise",
+ "kind": "design",
+ "title": "Design a distributed key-value store",
+ "order": 14,
+ "module": "design-a-key-value-store",
+ "relatedTopics": [
+  "scope-and-the-single-server-version",
+  "cap-choices-in-practice",
+  "partitioning-and-replicating-data",
+  "consistency-models-and-versioning-with-vector-clocks",
+  "failure-detection-and-temporary-permanent-failures",
+  "architecture-write-path-and-read-path"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a key-value store like Dynamo or Cassandra. It supports "
+    },
+    {
+     "text": "put(key, value)",
+     "code": true
+    },
+    {
+     "text": " and "
+    },
+    {
+     "text": "get(key)",
+     "code": true
+    },
+    {
+     "text": " on items under 10 KB, holds far more data than one machine, must stay available during server and network failures, scale out as traffic grows, and let callers tune consistency. Work through the steps, then compare with the model answers."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "design-a-key-value-store-exercise.step-1",
+   "title": "Clarify requirements",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "List the functional and non-functional requirements you would confirm with the interviewer. Which two requirements shape the design the most?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Functional: "
+      },
+      {
+       "text": "put",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "get",
+       "code": true
+      },
+      {
+       "text": " by key; values are opaque and small (under 10 KB)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-functional: data bigger than one machine; high availability, even during failures; horizontal scalability and automatic elasticity; tunable consistency; low latency."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The two that shape everything: "
+      },
+      {
+       "text": "data bigger than one machine",
+       "strong": true
+      },
+      {
+       "text": " (forces partitioning) and "
+      },
+      {
+       "text": "high availability with tunable consistency",
+       "strong": true
+      },
+      {
+       "text": " (favours leaderless replication with quorums over a single leader)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-a-key-value-store-exercise.step-2",
+   "title": "Choose a CAP stance",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "During a network partition, should the store prefer consistency or availability? Justify with example workloads, and say how callers could get stronger guarantees."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Default to "
+      },
+      {
+       "text": "AP",
+       "strong": true
+      },
+      {
+       "text": ": typical workloads (sessions, carts, preferences) tolerate brief staleness far better than errors, and conflicting writes can be merged later. Callers needing stronger reads use quorum settings with W + R > N, accepting higher latency and lower availability. Truly CP data (account balances, unique seat sales) may belong in a separate consensus-based system."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-a-key-value-store-exercise.step-3",
+   "title": "Partition and replicate",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are keys assigned to servers, and how are they replicated? Cover adding servers, mixed hardware, and correlated failures."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consistent hashing",
+       "strong": true
+      },
+      {
+       "text": " with "
+      },
+      {
+       "text": "virtual nodes",
+       "strong": true
+      },
+      {
+       "text": ": keys go to the first server clockwise on a hash ring; adding or removing a server moves only about k / n keys. Bigger servers get more vnodes. Each key is copied to the "
+      },
+      {
+       "text": "first N unique physical servers",
+       "strong": true
+      },
+      {
+       "text": " clockwise (N = 3 is common), skipping vnodes of already-chosen servers, and placement is "
+      },
+      {
+       "text": "rack- and data-center-aware",
+       "strong": true
+      },
+      {
+       "text": " so one outage can't take all copies."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-a-key-value-store-exercise.step-4",
+   "title": "Consistency and conflicts",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Explain N, W and R and how a coordinator uses them. How does the store detect and resolve concurrent writes to the same key?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "coordinator",
+       "strong": true
+      },
+      {
+       "text": " (any node) forwards each request to the key's N replicas. A write succeeds after "
+      },
+      {
+       "text": "W",
+       "strong": true
+      },
+      {
+       "text": " acknowledgements; a read waits for "
+      },
+      {
+       "text": "R",
+       "strong": true
+      },
+      {
+       "text": " responses. "
+      },
+      {
+       "text": "W + R > N",
+       "strong": true
+      },
+      {
+       "text": " makes quorums overlap; lower values trade consistency for latency. The store is "
+      },
+      {
+       "text": "eventually consistent",
+       "strong": true
+      },
+      {
+       "text": ". Each version carries a "
+      },
+      {
+       "text": "vector clock",
+       "strong": true
+      },
+      {
+       "text": " of [server, counter] pairs; if one clock dominates the other it's an ancestor, otherwise the versions are "
+      },
+      {
+       "text": "siblings",
+       "strong": true
+      },
+      {
+       "text": ". Reads return all siblings, and the client merges them (for example, union of cart items) and writes back. Clocks are trimmed past a length threshold."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-a-key-value-store-exercise.step-5",
+   "title": "Handle failures",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does the cluster detect failed nodes, and what happens for temporary failures, permanent failures and a whole data-center outage?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Detection:",
+       "strong": true
+      },
+      {
+       "text": " gossip. Each node increments a heartbeat counter and periodically sends its membership list to random peers; a member whose counter stops increasing past a threshold is marked down, confirmed by more than one source."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Temporary:",
+       "strong": true
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "sloppy quorum",
+       "strong": true
+      },
+      {
+       "text": " (use the first W or R healthy servers) plus "
+      },
+      {
+       "text": "hinted handoff",
+       "strong": true
+      },
+      {
+       "text": " (stand-ins return writes when the node recovers)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Permanent:",
+       "strong": true
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "anti-entropy with Merkle trees",
+       "strong": true
+      },
+      {
+       "text": "; compare root hashes and descend only into mismatching subtrees, syncing only differing buckets."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data-center outage:",
+       "strong": true
+      },
+      {
+       "text": " replicas in several data centers; route clients to a healthy site and catch up the failed one afterwards."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-a-key-value-store-exercise.step-6",
+   "title": "Single-node storage and wrap-up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Describe the write path and read path on one node. Then summarise the design and list extensions you'd discuss with more time."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Write path:",
+       "strong": true
+      },
+      {
+       "text": " append to a "
+      },
+      {
+       "text": "commit log",
+       "strong": true
+      },
+      {
+       "text": " (durability), insert into the "
+      },
+      {
+       "text": "memtable",
+       "strong": true
+      },
+      {
+       "text": ", flush to an immutable sorted "
+      },
+      {
+       "text": "SSTable",
+       "strong": true
+      },
+      {
+       "text": " when full; compaction merges SSTables later."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read path:",
+       "strong": true
+      },
+      {
+       "text": " check the memtable; on a miss, consult each SSTable's "
+      },
+      {
+       "text": "Bloom filter",
+       "strong": true
+      },
+      {
+       "text": " and read only candidates, newest first."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Summary:",
+       "strong": true
+      },
+      {
+       "text": " consistent hashing for scale and elasticity, N-way replication across data centers, tunable quorums, vector clocks for conflicts, gossip for detection, hinted handoff and Merkle trees for repair, LSM storage for fast writes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Extensions:",
+       "strong": true
+      },
+      {
+       "text": " read repair on every read, TTLs, compaction strategy tuning, hot-key handling, monitoring replica lag and hint queues, security (authentication, encryption at rest and in transit)."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Confirms requirements and names the two that drive the design",
+  "States CP vs AP behaviour during a partition and justifies the choice with workloads",
+  "Uses consistent hashing with virtual nodes and explains why only a small share of keys moves",
+  "Replicates to N distinct physical servers across racks or data centers",
+  "Explains N, W, R, the coordinator, and when quorums overlap",
+  "Detects concurrent writes with vector clocks and describes client-side reconciliation",
+  "Uses gossip for failure detection rather than all-to-all heartbeats",
+  "Covers temporary failures (sloppy quorum, hinted handoff) and permanent failures (Merkle trees)",
+  "Describes the commit log, memtable, SSTable write path and the Bloom-filter read path",
+  "Closes with a summary table and sensible extensions"
+ ]
+}

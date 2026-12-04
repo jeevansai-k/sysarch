@@ -4,13 +4,1140 @@
  "track": "part-3",
  "module": "design-a-key-value-store",
  "title": "Consistency models and versioning with vector clocks",
- "summary": "",
+ "summary": "Tune consistency with N, W and R. W + R > N gives overlapping quorums; smaller values give speed. The store is eventually consistent, so concurrent writes are detected with vector clocks and reconciled, at some cost in size and complexity.",
  "core": true,
  "order": 103,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1083,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "partitioning-and-replicating-data",
+  "leaderless-replication-quorums-read-repair"
+ ],
+ "sections": [
+  {
+   "id": "consistency-models-and-versioning-with-vector-clocks.overview",
+   "title": "Consistency models and versioning with vector clocks",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 30,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every key lives on N replicas. When a client reads or writes, how many replicas must take part? That single choice decides the consistency, latency and availability of each operation."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-models-and-versioning-with-vector-clocks.the-three-knobs-n-w-r",
+   "title": "The three knobs: N, W, R",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 267,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "N",
+          "strong": true
+         },
+         {
+          "text": ": number of replicas for each key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "W",
+          "strong": true
+         },
+         {
+          "text": ": the "
+         },
+         {
+          "text": "write quorum",
+          "strong": true
+         },
+         {
+          "text": ". A write counts as successful once "
+         },
+         {
+          "text": "W",
+          "strong": true
+         },
+         {
+          "text": " replicas have acknowledged it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "R",
+          "strong": true
+         },
+         {
+          "text": ": the "
+         },
+         {
+          "text": "read quorum",
+          "strong": true
+         },
+         {
+          "text": ". A read waits for responses from "
+         },
+         {
+          "text": "R",
+          "strong": true
+         },
+         {
+          "text": " replicas."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "W doesn't mean the data is written to only W nodes. The coordinator sends the write to all N replicas; W is how many acknowledgements it "
+      },
+      {
+       "text": "waits for",
+       "strong": true
+      },
+      {
+       "text": " before telling the client \"done\"."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The coordinator"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clients don't talk to every replica themselves. One node acts as the "
+      },
+      {
+       "text": "coordinator",
+       "strong": true
+      },
+      {
+       "text": " for each request, a proxy between the client and the replicas. Any node can play this role; often it's the first node in the key's preference list (Lesson 3.7.3)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A client sends put(key) to a coordinator. The coordinator forwards the write to three replicas, s1, s2 and s3. With W = 1, it replies success to the client as soon as the first acknowledgement arrives.",
+     "caption": "With W = 1, the first acknowledgement is enough.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "co",
+       "label": "Coordinator",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "s1",
+       "label": "s1",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "ack first"
+      },
+      {
+       "id": "s2",
+       "label": "s2",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "s3",
+       "label": "s3",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "co",
+       "label": "put"
+      },
+      {
+       "from": "co",
+       "to": "s1",
+       "dir": "both"
+      },
+      {
+       "from": "co",
+       "to": "s2"
+      },
+      {
+       "from": "co",
+       "to": "s3"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What the settings mean"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The coordinator waits for the "
+      },
+      {
+       "text": "slowest",
+       "strong": true
+      },
+      {
+       "text": " of the W (or R) replicas it needs, so bigger values are slower. The trade-offs:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Setting"
+       }
+      ],
+      [
+       {
+        "text": "Effect"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "R = 1, W = N"
+        }
+       ],
+       [
+        {
+         "text": "Fast reads, slower writes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "W = 1, R = N"
+        }
+       ],
+       [
+        {
+         "text": "Fast writes, slower reads"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "W + R > N"
+        }
+       ],
+       [
+        {
+         "text": "Read and write quorums "
+        },
+        {
+         "text": "overlap",
+         "strong": true
+        },
+        {
+         "text": ", so at least one replica in every read has the latest acknowledged write (typically N = 3, W = R = 2)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "W + R ≤ N"
+        }
+       ],
+       [
+        {
+         "text": "Quorums may not overlap; reads can miss the latest write, but everything is faster"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 3.6.4 showed that even W + R > N isn't truly linearizable under variable network delay. In interview terms, though, W + R > N is the standard way to say \"strong-ish consistency\"; just be ready to explain the caveat."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With N = 3, which settings favour fast writes while still overlapping read and write quorums?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "W = 1, R = 3"
+       }
+      ],
+      [
+       {
+        "text": "W = 1, R = 1"
+       }
+      ],
+      [
+       {
+        "text": "W = 3, R = 1"
+       }
+      ],
+      [
+       {
+        "text": "W = 2, R = 1"
+       }
+      ]
+     ],
+     "answer": 0,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "1 + 3 > 3, so quorums overlap, and writes only wait for one acknowledgement."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-models-and-versioning-with-vector-clocks.consistency-models",
+   "title": "Consistency models",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 114,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "consistency model",
+       "strong": true
+      },
+      {
+       "text": " describes what readers may see. Common points on the spectrum:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Strong consistency.",
+          "strong": true
+         },
+         {
+          "text": " Reads always reflect the latest acknowledged write; stale data never reaches a client. Usually achieved by blocking new reads and writes until every replica agrees on the current write, which hurts availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Weak consistency.",
+          "strong": true
+         },
+         {
+          "text": " Later reads may not see the most recent write."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Eventual consistency.",
+          "strong": true
+         },
+         {
+          "text": " A form of weak consistency: given enough time without new writes, all replicas converge (Lesson 3.6.1)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dynamo and Cassandra adopt "
+      },
+      {
+       "text": "eventual consistency",
+       "strong": true
+      },
+      {
+       "text": ", and so does our store. That means concurrent writes can create "
+      },
+      {
+       "text": "inconsistent",
+       "strong": true
+      },
+      {
+       "text": " values on different replicas, and someone must reconcile them, either the database or the client reading the data."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-models-and-versioning-with-vector-clocks.detecting-conflicts-with-versioning",
+   "title": "Detecting conflicts with versioning",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 585,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replication alone creates inconsistency: one replica may accept a write another hasn't seen. To resolve it, we need "
+      },
+      {
+       "text": "versioning",
+       "strong": true
+      },
+      {
+       "text": ": treat each change as a new "
+      },
+      {
+       "text": "immutable version",
+       "strong": true
+      },
+      {
+       "text": " of the value, and track how versions relate."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A concrete conflict:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replicas n1 and n2 both hold "
+         },
+         {
+          "text": "name = \"lin\"",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Server n1 receives a write changing it to "
+         },
+         {
+          "text": "\"lin.wu\"",
+          "code": true
+         },
+         {
+          "text": ". At the same time, n2 receives a write changing it to "
+         },
+         {
+          "text": "\"lin.chen\"",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Now there are two versions, v1 and v2. Neither knows about the other."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which one is right? If we compared timestamps, we'd use last write wins and silently lose one (Lesson 3.5.5). Instead we want to "
+      },
+      {
+       "text": "detect",
+       "strong": true
+      },
+      {
+       "text": " that the two writes are "
+      },
+      {
+       "text": "concurrent",
+       "strong": true
+      },
+      {
+       "text": ", keep both, and let something smarter decide."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Vector clocks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "vector clock",
+       "strong": true
+      },
+      {
+       "text": " is a list of "
+      },
+      {
+       "text": "[server, counter]",
+       "code": true
+      },
+      {
+       "text": " pairs attached to each version. It records, per server, how many updates that server has applied to the item. If a value D was last written by server Si:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If "
+         },
+         {
+          "text": "[Si, vi]",
+          "code": true
+         },
+         {
+          "text": " exists in D's vector clock, increment vi."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Otherwise, add "
+         },
+         {
+          "text": "[Si, 1]",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A walk-through with three servers, A, B and C, and a user profile key:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Step"
+       }
+      ],
+      [
+       {
+        "text": "Event"
+       }
+      ],
+      [
+       {
+        "text": "Vector clock"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "Profile created; server A handles the write"
+        }
+       ],
+       [
+        {
+         "text": "P1 {A:1}"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "The user edits their bio; A handles it again"
+        }
+       ],
+       [
+        {
+         "text": "P2 {A:2}"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "From the phone app, the user changes their photo; the request lands on "
+        },
+        {
+         "text": "B",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "P3 {A:2, B:1}"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4"
+        }
+       ],
+       [
+        {
+         "text": "Meanwhile, from a laptop that had also read P2, they change their display name; "
+        },
+        {
+         "text": "C",
+         "strong": true
+        },
+        {
+         "text": " handles it"
+        }
+       ],
+       [
+        {
+         "text": "P4 {A:2, C:1}"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "5"
+        }
+       ],
+       [
+        {
+         "text": "A later read returns both P3 and P4. The client merges them (new photo "
+        },
+        {
+         "text": "and",
+         "strong": true
+        },
+        {
+         "text": " new name) and writes P5; A handles it"
+        }
+       ],
+       [
+        {
+         "text": "P5 {A:3, B:1, C:1}"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "P1 at server A becomes P2 at A. P2 is updated twice independently, to P3 at server B and P4 at server C. A client merges P3 and P4 into P5, handled by A, whose vector clock includes all three servers.",
+     "caption": "Two branches from P2, merged by a client into P5.",
+     "nodes": [
+      {
+       "id": "d1",
+       "label": "P1 {A:1}",
+       "kind": "note",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "d2",
+       "label": "P2 {A:2}",
+       "kind": "note",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "d3",
+       "label": "P3 {A:2, B:1}",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "d4",
+       "label": "P4 {A:2, C:1}",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "d5",
+       "label": "P5 {A:3, B:1, C:1}",
+       "kind": "note",
+       "row": 0,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "d1",
+       "to": "d2"
+      },
+      {
+       "from": "d2",
+       "to": "d3"
+      },
+      {
+       "from": "d2",
+       "to": "d4"
+      },
+      {
+       "from": "d3",
+       "to": "d5"
+      },
+      {
+       "from": "d4",
+       "to": "d5"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Reading the clocks"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "X is an ancestor of Y",
+          "strong": true
+         },
+         {
+          "text": " (no conflict) if every counter in X is "
+         },
+         {
+          "text": "less than or equal to",
+          "strong": true
+         },
+         {
+          "text": " the matching counter in Y. Example: P2 {A:2} comes before P3 {A:2, B:1}, because a missing entry counts as 0. Y simply replaced X."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "X and Y conflict",
+          "strong": true
+         },
+         {
+          "text": " (they're "
+         },
+         {
+          "text": "siblings",
+          "strong": true
+         },
+         {
+          "text": ") if X has some counter "
+         },
+         {
+          "text": "greater",
+          "strong": true
+         },
+         {
+          "text": " than Y's, and Y has some counter greater than X's. P3 {A:2, B:1} and P4 {A:2, C:1} are siblings: P3 is ahead on B, P4 is ahead on C."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a read finds siblings, the store returns "
+      },
+      {
+       "text": "all of them",
+       "strong": true
+      },
+      {
+       "text": ", and the client (which understands the data) reconciles them, then writes back the merged value. A shopping cart might merge by taking the union of items."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The costs"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Vector clocks work, with two drawbacks:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client complexity.",
+          "strong": true
+         },
+         {
+          "text": " The client must contain conflict-resolution logic for every kind of value."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Growing clocks.",
+          "strong": true
+         },
+         {
+          "text": " Each "
+         },
+         {
+          "text": "[server, counter]",
+          "code": true
+         },
+         {
+          "text": " pair adds size, and the list can grow with every server that ever handled the key. A common fix is a "
+         },
+         {
+          "text": "length threshold",
+          "strong": true
+         },
+         {
+          "text": ": drop the oldest pairs when the list gets too long. That can make ancestor checks inaccurate, causing occasional false conflicts. Dynamo's authors reported they hadn't seen this cause problems in production, so it's usually acceptable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Detect and merge vs last write wins",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Vector clocks never silently lose a concurrent write, but push merge logic onto clients and add metadata. LWW is simple and compact, but discards one of two concurrent writes without telling anyone."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Compare vector clocks A = [s0,2],[s1,1] and B = [s0,1],[s1,3]. Ancestor or conflict?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Conflict. A has a larger s0 counter (2 > 1) and B has a larger s1 counter (3 > 1), so neither includes the other. They're concurrent siblings that must be reconciled."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-models-and-versioning-with-vector-clocks.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "N replicas; a write succeeds after W acknowledgements; a read waits for R responses; a coordinator proxies each request."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "W + R > N makes quorums overlap; lower values trade consistency for speed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Our store is eventually consistent, like Dynamo and Cassandra."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Versioning keeps each change as an immutable version; vector clocks of [server, counter] pairs tell ancestors from conflicts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Conflicting siblings are returned to the client to merge; costs are client complexity and growing clocks (trimmed by a threshold)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-models-and-versioning-with-vector-clocks.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 6 · Consistency; Consistency models; Inconsistency resolution: versioning"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

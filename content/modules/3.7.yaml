@@ -1,0 +1,130 @@
+summary: |
+  **Scope:** put/get on small items, data bigger than one machine, high availability, scalability, elasticity, tunable consistency, low latency. One server (hash table, compression, disk spill) runs out of capacity, throughput and availability.
+
+  **CAP in practice:** partitions happen, so choose CP (refuse requests; balances, unique seats) or AP (serve and reconcile; carts, sessions). Our store is AP with tunable quorums.
+
+  **Data:** consistent hashing with virtual nodes spreads keys and supports heterogeneous servers; each key goes to the first N unique servers clockwise, across racks and data centers.
+
+  **Consistency:** N, W, R with a coordinator; W + R > N overlaps quorums. Eventual consistency with vector clocks: ancestors vs siblings, client-side merge, clock trimming.
+
+  **Failures:** gossip heartbeat counters; sloppy quorum and hinted handoff for temporary failures; Merkle-tree anti-entropy for permanent ones; cross-data-center replicas for site outages.
+
+  **Node internals:** commit log → memtable → SSTables; reads check memtable then Bloom filters.
+quiz:
+  - q: Which requirement forces a key-value store to be partitioned?
+    options: [Small values, Data larger than one machine, A simple API, Low latency]
+    answer: 1
+    why: If one machine can't hold the data, it must be split across many.
+    lesson: 3.7.1
+  - q: During a network partition, an AP store…
+    options: [Refuses all writes, Keeps serving and reconciles later, Becomes CA, Shuts down the minority side]
+    answer: 1
+    why: Availability is kept at the cost of temporary inconsistency.
+    lesson: 3.7.2
+  - q: Why is "CA" not a real option?
+    options: [It's too expensive, Networks do partition, It needs consensus, It's patented]
+    answer: 1
+    why: A distributed system must tolerate partitions.
+    lesson: 3.7.2
+  - q: With virtual nodes, how are a key's N replicas chosen?
+    options: [The next N vnodes clockwise, The first N unique physical servers clockwise, N random servers, The N least-loaded servers]
+    answer: 1
+    why: Skipping duplicate physical servers avoids putting several copies on one machine.
+    lesson: 3.7.3
+  - q: With N = 3, which setting gives overlapping quorums?
+    options: ["W = 1, R = 1", "W = 2, R = 2", "W = 1, R = 2", "W = 0, R = 3"]
+    answer: 1
+    why: 2 + 2 > 3.
+    lesson: 3.7.4
+  - q: Vector clocks [a,3],[b,1] and [a,2],[b,2] are…
+    options: [The first is an ancestor of the second, The second is an ancestor of the first, Concurrent siblings that conflict, Identical]
+    answer: 2
+    why: Each has a counter larger than the other's.
+    lesson: 3.7.4
+  - q: In a gossip failure detector, a node is marked offline when…
+    options: [One peer can't reach it, Its heartbeat counter stops increasing for longer than a threshold, It sends an error, The coordinator times out once]
+    answer: 1
+    why: Stalled counters spread through gossip signal failure.
+    lesson: 3.7.5
+  - q: What does hinted handoff handle?
+    options: [Permanent disk loss, Temporary unavailability of a replica, Data-center outages, Conflicting writes]
+    answer: 1
+    why: A stand-in keeps the writes and returns them when the replica recovers.
+    lesson: 3.7.5
+  - q: Why use a Merkle tree for anti-entropy?
+    options: [It encrypts data, It limits transfer to the parts that differ, It orders writes, It detects failures]
+    answer: 1
+    why: Comparing hashes top-down finds only the differing buckets.
+    lesson: 3.7.5
+  - q: What is the first step of the write path?
+    options: [Write to an SSTable, Append to the commit log, Update a Bloom filter, Compact files]
+    answer: 1
+    why: The commit log makes the write durable before it enters the memtable.
+    lesson: 3.7.6
+  - q: What does a Bloom filter tell the read path?
+    options: [The exact SSTable holding a key, That a key is definitely not in an SSTable, or maybe is, The key's latest version, The replica list]
+    answer: 1
+    why: No false negatives, so non-matching SSTables can be skipped.
+    lesson: 3.7.6
+exercise:
+  title: Design a distributed key-value store
+  problem: |
+    Design a key-value store like Dynamo or Cassandra. It supports `put(key, value)` and `get(key)` on items under 10 KB, holds far more data than one machine, must stay available during server and network failures, scale out as traffic grows, and let callers tune consistency. Work through the steps, then compare with the model answers.
+  steps:
+    - title: Clarify requirements
+      prompt: |
+        List the functional and non-functional requirements you would confirm with the interviewer. Which two requirements shape the design the most?
+      model: |
+        Functional: `put` and `get` by key; values are opaque and small (under 10 KB).
+
+        Non-functional: data bigger than one machine; high availability, even during failures; horizontal scalability and automatic elasticity; tunable consistency; low latency.
+
+        The two that shape everything: **data bigger than one machine** (forces partitioning) and **high availability with tunable consistency** (favours leaderless replication with quorums over a single leader).
+    - title: Choose a CAP stance
+      prompt: |
+        During a network partition, should the store prefer consistency or availability? Justify with example workloads, and say how callers could get stronger guarantees.
+      model: |
+        Default to **AP**: typical workloads (sessions, carts, preferences) tolerate brief staleness far better than errors, and conflicting writes can be merged later. Callers needing stronger reads use quorum settings with W + R > N, accepting higher latency and lower availability. Truly CP data (account balances, unique seat sales) may belong in a separate consensus-based system.
+    - title: Partition and replicate
+      prompt: |
+        How are keys assigned to servers, and how are they replicated? Cover adding servers, mixed hardware, and correlated failures.
+      model: |
+        **Consistent hashing** with **virtual nodes**: keys go to the first server clockwise on a hash ring; adding or removing a server moves only about k / n keys. Bigger servers get more vnodes. Each key is copied to the **first N unique physical servers** clockwise (N = 3 is common), skipping vnodes of already-chosen servers, and placement is **rack- and data-center-aware** so one outage can't take all copies.
+    - title: Consistency and conflicts
+      prompt: |
+        Explain N, W and R and how a coordinator uses them. How does the store detect and resolve concurrent writes to the same key?
+      model: |
+        A **coordinator** (any node) forwards each request to the key's N replicas. A write succeeds after **W** acknowledgements; a read waits for **R** responses. **W + R > N** makes quorums overlap; lower values trade consistency for latency. The store is **eventually consistent**. Each version carries a **vector clock** of [server, counter] pairs; if one clock dominates the other it's an ancestor, otherwise the versions are **siblings**. Reads return all siblings, and the client merges them (for example, union of cart items) and writes back. Clocks are trimmed past a length threshold.
+    - title: Handle failures
+      prompt: |
+        How does the cluster detect failed nodes, and what happens for temporary failures, permanent failures and a whole data-center outage?
+      model: |
+        **Detection:** gossip. Each node increments a heartbeat counter and periodically sends its membership list to random peers; a member whose counter stops increasing past a threshold is marked down, confirmed by more than one source.
+
+        **Temporary:** **sloppy quorum** (use the first W or R healthy servers) plus **hinted handoff** (stand-ins return writes when the node recovers).
+
+        **Permanent:** **anti-entropy with Merkle trees**; compare root hashes and descend only into mismatching subtrees, syncing only differing buckets.
+
+        **Data-center outage:** replicas in several data centers; route clients to a healthy site and catch up the failed one afterwards.
+    - title: Single-node storage and wrap-up
+      prompt: |
+        Describe the write path and read path on one node. Then summarise the design and list extensions you'd discuss with more time.
+      model: |
+        **Write path:** append to a **commit log** (durability), insert into the **memtable**, flush to an immutable sorted **SSTable** when full; compaction merges SSTables later.
+
+        **Read path:** check the memtable; on a miss, consult each SSTable's **Bloom filter** and read only candidates, newest first.
+
+        **Summary:** consistent hashing for scale and elasticity, N-way replication across data centers, tunable quorums, vector clocks for conflicts, gossip for detection, hinted handoff and Merkle trees for repair, LSM storage for fast writes.
+
+        **Extensions:** read repair on every read, TTLs, compaction strategy tuning, hot-key handling, monitoring replica lag and hint queues, security (authentication, encryption at rest and in transit).
+  rubric:
+    - Confirms requirements and names the two that drive the design
+    - States CP vs AP behaviour during a partition and justifies the choice with workloads
+    - Uses consistent hashing with virtual nodes and explains why only a small share of keys moves
+    - Replicates to N distinct physical servers across racks or data centers
+    - Explains N, W, R, the coordinator, and when quorums overlap
+    - Detects concurrent writes with vector clocks and describes client-side reconciliation
+    - Uses gossip for failure detection rather than all-to-all heartbeats
+    - Covers temporary failures (sloppy quorum, hinted handoff) and permanent failures (Merkle trees)
+    - Describes the commit log, memtable, SSTable write path and the Bloom-filter read path
+    - Closes with a summary table and sensible extensions
