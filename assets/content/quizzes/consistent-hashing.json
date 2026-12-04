@@ -1,0 +1,269 @@
+{
+ "topic": "consistent-hashing",
+ "questions": [
+  {
+   "id": "quiz-consistent-hashing-1",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why does hash(key) mod N hurt a cache cluster when a server fails?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "It slows hashing",
+    "Most keys map to a different server so most lookups miss",
+    "It corrupts values",
+    "It disables replication"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Changing N remaps nearly every key, not just the failed server's."
+      }
+     ]
+    }
+   ],
+   "lesson": "the-rehashing-problem-and-the-hash-ring"
+  },
+  {
+   "id": "quiz-consistent-hashing-2",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On a hash ring, which server owns a key?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "The nearest server in either direction",
+    "The first server clockwise from the key",
+    "The server with the smallest hash",
+    "A random server"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lookup walks clockwise from the key's position."
+      }
+     ]
+    }
+   ],
+   "lesson": "the-rehashing-problem-and-the-hash-ring"
+  },
+  {
+   "id": "quiz-consistent-hashing-3",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What data structure makes ring lookup fast?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "A linked list of keys",
+    "A sorted array of server positions with binary search",
+    "A hash map of keys to servers",
+    "A B-tree of values"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Binary search finds the first position at or after the key's hash in O(log n)."
+      }
+     ]
+    }
+   ],
+   "lesson": "the-rehashing-problem-and-the-hash-ring"
+  },
+  {
+   "id": "quiz-consistent-hashing-4",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A server joins the ring. Which existing servers lose keys (without virtual nodes)?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "All of them",
+    "Only its clockwise neighbour",
+    "Only its counter-clockwise neighbour",
+    "None"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keys on the new arc used to walk on to the next server clockwise."
+      }
+     ]
+    }
+   ],
+   "lesson": "adding-and-removing-servers"
+  },
+  {
+   "id": "quiz-consistent-hashing-5",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With 10 million keys on 5 evenly spaced servers, roughly how many keys move when a 6th joins a ring?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "About 1.7 million",
+    "About 5 million",
+    "About 8.3 million",
+    "All 10 million"
+   ],
+   "answer": 0,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The newcomer takes about one sixth of the keys; nothing else moves."
+      }
+     ]
+    }
+   ],
+   "lesson": "adding-and-removing-servers"
+  },
+  {
+   "id": "quiz-consistent-hashing-6",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What problem do virtual nodes NOT solve?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Uneven arcs",
+    "A failed server's load landing on one neighbour",
+    "Unequal hardware capacity",
+    "A single extremely hot key"
+   ],
+   "answer": 3,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One key still hashes to one position and one server; hot keys need other techniques."
+      }
+     ]
+    }
+   ],
+   "lesson": "virtual-nodes-and-finding-the-keys-that"
+  },
+  {
+   "id": "quiz-consistent-hashing-7",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a cost of using many virtual nodes per server?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Lookups become O(n²)",
+    "More ring metadata to store and refresh",
+    "Keys can't be replicated",
+    "Servers can't be removed"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every vnode is an entry in the ring that clients must hold and update."
+      }
+     ]
+    }
+   ],
+   "lesson": "virtual-nodes-and-finding-the-keys-that"
+  },
+  {
+   "id": "quiz-consistent-hashing-8",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When replicating each arc to the next servers clockwise with vnodes, what must you do?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Use the next N vnodes regardless",
+    "Skip vnodes owned by a physical server already chosen",
+    "Replicate only to the counter-clockwise neighbour",
+    "Disable vnodes"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Otherwise two replicas could end up on the same machine."
+      }
+     ]
+    }
+   ],
+   "lesson": "virtual-nodes-and-finding-the-keys-that"
+  }
+ ]
+}

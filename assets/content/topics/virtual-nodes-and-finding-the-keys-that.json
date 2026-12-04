@@ -4,13 +4,810 @@
  "track": "part-3",
  "module": "consistent-hashing",
  "title": "Virtual nodes and finding the keys that move",
- "summary": "",
+ "summary": "One point per server makes uneven arcs and lumpy load. Giving each server many virtual nodes on the ring evens it out, spreads failover load, and lets bigger machines take more. Moved keys are found by scanning one arc.",
  "core": true,
  "order": 70,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 974,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "adding-and-removing-servers"
+ ],
+ "sections": [
+  {
+   "id": "virtual-nodes-and-finding-the-keys-that.overview",
+   "title": "Virtual nodes and finding the keys that move",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The basic ring moves very few keys, but it has two rough edges that show up quickly in practice."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "virtual-nodes-and-finding-the-keys-that.problem-1-arcs-come-out-uneven",
+   "title": "Problem 1: arcs come out uneven",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Server positions come from a hash, which is effectively random. Throw four darts at a circle and they almost never land at neat quarter marks. One server might end up owning 45% of the ring and another only 8%."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It gets worse with churn. Start with four evenly spaced servers and remove one: its clockwise neighbour now owns "
+      },
+      {
+       "text": "half",
+       "strong": true
+      },
+      {
+       "text": " the ring while the other two own a quarter each."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "virtual-nodes-and-finding-the-keys-that.problem-2-keys-arent-uniform-either",
+   "title": "Problem 2: keys aren't uniform either",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even with equal arcs, the keys themselves may cluster. If many popular keys happen to hash into one region, the server catching that region does most of the work."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Four servers placed at random on a ring. Server 1 owns a very large arc and most keys; servers 0, 2 and 3 own small arcs with few keys.",
+     "caption": "Random positions give lopsided arcs.",
+     "nodes": [
+      {
+       "id": "s0",
+       "label": "s0",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "9% of ring"
+      },
+      {
+       "id": "s1",
+       "label": "s1",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "52% of ring"
+      },
+      {
+       "id": "s2",
+       "label": "s2",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "17% of ring"
+      },
+      {
+       "id": "s3",
+       "label": "s3",
+       "kind": "db",
+       "row": 0,
+       "col": 3,
+       "note": "22% of ring"
+      }
+     ],
+     "edges": []
+    }
+   ]
+  },
+  {
+   "id": "virtual-nodes-and-finding-the-keys-that.the-fix-virtual-nodes",
+   "title": "The fix: virtual nodes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 424,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Instead of placing each server on the ring "
+      },
+      {
+       "text": "once",
+       "strong": true
+      },
+      {
+       "text": ", place it "
+      },
+      {
+       "text": "many times",
+       "strong": true
+      },
+      {
+       "text": ". Each placement is a "
+      },
+      {
+       "text": "virtual node",
+       "strong": true
+      },
+      {
+       "text": " (often shortened to "
+      },
+      {
+       "text": "vnode",
+       "em": true
+      },
+      {
+       "text": "). You get the positions by hashing slightly different names for the same server:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "for server in [\"s0\", \"s1\", \"s2\", \"s3\"]:\n    for i in range(200):\n        position = hash(f\"{server}#{i}\")\n        ring.add(position, owner=server)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now the ring is sliced into 800 small arcs instead of 4 big ones, and each physical server owns 200 of them scattered all around the circle. Lookup doesn't change at all: walk clockwise to the first virtual node, then see which physical server it belongs to."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The ring now holds many small virtual nodes, labelled s0-a, s1-a, s2-a, s0-b, s1-b, s2-b and so on, interleaved around the circle. Each physical server owns many small arcs spread over the whole ring.",
+     "caption": "Many small arcs per server, interleaved around the ring.",
+     "nodes": [
+      {
+       "id": "a0",
+       "label": "s0#0",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "a1",
+       "label": "s1#0",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "a2",
+       "label": "s2#0",
+       "kind": "store",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "b0",
+       "label": "s1#1",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "b1",
+       "label": "s0#1",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "b2",
+       "label": "s2#1",
+       "kind": "store",
+       "row": 1,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "a0",
+       "to": "a1",
+       "dir": "none"
+      },
+      {
+       "from": "a1",
+       "to": "a2",
+       "dir": "none"
+      },
+      {
+       "from": "a2",
+       "to": "b0",
+       "dir": "none"
+      },
+      {
+       "from": "b0",
+       "to": "b1",
+       "dir": "none"
+      },
+      {
+       "from": "b1",
+       "to": "b2",
+       "dir": "none"
+      },
+      {
+       "from": "b2",
+       "to": "a0",
+       "dir": "none"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why this works"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Averaging.",
+          "strong": true
+         },
+         {
+          "text": " Any single random arc can be big or small, but the "
+         },
+         {
+          "text": "sum",
+          "em": true
+         },
+         {
+          "text": " of 200 random arcs is close to 1/4 of the ring for every server. More vnodes, smaller spread. Published measurements of the technique show the standard deviation of load falling from tens of percent with one point per server to around 5–10% with one or two hundred vnodes per server."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Failover spreads out.",
+          "strong": true
+         },
+         {
+          "text": " When s1 dies, each of its 200 little arcs rolls on to whichever vnode comes next clockwise, and those belong to a mix of s0, s2 and s3. The dead server's load is shared by "
+         },
+         {
+          "text": "all",
+          "strong": true
+         },
+         {
+          "text": " survivors instead of dumped on one neighbour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Joining spreads out too.",
+          "strong": true
+         },
+         {
+          "text": " A new server's 200 vnodes each nibble a small arc from whichever server was next. The newcomer takes a little from everyone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unequal hardware.",
+          "strong": true
+         },
+         {
+          "text": " Give a machine with twice the RAM twice as many vnodes and it will own roughly twice the keys."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What it costs"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Memory for the ring.",
+          "strong": true
+         },
+         {
+          "text": " 200 vnodes × 1,000 servers = 200,000 entries in every client's sorted array. That is still small (a few megabytes), but it isn't free, and it must be refreshed on every membership change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "More, smaller transfers.",
+          "strong": true
+         },
+         {
+          "text": " A join or leave involves 200 small arc moves rather than one big one, which complicates bookkeeping for databases that must stream data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replica placement needs care.",
+          "strong": true
+         },
+         {
+          "text": " When copying each arc to \"the next N servers clockwise\", skip vnodes owned by a server already chosen, or two replicas may land on the same machine."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "How many virtual nodes?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "More vnodes per server means smoother balance and better spread on failure, but a bigger ring to store and more pieces to move. Systems have tuned this over time; Cassandra once defaulted to 256 tokens per node and later moved to fewer, smarter-placed tokens to cut overhead."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A cluster uses 150 virtual nodes per server. One server dies. Where does its load go?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Entirely to its single clockwise neighbour"
+       }
+      ],
+      [
+       {
+        "text": "Spread across most of the surviving servers"
+       }
+      ],
+      [
+       {
+        "text": "Nowhere until an operator intervenes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each of its 150 small arcs is inherited by whichever vnode comes next, and those belong to many different servers."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "virtual-nodes-and-finding-the-keys-that.finding-the-keys-that-must-move",
+   "title": "Finding the keys that must move",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 201,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a database adds or removes a server, it needs to know exactly "
+      },
+      {
+       "text": "which keys to copy",
+       "strong": true
+      },
+      {
+       "text": ". On the ring this is a simple range calculation."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Adding server X at position p:",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "From p, walk "
+         },
+         {
+          "text": "counter-clockwise",
+          "strong": true
+         },
+         {
+          "text": " to the previous server position q (any server's vnode)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The keys in the arc "
+         },
+         {
+          "text": "(q, p]",
+          "strong": true
+         },
+         {
+          "text": " used to belong to whoever is next clockwise after p."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Copy exactly those keys from that server to X."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Removing server X at position p:",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Walk counter-clockwise to the previous position q."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The arc "
+         },
+         {
+          "text": "(q, p]",
+          "strong": true
+         },
+         {
+          "text": " was X's; it now belongs to the next server clockwise after p."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Move exactly those keys there."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With vnodes you do this once per vnode, which is still just a list of small hash ranges. If the stored data is kept sorted by hash (as in Cassandra's storage files), each range is a cheap sequential scan."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A server is added at ring position p. How do you find the keys it should receive?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Walk counter-clockwise from p to the previous server position q. The keys whose hashes fall in (q, p] belonged to the next server clockwise from p; copy those to the new server. With vnodes, repeat for each of its positions."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "virtual-nodes-and-finding-the-keys-that.where-youll-meet-consistent-hashing",
+   "title": "Where you'll meet consistent hashing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 147,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dynamo-style databases",
+          "strong": true
+         },
+         {
+          "text": ": Amazon Dynamo, Cassandra and Riak partition data with a token ring (Module 3.7 designs one)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Distributed caches",
+          "strong": true
+         },
+         {
+          "text": ": client libraries for Memcached clusters (such as the \"ketama\" scheme) use a ring so losing one cache node only drops its share."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancing",
+          "strong": true
+         },
+         {
+          "text": ": some load balancers and CDNs hash requests onto a ring so the same user or object keeps hitting the same backend, which improves cache hit rates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Messaging and storage",
+          "strong": true
+         },
+         {
+          "text": ": systems such as Discord's chat backend and Akamai's CDN have described ring-based placement for the same reason."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When an interviewer asks how data or cache entries are spread across servers, say \"consistent hashing with virtual nodes\". Then add the three benefits in one breath: few keys move on membership change, load stays even, and a failed node's load spreads across the cluster. Mention that each key's replicas go on the next distinct servers clockwise."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "virtual-nodes-and-finding-the-keys-that.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One random position per server gives uneven arcs, and keys may cluster too."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Virtual nodes place each server at many positions; averaging evens out the load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Vnodes spread a failed server's load across all survivors and let bigger machines take more."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Costs: a larger ring to store and refresh, and more small transfers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keys to move are exactly the arc between a server's position and the previous position counter-clockwise."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "virtual-nodes-and-finding-the-keys-that.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 5 · Two issues in the basic approach; Virtual nodes; Find affected keys; Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
