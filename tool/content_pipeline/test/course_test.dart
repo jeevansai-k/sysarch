@@ -90,4 +90,19 @@ void main() {
     expect(r.problems.join('\n'), contains('edge to unknown node "zz"'));
     expect(r.problems.join('\n'), contains('coverage ddia: unknown lesson 7.7.7'));
   });
+
+  test('flags unquoted thousands separators in option lists', () {
+    expect(
+      splitOptionProblems('    options: [About 1,000, About 10,000]', 'm.yaml'),
+      hasLength(1),
+    );
+    expect(
+      splitOptionProblems('    options: ["About 1,000", \'2,000\']', 'm.yaml'),
+      isEmpty,
+    );
+    expect(
+      splitOptionProblems("options: [It isn't, 1, 2, 3]", 'm.yaml'),
+      isEmpty,
+    );
+  });
 }

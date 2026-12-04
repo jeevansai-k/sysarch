@@ -54,7 +54,11 @@ BuildResult buildCourse(String contentDir, {bool requireComplete = false}) {
       }
       if (!known.add(code)) problems.add('Two files for lesson $code');
       try {
-        lesson.content = parseLesson(lesson, f.readAsStringSync(), ctx);
+        final text = f.readAsStringSync();
+        problems.addAll(
+          splitOptionProblems(text, p.relative(f.path, from: contentDir)),
+        );
+        lesson.content = parseLesson(lesson, text, ctx);
       } on FormatException catch (e) {
         final where = p.relative(f.path, from: contentDir);
         problems.add(
@@ -99,7 +103,9 @@ BuildResult buildCourse(String contentDir, {bool requireComplete = false}) {
     }
     ctx.where = 'module ${m.code}';
     try {
-      final y = loadYaml(f.readAsStringSync()) as YamlMap;
+      final text = f.readAsStringSync();
+      problems.addAll(splitOptionProblems(text, 'modules/${m.code}.yaml'));
+      final y = loadYaml(text) as YamlMap;
       final quiz = <QuizContent>[];
       for (final q in (y['quiz'] as YamlList? ?? YamlList()).cast<YamlMap>()) {
         final options = [for (final o in q['options'] as YamlList) '$o'];
@@ -548,4 +554,26 @@ List<String> diffOutput(BuildResult result, String outDir) {
     }
   }
   return diffs;
+}
+
+/// Unquoted numbers with thousands separators inside a YAML flow list, such
+/// as `options: [About 1,000, About 10,000]`, are silently split on the
+/// commas. Report them so the author quotes the options.
+List<String> splitOptionProblems(String text, String where) {
+  final out = <String>[];
+  final lines = text.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (!RegExp(r'^\s*options:\s*\[').hasMatch(line)) continue;
+    // Drop quoted items: "…" anywhere, '…' only where an item starts (so
+    // apostrophes in words like "isn't" are left alone).
+    final unquoted = line
+        .replaceAll(RegExp(r'"[^"]*"'), '')
+        .replaceAll(RegExp(r"(?<=[\[,]\s*)'[^']*'"), '');
+    if (RegExp(r'\d,\d').hasMatch(unquoted)) {
+      out.add('$where:${i + 1}: quote options that contain "1,000"-style '
+          'numbers; YAML splits them on the comma');
+    }
+  }
+  return out;
 }
