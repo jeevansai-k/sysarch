@@ -4,13 +4,1076 @@
  "track": "part-4",
  "module": "file-sync-and-storage",
  "title": "Block servers, metadata DB, strong consistency",
- "summary": "",
+ "summary": "Block servers split files into blocks, compress and encrypt them, and upload only changed blocks (delta sync). A notification service, offline backup queue and cold storage complete the design. Metadata needs strong consistency, so it lives in a relational database with ACID transactions, with caches invalidated on write.",
  "core": true,
  "order": 149,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 797,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "beyond-one-server-sync-conflicts",
+  "what-a-transaction-is-the-meaning-of"
+ ],
+ "sections": [
+  {
+   "id": "block-servers-metadata-db-strong-consistency.overview",
+   "title": "Block servers, metadata DB, strong consistency",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 197,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here's the full high-level design. It looks busy, but each component has one clear job."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The user's client talks to block servers, which upload file blocks to cloud storage, and to API servers through a load balancer. API servers use a metadata cache and metadata database. A notification service informs clients of changes, and an offline backup queue stores changes for offline clients. Cold storage holds inactive data.",
+     "caption": "Block servers, API servers, metadata, notification, queues and storage.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User client",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "bs",
+       "label": "Block servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "cs",
+       "label": "Cloud storage",
+       "kind": "store",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "cold",
+       "label": "Cold storage",
+       "kind": "store",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "mc",
+       "label": "Metadata cache",
+       "kind": "cache",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "mdb",
+       "label": "Metadata DB",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "ns",
+       "label": "Notification service",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "oq",
+       "label": "Offline backup queue",
+       "kind": "queue",
+       "row": 2,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "bs",
+       "label": "blocks"
+      },
+      {
+       "from": "bs",
+       "to": "cs"
+      },
+      {
+       "from": "cs",
+       "to": "cold",
+       "style": "dashed"
+      },
+      {
+       "from": "u",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "api",
+       "to": "mc",
+       "dir": "both"
+      },
+      {
+       "from": "api",
+       "to": "mdb",
+       "dir": "both"
+      },
+      {
+       "from": "ns",
+       "to": "u",
+       "label": "long poll"
+      },
+      {
+       "from": "ns",
+       "to": "oq",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "User",
+          "strong": true
+         },
+         {
+          "text": ": uses the app in a browser or a desktop/mobile client."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Block servers",
+          "strong": true
+         },
+         {
+          "text": ": break files into "
+         },
+         {
+          "text": "blocks",
+          "strong": true
+         },
+         {
+          "text": " before upload and send those blocks to cloud storage. Each block gets a content "
+         },
+         {
+          "text": "hash",
+          "strong": true
+         },
+         {
+          "text": ", recorded in the metadata database, and is stored as its own object; a file is rebuilt by concatenating its blocks in order. Dropbox, for example, has described a block size of up to "
+         },
+         {
+          "text": "4 MB",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cloud storage",
+          "strong": true
+         },
+         {
+          "text": ": holds the blocks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cold storage",
+          "strong": true
+         },
+         {
+          "text": ": a cheaper tier for files nobody has opened in months."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancer",
+          "strong": true
+         },
+         {
+          "text": ": spreads requests evenly across API servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API servers",
+          "strong": true
+         },
+         {
+          "text": ": everything except the upload flow: user authentication, managing user profiles, updating file metadata and so on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata database",
+          "strong": true
+         },
+         {
+          "text": ": metadata of users, files, blocks, versions and so on. Files themselves are in the cloud; this database only holds metadata."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata cache",
+          "strong": true
+         },
+         {
+          "text": ": some metadata is cached for fast retrieval."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notification service",
+          "strong": true
+         },
+         {
+          "text": ": publish/subscribe; when something changes on one device, it tells that user's other clients to fetch the update."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Offline backup queue",
+          "strong": true
+         },
+         {
+          "text": ": holds change events for clients that are currently disconnected, so they can catch up when they return."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-servers-metadata-db-strong-consistency.block-servers",
+   "title": "Block servers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 164,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Re-sending an entire large file every time someone tweaks it would waste a lot of bandwidth. Two optimisations avoid that:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delta sync.",
+          "strong": true
+         },
+         {
+          "text": " After an edit, compare block hashes and upload "
+         },
+         {
+          "text": "just the blocks that differ",
+          "strong": true
+         },
+         {
+          "text": ". (rsync-style rolling checksums are the classic technique.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compression.",
+          "strong": true
+         },
+         {
+          "text": " Applying compression to blocks significantly reduces data size. Blocks are compressed with algorithms suited to the file type: for example, gzip or bzip2 for text files; images and videos, which are already compressed, need other approaches."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Block servers do the heavy lifting for uploads. They:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Split",
+          "strong": true
+         },
+         {
+          "text": " a file into blocks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compress",
+          "strong": true
+         },
+         {
+          "text": " each block."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Encrypt",
+          "strong": true
+         },
+         {
+          "text": " each block."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upload",
+          "strong": true
+         },
+         {
+          "text": " the blocks to cloud storage, instead of uploading the file as a whole."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A file is split into blocks, each block is compressed and encrypted, and then the blocks are uploaded to cloud storage. On a later edit, only the changed blocks, here blocks 2 and 5, are uploaded.",
+     "caption": "Split, compress, encrypt, upload, and on edits send only changed blocks.",
+     "nodes": [
+      {
+       "id": "f",
+       "label": "File",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "split",
+       "label": "Split into blocks",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "comp",
+       "label": "Compress",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "enc",
+       "label": "Encrypt",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "cs",
+       "label": "Cloud storage",
+       "kind": "store",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "delta",
+       "label": "Edit: only blocks 2 and 5 changed",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "f",
+       "to": "split"
+      },
+      {
+       "from": "split",
+       "to": "comp"
+      },
+      {
+       "from": "comp",
+       "to": "enc"
+      },
+      {
+       "from": "enc",
+       "to": "cs"
+      },
+      {
+       "from": "delta",
+       "to": "cs",
+       "label": "delta sync",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If a 400 MB file changes in two places, delta sync uploads two 4 MB blocks: about 8 MB instead of 400 MB."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user edits one paragraph in a 200 MB document split into 4 MB blocks. What does delta sync upload?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The whole 200 MB file"
+       }
+      ],
+      [
+       {
+        "text": "Only the changed block or blocks (about 4–8 MB)"
+       }
+      ],
+      [
+       {
+        "text": "Nothing until the next day"
+       }
+      ],
+      [
+       {
+        "text": "A compressed copy of the whole file"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Only blocks whose content hash changed are uploaded."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-servers-metadata-db-strong-consistency.high-consistency-requirement",
+   "title": "High consistency requirement",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "By default this system must be "
+      },
+      {
+       "text": "strongly consistent",
+       "strong": true
+      },
+      {
+       "text": ": two clients looking at the same file at the same moment must never see "
+      },
+      {
+       "text": "different versions",
+       "strong": true
+      },
+      {
+       "text": " of it. That applies to both the "
+      },
+      {
+       "text": "metadata cache",
+       "strong": true
+      },
+      {
+       "text": " and the "
+      },
+      {
+       "text": "metadata database",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Caches such as Memcached or Redis are "
+      },
+      {
+       "text": "eventually consistent",
+       "strong": true
+      },
+      {
+       "text": " out of the box: replicas can briefly disagree. Making them safe here takes two rules:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data in "
+         },
+         {
+          "text": "cache replicas and the master",
+          "strong": true
+         },
+         {
+          "text": " must be consistent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Invalidate caches on database write",
+          "strong": true
+         },
+         {
+          "text": ", so cache and database hold the same values."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Relational databases make the database side straightforward: "
+      },
+      {
+       "text": "ACID",
+       "strong": true
+      },
+      {
+       "text": " transactions (Lesson 3.4.1) are built in. Most NoSQL stores lack them by default, so the sync logic would have to reimplement those guarantees. That's the reason this design keeps metadata in a "
+      },
+      {
+       "text": "relational database",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Strong consistency for metadata",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Relational databases give transactions and a single consistent view of file versions and blocks, which a sync system needs. The cost is harder horizontal scaling (sharding by user or namespace helps) and less write throughput than eventually consistent stores. File contents, which are immutable blocks, can live in eventually consistent object storage."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-servers-metadata-db-strong-consistency.metadata-database",
+   "title": "Metadata database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 165,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A highly simplified schema, showing only the most important tables:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Table"
+       }
+      ],
+      [
+       {
+        "text": "Key columns"
+       }
+      ],
+      [
+       {
+        "text": "Purpose"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "user",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "user_id, username, created_at"
+        }
+       ],
+       [
+        {
+         "text": "Basic user info (profile, email, photo and so on)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "device",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "device_id, user_id, last_logged_in_at"
+        }
+       ],
+       [
+        {
+         "text": "Device info; "
+        },
+        {
+         "text": "push_id",
+         "strong": true
+        },
+        {
+         "text": " for push notifications; a user can have many devices"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "namespace",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "namespace_id"
+        }
+       ],
+       [
+        {
+         "text": "A user's "
+        },
+        {
+         "text": "root directory",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "file",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "file_id, file_name, relative_path, is_directory, latest_version, checksum, workspace_id"
+        }
+       ],
+       [
+        {
+         "text": "Everything about the "
+        },
+        {
+         "text": "latest",
+         "strong": true
+        },
+        {
+         "text": " version of a file"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "file_version",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "id, file_id, device_id, version_number, last_modified"
+        }
+       ],
+       [
+        {
+         "text": "Version history",
+         "strong": true
+        },
+        {
+         "text": "; rows are "
+        },
+        {
+         "text": "read-only",
+         "strong": true
+        },
+        {
+         "text": " to keep history intact"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "block",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "block_id, file_version_id, block_order"
+        }
+       ],
+       [
+        {
+         "text": "Every block of a file; any version can be reconstructed by joining its blocks in order"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The user table links to device and namespace tables. A namespace contains files; each file has many file versions; each file version consists of ordered blocks.",
+     "caption": "Users have devices and namespaces; files have versions; versions have blocks.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "user",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "d",
+       "label": "device",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "ns",
+       "label": "namespace",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "f",
+       "label": "file",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "fv",
+       "label": "file_version",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "read-only rows"
+      },
+      {
+       "id": "b",
+       "label": "block",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "block_order"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "d"
+      },
+      {
+       "from": "u",
+       "to": "ns"
+      },
+      {
+       "from": "ns",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "fv"
+      },
+      {
+       "from": "fv",
+       "to": "b"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why are file_version rows kept read-only?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "They form the file's revision history. If old version rows could be modified, history could be corrupted or lost, and users couldn't reliably restore earlier versions. New changes always create new version rows instead."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-servers-metadata-db-strong-consistency.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 79,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Components: block servers, cloud storage, cold storage, load balancer, API servers, metadata DB and cache, notification service, offline backup queue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Block servers split files into blocks (e.g. up to 4 MB), compress and encrypt them, and upload them; delta sync sends only changed blocks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Strong consistency is required: invalidate caches on write and use a relational database with ACID transactions for metadata."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Schema: user, device, namespace, file, file_version (read-only history) and block (ordered pieces of each version)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-servers-metadata-db-strong-consistency.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 15 · High-level design; Block servers; High consistency requirement; Metadata database"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

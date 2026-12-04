@@ -4,13 +4,1006 @@
  "track": "part-4",
  "module": "file-sync-and-storage",
  "title": "Upload, download and notification flows",
- "summary": "",
+ "summary": "An upload sends metadata and file blocks in parallel; the file is marked pending, then uploaded once storage confirms, and other devices are notified. Downloads are triggered by notifications or on reconnect, fetch changed metadata and then the needed blocks. Clients learn of changes through long polling.",
  "core": true,
  "order": 150,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 739,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "block-servers-metadata-db-strong-consistency"
+ ],
+ "sections": [
+  {
+   "id": "upload-download-and-notification-flows.overview",
+   "title": "Upload, download and notification flows",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With the components in place, follow what happens on an "
+      },
+      {
+       "text": "upload",
+       "strong": true
+      },
+      {
+       "text": ", a "
+      },
+      {
+       "text": "download",
+       "strong": true
+      },
+      {
+       "text": ", and how clients "
+      },
+      {
+       "text": "learn about changes",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-download-and-notification-flows.upload-flow",
+   "title": "Upload flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 208,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When client 1 uploads a file, two requests go out "
+      },
+      {
+       "text": "in parallel",
+       "strong": true
+      },
+      {
+       "text": ": one to add the "
+      },
+      {
+       "text": "file metadata",
+       "strong": true
+      },
+      {
+       "text": ", one to upload the "
+      },
+      {
+       "text": "file itself",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Client 1 sends file metadata to API servers, which save it in the metadata database with status pending and notify the notification service, which tells client 2. In parallel, client 1 uploads the file to block servers, which split, compress and encrypt it and upload blocks to cloud storage. Cloud storage triggers a completion callback to API servers, which mark the file as uploaded and notify the notification service again, which informs client 2.",
+     "caption": "Metadata and content go in parallel; status moves from pending to uploaded.",
+     "nodes": [
+      {
+       "id": "c1",
+       "label": "Client 1",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "mdb",
+       "label": "Metadata DB",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "pending → uploaded"
+      },
+      {
+       "id": "ns",
+       "label": "Notification service",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "c2",
+       "label": "Client 2",
+       "kind": "client",
+       "row": 1,
+       "col": 4
+      },
+      {
+       "id": "bs",
+       "label": "Block servers",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "cs",
+       "label": "Cloud storage",
+       "kind": "store",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "c1",
+       "to": "api",
+       "label": "1. metadata"
+      },
+      {
+       "from": "api",
+       "to": "mdb"
+      },
+      {
+       "from": "api",
+       "to": "ns"
+      },
+      {
+       "from": "ns",
+       "to": "c2"
+      },
+      {
+       "from": "c1",
+       "to": "bs",
+       "label": "2. file"
+      },
+      {
+       "from": "bs",
+       "to": "cs"
+      },
+      {
+       "from": "cs",
+       "to": "api",
+       "label": "upload done callback",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Add file metadata",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client 1 registers the new file's details (name, size, path) with the API servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The new file's metadata is stored in the metadata DB, and the file's upload status is set to "
+         },
+         {
+          "text": "\"pending\"",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The API servers inform the notification service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client 2 hears that a file is on its way."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Upload the file",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client 1 uploads the file's content to the "
+         },
+         {
+          "text": "block servers",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Block servers "
+         },
+         {
+          "text": "chunk",
+          "strong": true
+         },
+         {
+          "text": " the file into blocks, "
+         },
+         {
+          "text": "compress",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "encrypt",
+          "strong": true
+         },
+         {
+          "text": " them, and upload them to "
+         },
+         {
+          "text": "cloud storage",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the last block lands, cloud storage fires an "
+         },
+         {
+          "text": "upload-complete callback",
+          "strong": true
+         },
+         {
+          "text": " at the API servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The file status is changed to "
+         },
+         {
+          "text": "\"uploaded\"",
+          "strong": true
+         },
+         {
+          "text": " in the metadata DB."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The notification service is told that the file's status is now uploaded."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The notification service tells relevant clients (client 2) that the file is fully uploaded."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Editing a file follows the same flow, but delta sync means only the changed blocks travel, and a new "
+      },
+      {
+       "text": "file_version",
+       "code": true
+      },
+      {
+       "text": " row is created."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a newly added file first marked \"pending\" in the metadata database?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To hide it permanently"
+       }
+      ],
+      [
+       {
+        "text": "The metadata arrives before the blocks finish uploading; \"pending\" tells other clients not to download it yet, and it becomes \"uploaded\" when storage confirms"
+       }
+      ],
+      [
+       {
+        "text": "Because the user hasn't paid"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The status prevents clients from fetching a file whose content isn't fully stored."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-download-and-notification-flows.download-flow",
+   "title": "Download flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 178,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Downloads start when some "
+      },
+      {
+       "text": "other",
+       "strong": true
+      },
+      {
+       "text": " device adds or changes a file. How does this client find out?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client A is online",
+          "strong": true
+         },
+         {
+          "text": " while the file is changed by another client: the "
+         },
+         {
+          "text": "notification service",
+          "strong": true
+         },
+         {
+          "text": " informs client A that changes were made somewhere, and it needs to pull the latest data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client A is offline",
+          "strong": true
+         },
+         {
+          "text": " while the file is changed: the changes are saved to the "
+         },
+         {
+          "text": "offline backup queue",
+          "strong": true
+         },
+         {
+          "text": ". They wait there until client A reconnects and drains them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Either way, the client then:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requests "
+         },
+         {
+          "text": "metadata",
+          "strong": true
+         },
+         {
+          "text": " via the API servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API servers call the "
+         },
+         {
+          "text": "metadata DB",
+          "strong": true
+         },
+         {
+          "text": " to fetch the changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata is returned to the API servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client receives the metadata."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client sends requests to "
+         },
+         {
+          "text": "block servers",
+          "strong": true
+         },
+         {
+          "text": " to download the "
+         },
+         {
+          "text": "blocks",
+          "strong": true
+         },
+         {
+          "text": " it doesn't already have."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Block servers download the blocks from "
+         },
+         {
+          "text": "cloud storage",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cloud storage returns the blocks to the block servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client receives the new blocks and "
+         },
+         {
+          "text": "reconstructs",
+          "strong": true
+         },
+         {
+          "text": " the file."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Client 2 receives a change notification, asks API servers for updated metadata from the metadata database, then requests only the needed blocks from block servers, which fetch them from cloud storage. Client 2 reassembles the file.",
+     "caption": "Notification → metadata → missing blocks → reassemble.",
+     "nodes": [
+      {
+       "id": "ns",
+       "label": "Notification service",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "c2",
+       "label": "Client 2",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "mdb",
+       "label": "Metadata DB",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "bs",
+       "label": "Block servers",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "cs",
+       "label": "Cloud storage",
+       "kind": "store",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "ns",
+       "to": "c2",
+       "label": "change!"
+      },
+      {
+       "from": "c2",
+       "to": "api",
+       "label": "1–4 metadata",
+       "dir": "both"
+      },
+      {
+       "from": "api",
+       "to": "mdb",
+       "dir": "both"
+      },
+      {
+       "from": "c2",
+       "to": "bs",
+       "label": "5–8 blocks",
+       "dir": "both"
+      },
+      {
+       "from": "bs",
+       "to": "cs",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because blocks are identified by "
+      },
+      {
+       "text": "hash",
+       "strong": true
+      },
+      {
+       "text": ", a client that already holds a block (from an earlier version, or another file with identical content) needn't download it again."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-download-and-notification-flows.notification-service",
+   "title": "Notification service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 263,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To keep files consistent, any change made locally must be "
+      },
+      {
+       "text": "told to other clients",
+       "strong": true
+      },
+      {
+       "text": " to reduce conflicts. The notification service does this: it lets data be transferred to clients as events happen."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Options (compare Lesson 4.6.2):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Long polling",
+          "strong": true
+         },
+         {
+          "text": ", as Dropbox has described using."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WebSocket",
+          "strong": true
+         },
+         {
+          "text": ": a persistent, bidirectional connection."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both work, but "
+      },
+      {
+       "text": "long polling",
+       "strong": true
+      },
+      {
+       "text": " is chosen here, for two reasons:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Communication for the notification service is "
+         },
+         {
+          "text": "not bidirectional",
+          "strong": true
+         },
+         {
+          "text": ". Only the server has news to share; clients never push through this channel."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WebSocket suits "
+         },
+         {
+          "text": "real-time bidirectional",
+          "strong": true
+         },
+         {
+          "text": " communication such as chat. For a drive, notifications are "
+         },
+         {
+          "text": "infrequent",
+          "strong": true
+         },
+         {
+          "text": " and carry "
+         },
+         {
+          "text": "little data",
+          "strong": true
+         },
+         {
+          "text": " in bursts."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each client keeps one long-poll request open to the notification service. When a change affecting that user appears, the service "
+      },
+      {
+       "text": "answers",
+       "strong": true
+      },
+      {
+       "text": " the request, which tells the client to go and fetch the details from the "
+      },
+      {
+       "text": "API servers",
+       "strong": true
+      },
+      {
+       "text": ". Whether it got news or simply timed out, the client "
+      },
+      {
+       "text": "re-opens",
+       "strong": true
+      },
+      {
+       "text": " a new long-poll request straight away."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Long polling vs WebSocket for change notifications",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Long polling is simple, works over plain HTTP everywhere and suits rare, one-way \"something changed\" signals. WebSocket costs a persistent stateful connection per client, which is justified for chat's frequent two-way traffic but is overkill here."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A laptop was asleep for a day while files changed on the user's phone. How does it catch up?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "While it was offline, the changes were recorded in the offline backup queue. When the laptop reconnects (and re-opens its long-poll connection), it pulls the pending changes: it fetches updated metadata from the API servers and then downloads only the blocks it doesn't already have from the block servers, reconstructing the files."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-download-and-notification-flows.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upload: metadata (status \"pending\") and content travel in parallel; block servers chunk, compress, encrypt and upload; a storage callback flips status to \"uploaded\"; other clients are notified at each step."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Download: triggered by notification (online) or the offline backup queue (offline); fetch changed metadata, then only the missing blocks, and reconstruct."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notifications use long polling: one-way, infrequent, small messages don't justify WebSocket."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-download-and-notification-flows.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 15 · Upload flow; Download flow; Notification service"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
