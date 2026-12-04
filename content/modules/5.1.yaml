@@ -1,0 +1,71 @@
+summary: |
+  **Why batch:** services are judged by response time, batch jobs by throughput over bounded input, streams by delay over unbounded input. Unix pipelines show the philosophy: small tools, a uniform interface, immutable inputs, sort that spills to disk.
+
+  **MapReduce:** jobs read and write a distributed filesystem (HDFS/GFS or object storage). Map tasks run near their input blocks; output is partitioned by key hash, sorted locally, shuffled to reducers, merged and reduced. Workflows chain jobs through directories, run by schedulers such as Airflow.
+
+  **Joins:** reduce-side sort-merge joins work on any input; handle hot keys by spreading them or aggregating in two stages. Map-side joins (broadcast hash, partitioned hash, merge) are cheaper but need size or layout preconditions recorded in metadata.
+
+  **Outputs:** build search indexes and lookup databases as new immutable files and swap them in; never stream writes into live databases. Immutability gives reversible mistakes and safe retries.
+
+  **Beyond MapReduce:** Hadoop differs from MPP databases in raw storage, arbitrary code and task-level fault tolerance for preemptible clusters. Dataflow engines (Spark, Tez, Flink) avoid materialising intermediate state and recover by recomputation; Pregel handles iterative graphs; declarative APIs let optimisers choose plans.
+quiz:
+  - q: How is a batch job's performance usually measured?
+    options: [Response time per request, Throughput over a bounded input, Number of users, Message latency]
+    answer: 1
+    why: Nobody waits on each record; what matters is how fast the whole input is processed.
+    lesson: 5.1.1
+  - q: Why does sort-based processing scale beyond memory?
+    options: [Sorting compresses data, Sorted runs spill to disk and are merged, Sorting skips duplicates, It uses GPUs]
+    answer: 1
+    why: Like SSTables, chunks are sorted, written out and merged.
+    lesson: 5.1.1
+  - q: What does the HDFS NameNode track?
+    options: [Reducer progress, Which blocks of each file live on which machines, User passwords, Job schedules]
+    answer: 1
+    why: It holds block-location metadata; DataNodes hold the data.
+    lesson: 5.1.2
+  - q: How does MapReduce send all records with the same key to one reducer?
+    options: [Random assignment, Hash of the key modulo the number of reducers, Alphabetical order, The NameNode decides per record]
+    answer: 1
+    why: Every mapper applies the same deterministic partitioning.
+    lesson: 5.1.3
+  - q: How are MapReduce jobs chained into workflows?
+    options: [Shared memory, One job's output directory is the next job's input, Network sockets between reducers, A single long job]
+    answer: 1
+    why: Chaining is by directory; schedulers manage the order.
+    lesson: 5.1.3
+  - q: What problem does a hot key cause in a reduce-side join?
+    options: [Data loss, One reducer gets far more data and delays the whole job, Wrong results, Memory leaks in mappers]
+    answer: 1
+    why: The job waits for its slowest reducer.
+    lesson: 5.1.4
+  - q: When is a broadcast hash join appropriate?
+    options: [Both inputs are huge, One input fits in memory on every mapper, Inputs are unsorted, There are no keys]
+    answer: 1
+    why: Each mapper loads the small side into a hash table.
+    lesson: 5.1.5
+  - q: What's the safest way to deliver batch-built recommendations to a website?
+    options: [Write rows into the live database from reducers, Build immutable database files and bulk-load them with an atomic switch, Email them, Keep them in HDFS only]
+    answer: 1
+    why: It avoids overload and partial results and makes rollback easy.
+    lesson: 5.1.6
+  - q: Why does MapReduce favour task-level retries and writing to disk?
+    options: [Disks are faster than memory, Low-priority tasks are often preempted in shared clusters, SQL requires it, To save network bandwidth]
+    answer: 1
+    why: Frequent preemption makes rerunning whole jobs impractical.
+    lesson: 5.1.7
+  - q: How do dataflow engines such as Spark recover lost intermediate data?
+    options: [From replicated HDFS copies only, By recomputing it from recorded lineage or restoring checkpoints, They can't recover, By asking the client]
+    answer: 1
+    why: They avoid materialising and recompute what's lost.
+    lesson: 5.1.8
+  - q: In the Pregel model, what happens to a vertex that receives no messages in a round?
+    options: [It is deleted, It does no work that round, It resets its state, It sends messages to all vertices]
+    answer: 1
+    why: State persists in memory; only new messages trigger work.
+    lesson: 5.1.9
+  - q: What lets batch engines approach MPP performance?
+    options: [Writing more callbacks, Declarative operators with cost-based optimisation, pushdown and vectorised execution, Bigger HDFS blocks, Fewer machines]
+    answer: 1
+    why: The optimiser can choose plans and run tight, cache-friendly loops.
+    lesson: 5.1.10

@@ -4,13 +4,728 @@
  "track": "part-5",
  "module": "batch-processing",
  "title": "What batch jobs output",
- "summary": "",
+ "summary": "Batch jobs rarely produce reports; they usually build things, such as search indexes, recommendation tables and lookup databases. The safest pattern is to build a new immutable dataset and swap it in, rather than writing into a live database, which gives easy rollback, retries and human fault tolerance.",
  "core": false,
  "order": 158,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1049,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "map-side-joins"
+ ],
+ "sections": [
+  {
+   "id": "what-batch-jobs-output.overview",
+   "title": "What batch jobs output",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why run all these jobs? Not, mostly, to print reports. Batch processing sits between the two worlds from Lesson 2.2.7: like analytics it scans whole datasets, but like transaction processing its result is usually "
+      },
+      {
+       "text": "something another system will query",
+       "strong": true
+      },
+      {
+       "text": ". It builds things."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-batch-jobs-output.building-a-search-index",
+   "title": "Building a search index",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 147,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Search was MapReduce's first big job: Google described building its web index with a chain of five to ten MapReduce jobs. The shape is easy to picture:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mappers split the document collection into partitions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each reducer turns its share into an "
+         },
+         {
+          "text": "index",
+          "strong": true
+         },
+         {
+          "text": ": a map from each word to the documents that contain it (Lesson 2.2.6). The finished index files go back into the distributed filesystem."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once written, the index files never change; a search server only reads them. When the documents change, there are two strategies:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rebuild and replace.",
+          "strong": true
+         },
+         {
+          "text": " Rerun the whole workflow on a schedule and swap the new index in for the old one. Wasteful when only 1% of documents changed, but very easy to reason about: documents go in, an index comes out."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Incremental update.",
+          "strong": true
+         },
+         {
+          "text": " Write small new index segments for the changes and let background merging combine them, as Lucene does."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-batch-jobs-output.building-a-lookup-database",
+   "title": "Building a lookup database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 366,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The other big family of outputs comes from "
+      },
+      {
+       "text": "machine learning",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "recommendations",
+       "strong": true
+      },
+      {
+       "text": ": spam and fraud classifiers, \"you might also like\" lists, \"frequently bought together\" tables. The result is effectively a "
+      },
+      {
+       "text": "key-value database",
+       "strong": true
+      },
+      {
+       "text": ": look up user 4821 to get their recommended products, look up product 7731 to get related products."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The website that shows recommendations isn't part of the batch cluster. So how do results reach it?"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Don't stream writes into the live database"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The obvious approach is for each reducer to open a connection to the production database and insert its results one by one. Three things go wrong:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's slow.",
+          "strong": true
+         },
+         {
+          "text": " A batch task can churn through records far faster than it can make one network call per record, even with batching."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It hurts production.",
+          "strong": true
+         },
+         {
+          "text": " Hundreds of tasks writing at full speed can swamp the very database that's serving users, so the website slows down because of a background job."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It leaks half-finished work.",
+          "strong": true
+         },
+         {
+          "text": " A MapReduce job's output is normally "
+         },
+         {
+          "text": "all or nothing",
+          "strong": true
+         },
+         {
+          "text": ": success means every task's output is there exactly once; failure means nothing is visible. Writing to an outside system from inside tasks throws that away. Readers can see a job's partial results, and a retried task writes its records a second time."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Build the database as a file, then swap it in"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The better pattern treats the database like the search index. The job writes a "
+      },
+      {
+       "text": "complete, new database",
+       "strong": true
+      },
+      {
+       "text": " in the serving system's own file format, into its output directory. Several stores support this kind of bulk load: Voldemort, Terrapin, ElephantDB, and HBase's bulk loading. It fits MapReduce naturally, because extracting keys and sorting by them is most of the work of building such files."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Loading then goes like this:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serving nodes keep answering queries from the "
+         },
+         {
+          "text": "current",
+          "strong": true
+         },
+         {
+          "text": " files (version 41)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In the background they "
+         },
+         {
+          "text": "copy",
+          "strong": true
+         },
+         {
+          "text": " version 42 from the distributed filesystem to local disk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the copy is complete, they "
+         },
+         {
+          "text": "flip",
+          "strong": true
+         },
+         {
+          "text": " to version 42 in one atomic step."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version 41 stays on disk. If 42 turns out to be wrong, they "
+         },
+         {
+          "text": "flip back",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The batch job writes new immutable database files to the distributed filesystem. Serving nodes copy the new files to local disk while still answering queries from the old files, then switch atomically to the new version. The old version is kept for rollback.",
+     "caption": "Build a new version, copy it alongside, switch atomically, keep the old one.",
+     "nodes": [
+      {
+       "id": "job",
+       "label": "Batch job",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "dfs",
+       "label": "New DB files (v42)",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "immutable, on HDFS"
+      },
+      {
+       "id": "srv",
+       "label": "Serving nodes",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "serving v41 → switch to v42"
+      },
+      {
+       "id": "app",
+       "label": "Web app",
+       "kind": "client",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "old",
+       "label": "Old files (v41)",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "kept for rollback"
+      }
+     ],
+     "edges": [
+      {
+       "from": "job",
+       "to": "dfs"
+      },
+      {
+       "from": "dfs",
+       "to": "srv",
+       "label": "bulk copy"
+      },
+      {
+       "from": "app",
+       "to": "srv",
+       "dir": "both"
+      },
+      {
+       "from": "srv",
+       "to": "old",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is writing records one at a time from reducers into a production database a poor idea?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Databases can't store batch output"
+       }
+      ],
+      [
+       {
+        "text": "It's slow, can overload the database serving live traffic, and exposes partial or duplicated results if the job fails and retries"
+       }
+      ],
+      [
+       {
+        "text": "Reducers can't open network connections"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It breaks throughput, isolation, and the all-or-nothing guarantee of the batch job."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-batch-jobs-output.why-immutable-outputs-are-such-a-good-idea",
+   "title": "Why immutable outputs are such a good idea",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 377,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batch jobs that read immutable input and write fresh output inherit the virtues of Unix tools (Lesson 5.1.1), and gain some operational superpowers:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mistakes are reversible.",
+          "strong": true
+         },
+         {
+          "text": " Ship a bug, get garbage output? Switch serving back to yesterday's output, fix the code, rerun on the untouched input. Compare a database updated in place: reverting the code does nothing about the bad rows already written. Being able to undo human mistakes like this is sometimes called "
+         },
+         {
+          "text": "human fault tolerance",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Teams move faster.",
+          "strong": true
+         },
+         {
+          "text": " When the worst case of a bad deploy is \"switch back and rerun\", people can ship and experiment more boldly. Keeping actions "
+         },
+         {
+          "text": "reversible",
+          "strong": true
+         },
+         {
+          "text": " is a quiet enabler of fast development."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retries are free.",
+          "strong": true
+         },
+         {
+          "text": " The framework reruns crashed tasks automatically. A transient fault (a lost machine) is simply absorbed; a real bug keeps failing and eventually fails the job, loudly. Retrying is safe only because the input wasn't modified and the failed attempt's output is discarded."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Outputs get reused.",
+          "strong": true
+         },
+         {
+          "text": " The same files can feed many jobs, including "
+         },
+         {
+          "text": "checks",
+          "strong": true
+         },
+         {
+          "text": ": a monitoring job can compare today's recommendations with yesterday's and alert if they changed suspiciously much."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Logic is separate from wiring.",
+          "strong": true
+         },
+         {
+          "text": " A job does one thing; input and output directories are configuration. One team can own the job, another can decide when and on what data it runs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hadoop does improve on Unix in one respect: instead of loosely formatted text lines, jobs exchange "
+      },
+      {
+       "text": "structured, schema-carrying files",
+       "strong": true
+      },
+      {
+       "text": " such as Avro (Lesson 2.3.4) and Parquet (Lesson 2.2.9), so nobody writes fragile parsing code and schemas can evolve."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Rebuild and swap vs update in place",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Rebuilding a whole derived dataset and swapping it in is simple, safe and easy to roll back, but recomputes everything even if little changed and leaves results only as fresh as the last run. Incremental updates are cheaper and fresher, but harder to get right and to undo."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A buggy recommendation job published nonsense yesterday. Explain why this is easy to recover from in a batch architecture with immutable outputs."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The previous good output still exists in its own directory, so the serving nodes can switch back to it immediately. Then the code is rolled back or fixed and the job rerun from the unchanged inputs to produce correct output. Nothing was overwritten, so no data needs repairing."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-batch-jobs-output.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batch outputs are usually structures for other systems: search indexes, ML models, recommendation lookups."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search indexes are built by partitioning documents and having reducers write immutable index files; changes mean rebuilding or incremental merging."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Don't write record by record from tasks into a live database: slow, overload-prone, and it breaks all-or-nothing semantics."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Instead, build new immutable database files in the job and bulk-load them; serving nodes switch atomically and can switch back."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Immutable inputs and outputs give reversible mistakes, faster development, safe retries, reuse and separation of logic from wiring."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-batch-jobs-output.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 10 · The Output of Batch Workflows; Building search indexes; Key-value stores as batch process output; Philosophy of batch process outputs · pp. 411–414"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
