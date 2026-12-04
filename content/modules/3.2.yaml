@@ -1,0 +1,78 @@
+summary: |
+  **Why partition:** one machine can't hold or serve everything; each record lives in exactly one partition, and partitions are replicated too. Aim for even spread; skew creates hot spots.
+
+  **Key range:** contiguous, data-adaptive ranges; sorted keys give cheap range scans; sequential keys (timestamps) create write hot spots, so prefix them.
+
+  **Hash of key:** stable hash spreads keys evenly but loses range scans; compound keys hash the first column and sort the rest. A single hot key still needs splitting in the application.
+
+  **Secondary indexes:** local (document-partitioned) = cheap writes, scatter/gather reads; global (term-partitioned) = targeted reads, multi-partition writes, often asynchronous.
+
+  **Rebalancing:** never hash mod N. Use many fixed partitions, dynamic split/merge (pre-split empty tables), or a fixed number per node. Keep a human in the loop for big moves; automatic rebalancing plus failure detection can cascade.
+
+  **Routing:** any node forwards, a routing tier, or partition-aware clients; the partition map lives in a coordination service (ZooKeeper, etcd) or spreads by gossip.
+quiz:
+  - q: What is a hot spot?
+    options: [A replica that lags, A partition with disproportionately high load, A key that has been deleted, A node with spare capacity]
+    answer: 1
+    why: Skewed load makes one partition, and its node, the bottleneck.
+    lesson: 3.2.1
+  - q: Which key design avoids a write hot spot in a key-range partitioned metrics store?
+    options: ["timestamp", "sensor_id + timestamp", "timestamp + sensor_id", "an increasing counter"]
+    answer: 1
+    why: Prefixing with the sensor spreads concurrent writes across ranges.
+    lesson: 3.2.1
+  - q: What does hash partitioning give up compared to key-range partitioning?
+    options: [Even data spread, Efficient range scans over the key, Replication, Fault tolerance]
+    answer: 1
+    why: Adjacent keys are scattered over all partitions.
+    lesson: 3.2.2
+  - q: With PRIMARY KEY ((user_id), created_at), which query reads a single partition?
+    options: [All posts from yesterday, Posts by user 9 from yesterday, The most-liked post overall, Count of all users]
+    answer: 1
+    why: Fixing the hashed column picks one partition, sorted by created_at.
+    lesson: 3.2.2
+  - q: How must a read work for a hot key split into 50 random-suffix sub-keys?
+    options: [Read one random sub-key, Read all 50 sub-keys and combine, Read only the first sub-key, Read from the leader only]
+    answer: 1
+    why: Writes are spread over all sub-keys, so reads must gather them.
+    lesson: 3.2.2
+  - q: Which secondary-index style requires scatter/gather reads?
+    options: [Term-partitioned (global), Document-partitioned (local), Primary-key index, Covering index]
+    answer: 1
+    why: Each partition only indexes its own documents.
+    lesson: 3.2.3
+  - q: Why are global secondary indexes often slightly stale?
+    options: [They are cached in clients, Updates to remote index partitions are usually applied asynchronously, They are rebuilt nightly, They skip replication]
+    answer: 1
+    why: Keeping them in sync synchronously would need distributed transactions.
+    lesson: 3.2.3
+  - q: Why is hash(key) mod N a poor way to assign keys to nodes?
+    options: [It is slow to compute, Changing N moves most keys, It creates hot spots, It can't be replicated]
+    answer: 1
+    why: Nearly every remainder changes when the divisor changes.
+    lesson: 3.2.4
+  - q: In the fixed-number-of-partitions strategy, what moves when a node joins?
+    options: [Individual keys, Whole partitions, The hash function, Partition boundaries]
+    answer: 1
+    why: Keys stay in their partitions; only partition-to-node assignment changes.
+    lesson: 3.2.4
+  - q: What problem does pre-splitting solve?
+    options: [Hot keys, All early writes hitting the single initial partition of an empty table, Stale global indexes, Clock skew]
+    answer: 1
+    why: Dynamic partitioning starts with one partition until the first split.
+    lesson: 3.2.4
+  - q: What makes automatic rebalancing risky?
+    options: [It needs a human, A slow node may be declared dead and moving its data adds more load, It loses data by design, It disables reads]
+    answer: 1
+    why: The added load can cascade into more false failure detections.
+    lesson: 3.2.5
+  - q: In a ZooKeeper-based design, how does the routing tier learn a partition moved?
+    options: [Clients tell it, The coordination service notifies subscribers of the new mapping, DNS TTL expiry, It polls every node]
+    answer: 1
+    why: The coordination service holds the authoritative map and pushes changes.
+    lesson: 3.2.6
+  - q: Which databases spread cluster state via gossip instead of an external coordinator?
+    options: [HBase and SolrCloud, Cassandra and Riak, MongoDB only, None]
+    answer: 1
+    why: Gossip lets any node forward requests without a separate coordination service.
+    lesson: 3.2.6
