@@ -4,13 +4,574 @@
  "track": "part-3",
  "module": "replication",
  "title": "Adding followers, handling outages, failover",
- "summary": "",
+ "summary": "New followers start from a snapshot and catch up from the log. Failed followers resume from where they stopped. Failed leaders require failover, which is full of traps.",
  "core": true,
  "order": 53,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 914,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "leaders-and-followers-sync-vs-async"
+ ],
+ "sections": [
+  {
+   "id": "adding-followers-handling-outages-failover.overview",
+   "title": "Adding followers, handling outages, failover",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replicated systems change shape all the time. Nodes are added to handle more load or to replace failed machines. Nodes go down unexpectedly, or deliberately for maintenance. The goal is to keep the system running through all of this with as little impact as possible."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-followers-handling-outages-failover.adding-a-new-follower",
+   "title": "Adding a new follower",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 161,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you make a new replica an accurate copy of the leader? Copying the data files is not enough: clients keep writing, so the files are changing the whole time and a plain copy would capture different parts at different moments. Locking the database for the copy would stop writes and hurt availability."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The usual process avoids downtime:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Take a "
+         },
+         {
+          "text": "consistent snapshot",
+          "strong": true
+         },
+         {
+          "text": " of the leader's database at some point in time, without locking the whole database. Most databases can do this; it is also what backups use."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ship that snapshot over to the machine that will become the follower."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The follower then asks the leader for "
+         },
+         {
+          "text": "everything that happened after",
+          "strong": true
+         },
+         {
+          "text": " that snapshot. This needs the snapshot to be tied to an exact position in the leader's replication log (PostgreSQL calls it the log sequence number; MySQL uses binlog coordinates)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Once the follower has processed that backlog, it has "
+         },
+         {
+          "text": "caught up",
+          "strong": true
+         },
+         {
+          "text": ", and from then on it applies changes as they happen."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A new follower loads a snapshot taken at log position 9000, then requests and applies every change after position 9000 from the leader, then keeps up in real time.",
+     "caption": "Snapshot plus catch-up, without stopping writes.",
+     "nodes": [
+      {
+       "id": "L",
+       "label": "Leader",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "log at 9450"
+      },
+      {
+       "id": "S",
+       "label": "Snapshot",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "at position 9000"
+      },
+      {
+       "id": "F",
+       "label": "New follower",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "L",
+       "to": "S",
+       "label": "1. snapshot"
+      },
+      {
+       "from": "S",
+       "to": "F",
+       "label": "2. load"
+      },
+      {
+       "from": "L",
+       "to": "F",
+       "label": "3. changes after 9000",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-followers-handling-outages-failover.when-a-follower-fails-catch-up-recovery",
+   "title": "When a follower fails: catch-up recovery",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each follower keeps, on its own disk, a log of the changes it has received. If it crashes and restarts, or the network between it and the leader is interrupted, recovery is easy: the follower knows the "
+      },
+      {
+       "text": "last transaction it processed",
+       "strong": true
+      },
+      {
+       "text": ", connects to the leader, and requests everything after that point. When it has applied the backlog, it is caught up again."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-followers-handling-outages-failover.when-the-leader-fails-failover",
+   "title": "When the leader fails: failover",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 213,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Handling a leader failure is much harder. A follower has to be "
+      },
+      {
+       "text": "promoted",
+       "strong": true
+      },
+      {
+       "text": ", writers must be pointed at it, and the remaining followers must start pulling changes from it instead. This process is called "
+      },
+      {
+       "text": "failover",
+       "strong": true
+      },
+      {
+       "text": ". It can be done manually, by an administrator, or automatically:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Detect that the leader has failed.",
+          "strong": true
+         },
+         {
+          "text": " Crashes, power outages and network problems all look similar from the outside. There is no foolproof test, so most systems use a "
+         },
+         {
+          "text": "timeout",
+          "strong": true
+         },
+         {
+          "text": ": nodes exchange heartbeat messages, and if the leader stays silent for, say, 30 seconds, it is assumed dead. (A planned shutdown is the easy exception.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Choose a new leader.",
+          "strong": true
+         },
+         {
+          "text": " Through an election among the remaining replicas, or by a previously appointed controller node. Prefer the replica that is "
+         },
+         {
+          "text": "furthest ahead",
+          "strong": true
+         },
+         {
+          "text": ", so the least data goes missing. Getting all nodes to agree on the choice is a "
+         },
+         {
+          "text": "consensus",
+          "strong": true
+         },
+         {
+          "text": " problem (Module 3.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reconfigure the system.",
+          "strong": true
+         },
+         {
+          "text": " Clients send writes to the new leader. If the old leader comes back, it may still believe it is the leader; the system must make it step down and become a follower."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "During failover, why is the most up-to-date follower usually chosen as the new leader?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It has the fastest CPU"
+       }
+      ],
+      [
+       {
+        "text": "It has received the most recent writes, so the fewest acknowledged writes are lost"
+       }
+      ],
+      [
+       {
+        "text": "It is always in the same data center as the clients"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With asynchronous replication some followers lag. Picking the furthest-ahead follower minimises the writes that the new leader never saw."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-followers-handling-outages-failover.what-can-go-wrong",
+   "title": "What can go wrong",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 361,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Failover is fraught with problems that have caused real outages:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lost writes.",
+          "strong": true
+         },
+         {
+          "text": " With asynchronous replication, the new leader may not have received the old leader's last writes. If the old leader rejoins, what happens to those writes? The new leader may meanwhile have taken writes that contradict them. The most common answer is to "
+         },
+         {
+          "text": "discard",
+          "strong": true
+         },
+         {
+          "text": " them, which breaks the durability clients were promised."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Danger when other systems depend on the data.",
+          "strong": true
+         },
+         {
+          "text": " Discarding writes is especially dangerous when other storage outside the database uses the database's contents. Imagine a follower promoted while behind, which reissues auto-increment primary keys the old leader had already handed out; if those keys were also used as keys in a cache or another database, records in the two systems get mixed up, and users may see each other's data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Split brain.",
+          "strong": true
+         },
+         {
+          "text": " In some failure scenarios, two nodes both believe they are the leader. Two writers with no way to reconcile means lost or mangled data. Some systems try to shut one node down when two leaders are detected, but a badly designed mechanism can end up shutting down both."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The right timeout is unclear.",
+          "strong": true
+         },
+         {
+          "text": " Too long, and recovery takes longer after a real failure. Too short, and failovers happen needlessly: a temporary load spike or a network glitch makes a healthy leader look dead, and an unnecessary failover under load makes the situation worse."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Automatic failover is not automatically safe",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Because of these problems, some operations teams prefer to perform failover manually even when the software supports doing it automatically. Whatever you choose, test failover regularly under realistic load."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Split brain",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A situation where two nodes both believe they are the leader and both accept writes. Without a mechanism such as fencing (Lesson 3.5.7), the two histories diverge and data is lost or corrupted."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Crashing nodes, flaky networks and the tension between consistency, durability, availability and latency are the core problems of distributed systems. Module 3.5 and Module 3.6 discuss them in depth."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is choosing the failover timeout difficult?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A long timeout delays recovery after a real failure; a short one triggers needless failovers when a busy or briefly unreachable leader only looks dead, adding load at the worst moment."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-followers-handling-outages-failover.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "New followers start from a consistent snapshot tied to a log position, then catch up from the leader's log."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A failed follower resumes from its last processed position."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leader failure needs failover: detect (usually by timeout), elect the most up-to-date replica, reconfigure clients and the old leader."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pitfalls: lost writes, inconsistency with external systems, split brain, and hard-to-tune timeouts."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-followers-handling-outages-failover.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Setting Up New Followers; Handling Node Outages · pp. 155–161"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

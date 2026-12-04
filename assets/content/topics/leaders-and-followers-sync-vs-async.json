@@ -4,13 +4,690 @@
  "track": "part-3",
  "module": "replication",
  "title": "Leaders and followers; sync vs async",
- "summary": "",
+ "summary": "Replication keeps copies of the same data on several machines. With one leader accepting writes and followers applying its change stream, the key choice is whether to wait for followers before confirming a write.",
  "core": true,
  "order": 52,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 817,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "database-replication-first-look",
+  "services-rest-rpc-and-their-pitfalls-message"
+ ],
+ "sections": [
+  {
+   "id": "leaders-and-followers-sync-vs-async.overview",
+   "title": "Leaders and followers; sync vs async",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Part 3 moves from one machine to many. There are three broad reasons to spread a database across machines:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalability",
+          "strong": true
+         },
+         {
+          "text": ": more data, reads or writes than one machine can handle."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fault tolerance and high availability",
+          "strong": true
+         },
+         {
+          "text": ": keep working when a machine, or a whole data center, fails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency",
+          "strong": true
+         },
+         {
+          "text": ": put copies of the data near users around the world."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two techniques make that possible. "
+      },
+      {
+       "text": "Replication",
+       "strong": true
+      },
+      {
+       "text": " means several machines each hold a full copy. "
+      },
+      {
+       "text": "Partitioning",
+       "strong": true
+      },
+      {
+       "text": " (Module 3.2) splits a large dataset into smaller pieces held by different nodes. They are usually combined. This module is about replication."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaders-and-followers-sync-vs-async.why-replication-is-hard",
+   "title": "Why replication is hard",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If data never changed, replication would be trivial: copy it once and you are done. All the difficulty comes from "
+      },
+      {
+       "text": "changes",
+       "strong": true
+      },
+      {
+       "text": ". Every write must reach every copy, and the system must decide what readers see while copies disagree. Practically every replicated database falls into one of three families, which this module covers in turn: "
+      },
+      {
+       "text": "single-leader",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "multi-leader",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "leaderless",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaders-and-followers-sync-vs-async.single-leader-replication",
+   "title": "Single-leader replication",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 140,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each node holding a copy of the database is a "
+      },
+      {
+       "text": "replica",
+       "strong": true
+      },
+      {
+       "text": ". The most common arrangement works like this:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One replica is designated the "
+         },
+         {
+          "text": "leader",
+          "strong": true
+         },
+         {
+          "text": " (also called primary or master). Clients that want to "
+         },
+         {
+          "text": "write",
+          "strong": true
+         },
+         {
+          "text": " must send their writes to it. The leader applies each write to its local storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every other replica is a "
+         },
+         {
+          "text": "follower",
+          "strong": true
+         },
+         {
+          "text": " (read replica, secondary). Every change the leader makes is also shipped to the followers through a "
+         },
+         {
+          "text": "replication log",
+          "strong": true
+         },
+         {
+          "text": " (a change stream). Each follower applies the changes in the same order the leader processed them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients can "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": " from the leader or from any follower. Followers are read-only as far as clients are concerned."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Clients send writes to the leader. The leader streams its changes to two followers, which apply them in the same order. Reads may go to any replica.",
+     "caption": "Single-leader replication.",
+     "nodes": [
+      {
+       "id": "cw",
+       "label": "Writing client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "cr",
+       "label": "Reading clients",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "L",
+       "label": "Leader",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "F1",
+       "label": "Follower 1",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "F2",
+       "label": "Follower 2",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "cw",
+       "to": "L",
+       "label": "writes"
+      },
+      {
+       "from": "L",
+       "to": "F1",
+       "label": "change stream",
+       "style": "dashed"
+      },
+      {
+       "from": "L",
+       "to": "F2",
+       "style": "dashed"
+      },
+      {
+       "from": "cr",
+       "to": "F1",
+       "label": "reads"
+      },
+      {
+       "from": "cr",
+       "to": "F2"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This pattern is built into most relational databases (PostgreSQL, MySQL, SQL Server, Oracle), many non-relational ones (such as MongoDB), and message brokers such as Kafka and RabbitMQ's quorum queues use similar ideas."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaders-and-followers-sync-vs-async.waiting-or-not-waiting-synchronous-vs-asynchronous",
+   "title": "Waiting or not waiting: synchronous vs asynchronous",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 443,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a client writes to the leader, when does the leader tell the client \"done\"?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Synchronous",
+          "strong": true
+         },
+         {
+          "text": " replication: the leader waits until a follower confirms it has received the write, then reports success."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asynchronous",
+          "strong": true
+         },
+         {
+          "text": " replication: the leader sends the change to followers but reports success immediately, without waiting."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Usually replication is fast; most systems apply changes on followers within well under a second. But nothing guarantees how long it takes. A follower might be recovering from a failure, the machine might be near capacity, or the network might be slow. During such moments a follower can fall minutes behind."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The trade-off"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Waiting buys certainty: a synchronous follower "
+      },
+      {
+       "text": "always",
+       "strong": true
+      },
+      {
+       "text": " holds the newest data. If the leader dies, that data is not lost. But if the synchronous follower is slow or unreachable, the leader "
+      },
+      {
+       "text": "cannot confirm any write",
+       "strong": true
+      },
+      {
+       "text": ": every write waits for it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Making "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " follower synchronous would therefore let any single sick follower freeze all writes. A common compromise is "
+      },
+      {
+       "text": "semi-synchronous",
+       "strong": true
+      },
+      {
+       "text": " replication: exactly one follower is synchronous and the rest are asynchronous. If the synchronous follower becomes slow, another follower is promoted to synchronous. You then always have at least two nodes with the latest data."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a three-replica setup, the leader replicates synchronously to both followers. One follower's disk fails. What happens to writes?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nothing; the other follower confirms"
+       }
+      ],
+      [
+       {
+        "text": "Writes stall, because the leader waits for confirmation from a follower that cannot respond"
+       }
+      ],
+      [
+       {
+        "text": "The failed follower becomes leader"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With every follower synchronous, any single slow or failed follower blocks all writes. That is why systems usually make only one follower synchronous."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Fully asynchronous"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Often single-leader replication is configured to be "
+      },
+      {
+       "text": "completely asynchronous",
+       "strong": true
+      },
+      {
+       "text": ". Then:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The leader keeps accepting writes even if every follower has fallen behind. Writes stay fast and available."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "But if the leader dies for good, anything it had not yet shipped is "
+         },
+         {
+          "text": "gone",
+          "strong": true
+         },
+         {
+          "text": ", despite clients having been told \"saved\"."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Weakening durability sounds bad, yet asynchronous replication is widely used, especially with many followers or followers in distant regions, where waiting would make every write slow."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Sync vs async replication",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Synchronous: no acknowledged write is lost if the leader dies, but writes are slower and one stuck follower can block them. Asynchronous: fast, always-available writes even when followers lag, but recently acknowledged writes can be lost on leader failure."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Chain replication and beyond",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Research systems have explored replication schemes that keep strong durability without making writes block on a single slow node, for example chain replication, where a write flows through a sequence of replicas. Such designs appear in some storage systems; the trade-offs connect to the consensus algorithms of Module 3.6."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do many systems accept the risk of fully asynchronous replication?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It keeps writes fast and available even when followers are slow, far away or numerous; waiting for remote followers on every write would add latency and make availability depend on them."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaders-and-followers-sync-vs-async.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Distribute data for scalability, availability and latency; replication and partitioning are the two tools."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All the difficulty of replication comes from handling changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Single-leader: writes go to the leader, which streams changes to followers in order; reads go anywhere."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Synchronous followers guarantee up-to-date copies but can block writes; asynchronous keeps writes fast but may lose them on leader failure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Semi-synchronous (one synchronous follower) is a common middle ground."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaders-and-followers-sync-vs-async.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Leaders and Followers; Synchronous Versus Asynchronous Replication · pp. 151–156"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

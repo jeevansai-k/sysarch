@@ -4,13 +4,760 @@
  "track": "part-3",
  "module": "replication",
  "title": "Leaderless replication, quorums, read repair",
- "summary": "",
+ "summary": "Leaderless databases let clients write to and read from several replicas directly. Overlapping quorums of w writes and r reads let reads find the latest value even when nodes are down.",
  "core": true,
  "order": 60,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 922,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "multi-leader-topologies"
+ ],
+ "sections": [
+  {
+   "id": "leaderless-replication-quorums-read-repair.overview",
+   "title": "Leaderless replication, quorums, read repair",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 122,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Single-leader and multi-leader replication share one idea: a client sends a write to one node (a leader), and the database system copies it to the others. A leader decides the order in which writes are processed, and followers apply them in that order."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Other systems drop leaders altogether: "
+      },
+      {
+       "text": "every replica",
+       "strong": true
+      },
+      {
+       "text": " takes writes straight from clients. Leaderless replication was used in some early replicated systems, became fashionable again after Amazon described its in-house "
+      },
+      {
+       "text": "Dynamo",
+       "strong": true
+      },
+      {
+       "text": " system, and inspired open-source datastores such as Riak, Cassandra and ScyllaDB. (Amazon's later DynamoDB service uses a different, leader-based design internally.)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sometimes the client contacts the replicas itself; sometimes a "
+      },
+      {
+       "text": "coordinator",
+       "strong": true
+      },
+      {
+       "text": " node does it for the client. Unlike a leader, the coordinator does "
+      },
+      {
+       "text": "not enforce an ordering",
+       "strong": true
+      },
+      {
+       "text": " of writes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaderless-replication-quorums-read-repair.writing-when-a-node-is-down",
+   "title": "Writing when a node is down",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 158,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine three replicas, and one of them is unavailable, perhaps being rebooted to install an update. In a leader-based setup, a failover might be needed to continue processing writes. Without a leader, there is nothing to fail over."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The client fires the write at "
+      },
+      {
+       "text": "all three replicas at once",
+       "strong": true
+      },
+      {
+       "text": ". The two available replicas accept it; the unavailable one misses it. If two out of three acknowledging is considered sufficient, the write counts as successful. The client ignores the fact that one replica missed it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Later the missing replica returns and starts answering reads. Any writes that happened while it was down are missing from it, so reads from it may return "
+      },
+      {
+       "text": "stale",
+       "strong": true
+      },
+      {
+       "text": " values."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To solve this, when a client reads, it does "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " send the request to one replica: it sends it to "
+      },
+      {
+       "text": "several in parallel",
+       "strong": true
+      },
+      {
+       "text": ". Answers can disagree, one fresh and one stale, so "
+      },
+      {
+       "text": "a version number",
+       "strong": true
+      },
+      {
+       "text": " attached to each value tell the client which is newer."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A client writes to three replicas; one is offline and misses the write. Later the client reads from all three in parallel, receives version 7 from two and version 6 from the recovered replica, and uses version 7.",
+     "caption": "Parallel writes and reads with version numbers.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "r1",
+       "label": "Replica 1",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "v7"
+      },
+      {
+       "id": "r2",
+       "label": "Replica 2",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "v7"
+      },
+      {
+       "id": "r3",
+       "label": "Replica 3",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "v6 (was down)"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "r1",
+       "dir": "both"
+      },
+      {
+       "from": "c",
+       "to": "r2",
+       "dir": "both"
+      },
+      {
+       "from": "c",
+       "to": "r3",
+       "label": "stale",
+       "style": "dashed",
+       "dir": "both"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaderless-replication-quorums-read-repair.catching-up-read-repair-and-anti-entropy",
+   "title": "Catching up: read repair and anti-entropy",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every write must eventually reach every copy. So how does a replica that was offline get back in sync? Two mechanisms are often used:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read repair.",
+          "strong": true
+         },
+         {
+          "text": " Reading several replicas at once reveals which ones are behind. Here, replica 3 answered with old data, so the client "
+         },
+         {
+          "text": "pushes the newer value",
+          "strong": true
+         },
+         {
+          "text": " to it. This works well for values that are read frequently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Anti-entropy.",
+          "strong": true
+         },
+         {
+          "text": " A "
+         },
+         {
+          "text": "background job",
+          "strong": true
+         },
+         {
+          "text": " keeps comparing replicas and fills in whatever is missing. It has no notion of write order, and it may take a while to get round to any given key."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rely on read repair alone and "
+      },
+      {
+       "text": "cold keys",
+       "strong": true
+      },
+      {
+       "text": " may stay missing on some replicas, weakening durability."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is read repair alone not enough to keep all replicas complete?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It is too slow"
+       }
+      ],
+      [
+       {
+        "text": "It only fixes values that are read; rarely read values may stay missing on some replicas"
+       }
+      ],
+      [
+       {
+        "text": "It deletes old versions"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Read repair happens during reads. An anti-entropy background process is needed for data that is seldom read."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaderless-replication-quorums-read-repair.how-many-replicas-must-answer",
+   "title": "How many replicas must answer?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 399,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the example, the write counted as successful when processed by two of three replicas. How far can we push that? If two of three must acknowledge a write, at most one replica can be stale, so reading from at least two replicas guarantees that "
+      },
+      {
+       "text": "at least one",
+       "strong": true
+      },
+      {
+       "text": " of them has the latest value."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "More generally, with "
+      },
+      {
+       "text": "n",
+       "strong": true
+      },
+      {
+       "text": " replicas:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a write needs "
+         },
+         {
+          "text": "w",
+          "strong": true
+         },
+         {
+          "text": " acknowledgements to count;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "every read must query at least "
+         },
+         {
+          "text": "r",
+          "strong": true
+         },
+         {
+          "text": " nodes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If "
+      },
+      {
+       "text": "w + r > n",
+       "strong": true
+      },
+      {
+       "text": ", the replicas you read and the replicas you wrote must share at least one member, so a fresh value should be among the answers. Reads and writes that obey this rule are called "
+      },
+      {
+       "text": "quorum",
+       "strong": true
+      },
+      {
+       "text": " reads and writes. Picture r and w as the votes each operation must collect."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These systems let you set n, w and r yourself. A popular setting uses "
+      },
+      {
+       "text": "n odd",
+       "strong": true
+      },
+      {
+       "text": " (typically 3 or 5) and "
+      },
+      {
+       "text": "w = r = (n + 1) / 2",
+       "strong": true
+      },
+      {
+       "text": ", rounded up. But you can vary them:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "read-heavy",
+          "strong": true
+         },
+         {
+          "text": " workload might choose "
+         },
+         {
+          "text": "w = n, r = 1",
+          "strong": true
+         },
+         {
+          "text": ". Reads are faster, but a single failed node makes all writes fail."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Quorum arithmetic",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "n = 3, w = 2, r = 2 tolerates one unavailable node. n = 5, w = 3, r = 3 tolerates two. Writes need w nodes reachable; reads need r. If fewer are available, the operation returns an error."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The quorum condition "
+      },
+      {
+       "text": "w + r > n",
+       "strong": true
+      },
+      {
+       "text": " lets the system tolerate unavailable nodes:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "if "
+         },
+         {
+          "text": "w < n",
+          "strong": true
+         },
+         {
+          "text": ", writes still succeed when a node is unavailable;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "if "
+         },
+         {
+          "text": "r < n",
+          "strong": true
+         },
+         {
+          "text": ", reads still succeed when a node is unavailable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In practice every request goes to "
+      },
+      {
+       "text": "all n",
+       "strong": true
+      },
+      {
+       "text": " replicas at once. The parameters w and r only determine "
+      },
+      {
+       "text": "how many to wait for",
+       "strong": true
+      },
+      {
+       "text": ". It does not matter whether a node is unavailable because it crashed, is powered off, ran out of disk, or is unreachable over the network; all that matters is whether it returns a successful response in time."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Of five replicas, a write is acknowledged by three (w = 3) and a read queries three (r = 3). Because 3 + 3 > 5, the two sets must overlap in at least one replica holding the latest value.",
+     "caption": "w + r > n forces the read set and write set to overlap.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "R1",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "written + read"
+      },
+      {
+       "id": "b",
+       "label": "R2",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "written"
+      },
+      {
+       "id": "c",
+       "label": "R3",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "written"
+      },
+      {
+       "id": "d",
+       "label": "R4",
+       "kind": "db",
+       "row": 0,
+       "col": 3,
+       "note": "read"
+      },
+      {
+       "id": "e",
+       "label": "R5",
+       "kind": "db",
+       "row": 0,
+       "col": 4,
+       "note": "read"
+      }
+     ],
+     "edges": []
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Quorum",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The minimum number of replicas that must take part in an operation for it to count: w acknowledgements for a write, r responses for a read. When w + r > n, every read quorum overlaps every write quorum."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A cluster uses n = 5, w = 2, r = 2. Does a read always see the latest successful write?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "No. 2 + 2 is not greater than 5, so the two nodes read might both be among the three that didn't receive the write. You need w + r > 5, for example w = 3, r = 3."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaderless-replication-quorums-read-repair.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leaderless (Dynamo-style) systems let any replica accept writes; clients or coordinators send writes and reads to several replicas."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writes succeed when w replicas acknowledge; reads query r replicas and use version numbers to pick the newest value."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read repair fixes stale replicas during reads; anti-entropy copies missing data in the background."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With n replicas, w + r > n makes read and write quorums overlap; typical: n = 3 or 5, w = r = majority."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requests go to all n replicas; w and r decide how many responses to wait for."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "leaderless-replication-quorums-read-repair.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Leaderless Replication; Writing to the Database When a Node Is Down · pp. 177–183"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
