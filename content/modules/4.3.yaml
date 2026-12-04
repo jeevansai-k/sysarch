@@ -1,0 +1,104 @@
+summary: |
+  **Scope:** search-engine crawl of 1 billion HTML pages a month, new and edited pages, 5-year storage, skip duplicates. Scalable, robust, polite, extensible. About 400 pages/s (800 peak), 500 TB a month, 30 PB over five years.
+
+  **Pipeline:** seed URLs → URL frontier → HTML downloader (with DNS resolver) → content parser → content seen? (hash compare) → content storage and URL extractor → URL filter → URL seen? (Bloom filter or hash table) → frontier.
+
+  **Traversal:** the web is a directed graph; DFS goes too deep, BFS is standard, but a plain FIFO queue is impolite and ignores priority.
+
+  **Frontier:** front queues by priority (prioritiser, biased selector) and back queues per host (one worker, delays) for politeness; recrawl by change history and importance; disk-backed with memory buffers.
+
+  **Downloader:** honour and cache robots.txt; distribute crawling, cache DNS, place servers near hosts, short timeouts; consistent hashing, checkpoints, exception handling, validation.
+
+  **Extras:** plug-in modules for new content types; hashes for duplicates, URL limits and blocklists for spider traps, filters for noise; JavaScript rendering, spam filtering and analytics.
+quiz:
+  - q: About how many pages per second is 1 billion pages a month?
+    options: ["About 40", "About 400", "About 4,000", "About 40,000"]
+    answer: 1
+    why: 10^9 / (30 × 86,400) ≈ 386.
+    lesson: 4.3.1
+  - q: Which property means a crawler must not flood a single site with requests?
+    options: [Scalability, Robustness, Politeness, Extensibility]
+    answer: 2
+    why: Politeness limits the request rate per host.
+    lesson: 4.3.1
+  - q: Which component drops a page whose content is identical to one already stored?
+    options: [URL filter, URL seen?, Content seen?, DNS resolver]
+    answer: 2
+    why: It compares page hashes, catching the same content behind different URLs.
+    lesson: 4.3.2
+  - q: Why is the content parser a separate component?
+    options: [It needs a GPU, Parsing inside crawl servers would slow the crawl, It stores pages, It resolves DNS]
+    answer: 1
+    why: Separating it keeps the downloaders fast.
+    lesson: 4.3.2
+  - q: Why is plain FIFO-based BFS impolite?
+    options: [It skips pages, Most links on a page point to the same host, so parallel fetches flood it, It ignores robots.txt, It uses DFS]
+    answer: 1
+    why: Same-host links processed together create bursts to one server.
+    lesson: 4.3.3
+  - q: In the URL frontier, what do back queues provide?
+    options: [Priority, Politeness through one queue per host, Deduplication, DNS caching]
+    answer: 1
+    why: Each host's URLs go to one queue served by one worker with delays.
+    lesson: 4.3.4
+  - q: How should a crawler choose which pages to recrawl first?
+    options: [Alphabetically, By update history and importance, Randomly, Oldest crawl first only]
+    answer: 1
+    why: Frequently changing, important pages need the most frequent visits.
+    lesson: 4.3.4
+  - q: Why cache DNS lookups in a crawler?
+    options: [DNS is insecure, Lookups can take 10–200 ms and block threads, DNS is free, To bypass robots.txt]
+    answer: 1
+    why: Caching turns slow lookups into fast local hits.
+    lesson: 4.3.5
+  - q: What lets a crashed crawl resume instead of starting over?
+    options: [Bloom filters, Periodically saving crawl state, Shorter timeouts, Bigger DNS cache]
+    answer: 1
+    why: Checkpoints of the frontier and progress allow restart from the last save.
+    lesson: 4.3.5
+  - q: Which is a defence against spider traps?
+    options: [Bigger disks, A maximum URL length and per-host page limits, More DNS servers, 301 redirects]
+    answer: 1
+    why: Traps generate endless, ever-longer URLs on one site.
+    lesson: 4.3.6
+exercise:
+  title: Design a web crawler
+  problem: |
+    Design a crawler for a search engine that downloads 1 billion HTML pages a month, picks up new and edited pages, stores content for five years and ignores duplicate content. It must be scalable, robust, polite to websites and easy to extend to new content types.
+  steps:
+    - title: Scope and estimates
+      prompt: |
+        Confirm the requirements and estimate crawl rate and storage.
+      model: |
+        Purpose: search indexing; HTML only; new and edited pages; 5-year retention; skip duplicates. Qualities: scalable, robust, polite, extensible.
+
+        1B pages/month ≈ **400 pages/s**, peak ≈ **800**. At 500 KB/page: **500 TB/month**, **30 PB** over five years. Bandwidth ≈ 200 MB/s average.
+    - title: High-level pipeline
+      prompt: |
+        List the components and how a URL flows through them.
+      model: |
+        Seed URLs (by locality or topic) → **URL frontier** → **HTML downloader** + **DNS resolver** → **content parser** → **content seen?** (hash) → **content storage** (disk, hot pages in memory) and **URL extractor** (absolute URLs) → **URL filter** (types, extensions, broken links, blocklists) → **URL seen?** (Bloom filter/hash table) → frontier + **URL storage**.
+    - title: Traversal and the frontier
+      prompt: |
+        BFS or DFS? What's wrong with a plain FIFO queue, and how does the frontier fix it?
+      model: |
+        **BFS**: DFS can go impractically deep. Plain FIFO BFS floods hosts (most links are same-host) and ignores importance. Frontier: **front queues** filled by a **prioritiser** (PageRank, traffic, change rate) with a selector biased to high priority; **back queues** one per host via a mapping table, each served by one worker with delays (honouring crawl-delay). **Freshness**: recrawl by change history and importance, conditional GETs. **Storage**: disk-backed queues with in-memory buffers.
+    - title: Downloader performance and robustness
+      prompt: |
+        How does the downloader stay polite, fast and resilient?
+      model: |
+        **robots.txt** fetched and cached per host. **Performance**: many servers × threads partitioned by host, **DNS cache**, servers near target regions, short timeouts. **Robustness**: consistent hashing across downloaders, checkpointed crawl state, contained exception handling, data validation.
+    - title: Problem content and wrap-up
+      prompt: |
+        How do you extend the crawler and avoid bad content? What else would you discuss?
+      model: |
+        **Extensibility**: plug-in modules (image downloader, web monitor). **Duplicates**: exact hashes plus SimHash/MinHash for near-duplicates. **Spider traps**: max URL length/depth, per-host page caps, repetition detection, blocklists. **Noise**: filter spam and ads. **Wrap-up**: JavaScript rendering, anti-spam, database replication and sharding, stateless horizontal scaling, crawl analytics.
+  rubric:
+    - Clarifies scope and the four qualities, and estimates crawl rate and storage
+    - Names the pipeline components and the order a URL passes through them
+    - Distinguishes URL-seen from content-seen deduplication
+    - Chooses BFS and explains the politeness and priority problems of a FIFO queue
+    - Designs a two-layer frontier with front queues for priority and per-host back queues
+    - Addresses freshness and frontier storage
+    - Covers robots.txt, DNS caching, distribution and timeouts
+    - Covers robustness, duplicate detection, spider traps and extensibility
