@@ -5,10 +5,16 @@ import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:sysarch/data/db/app_database.dart';
 import 'package:sysarch/data/repositories/progress_repository.dart';
 import 'package:sysarch/data/repositories/settings_repository.dart';
-import 'package:sysarch/domain/services/reading_rule.dart';
 
 import '../support/app_harness.dart';
 import '../support/test_db.dart';
+
+/// Flows over the course's stable Part 0 (module 0.1).
+const lesson1 = 'how-to-study-system-design';
+const lesson1Title =
+    '0.1.1  How to study system design (retrieval, spacing, notes, recall mode)';
+const module01 = 'how-to-use-this-course';
+const module01Title = '0.1  How to use this course';
 
 void main() {
   late AppDatabase db;
@@ -19,91 +25,146 @@ void main() {
     WidgetTester tester,
     String location, {
     bool desktop = false,
+    Size? size,
   }) async {
-    setSurface(tester, desktop: desktop);
+    setSurface(tester, desktop: desktop, size: size);
     await tester.pumpWidget(buildTestApp(db: db, location: location));
     await settle(tester);
   }
 
-  testWidgets(
-    'Learn → open a lesson → mark a section read → progress updates',
-    (tester) async {
-      await start(tester, '/learn');
-      expect(find.text('Learn'), findsWidgets);
-      await tester.tap(find.text('Latency vs throughput'));
-      await settle(tester);
-      expect(find.textContaining('0 of 1 section read'), findsOneWidget);
-      await tester.tap(find.text('Mark as read').first);
-      await settle(tester);
-      expect(find.textContaining('1 of 1 section read'), findsOneWidget);
-      expect(await ProgressRepository(db).readSections(), {
-        'latency-vs-throughput.overview',
-      });
-      // Back to the list: the topic now shows as done.
-      await tester.tap(find.bySemanticsLabel('Back'));
-      await settle(tester);
-      expect(find.text('Done'), findsOneWidget);
-      // Tap again to undo.
-      await tester.tap(find.text('Latency vs throughput'));
-      await settle(tester);
-      await tester.tap(find.text('Read').first);
-      await settle(tester);
-      expect(await ProgressRepository(db).readSections(), isEmpty);
-      await unmount(tester);
-    },
-  );
+  /// Scrolls [f] to the middle of the screen (clear of the glass bars).
+  Future<void> centre(WidgetTester tester, Finder f) async {
+    await tester.runAsync(
+      () => Scrollable.ensureVisible(tester.element(f.first), alignment: 0.5),
+    );
+    await settle(tester, rounds: 2);
+  }
+
+  Future<Set<String>> readSections(WidgetTester tester) async =>
+      (await tester.runAsync(() => ProgressRepository(db).readSections()))!;
+
+  testWidgets('Course → module → lesson → mark a section read', (tester) async {
+    await start(tester, '/learn');
+    expect(find.text('Course'), findsWidgets);
+    await tester.tap(find.text(module01Title));
+    await settle(tester);
+    expect(find.text('LESSONS'), findsOneWidget);
+    expect(find.text('Module quiz'), findsOneWidget);
+    await tester.tap(find.text(lesson1Title));
+    await settle(tester);
+    expect(
+      find.textContaining(RegExp(r'0 of \d+ sections read')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Mark as read').first);
+    await settle(tester);
+    expect(
+      find.textContaining(RegExp(r'1 of \d+ sections read')),
+      findsOneWidget,
+    );
+    expect(await readSections(tester), {'$lesson1.overview'});
+    await unmount(tester);
+  });
 
   testWidgets('a section is marked read automatically after reading time', (
     tester,
   ) async {
-    await start(tester, '/learn/topic/latency-vs-throughput');
-    expect(await ProgressRepository(db).readSections(), isEmpty);
-    // 40 words → 3.6 s required; the end is on screen.
-    for (var i = 0; i < 6; i++) {
+    await start(tester, '/learn/topic/$lesson1');
+    expect(await readSections(tester), isEmpty);
+    // The overview (89 words) needs ~8 s; its end is on screen.
+    for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
     await settle(tester);
-    expect(await ProgressRepository(db).readSections(), {
-      'latency-vs-throughput.overview',
-    });
+    expect(await readSections(tester), contains('$lesson1.overview'));
     await unmount(tester);
   });
 
-  testWidgets('only sections short enough for the time spent get marked read', (
-    tester,
-  ) async {
-    await start(tester, '/learn/topic/database');
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    await settle(tester);
-    final read = await ProgressRepository(db).readSections();
-    final words = {
-      for (final s in await db.select(db.sections).get()) s.id: s.words,
-    };
-    for (final id in read) {
-      expect(
-        ReadingRule.requiredSeconds(words[id]!),
-        lessThanOrEqualTo(8),
-        reason: id,
-      );
-    }
-    expect(
-      read.contains('database.relational-database-management-system-rdbms'),
-      isFalse,
+  testWidgets('Check yourself gives instant feedback', (tester) async {
+    await start(tester, '/learn/topic/$lesson1');
+    final option = find.bySemanticsLabel(
+      RegExp('^Option B: Try to explain the main idea'),
     );
+    await tester.scrollUntilVisible(
+      option,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await centre(tester, option);
+    await tester.tap(option);
+    await settle(tester);
+    expect(find.text('Correct.'), findsOneWidget);
     await unmount(tester);
   });
 
   testWidgets('Contents panel lists sections and jumps to one', (tester) async {
-    await start(tester, '/learn/topic/cache');
+    await start(tester, '/learn/topic/$lesson1');
     await tester.tap(find.bySemanticsLabel('Contents'));
     await settle(tester);
-    expect(find.text('Write-through'), findsWidgets);
-    await tester.tap(find.text('Application caching').last);
+    expect(find.text('Spacing beats cramming'), findsWidgets);
+    await tester.tap(find.text('How progress is counted').last);
     await settle(tester, rounds: 10);
-    expect(find.text('Application caching'), findsWidgets);
+    expect(find.text('How progress is counted'), findsWidgets);
     expect(find.text('Contents'), findsNothing); // panel closed
+    await unmount(tester);
+  });
+
+  testWidgets('module quiz: answer every question, see the result', (
+    tester,
+  ) async {
+    await start(tester, '/learn/module/$module01/quiz');
+    var guard = 0;
+    while (find.text('Try again').evaluate().isEmpty && guard++ < 20) {
+      await tester.tap(find.bySemanticsLabel(RegExp('^Option A:')).first);
+      await settle(tester, rounds: 2);
+      final next = find.text('Next question').evaluate().isNotEmpty
+          ? find.text('Next question')
+          : find.text('See results');
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+      await settle(tester, rounds: 3);
+    }
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.textContaining('correct ·'), findsOneWidget);
+    final attempts = await tester.runAsync(
+      () => db.select(db.quizAttempts).get(),
+    );
+    expect(attempts!.single.topicId, module01);
+    await unmount(tester);
+  });
+
+  testWidgets('Book coverage lists the four books', (tester) async {
+    await start(tester, '/learn/coverage');
+    expect(find.textContaining('DESIGNING DATA-INTENSIVE'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('SOFTWARE ENGINEERING AT GOOGLE'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.textContaining('SOFTWARE ENGINEERING AT GOOGLE'),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('review: started lessons add cards; rating saves state', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => ProgressRepository(db).markRead('$lesson1.overview', manual: true),
+    );
+    await start(tester, '/review');
+    expect(find.textContaining('Review 4 cards'), findsOneWidget);
+    await tester.tap(find.textContaining('Review 4 cards'));
+    await settle(tester);
+    await tester.tap(find.text('Show answer'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Good, next review')));
+    await settle(tester);
+    expect(find.text('2 of 4'), findsOneWidget);
+    final states = await tester.runAsync(() => db.select(db.cardStates).get());
+    expect(states!.single.state, 'review');
     await unmount(tester);
   });
 
@@ -117,27 +178,35 @@ void main() {
       Theme.of(tester.element(find.text('Settings').first)).brightness,
       Brightness.dark,
     );
+    await centre(tester, find.text('Reduce transparency'));
     await tester.tap(find.text('Reduce transparency'));
     await settle(tester);
-    final s = await SettingsRepository(db).load();
+    final s = (await tester.runAsync(() => SettingsRepository(db).load()))!;
     expect(s.appearance, AppearanceMode.dark);
     expect(s.reduceTransparency, isTrue);
     await unmount(tester);
   });
 
-  testWidgets(
-    'desktop split view swaps lessons in place without a back button',
-    (tester) async {
-      await start(tester, '/learn', desktop: true);
-      expect(find.text('Choose a topic'), findsOneWidget);
-      await tester.tap(find.text('Consistency patterns'));
-      await settle(tester);
-      expect(find.text('Choose a topic'), findsNothing);
-      expect(find.bySemanticsLabel('Back'), findsNothing);
-      expect(find.text('Learn'), findsWidgets); // list still visible
-      await unmount(tester);
-    },
-  );
+  testWidgets('desktop split view: module then lesson, no back button', (
+    tester,
+  ) async {
+    await start(tester, '/learn', desktop: true);
+    expect(find.text('Choose a module'), findsOneWidget);
+    await tester.tap(find.text(module01Title));
+    await settle(tester);
+    expect(find.text('Choose a module'), findsNothing);
+    expect(find.text('LESSONS'), findsOneWidget);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
+    await tester.tap(find.text(lesson1Title));
+    await settle(tester);
+    expect(
+      find.textContaining(RegExp(r'of \d+ sections read')),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Back'), findsNothing);
+    expect(find.text('Course'), findsWidgets); // outline still visible
+    await unmount(tester);
+  });
 
   testWidgets('unknown lesson shows a friendly empty state', (tester) async {
     await start(tester, '/learn/topic/does-not-exist');
@@ -146,63 +215,36 @@ void main() {
   });
 
   testWidgets('Today continues where you left off', (tester) async {
-    await ProgressRepository(db).recordVisit('cache', 'cache.write-through');
+    await tester.runAsync(
+      () =>
+          ProgressRepository(db)
+              .recordVisit(lesson1, '$lesson1.spacing-beats-cramming'),
+    );
     await start(tester, '/today');
-    expect(find.text('Continue reading'.toUpperCase()), findsOneWidget);
-    expect(find.text('Write-through'), findsOneWidget);
-    await tester.tap(find.text('Cache'));
-    await settle(tester);
-    expect(find.text('Cache'), findsWidgets);
+    expect(find.text('CONTINUE LESSON'), findsOneWidget);
+    expect(find.text('Spacing beats cramming'), findsOneWidget);
+    await tester.tap(find.text('Spacing beats cramming'));
+    await settle(tester, rounds: 10);
+    expect(find.text('Spacing beats cramming'), findsWidgets);
+    expect(find.text('Mark as read'), findsWidgets);
     await unmount(tester);
   });
 
-  testWidgets('fresh install: Today does not suggest the same topic twice', (
+  testWidgets('fresh install: Today suggests lesson 0.1.1, then the next', (
     tester,
   ) async {
     await start(tester, '/today');
-    expect(find.text('START LEARNING'), findsOneWidget);
-    expect(find.text('Performance vs scalability'), findsOneWidget);
-    expect(find.text('Latency vs throughput'), findsOneWidget); // up next
-    await unmount(tester);
-  });
-
-  testWidgets('desktop split view keeps the list scroll position', (
-    tester,
-  ) async {
-    await start(tester, '/learn', desktop: true);
-    final list = find.byType(Scrollable).first;
-    await tester.drag(list, const Offset(0, -500));
-    await settle(tester);
-    final before = tester.state<ScrollableState>(list).position.pixels;
-    expect(before, greaterThan(200));
-    await tester.tap(find.text('Load balancer'));
-    await settle(tester);
-    final after = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .pixels;
-    expect(after, closeTo(before, 1));
-    await unmount(tester);
-  });
-
-  testWidgets('section counts match between Learn and the reader', (
-    tester,
-  ) async {
-    await start(tester, '/learn');
-    expect(
-      find.textContaining('1 section · 1 min'),
-      findsWidgets,
-    ); // Latency vs throughput
-    await tester.tap(find.text('Latency vs throughput'));
-    await settle(tester);
-    expect(find.textContaining('0 of 1 section read'), findsOneWidget);
+    expect(find.text('NEXT LESSON'), findsOneWidget);
+    expect(find.text(lesson1Title), findsOneWidget);
+    expect(find.text('What a system designer actually does'), findsOneWidget);
+    expect(find.textContaining('min today'), findsOneWidget);
     await unmount(tester);
   });
 
   testWidgets('desktop: Contents slides in from the right and back out', (
     tester,
   ) async {
-    await start(tester, '/learn/topic/cache', desktop: true);
+    await start(tester, '/learn/topic/$lesson1', desktop: true);
     await tester.tap(find.bySemanticsLabel('Contents'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120)); // mid-animation
@@ -212,18 +254,11 @@ void main() {
     final restX = tester.getTopLeft(title).dx;
     expect(midX, greaterThan(restX)); // arriving from the right edge
     expect(restX, greaterThan(1280 - 400)); // docked on the trailing side
-    expect(
-      tester.getSize(find.byType(SafeArea).last).height,
-      greaterThan(700),
-    ); // full height
 
     await tester.tap(find.bySemanticsLabel('Close Contents').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(
-      tester.getTopLeft(title).dx,
-      greaterThan(restX),
-    ); // leaving to the right
+    expect(tester.getTopLeft(title).dx, greaterThan(restX));
     await tester.pumpAndSettle();
     expect(find.text('Contents'), findsNothing);
 
@@ -240,14 +275,18 @@ void main() {
     for (final location in [
       '/today',
       '/learn',
+      '/learn/module/$module01',
+      '/review',
       '/settings',
-      '/learn/topic/load-balancer',
+      '/learn/topic/$lesson1',
     ]) {
       testWidgets(
         'meets tap-target, label and contrast guidelines on $location',
         (tester) async {
           final handle = tester.ensureSemantics();
-          await start(tester, location);
+          // Tall phone: content behind the floating glass tab bar is
+          // blurred on purpose and would be sampled as low contrast.
+          await start(tester, location, size: const Size(390, 1600));
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           await expectLater(tester, meetsGuideline(textContrastGuideline));

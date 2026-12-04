@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show SelectionArea;
@@ -15,6 +17,7 @@ import '../../design/tokens/app_metrics.dart';
 import '../../domain/models/blocks.dart';
 import '../../domain/models/content.dart';
 import '../../domain/models/note.dart';
+import '../reader/course_blocks.dart';
 import 'highlights.dart';
 import 'note_widgets.dart';
 
@@ -113,13 +116,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
   Future<void> _addFigure(Note note) async {
     final picked = await pickLessonFigure(context, topicId: note.topicId!);
     if (picked == null || !mounted) return;
-    final bytes = await rootBundle.load(picked.image.assetPath);
     await _repo.attachImage(
       note.id,
-      bytes: bytes.buffer.asUint8List(),
-      extension: picked.image.file.split('.').last,
-      caption: picked.figure.caption ?? picked.figure.alt,
-      aspect: picked.image.aspectRatio,
+      bytes: picked.bytes,
+      extension: picked.extension,
+      caption: picked.caption,
+      aspect: picked.aspect,
     );
   }
 
@@ -364,12 +366,44 @@ List<({Section section, FigureBlock figure})> figuresOf(TopicDetail topic) {
   return out;
 }
 
-/// Lets the learner pick one of a lesson's figures.
-Future<({FigureBlock figure, ImageMeta image})?> pickLessonFigure(
+/// A picture chosen for a note: lesson figure (asset) or diagram (rendered).
+typedef PickedImage = ({
+  Uint8List bytes,
+  String extension,
+  String caption,
+  double aspect,
+});
+
+/// Every diagram in a lesson, in reading order.
+List<DiagramBlock> diagramsOf(TopicDetail topic) {
+  final out = <DiagramBlock>[];
+  void walk(List<ContentBlock> blocks) {
+    for (final b in blocks) {
+      switch (b) {
+        case DiagramBlock():
+          out.add(b);
+        case ListBlock(:final items):
+          items.forEach(walk);
+        case QuoteBlock(:final blocks) || CalloutBlock(:final blocks):
+          walk(blocks);
+        default:
+          break;
+      }
+    }
+  }
+
+  for (final s in topic.sections) {
+    walk(s.blocks);
+  }
+  return out;
+}
+
+/// Lets the learner pick one of a lesson's figures or diagrams.
+Future<PickedImage?> pickLessonFigure(
   BuildContext context, {
   required String topicId,
 }) {
-  return showPanel<({FigureBlock figure, ImageMeta image})>(
+  return showPanel<PickedImage>(
     context,
     title: 'Add a figure',
     builder: (_) => _FigurePicker(topicId: topicId),
@@ -396,7 +430,8 @@ class _FigurePicker extends ConsumerWidget {
         if (images[f.figure.imageId] != null)
           (figure: f.figure, image: images[f.figure.imageId]!),
     ];
-    if (figures.isEmpty) {
+    final diagrams = diagramsOf(topic);
+    if (figures.isEmpty && diagrams.isEmpty) {
       return const Padding(
         padding: EdgeInsets.only(bottom: AppSpace.lg),
         child: EmptyState(
@@ -406,25 +441,20 @@ class _FigurePicker extends ConsumerWidget {
       );
     }
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return GridView.builder(
-      shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.md,
-        0,
-        AppSpace.md,
-        AppSpace.lg,
-      ),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 200,
-        mainAxisSpacing: AppSpace.sm,
-        crossAxisSpacing: AppSpace.sm,
-        childAspectRatio: 1.2,
-      ),
-      itemCount: figures.length,
-      itemBuilder: (context, i) {
-        final f = figures[i];
-        return Pressable(
-          onPressed: () => Navigator.of(context).pop(f),
+    final tiles = <Widget>[
+      for (final d in diagrams) _DiagramTile(diagram: d),
+      for (final f in figures)
+        Pressable(
+          onPressed: () async {
+            final data = await rootBundle.load(f.image.assetPath);
+            if (!context.mounted) return;
+            Navigator.of(context).pop<PickedImage>((
+              bytes: data.buffer.asUint8List(),
+              extension: f.image.file.split('.').last,
+              caption: f.figure.caption ?? f.figure.alt,
+              aspect: f.image.aspectRatio,
+            ));
+          },
           semanticLabel: f.figure.alt,
           excludeSemantics: true,
           borderRadius: AppRadii.cell,
@@ -445,8 +475,85 @@ class _FigurePicker extends ConsumerWidget {
               ),
             ),
           ),
-        );
-      },
+        ),
+    ];
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.md,
+        0,
+        AppSpace.md,
+        AppSpace.lg,
+      ),
+      children: [
+        for (final t in tiles)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: t,
+          ),
+      ],
+    );
+  }
+}
+
+/// A lesson diagram drawn as a pickable tile; tapping captures it as PNG.
+class _DiagramTile extends StatefulWidget {
+  const _DiagramTile({required this.diagram});
+  final DiagramBlock diagram;
+  @override
+  State<_DiagramTile> createState() => _DiagramTileState();
+}
+
+class _DiagramTileState extends State<_DiagramTile> {
+  final _boundary = GlobalKey();
+
+  Future<void> _pick() async {
+    final ro = _boundary.currentContext?.findRenderObject();
+    if (ro is! RenderRepaintBoundary) return;
+    final image = await ro.toImage(pixelRatio: 3);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    final aspect = image.width / image.height;
+    image.dispose();
+    if (data == null || !mounted) return;
+    Navigator.of(context).pop<PickedImage>((
+      bytes: data.buffer.asUint8List(),
+      extension: 'png',
+      caption: widget.diagram.caption ?? widget.diagram.alt,
+      aspect: aspect,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Pressable(
+      onPressed: _pick,
+      semanticLabel: 'Diagram: ${widget.diagram.alt}',
+      excludeSemantics: true,
+      borderRadius: AppRadii.cell,
+      pressedScale: 0.99,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: c.surface,
+          shape: AppRadii.shape(AppRadii.cell)
+              .copyWith(side: BorderSide(color: c.separator, width: 0.5)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: LayoutBuilder(
+            builder: (context, box) => RepaintBoundary(
+              key: _boundary,
+              child: ColoredBox(
+                color: c.surface,
+                child: DiagramCanvas(
+                  block: widget.diagram,
+                  width: box.maxWidth,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

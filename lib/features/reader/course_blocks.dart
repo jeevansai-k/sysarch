@@ -537,6 +537,25 @@ class DiagramCanvas extends StatelessWidget {
               rect: rects[n.id]!,
               child: _NodeBox(node: n),
             ),
+          // Arrow labels go above the boxes so short arrows keep them.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _DiagramPainter(
+                  block: block,
+                  rects: rects,
+                  line: c.secondaryLabel,
+                  groupFill: c.fill,
+                  groupEdge: c.separator,
+                  labelBg: c.surface,
+                  labelStyle: labelStyle,
+                  groupStyle: labelStyle,
+                  textDirection: Directionality.of(context),
+                  labelsOnly: true,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -628,7 +647,11 @@ class _DiagramPainter extends CustomPainter {
     required this.labelStyle,
     required this.groupStyle,
     required this.textDirection,
+    this.labelsOnly = false,
   });
+
+  /// Paints only the arrow labels (a second layer above the nodes).
+  final bool labelsOnly;
   final DiagramBlock block;
   final Map<String, Rect> rects;
   final Color line;
@@ -641,6 +664,10 @@ class _DiagramPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (labelsOnly) {
+      _paintLabels(canvas);
+      return;
+    }
     // Groups behind everything.
     for (final g in block.groups) {
       final members = g.nodeIds.map((id) => rects[id]).whereType<Rect>();
@@ -690,25 +717,36 @@ class _DiagramPainter extends CustomPainter {
       }
       if (e.arrow) _arrow(canvas, p1, p2, head);
       if (e.both) _arrow(canvas, p2, p1, head);
-      if (e.label != null) {
-        final tp = TextPainter(
-          text: TextSpan(text: e.label, style: labelStyle),
-          textDirection: textDirection,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-        )..layout(maxWidth: 120);
-        final mid = Offset.lerp(p1, p2, 0.5)!;
-        final box = Rect.fromCenter(
-          center: mid,
-          width: tp.width + 8,
-          height: tp.height + 4,
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(box, const Radius.circular(4)),
-          Paint()..color = labelBg,
-        );
-        tp.paint(canvas, Offset(box.left + 4, box.top + 2));
-      }
+    }
+  }
+
+  void _paintLabels(Canvas canvas) {
+    for (final e in block.edges) {
+      final a = rects[e.from], b = rects[e.to];
+      if (a == null || b == null || e.label == null) continue;
+      final p1 = _edgePoint(a, b.center);
+      final p2 = _edgePoint(b, a.center);
+      final d = p2 - p1;
+      final horizontal = d.dx.abs() > d.dy.abs();
+      final tp = TextPainter(
+        text: TextSpan(text: e.label, style: labelStyle),
+        textDirection: textDirection,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+      )..layout(maxWidth: horizontal ? math.max(60, d.distance + 40) : 120);
+      final mid = Offset.lerp(p1, p2, 0.5)!;
+      // Sideways arrows carry their label just above the line.
+      final centre = horizontal ? mid.translate(0, -(tp.height / 2 + 5)) : mid;
+      final box = Rect.fromCenter(
+        center: centre,
+        width: tp.width + 8,
+        height: tp.height + 4,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(4)),
+        Paint()..color = labelBg,
+      );
+      tp.paint(canvas, Offset(box.left + 4, box.top + 2));
     }
   }
 

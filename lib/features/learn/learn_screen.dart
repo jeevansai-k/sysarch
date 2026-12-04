@@ -321,8 +321,7 @@ class _PartSection extends StatelessWidget {
         ),
     ];
     return InsetSection(
-      header: 'Part ${part.code} · ${part.title}',
-      footer: '$done of ${plural(total, 'lesson')} finished',
+      header: 'Part ${part.code} · ${part.title} · $done/$total',
       separatorInset: 58,
       children: rows,
     );

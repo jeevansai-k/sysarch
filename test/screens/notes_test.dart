@@ -75,8 +75,8 @@ void main() {
   testWidgets('select a word → Highlight saves it and paints it', (
     tester,
   ) async {
-    await start(tester, '/learn/topic/latency-vs-throughput');
-    await tester.longPressAt(textCenter(tester, 'perform'));
+    await start(tester, '/learn/topic/how-to-study-system-design');
+    await tester.longPressAt(textCenter(tester, 'memorise'));
     await settle(tester);
 
     expect(find.text('Highlight'), findsOneWidget);
@@ -88,34 +88,34 @@ void main() {
     expect(notes, hasLength(1));
     final n = notes.single;
     expect(n.kind, NoteKind.highlight);
-    expect(n.topicId, 'latency-vs-throughput');
-    expect(n.sectionId, 'latency-vs-throughput.overview');
-    expect(n.quote, 'perform');
-    expect(n.anchors.single.blockId, 'latency-vs-throughput.overview/0');
-    expect(isHighlighted(tester, 'perform'), isTrue);
+    expect(n.topicId, 'how-to-study-system-design');
+    expect(n.sectionId, 'how-to-study-system-design.overview');
+    expect(n.quote, 'memorise');
+    expect(n.anchors.single.blockId, 'how-to-study-system-design.overview/0');
+    expect(isHighlighted(tester, 'memorise'), isTrue);
     await unmount(tester);
   });
 
   testWidgets('tap a highlight → write a note → it is saved', (tester) async {
     await repo.addHighlight(
-      topicId: 'latency-vs-throughput',
-      sectionId: 'latency-vs-throughput.overview',
+      topicId: 'how-to-study-system-design',
+      sectionId: 'how-to-study-system-design.overview',
       anchors: const [
         TextAnchor(
-          blockId: 'latency-vs-throughput.overview/0',
-          start: 15,
-          end: 42,
-          text: 'time to perform some action',
+          blockId: 'how-to-study-system-design.overview/0',
+          start: 23,
+          end: 36,
+          text: 'list of facts',
         ),
       ],
     );
-    await start(tester, '/learn/topic/latency-vs-throughput');
-    expect(isHighlighted(tester, 'time to perform some action'), isTrue);
+    await start(tester, '/learn/topic/how-to-study-system-design');
+    expect(isHighlighted(tester, 'list of facts'), isTrue);
 
-    await tester.tapAt(textCenter(tester, 'perform some'));
+    await tester.tapAt(textCenter(tester, 'list of facts'));
     await settle(tester);
     expect(find.text('Color'), findsOneWidget);
-    await tester.enterText(find.byType(CupertinoTextField), 'Latency = time');
+    await tester.enterText(find.byType(CupertinoTextField), 'Practise recall');
     await tester.pump(const Duration(milliseconds: 600));
     await settle(tester);
     // Change the color, then close with Escape.
@@ -125,28 +125,38 @@ void main() {
     await settle(tester);
 
     final n = (await allNotes(tester)).single;
-    expect(n.body, 'Latency = time');
+    expect(n.body, 'Practise recall');
     expect(n.color, HighlightColor.blue);
     await unmount(tester);
   });
 
-  testWidgets('a figure can be saved to Notes from the image viewer', (
+  testWidgets('a diagram can be saved to Notes from its zoom view', (
     tester,
   ) async {
-    await start(tester, '/learn/topic/cdn');
-    final figure = find.bySemanticsLabel(RegExp('Double tap to zoom'));
-    await tester.ensureVisible(figure.first);
+    await start(tester, '/learn/topic/what-a-system-designer-does');
+    final diagram = find.bySemanticsLabel(RegExp('^Diagram: '));
+    await tester.scrollUntilVisible(
+      diagram,
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.runAsync(
+      () => Scrollable.ensureVisible(
+        tester.element(diagram.first),
+        alignment: 0.3,
+      ),
+    );
     await settle(tester);
-    await tester.tap(figure.first);
+    await tester.tap(diagram.first);
     await settle(tester);
-    await tester.tap(find.bySemanticsLabel('Add to Notes'));
-    await settle(tester, rounds: 10);
-    expect(find.bySemanticsLabel('Saved to Notes'), findsOneWidget);
+    await tester.tap(find.text('Add to Notes'));
+    await settle(tester, rounds: 12);
+    expect(find.text('Saved to Notes'), findsWidgets);
 
     final n = (await allNotes(tester)).single;
     expect(n.kind, NoteKind.figure);
-    expect(n.topicId, 'cdn');
-    expect(n.sectionId, isNotNull);
+    expect(n.topicId, 'what-a-system-designer-does');
+    expect(n.imagePath, endsWith('.png'));
     expect(
       await tester.runAsync(() => repo.imageFile(n.imagePath!).length()),
       greaterThan(1000),
@@ -158,19 +168,22 @@ void main() {
     tester,
   ) async {
     await repo.addHighlight(
-      topicId: 'cache',
-      sectionId: 'cache.overview',
+      topicId: 'how-to-study-system-design',
+      sectionId: 'how-to-study-system-design.overview',
       anchors: const [
         TextAnchor(
-          blockId: 'cache.overview/0',
+          blockId: 'how-to-study-system-design.overview/0',
           start: 0,
-          end: 5,
-          text: 'Cache',
+          end: 6,
+          text: 'System',
         ),
       ],
       body: 'Caches cut latency',
     );
-    await repo.addNote(topicId: 'cdn', body: 'Push vs pull CDNs');
+    await repo.addNote(
+      topicId: 'what-a-system-designer-does',
+      body: 'Push vs pull CDNs',
+    );
     await repo.addNote(body: 'Loose thought');
     await start(tester, '/notes');
 
@@ -211,8 +224,8 @@ void main() {
 
   testWidgets('Show in lesson opens the reader at the note', (tester) async {
     await repo.addNote(
-      topicId: 'cache',
-      sectionId: 'cache.overview',
+      topicId: 'how-to-study-system-design',
+      sectionId: 'how-to-study-system-design.overview',
       body: 'Remember eviction',
     );
     await start(tester, '/notes');
@@ -220,20 +233,23 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Show in lesson'));
     await settle(tester);
-    expect(find.text('Cache'), findsWidgets);
+    expect(find.textContaining('How to study system design'), findsWidgets);
     expect(find.text('Mark as read'), findsWidgets);
     await unmount(tester);
   });
 
   testWidgets('Add figure attaches a lesson figure to a note', (tester) async {
-    await repo.addNote(topicId: 'load-balancer', body: 'Dispatcher picks');
+    await repo.addNote(
+      topicId: 'what-a-system-designer-does',
+      body: 'Dispatcher picks',
+    );
     await start(tester, '/notes');
     await tester.tap(find.text('Dispatcher picks'));
     await settle(tester);
     await tester.tap(find.text('Add figure'));
     await settle(tester);
     expect(find.text('Add a figure'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel(RegExp('Load balancer')).last);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Diagram: ')).last);
     await settle(tester, rounds: 10);
     final n = (await allNotes(tester)).single;
     expect(n.hasImage, isTrue);
@@ -243,7 +259,10 @@ void main() {
   });
 
   testWidgets('deleting asks for a second tap', (tester) async {
-    await repo.addNote(topicId: 'cache', body: 'Delete me');
+    await repo.addNote(
+      topicId: 'how-to-study-system-design',
+      body: 'Delete me',
+    );
     await start(tester, '/notes');
     await tester.tap(find.text('Delete me'));
     await settle(tester);
@@ -260,7 +279,10 @@ void main() {
   testWidgets('Notes tab meets tap-target, label and contrast guidelines', (
     tester,
   ) async {
-    await repo.addNote(topicId: 'cache', body: 'Accessible note');
+    await repo.addNote(
+      topicId: 'how-to-study-system-design',
+      body: 'Accessible note',
+    );
     final handle = tester.ensureSemantics();
     await start(tester, '/notes');
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

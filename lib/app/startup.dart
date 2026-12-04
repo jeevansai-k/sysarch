@@ -37,7 +37,6 @@ void registerLicenses() {
       final text = await rootBundle.loadString(file);
       yield LicenseEntryWithLineBreaks([pkg], text);
     }
-
   });
 }
 

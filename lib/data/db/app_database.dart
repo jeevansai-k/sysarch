@@ -52,6 +52,14 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 3;
 
+  Future<bool> _exists(String table) async {
+    final rows = await customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(table)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -71,17 +79,12 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) {
         // v3: the course replaces the System Design Primer content.
-        await m.createTable(modules);
-        await m.addColumn(tracks, tracks.code);
-        await m.addColumn(tracks, tracks.summary);
-        await m.addColumn(topics, topics.moduleId);
-        await m.addColumn(topics, topics.code);
-        await m.addColumn(topics, topics.available);
-        await m.addColumn(topics, topics.prereqJson);
-        await m.addColumn(quizQuestions, quizQuestions.explanationJson);
-        await m.addColumn(quizQuestions, quizQuestions.lessonId);
-        await m.addColumn(exercises, exercises.moduleId);
-        await m.addColumn(exercises, exercises.rubricJson);
+        // Content tables are disposable: rebuild them with the new columns.
+        for (final t in allTables) {
+          if (!contentTables.contains(t.actualTableName)) continue;
+          await m.deleteTable(t.actualTableName);
+          await m.createTable(t);
+        }
         // Progress tied to the old lessons cannot carry over. Notes keep
         // their quoted text; settings and study history stay.
         for (final t in const [
@@ -93,10 +96,9 @@ class AppDatabase extends _$AppDatabase {
           'exercise_progress',
           'bookmarks',
         ]) {
-          await customStatement('DELETE FROM $t');
+          if (await _exists(t)) await customStatement('DELETE FROM $t');
         }
-        await customStatement('DELETE FROM content_meta');
-        if (from >= 1) {
+        if (await _exists('settings')) {
           await customStatement(
             'INSERT OR REPLACE INTO settings(key, value) '
             "VALUES ('courseUpgradeNotice', 'pending')",
