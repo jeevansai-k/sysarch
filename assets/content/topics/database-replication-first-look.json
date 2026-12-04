@@ -4,13 +4,633 @@
  "track": "part-1",
  "module": "from-one-server-to-millions-of-users",
  "title": "Database replication, first look",
- "summary": "",
+ "summary": "One leader takes writes, several followers copy it and serve reads. Replication adds read capacity and survives database failures, with stale reads as the price.",
  "core": true,
  "order": 13,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 728,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "load-balancers"
+ ],
+ "sections": [
+  {
+   "id": "database-replication-first-look.overview",
+   "title": "Database replication, first look",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With a load balancer in front of several web servers, the database is now the single point of failure and, for many applications, the bottleneck too. The standard first remedy is "
+      },
+      {
+       "text": "replication",
+       "strong": true
+      },
+      {
+       "text": ": keeping copies of the same data on several database servers."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson is a practical first look. Module 3.1 takes replication apart in full detail."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "database-replication-first-look.leader-and-followers",
+   "title": "Leader and followers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 92,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most common arrangement has one "
+      },
+      {
+       "text": "leader",
+       "strong": true
+      },
+      {
+       "text": " (older texts say "
+      },
+      {
+       "text": "master",
+       "em": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "primary",
+       "em": true
+      },
+      {
+       "text": ") and several "
+      },
+      {
+       "text": "followers",
+       "strong": true
+      },
+      {
+       "text": " ("
+      },
+      {
+       "text": "replicas",
+       "em": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "secondaries",
+       "em": true
+      },
+      {
+       "text": ", or "
+      },
+      {
+       "text": "slaves",
+       "em": true
+      },
+      {
+       "text": " in older texts):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All writes go to the leader",
+          "strong": true
+         },
+         {
+          "text": ": inserts, updates and deletes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The leader sends every change to the followers, which apply them to their own copies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reads can go to any follower",
+          "strong": true
+         },
+         {
+          "text": " (and to the leader)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most applications read far more than they write, often ten or a hundred times more, so a setup with one leader and several followers can serve a lot more traffic than one database alone."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Web servers send writes to the leader database and reads to two follower databases; the leader replicates its changes to both followers.",
+     "caption": "Writes to the leader, reads spread across followers.",
+     "nodes": [
+      {
+       "id": "web",
+       "label": "Web servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "lead",
+       "label": "Leader",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "f1",
+       "label": "Follower 1",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "f2",
+       "label": "Follower 2",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "web",
+       "to": "lead",
+       "label": "writes"
+      },
+      {
+       "from": "web",
+       "to": "f1",
+       "label": "reads"
+      },
+      {
+       "from": "web",
+       "to": "f2",
+       "label": "reads"
+      },
+      {
+       "from": "lead",
+       "to": "f1",
+       "label": "replicate",
+       "style": "dashed"
+      },
+      {
+       "from": "lead",
+       "to": "f2",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "database-replication-first-look.what-replication-buys-you",
+   "title": "What replication buys you",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Better read performance.",
+          "strong": true
+         },
+         {
+          "text": " Read queries are spread over several machines and run in parallel."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability.",
+          "strong": true
+         },
+         {
+          "text": " The data exists on several servers, ideally in different locations. Losing one server's disk does not lose the data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High availability.",
+          "strong": true
+         },
+         {
+          "text": " If one database server goes offline, others can keep serving."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An app does 9,000 reads and 300 writes per second, and one database can comfortably handle about 4,000 queries per second. Roughly how does leader-follower replication help?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It doesn't; writes are the problem"
+       }
+      ],
+      [
+       {
+        "text": "Reads can be spread over the leader and two or three followers, while the leader handles the 300 writes"
+       }
+      ],
+      [
+       {
+        "text": "Each follower takes a third of the writes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The workload is read-heavy. Followers absorb the reads; the leader comfortably handles all the writes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "database-replication-first-look.when-a-database-goes-down",
+   "title": "When a database goes down",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 163,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replication changes what happens on failure."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A follower goes offline.",
+          "strong": true
+         },
+         {
+          "text": " Reads are sent to the other followers (or temporarily to the leader if there are none). A replacement follower is set up and catches up by copying the data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The leader goes offline.",
+          "strong": true
+         },
+         {
+          "text": " A follower is "
+         },
+         {
+          "text": "promoted",
+          "strong": true
+         },
+         {
+          "text": " to become the new leader, and writes are redirected to it. A replacement follower is added."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Promotion is the delicate part. A follower might not have received the leader's most recent writes when the leader died. Those writes either have to be recovered (for example by running data-recovery scripts against what the old leader left behind) or are lost. Getting failover right, including making sure there is only ever "
+      },
+      {
+       "text": "one",
+       "em": true
+      },
+      {
+       "text": " leader at a time, is surprisingly hard; Module 3.1 covers the failure modes."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Replication is not a backup",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If someone runs "
+        },
+        {
+         "text": "DELETE FROM orders",
+         "code": true
+        },
+        {
+         "text": " by mistake, the leader faithfully replicates the deletion to every follower within milliseconds. Replicas protect against hardware loss, not against bad writes. You still need backups."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "database-replication-first-look.the-price-replication-lag",
+   "title": "The price: replication lag",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 213,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In most setups the leader does not wait for followers before confirming a write; changes reach followers a moment later (asynchronously). Usually that delay, the "
+      },
+      {
+       "text": "replication lag",
+       "strong": true
+      },
+      {
+       "text": ", is a few milliseconds. Under load or during network trouble it can grow to seconds or more. During that window a follower returns "
+      },
+      {
+       "text": "stale data",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A classic symptom: a user updates their profile photo (the write goes to the leader), the page reloads, the read goes to a follower that has not yet received the update, and the user sees their "
+      },
+      {
+       "text": "old",
+       "em": true
+      },
+      {
+       "text": " photo. It looks like the change was lost. Module 3.1 shows patterns that fix this, such as reading a user's own recent changes from the leader."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Sync vs async replication",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If the leader waits for followers to confirm each write (synchronous), followers are never behind but writes become slower and a slow follower can block writes. If it doesn't wait (asynchronous), writes are fast and followers can lag, so reads may be stale and the newest writes can be lost on failover."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user edits a comment and immediately sees the old version after refreshing. What is the most likely cause in a leader-follower setup?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Replication lag. The edit went to the leader, but the refresh read from a follower that had not yet applied the change."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "database-replication-first-look.the-design-so-far",
+   "title": "The design so far",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 47,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Load balancer, several stateless web servers, a leader database and read replicas. The web tier and the data tier both survive the loss of one server. Read capacity has grown. The next lessons attack response time: why hit the database at all for data that rarely changes?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "database-replication-first-look.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 52,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leader-follower replication: writes to the leader, reads from any copy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It improves read performance, protects data and keeps the service available when a database server fails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Follower down: route reads elsewhere. Leader down: promote a follower, carefully."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asynchronous replication means lag, so reads from followers can be stale."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replicas are not backups."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "database-replication-first-look.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 1 · Database replication"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 5 · Leaders and Followers · p. 152"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

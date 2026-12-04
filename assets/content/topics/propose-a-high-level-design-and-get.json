@@ -4,13 +4,643 @@
  "track": "part-1",
  "module": "a-method-for-any-design-problem",
  "title": "Propose a high-level design and get agreement",
- "summary": "",
+ "summary": "Step 2. Sketch the main components, APIs and data model, check them against the requirements, and agree on the blueprint before going into detail.",
  "core": true,
  "order": 24,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 745,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "clarify-the-problem-and-the-scope"
+ ],
+ "sections": [
+  {
+   "id": "propose-a-high-level-design-and-get.overview",
+   "title": "Propose a high-level design and get agreement",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 47,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With requirements agreed, step 2 produces a "
+      },
+      {
+       "text": "blueprint",
+       "strong": true
+      },
+      {
+       "text": ": the main components, how requests flow between them, the APIs, and the data model. The aim is a design that is clearly correct at a high level, agreed by everyone in the room, before anyone spends time on details."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "propose-a-high-level-design-and-get.work-collaboratively",
+   "title": "Work collaboratively",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Treat the other person (an interviewer, or your team) as a teammate. Propose an initial blueprint and ask for feedback. Many good ideas come out of this conversation, and agreement now prevents painful rework later."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "propose-a-high-level-design-and-get.what-to-put-in-the-blueprint",
+   "title": "What to put in the blueprint",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 217,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. A box-and-arrow diagram"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Draw the key components and how a request travels through them: clients, load balancer, web or API servers, cache, databases, queues, CDN, external services. Use the building blocks from Module 1.2; most designs start from that familiar shape and change it where the requirements demand."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For the comments system from Lesson 1.4.1:"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Readers fetch comments through a load balancer and API servers, which read a per-article comments cache backed by a sharded comments database. New comments go through a spam-check queue before becoming visible.",
+     "caption": "First blueprint for the comments system.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Web and mobile",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "Comments API",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "cache",
+       "label": "First-page cache",
+       "kind": "cache",
+       "row": 3,
+       "col": 0
+      },
+      {
+       "id": "db",
+       "label": "Comments DB",
+       "kind": "db",
+       "row": 3,
+       "col": 1,
+       "note": "sharded by article"
+      },
+      {
+       "id": "q",
+       "label": "Moderation queue",
+       "kind": "queue",
+       "row": 3,
+       "col": 2
+      },
+      {
+       "id": "spam",
+       "label": "Spam checker",
+       "kind": "service",
+       "row": 4,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "api",
+       "to": "cache",
+       "label": "read",
+       "dir": "both"
+      },
+      {
+       "from": "api",
+       "to": "db",
+       "label": "write"
+      },
+      {
+       "from": "api",
+       "to": "q",
+       "label": "new comment"
+      },
+      {
+       "from": "q",
+       "to": "spam"
+      },
+      {
+       "from": "spam",
+       "to": "db",
+       "label": "approve / hide",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. The main APIs"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Name the endpoints and their parameters. For the comments system:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "POST   /v1/articles/{articleId}/comments          body: {text, parentId?}\nGET    /v1/articles/{articleId}/comments?cursor=…  → 20 comments, newest first\nDELETE /v1/comments/{commentId}                   (article author only)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "cursor",
+       "strong": true
+      },
+      {
+       "text": " (an opaque pointer to \"after this comment\") is better than page numbers for feeds that change constantly, because new comments do not shift what \"page 2\" means."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. The data model"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sketch the main tables or documents and, above all, their keys."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "comments(article_id, comment_id, parent_id, author_id, text, created_at, status)\n  primary key:   (article_id, comment_id)   -- comment_id is time-ordered\n  shard by:      article_id"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sharding by "
+      },
+      {
+       "text": "article_id",
+       "code": true
+      },
+      {
+       "text": " keeps all comments of one article together, so \"first page of comments for this article\" touches a single shard."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "4. Back-of-the-envelope checks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Use quick estimates to confirm the blueprint fits the scale: is one database enough for writes, how big is the cache, how many API servers? If the numbers say a component will break, fix the blueprint now."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the comments blueprint shard the database by article ID rather than by comment ID?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Article IDs are shorter"
+       }
+      ],
+      [
+       {
+        "text": "The main query is \"comments for one article\", so keeping them together makes it a single-shard read"
+       }
+      ],
+      [
+       {
+        "text": "Comment IDs cannot be hashed"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Shard by the key your dominant query filters on, so it is answered by one shard instead of all of them."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "propose-a-high-level-design-and-get.walk-through-the-use-cases",
+   "title": "Walk through the use cases",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 213,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A blueprint is only convincing when you trace concrete scenarios through it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reader opens an article.",
+          "strong": true
+         },
+         {
+          "text": " API asks the cache for the first page of comments; on a miss it reads the article's shard and fills the cache."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reader posts a comment.",
+          "strong": true
+         },
+         {
+          "text": " API writes it with status "
+         },
+         {
+          "text": "pending",
+          "code": true
+         },
+         {
+          "text": ", shows it immediately to its author, and enqueues it for the spam checker; on approval it becomes visible to everyone and the article's cached first page is invalidated."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Author deletes a comment.",
+          "strong": true
+         },
+         {
+          "text": " API marks it deleted in the database and invalidates the cache entry."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walking through cases like these often reveals missing pieces (here: who invalidates the cache) before they become surprises."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Too much detail too early",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "At this stage, don't debate cache eviction policies or index layouts. If the high-level shape is wrong, that detail is wasted. Get agreement on the blueprint first."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Should I include APIs and schema?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Depends on the problem. For a large system (\"design a video platform\"), APIs and schemas may be too low-level for step 2. For a smaller, focused one (\"design a URL shortener\"), they are central. Ask if unsure."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the four ingredients of a step-2 blueprint."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A box-and-arrow diagram of components and request flow, the main APIs, the data model with its keys, and back-of-the-envelope checks that it fits the scale. Then walk use cases through it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "propose-a-high-level-design-and-get.common-blueprint-shapes",
+   "title": "Common blueprint shapes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 131,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most blueprints are variations on a few shapes, and recognising them speeds up step 2:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read-heavy content services",
+          "strong": true
+         },
+         {
+          "text": " (catalogues, profiles, articles): stateless API tier, a cache in front of a replicated database, a CDN for media."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write-heavy ingestion",
+          "strong": true
+         },
+         {
+          "text": " (events, metrics, logs): producers write to a durable log or queue; consumers aggregate into stores built for the queries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Real-time messaging",
+          "strong": true
+         },
+         {
+          "text": " (chat, notifications, presence): persistent connections to gateway servers, a routing layer that knows which gateway holds each user, and a store for history."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pipelines",
+          "strong": true
+         },
+         {
+          "text": " (video processing, crawling): a queue of jobs, a pool of workers, and object storage for inputs and outputs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Name the shape you are starting from, then explain where your problem departs from it. That makes the blueprint easy to follow and shows where the interesting decisions will be."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "propose-a-high-level-design-and-get.pick-defaults-note-alternatives",
+   "title": "Pick defaults, note alternatives",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 51,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When two reasonable choices exist at this level (relational or key-value store, push or pull delivery), pick one as a default, say why in one sentence, and note the alternative for the deep dive. Spending ten minutes debating databases in step 2 leaves no time to design the parts that matter."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "propose-a-high-level-design-and-get.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 40,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Step 2 produces an agreed blueprint before any deep detail."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Include a component diagram, main APIs, data model and keys, and quick capacity checks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Walk concrete use cases through the design to find gaps."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collaborate: propose, ask for feedback, adjust."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "propose-a-high-level-design-and-get.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 3 · Step 2 - Propose high-level design and get buy-in"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

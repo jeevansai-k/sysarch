@@ -4,13 +4,639 @@
  "track": "part-1",
  "module": "what-makes-a-system-good",
  "title": "Software errors and human errors",
- "summary": "",
+ "summary": "Software bugs and human mistakes cause correlated, system-wide failures. Careful assumptions, isolation, monitoring and fast recovery keep them in check, and reliability matters even for \"boring\" applications.",
  "core": true,
  "order": 5,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 973,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "reliability-and-hardware-faults"
+ ],
+ "sections": [
+  {
+   "id": "software-errors-and-human-errors.overview",
+   "title": "Software errors and human errors",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hardware faults are mostly independent: one dead disk says little about the next. Another class of faults behaves very differently. "
+      },
+      {
+       "text": "Systematic errors",
+       "strong": true
+      },
+      {
+       "text": " are faults inside the system itself, mostly software bugs, and because the same software runs on every node, they tend to hit many nodes at the same moment. They therefore cause far more system-wide failures than uncorrelated hardware faults."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "software-errors-and-human-errors.what-systematic-software-faults-look-like",
+   "title": "What systematic software faults look like",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 216,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A few patterns recur in incident reports across the industry:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A bug triggered by a particular input or date.",
+          "strong": true
+         },
+         {
+          "text": " A rare calendar event, a value at the edge of an integer range, or one malformed record can crash every server running the same code. A famous class of example: software that misbehaves on a leap second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A runaway process",
+          "strong": true
+         },
+         {
+          "text": " that uses up a shared resource such as CPU, memory, disk space or network bandwidth, starving everything else on the machine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A dependency that slows down",
+          "strong": true
+         },
+         {
+          "text": ", stops responding or starts returning corrupted answers. Every service that calls it is affected at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cascading failures",
+          "strong": true
+         },
+         {
+          "text": ": one component's small problem overloads or breaks its neighbour, which in turn breaks the next. A classic chain: one overloaded server times out, its clients retry, the retries overload the next server, and so on."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What these bugs have in common is that they lie dormant for a long time until some unusual circumstance triggers them. The software was making an assumption about its environment, and that assumption, usually true, suddenly stops being true."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do software bugs tend to cause bigger outages than hardware faults?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Software is more complex than hardware"
+       }
+      ],
+      [
+       {
+        "text": "The same code runs on every node, so a triggering condition hits them all at once"
+       }
+      ],
+      [
+       {
+        "text": "Bugs are harder to log"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Systematic faults are correlated across nodes. A disk failure affects one machine; a bug triggered by a particular input or date can take out every replica together."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "software-errors-and-human-errors.defences-against-software-faults",
+   "title": "Defences against software faults",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 171,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There is no quick fix, but many small practices add up:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Think carefully about assumptions and interactions",
+          "strong": true
+         },
+         {
+          "text": " in the system: what each component expects of its inputs and of the components it depends on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test thoroughly",
+          "strong": true
+         },
+         {
+          "text": ", including the unusual cases. (Part 7 covers testing in depth.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Isolate processes",
+          "strong": true
+         },
+         {
+          "text": ", so one misbehaving process cannot exhaust resources shared by others."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Let processes crash and restart.",
+          "strong": true
+         },
+         {
+          "text": " A process that hits an impossible state should stop cleanly rather than limp along corrupting data; a supervisor restarts it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Measure, monitor and analyse behaviour in production.",
+          "strong": true
+         },
+         {
+          "text": " If the system is supposed to guarantee something, for example that the number of messages a queue receives equals the number it sends, it can check that guarantee continuously and raise an alert when the two numbers disagree."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Self-checking invariants",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Write down the invariants your system promises (\"every order has exactly one payment record\", \"queue in = queue out\") and have the system verify them in the background. A violated invariant found by a checker is far cheaper than one found by a customer."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "software-errors-and-human-errors.human-errors",
+   "title": "Human errors",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 300,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "People design, build and operate systems, and people make mistakes even with the best intentions. Studies of large internet services have found that configuration errors made by operators are a leading cause of outages, while hardware faults play a role in only a small fraction. Blaming \"human error\" is not a fix, though. Good systems are designed so that people can do their jobs safely."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Practices that make human error less likely and less damaging:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Design systems that make the right thing easy.",
+          "strong": true
+         },
+         {
+          "text": " Well-designed abstractions, APIs and admin tools encourage correct use. If a tool is too restrictive, people find workarounds, so balance safety with flexibility."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate experimentation from production.",
+          "strong": true
+         },
+         {
+          "text": " Provide full-featured "
+         },
+         {
+          "text": "sandbox",
+          "strong": true
+         },
+         {
+          "text": " environments with realistic data where people can explore and make mistakes without affecting real users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test at every level",
+          "strong": true
+         },
+         {
+          "text": ": small unit tests, tests that run the whole system end to end, and hands-on manual checks. Automated tests are especially valuable for the corner cases that rarely happen in normal operation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Make recovery quick and easy.",
+          "strong": true
+         },
+         {
+          "text": " Fast rollback of configuration changes, gradual rollout of new code (so a bug affects only a few users first), and tools to recompute data if an old computation turns out to be wrong."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitor in detail.",
+          "strong": true
+         },
+         {
+          "text": " Performance metrics and error rates give early warning signals and let you check whether an assumption or constraint is being violated. In operations this is often called "
+         },
+         {
+          "text": "telemetry",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Train people and manage well.",
+          "strong": true
+         },
+         {
+          "text": " Good practice and culture are part of the system."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Gradual rollout. A new version goes first to one percent of servers; metrics are checked; if healthy, it proceeds to ten percent and then to everyone; if not, it is rolled back.",
+     "caption": "Gradual rollout limits the blast radius of a bad change.",
+     "nodes": [
+      {
+       "id": "v",
+       "label": "New version",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "c1",
+       "label": "1% of servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "m",
+       "label": "Check metrics",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c10",
+       "label": "10%",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "all",
+       "label": "100%",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "rb",
+       "label": "Roll back",
+       "kind": "note",
+       "row": 1,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "v",
+       "to": "c1",
+       "label": "deploy"
+      },
+      {
+       "from": "c1",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "c10",
+       "label": "healthy"
+      },
+      {
+       "from": "c10",
+       "to": "all"
+      },
+      {
+       "from": "m",
+       "to": "rb",
+       "label": "errors up",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An operator mistypes a configuration value and half the fleet starts rejecting requests. Name two practices that would have limited the damage."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Any two of: gradual rollout of config changes, fast and easy rollback, validation in the admin tooling, detailed monitoring with alerts on error rates, and trying the change in a sandbox first."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "software-errors-and-human-errors.does-reliability-really-matter",
+   "title": "Does reliability really matter?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 147,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reliability is not just a concern for safety-critical industries. Bugs in business applications cost productivity and can create legal risk if figures are reported wrongly. Outages of online shops lose revenue and damage reputation. Even for \"non-critical\" applications we owe users a duty: imagine a parent who keeps every photo of their children in your photo app, and the database is quietly corrupted. They would not care that the app was \"just\" a hobby product."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are legitimate situations where you might sacrifice some reliability to reduce development cost (for a prototype) or operating cost (for a service with a very small margin). That is fine, but it should be a "
+      },
+      {
+       "text": "conscious decision",
+       "strong": true
+      },
+      {
+       "text": ", made knowing what you are giving up."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Accidental unreliability",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The dangerous case is not choosing low reliability for a prototype; it is not realising you chose it. Write down which failures your design does not tolerate."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "software-errors-and-human-errors.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Software faults are systematic: correlated across nodes, so they cause the largest outages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They usually come from hidden assumptions that stop holding; defend with careful design, testing, isolation, restarts and monitoring."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Configuration mistakes by people are a leading cause of outages; design tools, sandboxes, rollouts and recovery around that fact."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability matters for ordinary applications too; trading it away should be a deliberate choice."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "software-errors-and-human-errors.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 1 · Software Errors; Human Errors; How Important Is Reliability? · pp. 8–10"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

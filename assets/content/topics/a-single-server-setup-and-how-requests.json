@@ -4,13 +4,716 @@
  "track": "part-1",
  "module": "from-one-server-to-millions-of-users",
  "title": "A single-server setup and how requests flow",
- "summary": "",
+ "summary": "Every large system starts as one server. Follow a request from a browser or phone through DNS and HTTP to that server and back.",
  "core": true,
  "order": 9,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 764,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "coping-with-load-and-maintainability"
+ ],
+ "sections": [
+  {
+   "id": "a-single-server-setup-and-how-requests.overview",
+   "title": "A single-server setup and how requests flow",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 52,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every system that serves millions of people began as something much smaller. This module retraces that journey step by step, adding one component at a time and explaining what problem each new piece solves. Seeing "
+      },
+      {
+       "text": "why",
+       "em": true
+      },
+      {
+       "text": " each component appears makes it much easier to decide later which ones a design actually needs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-single-server-setup-and-how-requests.everything-on-one-machine",
+   "title": "Everything on one machine",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest possible setup runs everything on a single server: the web application, the database, any cache, any background jobs. Small projects and early prototypes often start exactly like this, and that is a perfectly reasonable choice. One machine is easy to deploy, easy to reason about and cheap."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To understand what the rest of the module improves, first follow a single request through this setup."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-single-server-setup-and-how-requests.following-one-request",
+   "title": "Following one request",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 157,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose a user types "
+      },
+      {
+       "text": "shop.example.com",
+       "code": true
+      },
+      {
+       "text": " into a browser."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Name resolution.",
+          "strong": true
+         },
+         {
+          "text": " The browser needs an IP address, not a name. It asks the "
+         },
+         {
+          "text": "Domain Name System (DNS)",
+          "strong": true
+         },
+         {
+          "text": ", usually a paid service run by a hosting or cloud provider rather than by you. DNS answers with the server's IP address, for example "
+         },
+         {
+          "text": "203.0.113.10",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Connection and request.",
+          "strong": true
+         },
+         {
+          "text": " The browser opens a connection to that address and sends an "
+         },
+         {
+          "text": "HTTP",
+          "strong": true
+         },
+         {
+          "text": " request: "
+         },
+         {
+          "text": "GET /products/42",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Processing.",
+          "strong": true
+         },
+         {
+          "text": " The web server runs application code, which may query the database on the same machine, and builds a response."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Response.",
+          "strong": true
+         },
+         {
+          "text": " For a browser that is often an HTML page; for an app or a JavaScript front end it is usually data, most commonly "
+         },
+         {
+          "text": "JSON",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A user's device asks DNS for the IP address of the site, then sends HTTP requests to the single web server, which also hosts the database.",
+     "caption": "The whole system on one machine. DNS is a third-party service.",
+     "nodes": [
+      {
+       "id": "user",
+       "label": "Browser / app",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "dns",
+       "label": "DNS",
+       "kind": "external",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "web",
+       "label": "Web server + database",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "user",
+       "to": "dns",
+       "label": "1. look up name",
+       "dir": "both"
+      },
+      {
+       "from": "user",
+       "to": "web",
+       "label": "2. HTTP request",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the single-server setup, which step happens before the browser can send its HTTP request?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The database answers the query"
+       }
+      ],
+      [
+       {
+        "text": "DNS turns the domain name into an IP address"
+       }
+      ],
+      [
+       {
+        "text": "The server returns JSON"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The browser needs an IP address to connect to. DNS resolves the name first; only then can it send the HTTP request."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-single-server-setup-and-how-requests.two-kinds-of-clients",
+   "title": "Two kinds of clients",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Traffic usually comes from two sources:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web applications",
+          "strong": true
+         },
+         {
+          "text": " use server-side code (handling business logic, storage and so on) together with HTML, CSS and JavaScript sent to the browser for presentation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mobile applications",
+          "strong": true
+         },
+         {
+          "text": " talk to the server over HTTP too, but they mostly exchange data rather than pages. JSON is popular because it is simple, readable and supported everywhere."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A typical API exchange looks like this:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "json",
+     "code": "GET /users/1001\n\n{\n  \"id\": 1001,\n  \"name\": \"Ada\",\n  \"plan\": \"pro\",\n  \"joined\": \"2024-03-01\"\n}",
+     "tokens": [
+      {
+       "text": "GET /users/1001\n\n{\n  \"id\": 1001,\n  \"name\": \"Ada\",\n  \"plan\": \"pro\",\n  \"joined\": \"2024-03-01\"\n}"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Designing these APIs well, with clear resources, stable field names and versioning, matters more than it first seems, because once mobile apps are installed on millions of phones you cannot change the API they expect overnight. Module 2.3 returns to how data formats evolve."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-single-server-setup-and-how-requests.where-one-server-starts-to-hurt",
+   "title": "Where one server starts to hurt",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 173,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The single-server design has two fundamental weaknesses, and the rest of this module is a series of answers to them."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It has a capacity ceiling.",
+          "strong": true
+         },
+         {
+          "text": " CPU, memory, disk and network on one machine are finite. Traffic growth eventually saturates one of them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It is a single point of failure.",
+          "strong": true
+         },
+         {
+          "text": " If the machine crashes, needs a reboot for a security patch, or loses its network, the whole service is down. There is nothing to fail over to."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There is also a subtler problem: the web tier and the data tier compete for the same resources. A burst of web traffic slows down database queries; a heavy query slows down every web request."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Single point of failure (SPOF)",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Any component whose failure brings down the whole service. Removing SPOFs, usually by adding redundancy, is one of the recurring themes of system design."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the two fundamental weaknesses of running everything on one server."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A capacity ceiling (one machine's CPU, memory, disk and network are finite) and a single point of failure (if the machine goes down, so does the service)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-single-server-setup-and-how-requests.the-journey-ahead",
+   "title": "The journey ahead",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 135,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The next ten lessons add components in roughly the order a growing product needs them:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a separate database server, and how to choose the database;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "more web servers, behind a "
+         },
+         {
+          "text": "load balancer",
+          "strong": true
+         },
+         {
+          "text": ";"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "replicas",
+          "strong": true
+         },
+         {
+          "text": " of the database;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a "
+         },
+         {
+          "text": "cache",
+          "strong": true
+         },
+         {
+          "text": ", and a "
+         },
+         {
+          "text": "CDN",
+          "strong": true
+         },
+         {
+          "text": " for static files;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a "
+         },
+         {
+          "text": "stateless",
+          "strong": true
+         },
+         {
+          "text": " web tier that can grow and shrink freely;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "more than one "
+         },
+         {
+          "text": "data center",
+          "strong": true
+         },
+         {
+          "text": ";"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "message queues",
+          "strong": true
+         },
+         {
+          "text": ", plus logging, metrics and automation;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "sharding",
+          "strong": true
+         },
+         {
+          "text": " the database."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each step solves a specific problem and introduces new ones. Keep asking two questions as you read: "
+      },
+      {
+       "text": "what bottleneck or failure does this remove?",
+       "em": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "what new complexity does it add?",
+       "em": true
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Starting a design interview with a single-server sketch and then evolving it is a strong, natural way to structure your answer. It shows you add complexity only when a requirement or a number demands it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-single-server-setup-and-how-requests.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 65,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Start simple: one server running everything is a valid first design."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A request goes: DNS resolves the name, the client sends HTTP to the IP, the server responds with HTML or JSON."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One server has a capacity ceiling and is a single point of failure; web and data tiers also compete for resources."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each later component exists to remove a specific bottleneck or failure mode."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-single-server-setup-and-how-requests.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 6,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 1 · Single server setup"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

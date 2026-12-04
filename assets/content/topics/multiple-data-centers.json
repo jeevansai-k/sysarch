@@ -4,13 +4,470 @@
  "track": "part-1",
  "module": "from-one-server-to-millions-of-users",
  "title": "Multiple data centers",
- "summary": "",
+ "summary": "Serving from several data centers improves availability and latency for users worldwide, but requires traffic routing, data synchronisation and careful deployment.",
  "core": true,
  "order": 17,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 720,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "stateless-vs-stateful-web-tiers"
+ ],
+ "sections": [
+  {
+   "id": "multiple-data-centers.overview",
+   "title": "Multiple data centers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A single data center is itself a single point of failure. Power, cooling, network providers and natural disasters can all take a whole facility offline. And users far away from it suffer high latency on every request. The answer is to run the system in "
+      },
+      {
+       "text": "more than one data center",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multiple-data-centers.routing-users-to-a-data-center",
+   "title": "Routing users to a data center",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With two data centers, say one on the US east coast and one in Europe, each user should normally be served by the nearest one. "
+      },
+      {
+       "text": "Geo-routing",
+       "strong": true
+      },
+      {
+       "text": ", usually provided by "
+      },
+      {
+       "text": "GeoDNS",
+       "strong": true
+      },
+      {
+       "text": ", resolves your domain name to different IP addresses depending on where the user is. A user in Berlin gets the address of the European data center; a user in Boston gets the US one."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Traffic can also be split by percentage (for example 70% / 30%) to balance load or to test a new region."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "GeoDNS sends European users to the EU data center and American users to the US data center; each data center has its own load balancer, web servers, cache and databases, and the databases replicate to each other.",
+     "caption": "Two data centers, each a full copy of the stack.",
+     "nodes": [
+      {
+       "id": "eu",
+       "label": "Users in Europe",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "us",
+       "label": "Users in the US",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "dns",
+       "label": "GeoDNS",
+       "kind": "external",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "dc1",
+       "label": "EU data center",
+       "kind": "service",
+       "row": 2,
+       "col": 0,
+       "note": "LB · web · cache · DB"
+      },
+      {
+       "id": "dc2",
+       "label": "US data center",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "LB · web · cache · DB"
+      }
+     ],
+     "edges": [
+      {
+       "from": "eu",
+       "to": "dns",
+       "style": "dashed"
+      },
+      {
+       "from": "us",
+       "to": "dns",
+       "style": "dashed"
+      },
+      {
+       "from": "dns",
+       "to": "dc1",
+       "label": "EU users"
+      },
+      {
+       "from": "dns",
+       "to": "dc2",
+       "label": "US users"
+      },
+      {
+       "from": "dc1",
+       "to": "dc2",
+       "label": "replicate data",
+       "style": "dashed",
+       "dir": "both"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multiple-data-centers.failover-between-data-centers",
+   "title": "Failover between data centers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If one data center goes down, for example because of a regional network outage, the routing layer sends "
+      },
+      {
+       "text": "all",
+       "strong": true
+      },
+      {
+       "text": " traffic to the healthy one. For this to work, the surviving data center must have enough spare capacity to absorb the extra load, and it must have the data."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The EU data center loses power. What must already be true for European users to keep working with little disruption?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The US data center has a copy of their data and enough spare capacity, and DNS can redirect them"
+       }
+      ],
+      [
+       {
+        "text": "Each user has a local backup on their phone"
+       }
+      ],
+      [
+       {
+        "text": "The EU data center has a second load balancer"
+       }
+      ]
+     ],
+     "answer": 0,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Failover needs redirection (DNS or similar), a copy of the data in the other region, and capacity to take the extra traffic."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multiple-data-centers.the-hard-parts",
+   "title": "The hard parts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 318,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Running in several data centers introduces three new technical challenges."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Traffic redirection.",
+          "strong": true
+         },
+         {
+          "text": " You need reliable tools to send users to the right data center and to shift traffic away from a failing one. GeoDNS is the common answer, but DNS answers are cached by clients and resolvers, so a change can take minutes to reach everyone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data synchronisation.",
+          "strong": true
+         },
+         {
+          "text": " Users in different regions may use different local databases and caches. During failover, a user may be routed to a data center whose copy of their data is behind. The usual answer is "
+         },
+         {
+          "text": "cross-region replication",
+          "strong": true
+         },
+         {
+          "text": ", normally asynchronous, so a remote copy may trail behind. Multi-leader replication across regions and its conflicts are covered in Module 3.1."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Testing and deployment.",
+          "strong": true
+         },
+         {
+          "text": " With several sites, it is important to test the application in each location and to deploy consistently everywhere. Automated deployment tools keep services consistent across data centers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Active-passive vs active-active",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In an active-passive setup, one data center serves all traffic and the other waits as a standby: simpler data synchronisation, but worse latency for distant users and an idle standby. In an active-active setup, both serve users: better latency and use of capacity, but writes can happen in both regions at once, which raises conflict and consistency problems."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Distance is latency",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A request from Sydney to a single data center in Virginia crosses roughly 16,000 km each way. Even at the speed of light in fibre that adds well over 150 ms per round trip, before any processing. A nearby region removes most of that."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Untested failover",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Failover that has never been exercised often fails when it is needed: the standby lacks capacity, a configuration differs, or the data is further behind than expected. Practise regional failover on a schedule."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the three new challenges of running in multiple data centers."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Traffic redirection (sending users to the right site and away from a failing one), data synchronisation across regions, and testing and deploying consistently in every site."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multiple-data-centers.planning-capacity-for-failover",
+   "title": "Planning capacity for failover",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 119,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If you run two data centers active-active and each normally carries half the traffic, each must be able to carry "
+      },
+      {
+       "text": "all",
+       "em": true
+      },
+      {
+       "text": " of it when the other fails. Running each at 80% of its capacity day to day leaves no room: after failover the survivor would need 160%. A common rule is to keep each of N sites below (N − 1) / N of its capacity at peak, so the others can absorb a lost site. With three sites the arithmetic is kinder: each runs at up to two thirds of capacity, and losing one raises the others to full. More sites mean less idle capacity per site, which is one reason large services spread across several regions rather than two."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multiple-data-centers.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple data centers remove the data center as a SPOF and cut latency for distant users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "GeoDNS routes users to the nearest site; failover shifts all traffic to healthy sites."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Challenges: redirecting traffic, synchronising data across regions, and consistent testing and deployment."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Active-passive is simpler; active-active is faster for users but harder for consistency."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multiple-data-centers.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 5,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 1 · Data centers"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
