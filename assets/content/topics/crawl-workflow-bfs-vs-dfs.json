@@ -4,13 +4,854 @@
  "track": "part-4",
  "module": "web-crawler",
  "title": "Crawl workflow; BFS vs DFS",
- "summary": "",
+ "summary": "Follow one URL through the pipeline step by step. The web is a graph, and plain breadth-first search with a FIFO queue is impolite and ignores priority, because many links point back to the same host.",
  "core": true,
  "order": 119,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 701,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "components-frontier-downloader-parser-dedup"
+ ],
+ "sections": [
+  {
+   "id": "crawl-workflow-bfs-vs-dfs.overview",
+   "title": "Crawl workflow; BFS vs DFS",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 4.3.2 named the components. This lesson runs a URL through them in order, then looks at the graph-search question at the heart of crawling."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crawl-workflow-bfs-vs-dfs.the-workflow-step-by-step",
+   "title": "The workflow, step by step",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 184,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Seed URLs",
+          "strong": true
+         },
+         {
+          "text": " are added to the "
+         },
+         {
+          "text": "URL frontier",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "HTML downloader",
+          "strong": true
+         },
+         {
+          "text": " takes a batch of URLs off the frontier."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The downloader gets the IP addresses of those URLs from the "
+         },
+         {
+          "text": "DNS resolver",
+          "strong": true
+         },
+         {
+          "text": " and starts downloading."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "content parser",
+          "strong": true
+         },
+         {
+          "text": " parses the HTML and checks it's valid."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Once parsed and validated, the content goes to the "
+         },
+         {
+          "text": "content-seen",
+          "strong": true
+         },
+         {
+          "text": " component."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Content-seen checks whether the page is already stored:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "If it "
+            },
+            {
+             "text": "is",
+             "strong": true
+            },
+            {
+             "text": ", the page has been processed before and is "
+            },
+            {
+             "text": "discarded",
+             "strong": true
+            },
+            {
+             "text": "."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "If it "
+            },
+            {
+             "text": "isn't",
+             "strong": true
+            },
+            {
+             "text": ", the content goes to the "
+            },
+            {
+             "text": "link extractor",
+             "strong": true
+            },
+            {
+             "text": " (and to content storage)."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "link extractor",
+          "strong": true
+         },
+         {
+          "text": " pulls links out of the HTML."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Extracted links go to the "
+         },
+         {
+          "text": "URL filter",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Links that pass the filter go to "
+         },
+         {
+          "text": "URL seen?",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "URL seen? checks whether a URL is already in storage:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "If "
+            },
+            {
+             "text": "yes",
+             "strong": true
+            },
+            {
+             "text": ", it was processed before; nothing to do."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "If "
+            },
+            {
+             "text": "no",
+             "strong": true
+            },
+            {
+             "text": ", it's added to the "
+            },
+            {
+             "text": "URL frontier",
+             "strong": true
+            },
+            {
+             "text": " (and to URL storage)."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Then the loop continues: the downloader takes more URLs from the frontier."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A numbered loop. The frontier feeds the downloader, which uses DNS and passes pages to the parser, then to the content-seen check. New content goes to the link extractor, then the URL filter, then the URL-seen check, and new URLs return to the frontier.",
+     "caption": "One lap of the crawl loop.",
+     "nodes": [
+      {
+       "id": "fr",
+       "label": "1–2 Frontier",
+       "kind": "queue",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "dl",
+       "label": "3 Downloader + DNS",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "pa",
+       "label": "4 Parser",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "cs",
+       "label": "5–6 Content seen?",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "ex",
+       "label": "7 Link extractor",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "fi",
+       "label": "8 URL filter",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "us",
+       "label": "9–10 URL seen?",
+       "kind": "service",
+       "row": 2,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "fr",
+       "to": "dl"
+      },
+      {
+       "from": "dl",
+       "to": "pa"
+      },
+      {
+       "from": "pa",
+       "to": "cs"
+      },
+      {
+       "from": "cs",
+       "to": "ex",
+       "label": "new"
+      },
+      {
+       "from": "ex",
+       "to": "fi"
+      },
+      {
+       "from": "fi",
+       "to": "us"
+      },
+      {
+       "from": "us",
+       "to": "fr",
+       "label": "new URL"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A downloaded page's content is already in storage. What happens to its links?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They're extracted and queued as usual"
+       }
+      ],
+      [
+       {
+        "text": "{Nothing: the page is discarded at content-seen, so its links aren't extracted again}"
+       }
+      ],
+      [
+       {
+        "text": "They're sent straight to URL storage"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Duplicate content was already processed, including its links, so the pipeline stops there."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crawl-workflow-bfs-vs-dfs.deep-dive-dfs-vs-bfs",
+   "title": "Deep dive: DFS vs BFS",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 415,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Model the web as a "
+      },
+      {
+       "text": "directed graph",
+       "strong": true
+      },
+      {
+       "text": ": pages are "
+      },
+      {
+       "text": "nodes",
+       "strong": true
+      },
+      {
+       "text": " and hyperlinks are "
+      },
+      {
+       "text": "edges",
+       "strong": true
+      },
+      {
+       "text": ". Crawling is then graph traversal, starting from the seeds. The two classic traversals are "
+      },
+      {
+       "text": "depth-first search (DFS)",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "breadth-first search (BFS)",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why not DFS?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "DFS goes as deep as it can along one path before backtracking. On the web, depth can be enormous: following \"next page\" links on a forum or calendar can go on almost forever. DFS would disappear down one site and never come back, so it's usually "
+      },
+      {
+       "text": "not a good choice",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "BFS, and its two problems"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "BFS is the common choice. Its natural data structure is a "
+      },
+      {
+       "text": "FIFO queue",
+       "strong": true
+      },
+      {
+       "text": ": first discovered, first fetched. That's exactly the simple frontier from Lesson 4.3.2. But a plain BFS has two problems."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Problem 1: impoliteness.",
+       "strong": true
+      },
+      {
+       "text": " Most links on a page point to the "
+      },
+      {
+       "text": "same host",
+       "strong": true
+      },
+      {
+       "text": ". A university's home page links mostly to other pages on that university's site: departments, admissions, news. When the crawler processes those links in parallel, it floods that one server with requests. That's "
+      },
+      {
+       "text": "impolite",
+       "strong": true
+      },
+      {
+       "text": ", and it can look like a denial-of-service attack."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A page on a university site links to six other pages, five of which are on the same university host. Processing them in parallel sends a burst of requests to that one server.",
+     "caption": "Most links point back to the same host.",
+     "nodes": [
+      {
+       "id": "home",
+       "label": "university.example/ (home)",
+       "kind": "note",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "a",
+       "label": "/admissions",
+       "kind": "note",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "/research",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c",
+       "label": "/news",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "x",
+       "label": "other-site.example",
+       "kind": "external",
+       "row": 2,
+       "col": 1,
+       "note": "external"
+      },
+      {
+       "id": "srv",
+       "label": "University server",
+       "kind": "service",
+       "row": 2,
+       "col": 0,
+       "note": "flooded"
+      }
+     ],
+     "edges": [
+      {
+       "from": "home",
+       "to": "a"
+      },
+      {
+       "from": "home",
+       "to": "b"
+      },
+      {
+       "from": "home",
+       "to": "c"
+      },
+      {
+       "from": "home",
+       "to": "x",
+       "style": "dashed"
+      },
+      {
+       "from": "a",
+       "to": "srv",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Problem 2: no priority.",
+       "strong": true
+      },
+      {
+       "text": " Standard BFS treats every URL alike. But not every page has the same quality or importance. A crawler should "
+      },
+      {
+       "text": "prioritise",
+       "strong": true
+      },
+      {
+       "text": " URLs by page ranks, web traffic, update frequency and so on. A busy news site's front page matters more than a random forum post from 2009."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both problems are solved inside the "
+      },
+      {
+       "text": "URL frontier",
+       "strong": true
+      },
+      {
+       "text": ", which is the subject of the next lesson. The fix doesn't abandon BFS; it reorders and paces the queue so the traversal stays broad without hammering anyone."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Where crawlers really start from"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In practice, seeds alone don't drive the crawl for long. Production crawlers also take URLs from "
+      },
+      {
+       "text": "sitemaps",
+       "strong": true
+      },
+      {
+       "text": " (XML files that sites publish listing their pages and last-modified dates), from "
+      },
+      {
+       "text": "previous crawls",
+       "strong": true
+      },
+      {
+       "text": ", and from "
+      },
+      {
+       "text": "submissions",
+       "strong": true
+      },
+      {
+       "text": " by site owners. These sources bypass link discovery entirely, which is especially useful for pages few other sites link to."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "BFS vs DFS for crawling",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "DFS dives deep into one site and can effectively never return, so it's rarely used. BFS spreads across the graph and is the standard choice, but a naive FIFO frontier is impolite (bursts to one host) and treats all pages as equally important."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What two problems does a plain FIFO-based BFS crawler have?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Impoliteness: since most links on a page point to the same host, processing them in parallel floods that host with requests. No prioritisation: every URL is treated equally, though pages differ in importance (rank, traffic, update frequency)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crawl-workflow-bfs-vs-dfs.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The workflow loops: frontier → downloader (with DNS) → parser → content-seen → extractor → filter → URL-seen → frontier."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Duplicate content is discarded at content-seen; known URLs are dropped at URL-seen."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The web is a directed graph; crawling is traversal."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DFS can go impractically deep; BFS with a FIFO queue is standard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Naive BFS is impolite (many same-host links) and doesn't prioritise; the URL frontier fixes both."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crawl-workflow-bfs-vs-dfs.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 9 · Web crawler workflow; Step 3 – Design deep dive; DFS vs BFS"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
