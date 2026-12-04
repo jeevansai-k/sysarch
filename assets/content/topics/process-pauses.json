@@ -4,13 +4,804 @@
  "track": "part-3",
  "module": "what-goes-wrong-in-distributed-systems",
  "title": "Process pauses",
- "summary": "",
+ "summary": "A running thread can be paused for seconds at any point, by garbage collection, VM suspension, swapping or a stopped process, without noticing. Code that checks a lease or clock and then acts can be wrong by the time it acts.",
  "core": false,
  "order": 85,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1021,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "when-relying-on-clocks-goes-wrong"
+ ],
+ "sections": [
+  {
+   "id": "process-pauses.overview",
+   "title": "Process pauses",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here is a deceptively ordinary piece of code. Imagine each partition of a database has one leader, and leadership is granted through a "
+      },
+      {
+       "text": "lease",
+       "strong": true
+      },
+      {
+       "text": ": a lock that expires on its own after a set time. Only the node holding a valid lease may act as leader. The leader must renew the lease periodically; if it fails (say it crashed), another node can take over once the lease expires."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "while True:\n    request = get_incoming_request()\n\n    # make sure the lease has at least 10 seconds left\n    if lease.expiry_time - now() < 10_000:      # milliseconds\n        lease = lease.renew()\n\n    if lease.is_valid():\n        process(request)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What's wrong with it? Two things."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The expiry time was stamped by "
+         },
+         {
+          "text": "some other machine's clock",
+          "strong": true
+         },
+         {
+          "text": ", and it's compared with "
+         },
+         {
+          "text": "this",
+          "strong": true
+         },
+         {
+          "text": " machine's clock. A few seconds of skew between them and the comparison says nothing useful."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Even with a monotonic clock and only local time, it assumes "
+         },
+         {
+          "text": "very little time passes",
+          "strong": true
+         },
+         {
+          "text": " between the "
+         },
+         {
+          "text": "is_valid()",
+          "code": true
+         },
+         {
+          "text": " check and "
+         },
+         {
+          "text": "process(request)",
+          "code": true
+         },
+         {
+          "text": ". Ten seconds of slack seems plenty: the loop runs every few milliseconds."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "process-pauses.what-if-the-thread-pauses",
+   "title": "What if the thread pauses?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 431,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose the thread stops for "
+      },
+      {
+       "text": "15 seconds",
+       "strong": true
+      },
+      {
+       "text": " right after checking the lease. When it resumes, the lease has "
+      },
+      {
+       "text": "expired",
+       "strong": true
+      },
+      {
+       "text": ", another node has become leader, and this node doesn't know. It goes ahead and processes the request as if it were still leader. Now "
+      },
+      {
+       "text": "two leaders",
+       "strong": true
+      },
+      {
+       "text": " may be making conflicting changes."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A leader checks its lease and finds it valid. The thread then pauses for 15 seconds. Meanwhile the lease expires and another node becomes leader. The old leader resumes and processes a request, unaware it is no longer leader.",
+     "caption": "The check passed; the world changed while the thread was frozen.",
+     "nodes": [
+      {
+       "id": "chk",
+       "label": "Check lease",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "valid, 10 s left"
+      },
+      {
+       "id": "pause",
+       "label": "Thread paused",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "15 s"
+      },
+      {
+       "id": "other",
+       "label": "Another node",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "lease expired → becomes leader"
+      },
+      {
+       "id": "act",
+       "label": "Process request",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "as a stale leader"
+      }
+     ],
+     "edges": [
+      {
+       "from": "chk",
+       "to": "pause"
+      },
+      {
+       "from": "pause",
+       "to": "act"
+      },
+      {
+       "from": "pause",
+       "to": "other",
+       "label": "meanwhile",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Is it realistic for a running thread to stop for 15 seconds? Unfortunately, yes. Many things can pause a process:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Garbage collection.",
+          "strong": true
+         },
+         {
+          "text": " Runtimes such as the JVM have "
+         },
+         {
+          "text": "stop-the-world",
+          "strong": true
+         },
+         {
+          "text": " GC pauses that halt all threads. Concurrent collectors have shrunk them, but pauses of "
+         },
+         {
+          "text": "seconds",
+          "strong": true
+         },
+         {
+          "text": ", even minutes in pathological cases, still happen."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Virtual machine suspension.",
+          "strong": true
+         },
+         {
+          "text": " A VM can be "
+         },
+         {
+          "text": "suspended",
+          "strong": true
+         },
+         {
+          "text": " (all memory saved to disk) and resumed later, for example for "
+         },
+         {
+          "text": "live migration",
+          "strong": true
+         },
+         {
+          "text": " to another host. The pause can be arbitrary."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Laptops and end-user devices.",
+          "strong": true
+         },
+         {
+          "text": " A user closes the lid and execution stops."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Context switches and noisy neighbours.",
+          "strong": true
+         },
+         {
+          "text": " The OS or hypervisor switches to another thread or VM; under heavy load, the paused one waits. In VMs, CPU time spent in other VMs is called "
+         },
+         {
+          "text": "steal time",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Synchronous disk I/O.",
+          "strong": true
+         },
+         {
+          "text": " A thread waits for a slow disk; in Java, even "
+         },
+         {
+          "text": "class loading",
+          "strong": true
+         },
+         {
+          "text": " can trigger unexpected file access. Network filesystems and network-attached block storage (such as cloud volumes) make this much worse."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Swapping (paging).",
+          "strong": true
+         },
+         {
+          "text": " If the OS swaps memory to disk, a simple memory access can trigger a page fault and a slow disk read. In extreme cases the system spends most of its time swapping ("
+         },
+         {
+          "text": "thrashing",
+          "strong": true
+         },
+         {
+          "text": "). Servers often disable swap for this reason."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Signals.",
+          "strong": true
+         },
+         {
+          "text": " A Unix process can be stopped with "
+         },
+         {
+          "text": "SIGSTOP",
+          "code": true
+         },
+         {
+          "text": " (for example, by an operator pressing Ctrl-Z) and resumed later with "
+         },
+         {
+          "text": "SIGCONT",
+          "code": true
+         },
+         {
+          "text": ", possibly much later."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every one of these can freeze a thread between any two instructions and thaw it later, and from the thread's point of view "
+      },
+      {
+       "text": "nothing happened",
+       "strong": true
+      },
+      {
+       "text": ". Multithreaded programmers know the feeling: the scheduler can switch away from you anywhere, so timing assumptions are worthless. But on one machine you have mutexes, semaphores and atomic counters. In a distributed system there's "
+      },
+      {
+       "text": "no shared memory",
+       "strong": true
+      },
+      {
+       "text": ", only messages over an unreliable network."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So design every node as if it could "
+      },
+      {
+       "text": "fall asleep at any line of code",
+       "strong": true
+      },
+      {
+       "text": ", for seconds at a time. While it sleeps, its peers carry on, may decide it's dead, and may hand its job to someone else. When it wakes, it carries on from the very next line with no idea time has passed, unless it happens to look at a clock."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which of these can pause a process for seconds without it noticing?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Only hardware faults"
+       }
+      ],
+      [
+       {
+        "text": "Garbage collection, VM live migration, swapping, SIGSTOP and heavy CPU contention, among others"
+       }
+      ],
+      [
+       {
+        "text": "Nothing; modern OSes prevent pauses"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Many ordinary mechanisms can preempt a thread for long periods."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "process-pauses.response-time-guarantees",
+   "title": "Response time guarantees",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 168,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some software "
+      },
+      {
+       "text": "must",
+       "strong": true
+      },
+      {
+       "text": " respond within a deadline: aircraft control, car airbags, industrial robots. If the airbag responds late, it doesn't matter that it eventually fired. These are "
+      },
+      {
+       "text": "hard real-time",
+       "strong": true
+      },
+      {
+       "text": " systems."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Getting real-time guarantees takes support from every layer:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "real-time operating system (RTOS)",
+          "strong": true
+         },
+         {
+          "text": " that schedules processes with guaranteed CPU time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Library functions that document "
+         },
+         {
+          "text": "worst-case execution times",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tight rules on "
+         },
+         {
+          "text": "allocating memory at runtime",
+          "strong": true
+         },
+         {
+          "text": ", often none at all after start-up. Real-time garbage collectors exist, but only work if the program stays within their limits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Enormous amounts of "
+         },
+         {
+          "text": "testing and measurement",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That costs a lot of effort, and it usually means "
+      },
+      {
+       "text": "lower throughput",
+       "strong": true
+      },
+      {
+       "text": " and restricted languages and tools. So real-time is reserved for safety-critical embedded devices. For most server-side systems it's neither economical nor appropriate, and they must live with pauses and clock instability."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Real-time",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In embedded systems, real-time means a process is guaranteed to respond within a specified deadline. On the web, \"real-time\" usually just means data is pushed to the client without polling, with no hard timing guarantee."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "process-pauses.limiting-the-impact-of-garbage-collection",
+   "title": "Limiting the impact of garbage collection",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 179,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can reduce GC pauses' damage without full real-time guarantees:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Schedule the pause.",
+          "strong": true
+         },
+         {
+          "text": " If the runtime can say \"I'll need a full collection soon\", the load balancer can "
+         },
+         {
+          "text": "drain",
+          "strong": true
+         },
+         {
+          "text": " that node: send it nothing new, let current requests finish, and only then let it collect. Peers absorb the traffic meanwhile. Some latency-sensitive financial trading systems use this approach."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collect short-lived objects only, and restart periodically.",
+          "strong": true
+         },
+         {
+          "text": " Short-lived objects are cheap to collect. Restart processes "
+         },
+         {
+          "text": "before",
+          "strong": true
+         },
+         {
+          "text": " they accumulate enough long-lived objects to need a full GC, one node at a time, shifting traffic away first, as in a rolling upgrade."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These don't prevent pauses entirely, but they can noticeably cut their effect on users."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The lease code checks "
+        },
+        {
+         "text": "lease.is_valid()",
+         "code": true
+        },
+        {
+         "text": " and then processes a request. Even using a monotonic clock, why can this be unsafe?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The thread can be paused (by GC, VM suspension, swapping and so on) between the check and the action. The lease may expire and another node may become leader during the pause, so when the thread resumes it acts as a stale leader without realising."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "process-pauses.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Check-then-act code that relies on timing (lease checks) is unsafe because a thread can pause between check and act."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pauses come from GC, VM suspension and migration, device sleep, context switches, disk and network I/O, swapping and signals."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A node must assume it can be paused at any point and that the world moves on meanwhile."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard real-time guarantees need an RTOS and strict discipline; most servers can't afford them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "GC impact can be limited by draining traffic before collections or restarting processes before full GCs."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "process-pauses.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 8 · Process Pauses; Response time guarantees; Limiting the impact of garbage collection · pp. 295–299"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

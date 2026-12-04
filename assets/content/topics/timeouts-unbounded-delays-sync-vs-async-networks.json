@@ -4,13 +4,950 @@
  "track": "part-3",
  "module": "what-goes-wrong-in-distributed-systems",
  "title": "Timeouts, unbounded delays, sync vs async networks",
- "summary": "",
+ "summary": "Timeouts are the only failure detector, but packet delays have no upper bound, mostly because of queueing. Telephone-style circuits give bounded delay; packet networks trade that for better utilisation of bursty traffic.",
  "core": false,
  "order": 82,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1123,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "unreliable-networks-and-failure-detection"
+ ],
+ "sections": [
+  {
+   "id": "timeouts-unbounded-delays-sync-vs-async-networks.overview",
+   "title": "Timeouts, unbounded delays, sync vs async networks",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If timeouts are how we detect failure, how long should a timeout be? There is no good answer, only trade-offs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "timeouts-unbounded-delays-sync-vs-async-networks.short-vs-long-timeouts",
+   "title": "Short vs long timeouts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 206,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Make it "
+         },
+         {
+          "text": "long",
+          "strong": true
+         },
+         {
+          "text": ", and a crashed node goes unnoticed for ages, while users stare at spinners or error pages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "short",
+          "strong": true
+         },
+         {
+          "text": " timeout detects faults faster, but risks declaring a node dead when it's only "
+         },
+         {
+          "text": "slow",
+          "strong": true
+         },
+         {
+          "text": ", for example handling a load spike."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Wrongly declaring a node dead is harmful:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The \"dead\" node may have been halfway through an action, such as charging a card. If a replacement repeats it, the customer is charged "
+         },
+         {
+          "text": "twice",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The node's work moves to other nodes, adding load. If the system was already struggling, this can cause a "
+         },
+         {
+          "text": "cascading failure",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.2.5): more nodes look slow, get declared dead, and pile even more load on the survivors."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "A thought experiment"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose the network guaranteed every packet is either delivered within time "
+      },
+      {
+       "text": "d",
+       "strong": true
+      },
+      {
+       "text": " or lost, and every non-failed node handled every request within time "
+      },
+      {
+       "text": "r",
+       "strong": true
+      },
+      {
+       "text": ". Then any successful request gets a response within "
+      },
+      {
+       "text": "2d + r",
+       "strong": true
+      },
+      {
+       "text": ", and a timeout of that length would be perfect."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Unfortunately, most systems have "
+      },
+      {
+       "text": "neither",
+       "strong": true
+      },
+      {
+       "text": " guarantee. Asynchronous networks have "
+      },
+      {
+       "text": "unbounded delays",
+       "strong": true
+      },
+      {
+       "text": ": they try to deliver packets quickly, but there's no upper limit. And most servers can't promise to handle requests within any maximum time. So a too-short timeout gives false positives, and no timeout is ever \"correct\"."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "timeouts-unbounded-delays-sync-vs-async-networks.where-the-delays-come-from-queues",
+   "title": "Where the delays come from: queues",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 308,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Packet delay on a network varies mostly because of "
+      },
+      {
+       "text": "queueing",
+       "strong": true
+      },
+      {
+       "text": ", which can happen at several points along the way:"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A packet travels from the sending application through the sender's OS queue, across a congested switch queue, into the receiver's OS queue, and waits for a CPU before the receiving application processes it. Each queue adds variable delay.",
+     "caption": "Every hop is a queue, and every queue can grow.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Sender app",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "tx",
+       "label": "Sender OS",
+       "kind": "queue",
+       "row": 0,
+       "col": 1,
+       "note": "TCP flow control"
+      },
+      {
+       "id": "sw",
+       "label": "Switch",
+       "kind": "queue",
+       "row": 0,
+       "col": 2,
+       "note": "shared output port"
+      },
+      {
+       "id": "rx",
+       "label": "Receiver OS",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "waiting for a CPU"
+      },
+      {
+       "id": "b",
+       "label": "Receiver app",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "tx"
+      },
+      {
+       "from": "tx",
+       "to": "sw"
+      },
+      {
+       "from": "sw",
+       "to": "rx"
+      },
+      {
+       "from": "rx",
+       "to": "b"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Switch queues.",
+          "strong": true
+         },
+         {
+          "text": " If several machines send to the same destination at once, the switch must queue their packets and feed them onto the destination link one at a time. On a busy link, packets wait. If the queue fills up, packets are "
+         },
+         {
+          "text": "dropped",
+          "strong": true
+         },
+         {
+          "text": " and must be resent, even though the network is working fine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CPU queues.",
+          "strong": true
+         },
+         {
+          "text": " When a packet arrives and all CPU cores are busy, the operating system queues the request until the application can handle it. That can take arbitrarily long, depending on load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Virtualisation.",
+          "strong": true
+         },
+         {
+          "text": " A guest VM can be frozen by the hypervisor for many milliseconds so another guest can use the physical core. Packets that arrive meanwhile wait in the hypervisor's buffers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TCP flow control",
+          "strong": true
+         },
+         {
+          "text": " ("
+         },
+         {
+          "text": "congestion avoidance",
+          "em": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "backpressure",
+          "em": true
+         },
+         {
+          "text": "). A node limits its own sending rate to avoid overloading the network or receiver, which adds queueing at the "
+         },
+         {
+          "text": "sender",
+          "strong": true
+         },
+         {
+          "text": " before data even enters the network."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TCP retransmission.",
+          "strong": true
+         },
+         {
+          "text": " Lost packets are resent after a timeout, which the application sees as extra delay."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All of these are worse when the system is close to capacity: "
+      },
+      {
+       "text": "queueing delay grows sharply",
+       "strong": true
+      },
+      {
+       "text": " near maximum utilisation."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Why TCP vs UDP matters for latency",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "TCP's reliability (retransmission, flow control) adds variable delay. Latency-sensitive applications such as video calls and voice over IP often use UDP instead: a late packet is worthless anyway, so it's better to skip it (a brief glitch) than to wait for a retransmit."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Noisy neighbours"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In public clouds and multi-tenant data centers, resources are "
+      },
+      {
+       "text": "shared",
+       "strong": true
+      },
+      {
+       "text": " among many customers: network links, switches, even each machine's network card and CPUs. A batch job such as a big MapReduce shuffle (Lesson 5.1.2) can saturate links. What another tenant does is invisible to you and outside your control, yet a heavy neighbour can make your latency swing wildly."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "timeouts-unbounded-delays-sync-vs-async-networks.choosing-timeouts-in-practice",
+   "title": "Choosing timeouts in practice",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 126,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Since there's no right answer from theory, choose timeouts "
+      },
+      {
+       "text": "experimentally",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collect round-trip times from many machines for days or weeks, and look at the whole distribution, especially the tail."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pick a timeout that balances failure-detection delay against the risk of premature timeouts, considering your application."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Better still, have the system "
+      },
+      {
+       "text": "adapt",
+       "strong": true
+      },
+      {
+       "text": ". Rather than a fixed constant, measure response times and their variability ("
+      },
+      {
+       "text": "jitter",
+       "strong": true
+      },
+      {
+       "text": ") continuously, and adjust timeouts automatically. The "
+      },
+      {
+       "text": "Phi Accrual failure detector",
+       "strong": true
+      },
+      {
+       "text": ", used in Akka and Cassandra, does exactly this: it outputs a suspicion level that rises as heartbeats are later than expected given recent history. TCP's retransmission timeouts work similarly."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't you compute a \"correct\" timeout for a node in a typical data center?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Clocks are wrong"
+       }
+      ],
+      [
+       {
+        "text": "Network delays and server response times have no upper bound, so any timeout can be too short or longer than needed"
+       }
+      ],
+      [
+       {
+        "text": "Timeouts aren't supported by TCP"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Asynchronous networks and general-purpose servers make no timing guarantees."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "timeouts-unbounded-delays-sync-vs-async-networks.synchronous-vs-asynchronous-networks",
+   "title": "Synchronous vs asynchronous networks",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 385,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why not just build networks with bounded delay? Telephone networks have done this for a century."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A traditional phone call sets up a "
+      },
+      {
+       "text": "circuit",
+       "strong": true
+      },
+      {
+       "text": ", which means a slice of capacity reserved along the entire route for the call's duration. On older digital networks, a call gets exactly 16 bits of space in every 250-microsecond frame, on every hop. There's "
+      },
+      {
+       "text": "no queueing",
+       "strong": true
+      },
+      {
+       "text": ", because the space is reserved. So the maximum end-to-end delay is "
+      },
+      {
+       "text": "fixed",
+       "strong": true
+      },
+      {
+       "text": ". This is a "
+      },
+      {
+       "text": "synchronous",
+       "strong": true
+      },
+      {
+       "text": " network: "
+      },
+      {
+       "text": "bounded delay",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why packet networks don't do that"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ethernet and IP are "
+      },
+      {
+       "text": "packet-switched",
+       "strong": true
+      },
+      {
+       "text": ". They use whatever bandwidth is available, opportunistically, and queue when they must. Why not reserve circuits instead?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because they're optimised for "
+      },
+      {
+       "text": "bursty traffic",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A phone call needs a steady, predictable 16 bits per 250 µs. A circuit fits it perfectly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fetching a web page, sending an email or transferring a file has "
+         },
+         {
+          "text": "no fixed bandwidth need",
+          "strong": true
+         },
+         {
+          "text": ". You just want it to finish as fast as possible."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If you sent a file over a circuit, you'd have to guess a bandwidth. Guess too low and the transfer is needlessly slow while capacity sits unused; guess too high and the circuit can't be set up. Packet switching lets each transfer use whatever is free right now, so links are "
+      },
+      {
+       "text": "far better utilised",
+       "strong": true
+      },
+      {
+       "text": ", at the cost of "
+      },
+      {
+       "text": "variable delay",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The comparison is really about "
+      },
+      {
+       "text": "resource allocation",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Approach"
+       }
+      ],
+      [
+       {
+        "text": "Allocation"
+       }
+      ],
+      [
+       {
+        "text": "Delay"
+       }
+      ],
+      [
+       {
+        "text": "Utilisation"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Circuit (synchronous)"
+        }
+       ],
+       [
+        {
+         "text": "Static reservation per connection"
+        }
+       ],
+       [
+        {
+         "text": "Bounded"
+        }
+       ],
+       [
+        {
+         "text": "Wasted when idle"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Packet (asynchronous)"
+        }
+       ],
+       [
+        {
+         "text": "Dynamic sharing"
+        }
+       ],
+       [
+        {
+         "text": "Unbounded (queueing)"
+        }
+       ],
+       [
+        {
+         "text": "High"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The same trade-off appears with CPUs: dedicating a core to each thread is predictable, but time-sharing cores among threads uses hardware better. Most systems choose sharing, and live with variable latency."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some hybrid technologies (such as quality-of-service prioritisation and admission control, or InfiniBand's link-level flow control) can "
+      },
+      {
+       "text": "emulate",
+       "strong": true
+      },
+      {
+       "text": " circuits on packet networks, or give statistically bounded delays. But public clouds and the internet don't offer them to you today. So assume "
+      },
+      {
+       "text": "congestion, queueing and unbounded delays will happen",
+       "strong": true
+      },
+      {
+       "text": ", and consequently, no \"correct\" timeout value exists."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why don't data center networks reserve fixed circuits per connection like phone networks?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Most data center traffic is bursty: transfers want to finish as fast as possible with no fixed bandwidth need. Reserving circuits would waste capacity or make transfers needlessly slow. Packet switching shares bandwidth dynamically for much better utilisation, accepting variable, unbounded delay."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "timeouts-unbounded-delays-sync-vs-async-networks.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Short timeouts detect failures quickly but risk false positives that duplicate work or cause cascading failures."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asynchronous networks have unbounded delays, mostly from queueing in switches, OSes, hypervisors and TCP."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pick timeouts from measured latency distributions, or adapt them automatically (Phi Accrual)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Circuit-switched networks bound delay by reserving capacity; packet networks share capacity for bursty traffic and accept variable delay."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "timeouts-unbounded-delays-sync-vs-async-networks.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 8 · Timeouts and Unbounded Delays; Network congestion and queueing; Synchronous Versus Asynchronous Networks · pp. 281–287"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

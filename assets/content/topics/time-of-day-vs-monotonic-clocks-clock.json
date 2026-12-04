@@ -4,13 +4,753 @@
  "track": "part-3",
  "module": "what-goes-wrong-in-distributed-systems",
  "title": "Time-of-day vs monotonic clocks; clock sync accuracy",
- "summary": "",
+ "summary": "Computers have two kinds of clock. Wall-clock time can jump and drift, so it's poor for measuring durations; monotonic clocks only move forward but mean nothing across machines. NTP synchronisation is far less precise than people assume.",
  "core": true,
  "order": 83,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1142,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "timeouts-unbounded-delays-sync-vs-async-networks"
+ ],
+ "sections": [
+  {
+   "id": "time-of-day-vs-monotonic-clocks-clock.overview",
+   "title": "Time-of-day vs monotonic clocks; clock sync accuracy",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 167,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Applications lean on time all the time, in two different ways:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Durations",
+          "strong": true
+         },
+         {
+          "text": ": Has this request timed out? What's the 99th-percentile latency? How long did the user spend on the page? When should this cache entry expire?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Points in time",
+          "strong": true
+         },
+         {
+          "text": ": When was this article published? When should the reminder email go out? Which of these two writes happened later?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a distributed system, time is slippery. Messages take a variable amount of time to travel (Lesson 3.5.3), so when you receive a message you don't know precisely when it was sent. And each machine has its "
+      },
+      {
+       "text": "own clock",
+       "strong": true
+      },
+      {
+       "text": ", which is a physical device, typically a quartz crystal oscillator. Those clocks are not perfectly accurate, so each machine has its own slightly different idea of the time."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's possible to synchronise clocks somewhat. The most common mechanism is the "
+      },
+      {
+       "text": "Network Time Protocol (NTP)",
+       "strong": true
+      },
+      {
+       "text": ": servers get their time from more accurate sources such as GPS receivers or atomic clocks, and machines adjust their clocks to match the servers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-of-day-vs-monotonic-clocks-clock.two-kinds-of-clock",
+   "title": "Two kinds of clock",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 408,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every modern machine exposes at least two clocks, built for two jobs."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Time-of-day clocks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "time-of-day clock",
+       "strong": true
+      },
+      {
+       "text": ", also called wall-clock time, answers \"what time is it?\". On Linux that's "
+      },
+      {
+       "text": "CLOCK_REALTIME",
+       "code": true
+      },
+      {
+       "text": "; in Java, "
+      },
+      {
+       "text": "System.currentTimeMillis()",
+       "code": true
+      },
+      {
+       "text": ". The answer is a count of seconds or milliseconds since the Unix "
+      },
+      {
+       "text": "epoch",
+       "strong": true
+      },
+      {
+       "text": ", the start of 1970 in UTC, with leap seconds left out of the count."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "NTP keeps it roughly in line with other machines, which is what lets you compare a timestamp written in Frankfurt with one written in Oregon, at least in principle. In practice it misbehaves in several ways:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When NTP finds the local clock has run well ahead, it may simply "
+         },
+         {
+          "text": "set it back",
+          "strong": true
+         },
+         {
+          "text": ". Code reading the clock sees time "
+         },
+         {
+          "text": "go backwards",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leap seconds",
+          "strong": true
+         },
+         {
+          "text": " have historically caused a minute that's 59 or 61 seconds long, crashing software that assumed otherwise."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clocks are often coarse-grained; older systems had 10 ms resolution."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These jumps make wall-clock time "
+      },
+      {
+       "text": "unsuitable for measuring elapsed time",
+       "strong": true
+      },
+      {
+       "text": ". If you subtract two wall-clock readings across a reset, you can get a negative duration."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Monotonic clocks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "monotonic clock",
+       "strong": true
+      },
+      {
+       "text": " is designed for measuring durations: "
+      },
+      {
+       "text": "clock_gettime(CLOCK_MONOTONIC)",
+       "code": true
+      },
+      {
+       "text": " on Linux, "
+      },
+      {
+       "text": "System.nanoTime()",
+       "code": true
+      },
+      {
+       "text": " in Java. Its name says it all: it is guaranteed to "
+      },
+      {
+       "text": "always move forward",
+       "strong": true
+      },
+      {
+       "text": ", never backward."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read it at one point, read it again later, and the difference tells you how much time elapsed. But the "
+      },
+      {
+       "text": "absolute value is meaningless",
+       "strong": true
+      },
+      {
+       "text": ": it might be nanoseconds since the machine booted, or anything else. In particular, "
+      },
+      {
+       "text": "comparing monotonic readings from two different machines makes no sense",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Multi-socket servers can have one hardware timer per CPU, and the kernel works to hide the differences when a thread hops between CPUs. It usually succeeds, but don't build anything that depends on nanosecond agreement there."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "NTP may adjust the "
+      },
+      {
+       "text": "speed",
+       "strong": true
+      },
+      {
+       "text": " at which the monotonic clock runs if the local clock is running fast or slow ("
+      },
+      {
+       "text": "slewing",
+       "strong": true
+      },
+      {
+       "text": ", typically by up to 0.05%), but it won't make it jump. Monotonic clocks usually have very fine resolution, measuring in microseconds or less."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Which clock to use",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Measuring a timeout, a latency or a duration on one machine? Use the monotonic clock. Need a timestamp to store or show, or to compare across machines? Use the time-of-day clock, and remember its accuracy is limited."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A service measures request latency as "
+        },
+        {
+         "text": "currentTimeMillis()",
+         "code": true
+        },
+        {
+         "text": " at the end minus at the start, and occasionally logs negative latencies. What's wrong?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The network reordered packets"
+       }
+      ],
+      [
+       {
+        "text": "It uses a time-of-day clock, which NTP can step backwards; durations need a monotonic clock"
+       }
+      ],
+      [
+       {
+        "text": "The server's CPU is too fast"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Wall-clock time can jump when NTP corrects it; monotonic clocks never go backwards."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-of-day-vs-monotonic-clocks-clock.how-accurate-is-clock-synchronisation",
+   "title": "How accurate is clock synchronisation?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 473,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Monotonic clocks don't need synchronisation. Time-of-day clocks do, and the methods for getting them right are much less reliable than you'd hope:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Drift.",
+          "strong": true
+         },
+         {
+          "text": " A quartz clock runs faster or slower depending on temperature. A typical drift tolerance for server hardware is "
+         },
+         {
+          "text": "200 parts per million",
+          "strong": true
+         },
+         {
+          "text": ", which is "
+         },
+         {
+          "text": "6 ms",
+          "strong": true
+         },
+         {
+          "text": " of drift if resynchronised every 30 seconds, or "
+         },
+         {
+          "text": "17 seconds",
+          "strong": true
+         },
+         {
+          "text": " over a day without resyncing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sudden resets.",
+          "strong": true
+         },
+         {
+          "text": " If a computer's clock differs too much from the NTP server, it may refuse to sync, or be "
+         },
+         {
+          "text": "forcibly reset",
+          "strong": true
+         },
+         {
+          "text": ". Applications watching time before and after see it jump backwards or forwards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Firewalled from NTP.",
+          "strong": true
+         },
+         {
+          "text": " A node accidentally cut off from NTP servers can drift unnoticed for a long time. Anecdotes of this happening in production exist."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Network delay limits accuracy.",
+          "strong": true
+         },
+         {
+          "text": " NTP learns the time by exchanging packets, so its error can't be smaller than the jitter in those packets' travel time. Measurements have found a minimum error of about "
+         },
+         {
+          "text": "35 ms",
+          "strong": true
+         },
+         {
+          "text": " when synchronising over the internet, with occasional spikes up to a second. Long delays may make the client give up on syncing altogether."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wrong servers.",
+          "strong": true
+         },
+         {
+          "text": " Some NTP servers are misconfigured and report time off by hours. NTP clients query several servers and ignore outliers, which helps, but it's worrying to stake correctness on strangers on the internet."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leap seconds.",
+          "strong": true
+         },
+         {
+          "text": " Systems not designed for them may hang or crash. Large providers "
+         },
+         {
+          "text": "smear",
+          "strong": true
+         },
+         {
+          "text": " leap seconds instead, spreading the adjustment gradually over a day (though different smears can disagree)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Virtual machines.",
+          "strong": true
+         },
+         {
+          "text": " The hardware clock is virtualised. When a VM is paused while another uses the CPU, the application sees the clock suddenly "
+         },
+         {
+          "text": "jump forward",
+          "strong": true
+         },
+         {
+          "text": " by tens of milliseconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Untrusted devices.",
+          "strong": true
+         },
+         {
+          "text": " On phones and embedded devices, users may deliberately set the clock wrong (for example, to cheat in a time-limited game). The clock can be off by years."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Clock error in numbers",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Quartz drift: about 200 ppm, so 17 s per day unsynchronised. NTP over the internet: tens of milliseconds at best. NTP within a good data center: often around a millisecond. Precision Time Protocol (PTP) with GPS or atomic references: microseconds, at real cost and effort."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Better clocks are possible, at a price"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If you care enough, you can achieve very good accuracy. Financial regulations in Europe (MiFID II) require high-frequency trading systems to keep clocks within "
+      },
+      {
+       "text": "100 microseconds",
+       "strong": true
+      },
+      {
+       "text": " of UTC, to help detect market manipulation. That takes GPS receivers, the "
+      },
+      {
+       "text": "Precision Time Protocol (PTP)",
+       "strong": true
+      },
+      {
+       "text": ", and careful deployment and monitoring. Clock accuracy is achievable, but it's an "
+      },
+      {
+       "text": "operational project",
+       "strong": true
+      },
+      {
+       "text": ", not something you get for free."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A fleet of servers is synchronised with NTP from public internet servers. What clock difference between two of them should you be prepared for?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Tens of milliseconds routinely, with occasional spikes towards a second, and potentially much more if a node is cut off from NTP or a server is misconfigured. Designs must not assume tight agreement."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-of-day-vs-monotonic-clocks-clock.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Time is used for durations and for points in time; each machine has its own imperfect quartz clock."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Time-of-day clocks give wall-clock time, can jump backwards or forwards, and are unsuitable for durations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monotonic clocks always go forward and are right for durations, but their values mean nothing across machines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "NTP synchronisation is limited by drift, network delay, bad servers, leap seconds, VMs and misconfiguration."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tight accuracy is possible with GPS and PTP, but only with significant effort."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-of-day-vs-monotonic-clocks-clock.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 8 · Unreliable Clocks; Monotonic Versus Time-of-Day Clocks; Clock Synchronization and Accuracy · pp. 287–291"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

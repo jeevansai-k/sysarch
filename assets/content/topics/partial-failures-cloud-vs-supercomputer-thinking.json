@@ -4,13 +4,693 @@
  "track": "part-3",
  "module": "what-goes-wrong-in-distributed-systems",
  "title": "Partial failures; cloud vs supercomputer thinking",
- "summary": "",
+ "summary": "On one computer, things either work or crash. Across a network, some parts fail while others carry on, and you often can't tell which. Distributed software has to expect partial failure and be built to survive it.",
  "core": true,
  "order": 80,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 959,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "serializable-snapshot-isolation"
+ ],
+ "sections": [
+  {
+   "id": "partial-failures-cloud-vs-supercomputer-thinking.overview",
+   "title": "Partial failures; cloud vs supercomputer thinking",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The last two modules kept mentioning things like \"the leader might be dead\", \"the network might drop the acknowledgement\", \"the clock might be wrong\". This module stops treating those as side notes and looks at them directly. Its tone is deliberately gloomy: everything that can go wrong in a distributed system eventually does, and good designs start by being honest about that."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partial-failures-cloud-vs-supercomputer-thinking.one-computer-is-mostly-predictable",
+   "title": "One computer is (mostly) predictable",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Write a program for a single machine and it behaves in a fairly reliable way. Run the same code on the same input and you get the same result. If the hardware is healthy, it works; if something is badly wrong (memory corruption, a loose connector), the usual outcome is a crash: kernel panic, blue screen, the program dies."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That is a deliberate design choice. A computer is built so that an internal fault produces a "
+      },
+      {
+       "text": "total failure",
+       "strong": true
+      },
+      {
+       "text": " rather than a subtly wrong answer. Hardware hides its imperfections behind an idealised model where operations are exact and deterministic. Debugging is hard, but at least the machine isn't lying to you."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partial-failures-cloud-vs-supercomputer-thinking.many-computers-are-not",
+   "title": "Many computers are not",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 160,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Connect several machines over a network and that comforting model disappears. Some parts of the system can be broken in surprising ways while the rest works fine. This is a "
+      },
+      {
+       "text": "partial failure",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real examples reported by operators of large systems include:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A network switch misconfigured so it forwards packets in one direction only."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A power distribution unit failing and taking down one rack while the rack next to it hums along."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A data center switch upgrade causing a network split that lasts minutes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A shark biting an undersea cable (yes, really) and cutting a region off."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The hard part isn't the failure itself; it's that partial failures are "
+      },
+      {
+       "text": "nondeterministic",
+       "strong": true
+      },
+      {
+       "text": ". Send a request across the network and it may succeed, may fail, or may come back with no answer at all, and "
+      },
+      {
+       "text": "you may not even know whether it got through",
+       "strong": true
+      },
+      {
+       "text": ". If you try something involving several nodes, it can work sometimes and fail other times, for reasons you can't see."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A client sends a request to a server over the network. The request might be lost, the server might be down or slow, or the reply might be lost; from the client's point of view all of these look the same: no response.",
+     "caption": "From the sender's side, every failure looks like silence.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "n",
+       "label": "Network",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "lost? delayed?"
+      },
+      {
+       "id": "s",
+       "label": "Server",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "crashed? slow? fine?"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "n",
+       "label": "request"
+      },
+      {
+       "from": "n",
+       "to": "s"
+      },
+      {
+       "from": "s",
+       "to": "c",
+       "label": "reply… maybe",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partial-failures-cloud-vs-supercomputer-thinking.two-philosophies-of-large-scale-computing",
+   "title": "Two philosophies of large-scale computing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 384,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are two very different ways of building huge computing systems, and they handle failure in opposite ways."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The supercomputer way"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "High-performance computing (HPC)",
+       "strong": true
+      },
+      {
+       "text": " uses thousands of CPUs for heavy scientific jobs: weather forecasting, molecular dynamics. These systems usually work like one giant single computer:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A job "
+         },
+         {
+          "text": "checkpoints",
+          "strong": true
+         },
+         {
+          "text": " its state to storage from time to time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If any node fails, the "
+         },
+         {
+          "text": "whole cluster stops",
+          "strong": true
+         },
+         {
+          "text": ", the fault is repaired, and the job restarts from the last checkpoint."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In other words, a partial failure is promoted to a total failure, exactly as in a single machine. Simple, and fine for batch jobs that can be paused."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The cloud and internet way"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cloud computing",
+       "strong": true
+      },
+      {
+       "text": " and internet services are built differently, and this course is about the second kind. They differ from supercomputers in ways that make \"stop everything\" impossible:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Aspect"
+       }
+      ],
+      [
+       {
+        "text": "Supercomputer"
+       }
+      ],
+      [
+       {
+        "text": "Internet service"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Availability"
+        }
+       ],
+       [
+        {
+         "text": "Can stop and restart a job"
+        }
+       ],
+       [
+        {
+         "text": "Must serve users with "
+        },
+        {
+         "text": "low latency at all times",
+         "strong": true
+        },
+        {
+         "text": "; stopping is an outage"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Hardware"
+        }
+       ],
+       [
+        {
+         "text": "Specialised, reliable nodes, fast interconnects"
+        }
+       ],
+       [
+        {
+         "text": "Commodity machines, cheaper and with "
+        },
+        {
+         "text": "higher failure rates",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Network"
+        }
+       ],
+       [
+        {
+         "text": "Special topologies (meshes, toruses)"
+        }
+       ],
+       [
+        {
+         "text": "IP and Ethernet in "
+        },
+        {
+         "text": "Clos",
+         "strong": true
+        },
+        {
+         "text": " topologies for high bisection bandwidth"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Scale and failure"
+        }
+       ],
+       [
+        {
+         "text": "Large but tightly controlled"
+        }
+       ],
+       [
+        {
+         "text": "So many machines that "
+        },
+        {
+         "text": "something is always broken",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Maintenance"
+        }
+       ],
+       [
+        {
+         "text": "Stop the job to repair"
+        }
+       ],
+       [
+        {
+         "text": "Rolling upgrades",
+         "strong": true
+        },
+        {
+         "text": ", one node at a time, while serving"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Geography"
+        }
+       ],
+       [
+        {
+         "text": "One building"
+        }
+       ],
+       [
+        {
+         "text": "Spread across regions",
+         "strong": true
+        },
+        {
+         "text": ", over the slow, unreliable internet"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If something is always broken somewhere, a system that halts whenever a node fails would spend most of its life halted. Instead the system must "
+      },
+      {
+       "text": "tolerate",
+       "strong": true
+      },
+      {
+       "text": " failed parts and keep serving. This is the same idea as building reliable systems from unreliable parts (Lesson 1.1.2): error-correcting codes make noisy channels reliable; TCP makes an unreliable IP network look like a reliable stream. The result is more reliable than its parts, but not perfectly reliable. There's always a limit."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Assume it will break",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In distributed software, suspicion, pessimism and paranoia pay off. Design so that every network call might fail or hang, every node might vanish, and every clock might be wrong, and decide in advance what the system should do in each case."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't an internet service handle node failures the way supercomputers do?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It uses fewer machines"
+       }
+      ],
+      [
+       {
+        "text": "Stopping everything to repair a node would be a user-facing outage, and with so many machines something is always failing"
+       }
+      ],
+      [
+       {
+        "text": "Its nodes never fail"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Internet services must stay available, and at large scale failures are constant, so they must tolerate partial failure rather than halt."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partial-failures-cloud-vs-supercomputer-thinking.testing-for-faults",
+   "title": "Testing for faults",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 171,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even small systems with a few nodes face partial failure, so fault handling must be part of the design. It isn't enough to hope the rare case doesn't happen. You need to know how the software behaves when the network drops packets or a node stalls, and the only way to know is to "
+      },
+      {
+       "text": "test it",
+       "strong": true
+      },
+      {
+       "text": ": deliberately inject faults and observe what happens (Lesson 1.1.2 introduced chaos engineering)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A good habit when reading any design: for each arrow on the diagram, ask \"what if this message is lost, delayed or duplicated?\" and \"what if that box is slow, dead or lying?\""
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A teammate says \"our service only has three nodes, so partial failures are unlikely to matter.\" How would you respond?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Partial failure is possible with any number of networked nodes: a request can be lost or delayed, or one node can stall while the others run. Even a three-node system needs timeouts, retries and a plan for each failure mode, and it should be tested by injecting faults."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partial-failures-cloud-vs-supercomputer-thinking.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A single computer is designed to fail totally rather than return wrong answers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Networked systems suffer partial failures that are nondeterministic and often invisible to the sender."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Supercomputers checkpoint and restart the whole job; internet services must keep running despite failed parts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At cloud scale something is always broken, so fault tolerance must be designed in and tested."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partial-failures-cloud-vs-supercomputer-thinking.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 8 · Faults and Partial Failures; Cloud Computing and Supercomputing · pp. 273–277"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
