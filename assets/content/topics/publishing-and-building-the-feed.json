@@ -4,13 +4,736 @@
  "track": "part-4",
  "module": "news-feed",
  "title": "Publishing and building the feed",
- "summary": "",
+ "summary": "The publishing path goes through load balancers and web servers into a post service, a fan-out service and a notification service. The building path reads a precomputed list of post IDs from a news feed cache and hydrates it with post and user data.",
  "core": true,
  "order": 128,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 702,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-apis"
+ ],
+ "sections": [
+  {
+   "id": "publishing-and-building-the-feed.overview",
+   "title": "Publishing and building the feed",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson sketches both flows at a high level. The next two lessons dive into the hard parts."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "publishing-and-building-the-feed.feed-publishing",
+   "title": "Feed publishing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "A user's post request goes through a load balancer to web servers, which call three services. The post service stores the post in a post cache and database. The fan-out service pushes the post ID into friends' news feed caches. The notification service tells friends about the new post.",
+     "caption": "One request, three services: store it, spread it, announce it.\n",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "POST /v1/me/feed"
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "web",
+       "label": "Web servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "ps",
+       "label": "Post service",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "pc",
+       "label": "Post cache + DB",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "fo",
+       "label": "Fan-out service",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "nfc",
+       "label": "News feed cache",
+       "kind": "cache",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "ns",
+       "label": "Notification service",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "web"
+      },
+      {
+       "from": "web",
+       "to": "ps"
+      },
+      {
+       "from": "web",
+       "to": "fo"
+      },
+      {
+       "from": "web",
+       "to": "ns"
+      },
+      {
+       "from": "ps",
+       "to": "pc"
+      },
+      {
+       "from": "fo",
+       "to": "nfc"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "User",
+          "strong": true
+         },
+         {
+          "text": ": publishes a post from a browser or mobile app by calling "
+         },
+         {
+          "text": "POST /v1/me/feed?content=Hello&auth_token={token}",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancer",
+          "strong": true
+         },
+         {
+          "text": ": spreads traffic across the web servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web servers",
+          "strong": true
+         },
+         {
+          "text": ": route requests to the right internal services."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Post service",
+          "strong": true
+         },
+         {
+          "text": ": persists the post in the "
+         },
+         {
+          "text": "database",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "cache",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fan-out service",
+          "strong": true
+         },
+         {
+          "text": ": pushes the new content to friends' news feeds. Feed data lives in the "
+         },
+         {
+          "text": "news feed cache",
+          "strong": true
+         },
+         {
+          "text": " for fast retrieval."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notification service",
+          "strong": true
+         },
+         {
+          "text": ": informs friends that new content is available, and sends push notifications (Module 4.4)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "publishing-and-building-the-feed.news-feed-building",
+   "title": "News feed building",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 155,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "A user's feed request goes through a load balancer to web servers, which call the news feed service. The news feed service reads post IDs from the news feed cache, then fetches the full posts and user details, and returns a fully hydrated feed.",
+     "caption": "Read precomputed IDs, then fill in the details.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "GET /v1/me/feed"
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "web",
+       "label": "Web servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "nf",
+       "label": "News feed service",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "nfc",
+       "label": "News feed cache",
+       "kind": "cache",
+       "row": 2,
+       "col": 2,
+       "note": "post IDs per user"
+      },
+      {
+       "id": "det",
+       "label": "Post + user caches",
+       "kind": "cache",
+       "row": 2,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "web"
+      },
+      {
+       "from": "web",
+       "to": "nf"
+      },
+      {
+       "from": "nf",
+       "to": "nfc",
+       "dir": "both"
+      },
+      {
+       "from": "nf",
+       "to": "det",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The request path mirrors publishing: the client calls "
+      },
+      {
+       "text": "GET /v1/me/feed",
+       "code": true
+      },
+      {
+       "text": ", a load balancer picks a web server, and the web server asks the "
+      },
+      {
+       "text": "news feed service",
+       "strong": true
+      },
+      {
+       "text": " for this user's feed. That service doesn't compute anything clever. It looks up a "
+      },
+      {
+       "text": "ready-made list",
+       "strong": true
+      },
+      {
+       "text": " in the "
+      },
+      {
+       "text": "news feed cache",
+       "strong": true
+      },
+      {
+       "text": ": the IDs of the posts that belong in this user's feed, newest first."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The interesting design choice hides in that last line: the news feed cache stores a "
+      },
+      {
+       "text": "precomputed list of post IDs",
+       "strong": true
+      },
+      {
+       "text": " per user. The feed is mostly built "
+      },
+      {
+       "text": "when posts are published",
+       "strong": true
+      },
+      {
+       "text": " (by the fan-out service), not when it's read. Reads just fetch that list and fill in the details. Whether that's always the right call is the subject of Lesson 4.5.3."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the high-level design, what does the news feed cache hold for each user?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Full rendered HTML of the feed"
+       }
+      ],
+      [
+       {
+        "text": "A list of post IDs that make up the user's feed"
+       }
+      ],
+      [
+       {
+        "text": "The user's password hash"
+       }
+      ],
+      [
+       {
+        "text": "All posts ever written by the user"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Storing compact IDs keeps the per-user feed small; full post and user data are fetched separately."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "publishing-and-building-the-feed.a-worked-example",
+   "title": "A worked example",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 156,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Follow one post through both flows. Maya has 800 friends and posts a photo from a hike."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Her app uploads the photo to object storage, then calls the publish API with the caption and the photo's ID."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The post service saves the post (ID 7438820) to the posts database and cache, and returns success to Maya's app within a few tens of milliseconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asynchronously, the fan-out service finds her 800 friends, drops the ones who muted her, and appends 7438820 to each remaining friend's feed list."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The notification service sends a push to the handful of close friends who asked to be told when Maya posts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An hour later her friend Tom opens the app. His feed list already starts with 7438820, so his first screen loads with one cache read plus a batch fetch of post and author details."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nothing in Tom's request touched Maya's 800 friends; all that work happened once, at publish time."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "publishing-and-building-the-feed.why-split-into-services",
+   "title": "Why split into services?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 212,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You could put all of this in one application. Splitting it has concrete benefits here:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Different load shapes.",
+          "strong": true
+         },
+         {
+          "text": " Reads (feed building) vastly outnumber writes, but each write fans out to thousands of feeds. Separate services can be scaled to their own load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Isolation.",
+          "strong": true
+         },
+         {
+          "text": " A slow notification provider shouldn't slow down posting. Calls to the notification and fan-out services can be "
+         },
+         {
+          "text": "asynchronous",
+          "strong": true
+         },
+         {
+          "text": " (via queues), so the user gets \"posted\" back quickly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ownership.",
+          "strong": true
+         },
+         {
+          "text": " Separate teams can own the post store, the feed and notifications."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Independent deploys.",
+          "strong": true
+         },
+         {
+          "text": " A change to notification wording or fan-out filtering ships without touching the critical post-storage path, so risky changes have a smaller blast radius."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Doing work at write time vs read time",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Precomputing feeds when posts are published makes reads very fast, because the feed is already assembled. The cost is write amplification and wasted work for users who never open the app. Building feeds on read avoids that waste, but makes every read slower and more expensive."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why should calls from the web servers to the fan-out and notification services usually be asynchronous?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fanning out to thousands of feeds and sending notifications can take a while and depend on other systems. Doing them asynchronously (through queues) lets the post request return quickly once the post is stored, and keeps a slow downstream service from blocking publishing."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "publishing-and-building-the-feed.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Publishing: load balancer → web servers → post service (cache + database), fan-out service (news feed cache) and notification service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Building: load balancer → web servers → news feed service → news feed cache of post IDs → post and user details."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Feeds are largely precomputed at write time, making reads cheap but writes amplified."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate services let reads, writes and fan-out scale and fail independently; fan-out and notifications run asynchronously."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "publishing-and-building-the-feed.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 11 · Step 2 – Propose high-level design; Feed publishing; Newsfeed building"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

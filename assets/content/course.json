@@ -2177,9 +2177,58 @@
    "title": "News feed",
    "refs": "SDI-1 ch. 11",
    "order": 20,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 9,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope and APIs:",
+       "strong": true
+      },
+      {
+       "text": " web and mobile; publish posts and view friends' posts newest first; up to 5,000 friends; 10 million DAU; text, images, video. POST /v1/me/feed to publish, GET /v1/me/feed (cursor-paginated) to read; media through object storage and a CDN."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Flows:",
+       "strong": true
+      },
+      {
+       "text": " publishing = load balancer → web servers → post service (cache + DB), fan-out service (feed cache) and notification service. Building = news feed service reads post IDs from the feed cache and hydrates them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fan-out:",
+       "strong": true
+      },
+      {
+       "text": " on write (fast reads, hot keys and wasted work) vs on read (cheap writes, slow reads); hybrid pushes for most users and pulls celebrity posts at read time. Fan-out service: friend IDs from a graph DB, filter by settings (mutes), queue, workers append IDs to bounded per-user lists."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Retrieval and caches:",
+       "strong": true
+      },
+      {
+       "text": " IDs → posts and users from caches → JSON, media via CDN. Five cache layers: news feed, content (hot cache), social graph, action, counters. Scale with sharding, replication, stateless web tier, queues and monitoring."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-and-apis",
     "publishing-and-building-the-feed",

@@ -4,13 +4,908 @@
  "track": "part-4",
  "module": "news-feed",
  "title": "Fan-out on write vs read, and hybrids",
- "summary": "",
+ "summary": "Fan-out on write pushes each new post into followers' feeds immediately, giving fast reads but hot-key trouble for celebrities. Fan-out on read pulls posts when the feed is opened. A hybrid pushes for most users and pulls for accounts with huge followings.",
  "core": true,
  "order": 129,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 811,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "publishing-and-building-the-feed",
+  "by-hash-of-key-skew-and-hot"
+ ],
+ "sections": [
+  {
+   "id": "fan-out-on-write-vs-read-and.overview",
+   "title": "Fan-out on write vs read, and hybrids",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The publishing flow from Lesson 4.5.2 hides two important pieces: what the "
+      },
+      {
+       "text": "web servers",
+       "strong": true
+      },
+      {
+       "text": " check before accepting a post, and how the "
+      },
+      {
+       "text": "fan-out service",
+       "strong": true
+      },
+      {
+       "text": " actually delivers it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fan-out-on-write-vs-read-and.web-servers",
+   "title": "Web servers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 43,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Besides talking to clients, the web servers enforce two things:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Authentication.",
+          "strong": true
+         },
+         {
+          "text": " Only signed-in users with a valid "
+         },
+         {
+          "text": "auth_token",
+          "code": true
+         },
+         {
+          "text": " can post."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rate limiting.",
+          "strong": true
+         },
+         {
+          "text": " A user may only publish so many posts in a period (Module 4.1). This blocks spam and abusive content."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fan-out-on-write-vs-read-and.two-models-of-fan-out",
+   "title": "Two models of fan-out",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 360,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fan-out",
+       "strong": true
+      },
+      {
+       "text": " means getting one new post in front of everyone who follows its author. There are two models."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Fan-out on write (push)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The news feed is "
+      },
+      {
+       "text": "pre-computed at write time",
+       "strong": true
+      },
+      {
+       "text": ". As soon as a post is published, it's delivered to every friend's feed cache."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pros:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The feed is generated "
+         },
+         {
+          "text": "in real time",
+          "strong": true
+         },
+         {
+          "text": " and pushed to friends immediately."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fetching",
+          "strong": true
+         },
+         {
+          "text": " the feed is "
+         },
+         {
+          "text": "fast",
+          "strong": true
+         },
+         {
+          "text": ", because it was precomputed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cons:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hot keys.",
+          "strong": true
+         },
+         {
+          "text": " If a user has a huge number of followers, fetching the follower list and writing to every one of their feeds is slow and time-consuming. One post by a celebrity with 30 million followers means 30 million feed writes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wasted work.",
+          "strong": true
+         },
+         {
+          "text": " Precomputing feeds for "
+         },
+         {
+          "text": "inactive users",
+          "strong": true
+         },
+         {
+          "text": ", who rarely log in, wastes computing resources."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Fan-out on read (pull)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The news feed is generated "
+      },
+      {
+       "text": "at read time",
+       "strong": true
+      },
+      {
+       "text": ": on-demand. Nothing happens when a post is written; the work waits until someone opens their feed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pros:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inactive users",
+          "strong": true
+         },
+         {
+          "text": " cost nothing: no work is done for people who don't open the app."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No hot-key problem",
+          "strong": true
+         },
+         {
+          "text": " when publishing: a celebrity's post is written once."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cons:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fetching the feed is slow",
+          "strong": true
+         },
+         {
+          "text": ", because it isn't precomputed: the service must gather recent posts from every followed account and merge them, on every load."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On the left, fan-out on write: a post is immediately copied into each follower's feed cache, and reading a feed is a single lookup. On the right, fan-out on read: a post is stored once, and reading a feed gathers recent posts from every followed account and merges them.",
+     "caption": "Push does the work once per post; pull does it on every read.",
+     "nodes": [
+      {
+       "id": "w",
+       "label": "Fan-out on write",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "post → every follower's feed"
+      },
+      {
+       "id": "wr",
+       "label": "Read",
+       "kind": "cache",
+       "row": 1,
+       "col": 0,
+       "note": "one cache lookup"
+      },
+      {
+       "id": "r",
+       "label": "Fan-out on read",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "post stored once"
+      },
+      {
+       "id": "rr",
+       "label": "Read",
+       "kind": "cache",
+       "row": 1,
+       "col": 2,
+       "note": "fetch + merge from all followees"
+      }
+     ],
+     "edges": [
+      {
+       "from": "w",
+       "to": "wr"
+      },
+      {
+       "from": "r",
+       "to": "rr"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which model wastes work on users who never open the app?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Fan-out on read"
+       }
+      ],
+      [
+       {
+        "text": "Fan-out on write"
+       }
+      ],
+      [
+       {
+        "text": "Neither"
+       }
+      ],
+      [
+       {
+        "text": "Both equally"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Push precomputes feeds for everyone who follows the author, including inactive users."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The hybrid"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Use a "
+      },
+      {
+       "text": "hybrid",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For "
+         },
+         {
+          "text": "most users",
+          "strong": true
+         },
+         {
+          "text": ", use the "
+         },
+         {
+          "text": "push",
+          "strong": true
+         },
+         {
+          "text": " model, since fast feed loads matter and their follower counts are manageable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For "
+         },
+         {
+          "text": "celebrities",
+          "strong": true
+         },
+         {
+          "text": " or accounts with "
+         },
+         {
+          "text": "very many followers",
+          "strong": true
+         },
+         {
+          "text": ", don't fan out. Let followers "
+         },
+         {
+          "text": "pull",
+          "strong": true
+         },
+         {
+          "text": " those posts on demand when they open their feeds, and merge them with the precomputed part."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is a hot-spot problem in disguise (Lesson 3.2.2): one key with enormous traffic. "
+      },
+      {
+       "text": "Consistent hashing",
+       "strong": true
+      },
+      {
+       "text": " (Module 3.3) also helps spread requests and data evenly so no single cache node bears a celebrity's load."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Push, pull or both",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Push: fast reads, real-time delivery, but expensive for authors with huge audiences and wasteful for inactive readers. Pull: cheap writes, nothing wasted, but slow reads. Hybrid: push for ordinary accounts, pull for celebrities at read time, at the cost of more complex read logic."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fan-out-on-write-vs-read-and.inside-the-fan-out-service",
+   "title": "Inside the fan-out service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 278,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "The fan-out service fetches friend IDs from the graph database, filters them using user settings from the user cache, and sends the friend list and new post ID to a message queue. Fan-out workers take messages from the queue and append the post ID to each friend's list in the news feed cache.",
+     "caption": "Find friends, filter, queue, and let workers append IDs.",
+     "nodes": [
+      {
+       "id": "fo",
+       "label": "Fan-out service",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "g",
+       "label": "Graph DB",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "friend relationships"
+      },
+      {
+       "id": "uc",
+       "label": "User cache + DB",
+       "kind": "cache",
+       "row": 1,
+       "col": 1,
+       "note": "settings"
+      },
+      {
+       "id": "q",
+       "label": "Message queue",
+       "kind": "queue",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "w",
+       "label": "Fan-out workers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "nfc",
+       "label": "News feed cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 2,
+       "note": "<post_id, user_id> lists"
+      }
+     ],
+     "edges": [
+      {
+       "from": "fo",
+       "to": "g",
+       "label": "1. friend IDs",
+       "dir": "both"
+      },
+      {
+       "from": "fo",
+       "to": "uc",
+       "label": "2. filter",
+       "dir": "both"
+      },
+      {
+       "from": "fo",
+       "to": "q",
+       "label": "3. enqueue"
+      },
+      {
+       "from": "q",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "nfc",
+       "label": "4. append"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Who should see it?",
+          "strong": true
+         },
+         {
+          "text": " The service asks the "
+         },
+         {
+          "text": "graph database",
+          "strong": true
+         },
+         {
+          "text": " for the author's friends. Relationship queries like \"friends of\" and \"friends of friends\" are exactly what graph stores are good at (Lesson 2.1.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Who doesn't want it?",
+          "strong": true
+         },
+         {
+          "text": " Using cached user settings, it removes anyone who has "
+         },
+         {
+          "text": "muted",
+          "strong": true
+         },
+         {
+          "text": " the author, and respects the post's audience (close friends only, everyone except some people, and so on)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hand off the work.",
+          "strong": true
+         },
+         {
+          "text": " The remaining audience and the post ID go onto a "
+         },
+         {
+          "text": "message queue",
+          "strong": true
+         },
+         {
+          "text": ", so publishing doesn't wait for thousands of cache writes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write the feeds.",
+          "strong": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "Fan-out workers",
+          "strong": true
+         },
+         {
+          "text": " consume the queue and add the post ID to the front of each recipient's list in the "
+         },
+         {
+          "text": "news feed cache",
+          "strong": true
+         },
+         {
+          "text": ". Conceptually that cache is a set of "
+         },
+         {
+          "text": "<user_id → [post_id, …]>",
+          "code": true
+         },
+         {
+          "text": " lists."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Keep the feed cache small"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Copying whole posts and user profiles into every follower's feed would burn memory fast. Instead, the feed cache stores "
+      },
+      {
+       "text": "only IDs",
+       "strong": true
+      },
+      {
+       "text": ". And to keep memory bounded, it keeps only a "
+      },
+      {
+       "text": "configurable limit",
+       "strong": true
+      },
+      {
+       "text": " of the most recent entries per user (say, 500): few people scroll back past the most recent few hundred items, so "
+      },
+      {
+       "text": "misses stay rare",
+       "strong": true
+      },
+      {
+       "text": ". Older items can be rebuilt from the database if someone scrolls far back."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user follows 300 normal accounts and one celebrity with 40 million followers. In the hybrid model, how is their feed assembled?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Posts from the 300 normal accounts were already pushed into the user's feed cache at write time. When the user opens the feed, the service pulls the celebrity's recent posts on demand and merges them with the precomputed list by time, so the celebrity's post never had to be written into 40 million feeds."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fan-out-on-write-vs-read-and.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web servers authenticate posters and rate-limit posting."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fan-out on write precomputes feeds: fast reads and real-time delivery, but hot keys for celebrities and wasted work for inactive users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fan-out on read builds feeds on demand: no waste and no hot keys, but slow reads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hybrid: push for most users, pull for celebrities; consistent hashing spreads load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The fan-out service gets friend IDs from a graph database, filters by settings, queues the work, and workers append post IDs to bounded per-user lists in the feed cache."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fan-out-on-write-vs-read-and.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 11 · Step 3 – Design deep dive; Feed publishing deep dive; Web servers; Fanout service"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

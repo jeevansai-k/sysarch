@@ -1,0 +1,266 @@
+{
+ "id": "news-feed-exercise",
+ "kind": "design",
+ "title": "Design a news feed",
+ "order": 20,
+ "module": "news-feed",
+ "relatedTopics": [
+  "scope-and-apis",
+  "publishing-and-building-the-feed",
+  "fan-out-on-write-vs-read-and",
+  "feed-retrieval-and-cache-layers"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design the news feed for a social app with 10 million daily active users on web and mobile. Users publish posts (text, images, video) and see posts from their friends, newest first. A user can have up to 5,000 friends, and some public accounts have tens of millions of followers."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "news-feed-exercise.step-1",
+   "title": "Scope and APIs",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Confirm requirements, estimate load roughly, and define the APIs."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Publish + view friends' posts, reverse-chronological, 5,000-friend cap, 10M DAU, media. ~100M feed reads/day (~1,200/s average, higher at peak); few writes but amplified by fan-out. "
+      },
+      {
+       "text": "POST /v1/me/feed",
+       "code": true
+      },
+      {
+       "text": " (content, auth token); "
+      },
+      {
+       "text": "GET /v1/me/feed?cursor=&limit=",
+       "code": true
+      },
+      {
+       "text": ". Media uploaded to object storage, served via CDN."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "news-feed-exercise.step-2",
+   "title": "High-level design",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Describe the publishing flow and the feed-building flow."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Publish:",
+       "strong": true
+      },
+      {
+       "text": " LB → web servers (auth, rate limit) → "
+      },
+      {
+       "text": "post service",
+       "strong": true
+      },
+      {
+       "text": " (post cache + DB), "
+      },
+      {
+       "text": "fan-out service",
+       "strong": true
+      },
+      {
+       "text": " (feed cache), "
+      },
+      {
+       "text": "notification service",
+       "strong": true
+      },
+      {
+       "text": ", the last two asynchronous. "
+      },
+      {
+       "text": "Build:",
+       "strong": true
+      },
+      {
+       "text": " LB → web servers → "
+      },
+      {
+       "text": "news feed service",
+       "strong": true
+      },
+      {
+       "text": " → post IDs from "
+      },
+      {
+       "text": "news feed cache",
+       "strong": true
+      },
+      {
+       "text": " → hydrate with post and user data."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "news-feed-exercise.step-3",
+   "title": "Fan-out deep dive",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare fan-out on write and on read, choose an approach, and describe the fan-out service internals."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Push",
+       "strong": true
+      },
+      {
+       "text": ": real-time, fast reads; hot keys for celebrities, waste for inactive users. "
+      },
+      {
+       "text": "Pull",
+       "strong": true
+      },
+      {
+       "text": ": no waste, no hot keys; slow reads. "
+      },
+      {
+       "text": "Hybrid",
+       "strong": true
+      },
+      {
+       "text": ": push for most, pull celebrity posts at read time and merge; consistent hashing spreads load. Internals: friend IDs from a "
+      },
+      {
+       "text": "graph DB",
+       "strong": true
+      },
+      {
+       "text": " → filter with user settings (mutes, audiences) → "
+      },
+      {
+       "text": "queue",
+       "strong": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "workers",
+       "strong": true
+      },
+      {
+       "text": " append post IDs to per-user lists, capped (e.g. 500) and IDs only."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "news-feed-exercise.step-4",
+   "title": "Retrieval, caching and scaling",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walk through retrieval, the cache layers, and how you'd scale."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Retrieval: IDs from feed cache → posts and authors from content/user caches (DB fallback) → JSON; media from CDN. Cache layers: "
+      },
+      {
+       "text": "news feed",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "content",
+       "strong": true
+      },
+      {
+       "text": " (+ hot cache), "
+      },
+      {
+       "text": "social graph",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "action",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "counters",
+       "strong": true
+      },
+      {
+       "text": " (shard or batch hot counters). Scaling: shard posts and feeds, replicas with read-your-writes, stateless web tier, multiple data centers, queues, monitoring of peak QPS and refresh latency; ranking as an extension."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Clarifies scope and defines publish and retrieve APIs with pagination",
+  "Separates publishing and feed-building flows with the right services",
+  "Explains fan-out on write and on read with their trade-offs",
+  "Proposes the hybrid model for high-follower accounts",
+  "Describes the fan-out service (graph DB, filtering, queue, workers)",
+  "Keeps feed caches small (IDs only, capped lists) and hydrates on read",
+  "Describes cache layers and media via CDN",
+  "Discusses database and service scaling"
+ ]
+}
