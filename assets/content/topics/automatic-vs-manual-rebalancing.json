@@ -4,13 +4,766 @@
  "track": "part-3",
  "module": "partitioning",
  "title": "Automatic vs manual rebalancing",
- "summary": "",
+ "summary": "Fully automatic rebalancing is convenient but can combine with failure detection to cause cascading trouble. Keeping a human in the loop is slower but safer.",
  "core": false,
  "order": 66,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 865,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "rebalancing-strategies"
+ ],
+ "sections": [
+  {
+   "id": "automatic-vs-manual-rebalancing.overview",
+   "title": "Automatic vs manual rebalancing",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The previous lesson described "
+      },
+      {
+       "text": "how",
+       "em": true
+      },
+      {
+       "text": " partitions move. An important operational question remains: "
+      },
+      {
+       "text": "who decides",
+       "strong": true
+      },
+      {
+       "text": " when and what to move?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There is a spectrum:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fully automatic",
+          "strong": true
+         },
+         {
+          "text": ": the system decides by itself when to move partitions between nodes, with no administrator involved."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fully manual",
+          "strong": true
+         },
+         {
+          "text": ": an administrator explicitly configures the assignment of partitions to nodes, and it only changes when they reconfigure it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In between",
+          "strong": true
+         },
+         {
+          "text": ": the system "
+         },
+         {
+          "text": "generates a suggested assignment",
+          "strong": true
+         },
+         {
+          "text": " automatically, but an administrator must "
+         },
+         {
+          "text": "commit",
+          "strong": true
+         },
+         {
+          "text": " it before it takes effect. Several databases work this way."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "automatic-vs-manual-rebalancing.why-fully-automatic-is-tempting",
+   "title": "Why fully automatic is tempting",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Automatic rebalancing is convenient: it needs less operational work for normal maintenance, and it reacts at 3 a.m. without anyone being paged."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "automatic-vs-manual-rebalancing.why-it-can-be-dangerous",
+   "title": "Why it can be dangerous",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 216,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rebalancing is "
+      },
+      {
+       "text": "heavy",
+       "strong": true
+      },
+      {
+       "text": ". Gigabytes or terabytes stream across the network, disks are busy reading on one side and writing on the other, and routing tables flip mid-flight. Done carelessly, it eats the bandwidth and I/O that normal traffic needs, so "
+      },
+      {
+       "text": "ordinary requests slow down",
+       "strong": true
+      },
+      {
+       "text": " for as long as the move lasts."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The real danger appears when automatic rebalancing is combined with "
+      },
+      {
+       "text": "automatic failure detection",
+       "strong": true
+      },
+      {
+       "text": ". Consider this sequence:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One node is "
+         },
+         {
+          "text": "overloaded",
+          "strong": true
+         },
+         {
+          "text": " and responding slowly to requests for a moment."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The other nodes conclude that it is "
+         },
+         {
+          "text": "dead",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They "
+         },
+         {
+          "text": "automatically rebalance",
+          "strong": true
+         },
+         {
+          "text": " to move load away from it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "That puts "
+         },
+         {
+          "text": "additional load",
+          "strong": true
+         },
+         {
+          "text": " on the overloaded node itself (it must send its data away), on the other nodes and on the network."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The situation gets "
+         },
+         {
+          "text": "worse",
+          "strong": true
+         },
+         {
+          "text": ", potentially causing a "
+         },
+         {
+          "text": "cascading failure",
+          "strong": true
+         },
+         {
+          "text": ", where more nodes are declared dead and more rebalancing starts."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A slow node is wrongly declared dead; automatic rebalancing starts moving its partitions, adding load to it and to the network, which slows more nodes, which are then declared dead too.",
+     "caption": "Automatic failure detection plus automatic rebalancing can spiral.",
+     "nodes": [
+      {
+       "id": "slow",
+       "label": "Node slow under load",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "dead",
+       "label": "Peers declare it dead",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "move",
+       "label": "Rebalance its partitions",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "more",
+       "label": "More load and network traffic",
+       "kind": "note",
+       "row": 1,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "slow",
+       "to": "dead"
+      },
+      {
+       "from": "dead",
+       "to": "move"
+      },
+      {
+       "from": "move",
+       "to": "more"
+      },
+      {
+       "from": "more",
+       "to": "slow",
+       "label": "worse",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is why many teams keep a "
+      },
+      {
+       "text": "person in the loop",
+       "strong": true
+      },
+      {
+       "text": " for rebalancing decisions. A human reacts in minutes rather than milliseconds, but a human can also look at the dashboards, see that the \"dead\" node is merely busy, and decline to make things worse."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can combining automatic failure detection with automatic rebalancing cause a cascading failure?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Rebalancing deletes data"
+       }
+      ],
+      [
+       {
+        "text": "A slow node is wrongly declared dead, and moving its data adds load that slows it and others further"
+       }
+      ],
+      [
+       {
+        "text": "Failure detection disables replication"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The cure (moving lots of data) adds load at the worst moment, which can make more nodes look dead."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "automatic-vs-manual-rebalancing.a-worked-incident",
+   "title": "A worked incident",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It helps to see the spiral with numbers. A 12-node cluster runs at about 60% disk I/O on every node. A nightly batch job lands an unusually heavy query on node 7, which climbs to 100% I/O and starts answering health checks in 4 seconds instead of 50 ms."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The failure detector's timeout is 3 seconds, so node 7 is marked "
+         },
+         {
+          "text": "down",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The system starts re-creating node 7's 80 partitions elsewhere, copying from the replicas on nodes 2, 5 and 9."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Those three nodes now carry their normal load "
+         },
+         {
+          "text": "plus",
+          "strong": true
+         },
+         {
+          "text": " streaming copies; they climb towards 100% I/O and their health checks slow down too."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Node 5 misses its timeout. More partitions are scheduled to move, from even more nodes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Twenty minutes later a third of the cluster is \"down\", and almost all of it is perfectly healthy hardware buried under rebalancing traffic. The batch job that started it finished long ago. Had the system simply waited, or had a person been asked \"move 80 partitions off node 7?\", the answer would have been \"no, it's just busy\"."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "automatic-vs-manual-rebalancing.where-real-systems-sit",
+   "title": "Where real systems sit",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 92,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most production systems choose a middle ground:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automatic for reads, manual for data.",
+          "strong": true
+         },
+         {
+          "text": " Routing reads away from a slow replica is cheap and reversible, so it happens instantly. Moving data is expensive and slow to undo, so it waits for a longer outage or an operator."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Proposed plans.",
+          "strong": true
+         },
+         {
+          "text": " Couchbase, Riak and similar systems can compute a new assignment for you, show it, and apply it only after someone confirms."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delayed replacement.",
+          "strong": true
+         },
+         {
+          "text": " Some cloud services wait several minutes, or until a node is confirmed gone by the infrastructure layer, before creating replacement replicas."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "automatic-vs-manual-rebalancing.practical-guidance",
+   "title": "Practical guidance",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 200,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Throttle",
+          "strong": true
+         },
+         {
+          "text": " data movement so rebalancing uses a limited share of network and disk bandwidth."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate",
+          "strong": true
+         },
+         {
+          "text": " \"node is slow\" from \"node is gone\": require a longer outage before triggering expensive rebalancing than before rerouting reads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer suggestions over actions",
+          "strong": true
+         },
+         {
+          "text": " for large moves: let the system propose a plan and have an operator approve it, especially during incidents."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rebalance during quiet periods",
+          "strong": true
+         },
+         {
+          "text": " when possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Watch the effect",
+          "strong": true
+         },
+         {
+          "text": ": track rebalancing progress, bytes moved and latency of normal requests while it runs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Automatic vs manual rebalancing",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Automatic rebalancing reduces toil and reacts quickly, but can misread overload as failure and amplify problems. Manual or approved rebalancing is slower and needs people, but avoids surprises during incidents."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When a design relies on automatic failover or rebalancing, mention the failure mode: \"a slow node looks dead, we move its data, that makes everything slower\". Then say how you'd prevent it, for example throttling, longer timeouts for rebalancing than for rerouting, and an approval step for big moves."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name two safeguards that make automatic rebalancing less risky."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Any two of: throttling data transfer, using a longer threshold for rebalancing than for rerouting reads, requiring operator approval for large moves, scheduling rebalancing at quiet times, and monitoring request latency while it runs."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "automatic-vs-manual-rebalancing.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rebalancing can be fully automatic, fully manual, or proposed automatically and approved by a person."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rebalancing is expensive: it moves lots of data and can hurt other requests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automatic failure detection plus automatic rebalancing can turn a slow node into a cascading failure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep a human in the loop for big moves, throttle transfers, and distinguish slow from dead."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "automatic-vs-manual-rebalancing.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 6 · Operations: Automatic or Manual Rebalancing · pp. 214–215"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

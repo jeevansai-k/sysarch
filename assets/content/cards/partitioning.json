@@ -1,0 +1,843 @@
+{
+ "deck": "partitioning",
+ "title": "Partitioning (sharding)",
+ "cards": [
+  {
+   "id": "card-partitioning-with-replication-by-key-range-1",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "partitioning-with-replication-by-key-range",
+   "order": 6200,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a partition (shard)?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A subset of a dataset such that each record belongs to exactly one partition; partitions can live on different nodes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-with-replication-by-key-range-2",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "partitioning-with-replication-by-key-range",
+   "order": 6201,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why combine partitioning with replication?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Partitioning spreads data and load across nodes; replication keeps copies of each partition for fault tolerance."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-with-replication-by-key-range-3",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "partitioning-with-replication-by-key-range",
+   "order": 6202,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is skew, and what is a hot spot?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Skew is an uneven distribution of data or load across partitions; a hot spot is a partition with disproportionately high load."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-with-replication-by-key-range-4",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "partitioning-with-replication-by-key-range",
+   "order": 6203,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does key-range partitioning work?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each partition holds a continuous range of keys; boundaries adapt to the data distribution."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-with-replication-by-key-range-5",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "partitioning-with-replication-by-key-range",
+   "order": 6204,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why do timestamp keys cause hot spots with key-range partitioning?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All current writes fall into the range covering \"now\", so one partition takes all the writes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-partitioning-with-replication-by-key-range-6",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "partitioning-with-replication-by-key-range",
+   "order": 6205,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How can you avoid the timestamp hot spot?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Prefix the key with a value that varies across writers, such as a device or station ID."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-by-hash-of-key-skew-and-hot-1",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "by-hash-of-key-skew-and-hot",
+   "order": 6300,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why do datastores often partition by hash of key?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A good hash spreads skewed keys uniformly across partitions, reducing hot spots."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-by-hash-of-key-skew-and-hot-2",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "by-hash-of-key-skew-and-hot",
+   "order": 6301,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why must a partitioning hash function be stable across processes?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every node and client must compute the same partition for a key; per-process hash seeds would scatter it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-by-hash-of-key-skew-and-hot-3",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "by-hash-of-key-skew-and-hot",
+   "order": 6302,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does hash partitioning give up?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Efficient range queries on the key, since adjacent keys are scattered."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-by-hash-of-key-skew-and-hot-4",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "by-hash-of-key-skew-and-hot",
+   "order": 6303,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a compound primary key help?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The first column is hashed to pick the partition; remaining columns sort rows within it, allowing range scans when the first column is fixed."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-by-hash-of-key-skew-and-hot-5",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "by-hash-of-key-skew-and-hot",
+   "order": 6304,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How can an application relieve a single hot key?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Split it into many sub-keys with random suffixes so writes spread, and read all sub-keys when reading."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-indexes-by-document-vs-by-term-1",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "secondary-indexes-by-document-vs-by-term",
+   "order": 6400,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why are secondary indexes hard to partition?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Records matching a secondary-index value are spread across primary-key partitions, so the index doesn't map onto one partition."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-indexes-by-document-vs-by-term-2",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "secondary-indexes-by-document-vs-by-term",
+   "order": 6401,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a document-partitioned (local) index?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each partition keeps secondary indexes covering only its own records."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-indexes-by-document-vs-by-term-3",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "secondary-indexes-by-document-vs-by-term",
+   "order": 6402,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is scatter/gather?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sending a query to all partitions and combining their results, as local secondary-index queries require."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-indexes-by-document-vs-by-term-4",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "secondary-indexes-by-document-vs-by-term",
+   "order": 6403,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a term-partitioned (global) index?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A secondary index covering all data, itself partitioned by the indexed term (or its hash)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-indexes-by-document-vs-by-term-5",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "secondary-indexes-by-document-vs-by-term",
+   "order": 6404,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the read and write trade-offs of global secondary indexes?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reads hit only the partition holding the term; writes may update several index partitions and are often applied asynchronously."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-rebalancing-strategies-1",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "rebalancing-strategies",
+   "order": 6500,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Name three requirements for rebalancing."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fair load distribution afterwards, uninterrupted reads and writes during it, and moving no more data than necessary."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-rebalancing-strategies-2",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "rebalancing-strategies",
+   "order": 6501,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why is hash mod N a bad partitioning scheme?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Changing N changes the node for almost every key, forcing massive data movement."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-rebalancing-strategies-3",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "rebalancing-strategies",
+   "order": 6502,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does the fixed-number-of-partitions strategy rebalance?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It creates many more partitions than nodes and moves whole partitions between nodes; keys never change partition."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-rebalancing-strategies-4",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "rebalancing-strategies",
+   "order": 6503,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does dynamic partitioning work?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Partitions split when they grow too large and merge when they shrink, so the partition count adapts to data size."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-rebalancing-strategies-5",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "rebalancing-strategies",
+   "order": 6504,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is pre-splitting, and why is it needed?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Configuring initial partitions on an empty database so early writes are spread, instead of all hitting the single initial partition."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-rebalancing-strategies-6",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "rebalancing-strategies",
+   "order": 6505,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the partitions-proportional-to-nodes strategy, what does a new node do?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It splits a fixed number of randomly chosen existing partitions and takes half of each."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-automatic-vs-manual-rebalancing-1",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "automatic-vs-manual-rebalancing",
+   "order": 6600,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the three modes of deciding rebalancing?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fully automatic, fully manual, or automatically suggested and manually committed."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-automatic-vs-manual-rebalancing-2",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "automatic-vs-manual-rebalancing",
+   "order": 6601,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why is rebalancing expensive?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It reroutes requests and moves large amounts of data, loading the network and nodes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-automatic-vs-manual-rebalancing-3",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "automatic-vs-manual-rebalancing",
+   "order": 6602,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Describe the cascading-failure risk of automatic rebalancing."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An overloaded node is declared dead, rebalancing adds more load to it and the cluster, and more nodes slow down and are declared dead."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-automatic-vs-manual-rebalancing-4",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "automatic-vs-manual-rebalancing",
+   "order": 6603,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why keep a human in the loop for rebalancing?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It is slower but prevents operational surprises such as rebalancing storms during overload."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-request-routing-and-parallel-queries-1",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "request-routing-and-parallel-queries",
+   "order": 6700,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What general problem is request routing an instance of?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Service discovery."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-request-routing-and-parallel-queries-2",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "request-routing-and-parallel-queries",
+   "order": 6701,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Name the three request-routing approaches."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Send to any node, which forwards; send to a partition-aware routing tier; make clients partition-aware."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-request-routing-and-parallel-queries-3",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "request-routing-and-parallel-queries",
+   "order": 6702,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a coordination service such as ZooKeeper support routing?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nodes register, it holds the authoritative partition-to-node mapping, and routers or clients subscribe and are notified of changes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-request-routing-and-parallel-queries-4",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "request-routing-and-parallel-queries",
+   "order": 6703,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do gossip-based databases spread routing information?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nodes exchange cluster-state changes with each other via a gossip protocol and forward requests to the right node."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-request-routing-and-parallel-queries-5",
+   "deck": "partitioning",
+   "origin": "course",
+   "topic": "request-routing-and-parallel-queries",
+   "order": 6704,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is massively parallel processing (MPP)?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Analytic databases breaking a complex query into stages that run in parallel on many nodes and partitions."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -4,13 +4,658 @@
  "track": "part-3",
  "module": "partitioning",
  "title": "Request routing and parallel queries",
- "summary": "",
+ "summary": "Clients must find the node holding a key. Route through any node, a routing tier, or partition-aware clients, kept current by a coordination service or gossip. Analytic engines also split one query across partitions.",
  "core": true,
  "order": 67,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 767,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "automatic-vs-manual-rebalancing"
+ ],
+ "sections": [
+  {
+   "id": "request-routing-and-parallel-queries.overview",
+   "title": "Request routing and parallel queries",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The data is sliced and the slices wander between machines as the cluster rebalances. Now a client wants "
+      },
+      {
+       "text": "listing:768",
+       "code": true
+      },
+      {
+       "text": ". Which host and port should it dial?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That question is a special case of "
+      },
+      {
+       "text": "service discovery",
+       "strong": true
+      },
+      {
+       "text": ": finding where a networked thing currently lives. It shows up far beyond databases (Lesson 2.3.7), but partitioning makes it sharper, because the answer differs per key and changes whenever partitions move."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "request-routing-and-parallel-queries.three-places-to-put-the-knowledge",
+   "title": "Three places to put the knowledge",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 153,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Three routing approaches. Clients contact any node, which forwards if needed; clients contact a partition-aware routing tier; or clients themselves know the partition map and contact the right node.",
+     "caption": "Where does the knowledge of the partition map live?",
+     "nodes": [
+      {
+       "id": "c1",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "any",
+       "label": "Any node",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "forwards if needed"
+      },
+      {
+       "id": "c2",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "rt",
+       "label": "Routing tier",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c3",
+       "label": "Smart client",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "node",
+       "label": "Owning node",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "c1",
+       "to": "any"
+      },
+      {
+       "from": "any",
+       "to": "node",
+       "style": "dashed"
+      },
+      {
+       "from": "c2",
+       "to": "rt"
+      },
+      {
+       "from": "rt",
+       "to": "node"
+      },
+      {
+       "from": "c3",
+       "to": "node"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The nodes know.",
+          "strong": true
+         },
+         {
+          "text": " The client talks to whichever node a plain load balancer hands it. If that node owns the key, it answers; if not, it relays the request to the owner and passes the answer back."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A router knows.",
+          "strong": true
+         },
+         {
+          "text": " Every request goes through a dedicated routing layer. It stores no data; its only job is to look up the owner and forward."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client knows.",
+          "strong": true
+         },
+         {
+          "text": " The client library carries the partition map and dials the owning node directly. No extra hop at all."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All three hit the same hard part: "
+      },
+      {
+       "text": "keeping that knowledge correct while partitions move",
+       "strong": true
+      },
+      {
+       "text": ". If the router believes partition 12 is on node B but it moved to node D a second ago, requests go to the wrong place. Getting a group of machines to agree on a fact like \"who owns partition 12\" is a consensus problem (Lesson 3.6.11), and it is not something to improvise."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "request-routing-and-parallel-queries.keeping-the-map-up-to-date",
+   "title": "Keeping the map up to date",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 271,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option A: ask a coordination service"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many systems hand the problem to a small, strongly consistent "
+      },
+      {
+       "text": "coordination service",
+       "strong": true
+      },
+      {
+       "text": " such as ZooKeeper or etcd:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every data node "
+         },
+         {
+          "text": "checks in",
+          "strong": true
+         },
+         {
+          "text": " with the service when it starts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The service stores the one "
+         },
+         {
+          "text": "official",
+          "strong": true
+         },
+         {
+          "text": " table of which partition lives on which node."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Routers (or smart clients) "
+         },
+         {
+          "text": "watch",
+          "strong": true
+         },
+         {
+          "text": " that table."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When ownership changes or a node joins or leaves, the watchers get "
+         },
+         {
+          "text": "pushed an update",
+          "strong": true
+         },
+         {
+          "text": " and refresh their copy."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Database nodes register in a coordination service that holds the partition-to-node map; the routing tier subscribes and is notified of changes, then routes client requests to the right node.",
+     "caption": "A coordination service as the source of truth for routing.",
+     "nodes": [
+      {
+       "id": "zk",
+       "label": "Coordination service",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "partition → node table"
+      },
+      {
+       "id": "rt",
+       "label": "Routing tier",
+       "kind": "lb",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "c",
+       "label": "Clients",
+       "kind": "client",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "n1",
+       "label": "Node 1",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "n2",
+       "label": "Node 2",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "zk",
+       "label": "check in"
+      },
+      {
+       "from": "n2",
+       "to": "zk"
+      },
+      {
+       "from": "zk",
+       "to": "rt",
+       "label": "push changes",
+       "style": "dashed"
+      },
+      {
+       "from": "c",
+       "to": "rt"
+      },
+      {
+       "from": "rt",
+       "to": "n1"
+      },
+      {
+       "from": "rt",
+       "to": "n2"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "HBase, SolrCloud and older Kafka releases lean on ZooKeeper like this. MongoDB ships its own equivalent: config servers hold the table and "
+      },
+      {
+       "text": "mongos",
+       "em": true
+      },
+      {
+       "text": " processes act as routers. A recent trend is to build a consensus protocol into the database itself (Kafka's KRaft mode, for example) so there is one fewer system to operate."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option B: gossip"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cassandra, ScyllaDB and Riak skip the central service. Nodes "
+      },
+      {
+       "text": "gossip",
+       "strong": true
+      },
+      {
+       "text": ": every second or so each node swaps cluster-state news with a few random peers, and changes spread through the cluster like a rumour. Clients can then contact any node, which forwards as in approach 1. You trade a separate dependency for more logic inside every node, and for a short window where different nodes may hold slightly different views."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Finding the front door"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whether clients hit a router or \"any node\", they still need a few addresses to start from. Those addresses change rarely compared with partition ownership, so ordinary "
+      },
+      {
+       "text": "DNS",
+       "strong": true
+      },
+      {
+       "text": " is usually good enough for that part."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a ZooKeeper-based design, what happens when a partition moves from node 2 to node 3?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Clients must be restarted with new configuration"
+       }
+      ],
+      [
+       {
+        "text": "The coordination service updates its map and notifies the routing tier, which starts sending that partition's requests to node 3"
+       }
+      ],
+      [
+       {
+        "text": "DNS records are changed for every key"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The coordination service holds the authoritative map and pushes changes to subscribers such as the routing tier."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "request-routing-and-parallel-queries.when-one-query-uses-many-partitions-at-once",
+   "title": "When one query uses many partitions at once",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 199,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most of this module pictured tiny requests: get or put one key, or the scatter/gather of a local secondary index. That is roughly the whole query vocabulary of many NoSQL stores."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Analytic databases built for "
+      },
+      {
+       "text": "massively parallel processing (MPP)",
+       "strong": true
+      },
+      {
+       "text": " go much further (Lesson 2.2.7). A warehouse query with several joins, filters and aggregates is chopped by the "
+      },
+      {
+       "text": "query planner",
+       "strong": true
+      },
+      {
+       "text": " into a pipeline of stages, and each stage runs on many partitions simultaneously, with intermediate results shuffled between machines. Queries that scan a large share of the data gain the most. Module 5.1 looks at how this parallel execution works."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Routing approaches",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Contacting any node keeps clients simple but adds a forwarding hop. A routing tier centralises the logic but is another component to scale and keep highly available. Partition-aware clients avoid extra hops but must embed and refresh the partition map, and every client library must implement it."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What problem must every request-routing approach solve, and name two ways systems solve it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Keeping the routing component's view of which node owns which partition up to date as partitions move. Systems use a coordination service such as ZooKeeper (nodes register, routers subscribe) or a gossip protocol among nodes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "request-routing-and-parallel-queries.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Request routing is a case of service discovery: which node owns this key right now?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Three approaches: any node forwards; a partition-aware routing tier; partition-aware clients."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The hard part is keeping routing info consistent as partitions move."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Coordination services (ZooKeeper, etcd) hold the authoritative map and notify routers; gossip spreads state among nodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "MPP databases split complex analytic queries into parallel stages across partitions."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "request-routing-and-parallel-queries.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 6 · Request Routing; Parallel Query Execution · pp. 214–217"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

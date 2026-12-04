@@ -1,0 +1,434 @@
+{
+ "topic": "partitioning",
+ "questions": [
+  {
+   "id": "quiz-partitioning-1",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a hot spot?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "A replica that lags",
+    "A partition with disproportionately high load",
+    "A key that has been deleted",
+    "A node with spare capacity"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Skewed load makes one partition, and its node, the bottleneck."
+      }
+     ]
+    }
+   ],
+   "lesson": "partitioning-with-replication-by-key-range"
+  },
+  {
+   "id": "quiz-partitioning-2",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which key design avoids a write hot spot in a key-range partitioned metrics store?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "timestamp",
+    "sensor_id + timestamp",
+    "timestamp + sensor_id",
+    "an increasing counter"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Prefixing with the sensor spreads concurrent writes across ranges."
+      }
+     ]
+    }
+   ],
+   "lesson": "partitioning-with-replication-by-key-range"
+  },
+  {
+   "id": "quiz-partitioning-3",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does hash partitioning give up compared to key-range partitioning?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Even data spread",
+    "Efficient range scans over the key",
+    "Replication",
+    "Fault tolerance"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Adjacent keys are scattered over all partitions."
+      }
+     ]
+    }
+   ],
+   "lesson": "by-hash-of-key-skew-and-hot"
+  },
+  {
+   "id": "quiz-partitioning-4",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With PRIMARY KEY ((user_id), created_at), which query reads a single partition?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "All posts from yesterday",
+    "Posts by user 9 from yesterday",
+    "The most-liked post overall",
+    "Count of all users"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fixing the hashed column picks one partition, sorted by created_at."
+      }
+     ]
+    }
+   ],
+   "lesson": "by-hash-of-key-skew-and-hot"
+  },
+  {
+   "id": "quiz-partitioning-5",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How must a read work for a hot key split into 50 random-suffix sub-keys?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Read one random sub-key",
+    "Read all 50 sub-keys and combine",
+    "Read only the first sub-key",
+    "Read from the leader only"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writes are spread over all sub-keys, so reads must gather them."
+      }
+     ]
+    }
+   ],
+   "lesson": "by-hash-of-key-skew-and-hot"
+  },
+  {
+   "id": "quiz-partitioning-6",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which secondary-index style requires scatter/gather reads?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Term-partitioned (global)",
+    "Document-partitioned (local)",
+    "Primary-key index",
+    "Covering index"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each partition only indexes its own documents."
+      }
+     ]
+    }
+   ],
+   "lesson": "secondary-indexes-by-document-vs-by-term"
+  },
+  {
+   "id": "quiz-partitioning-7",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why are global secondary indexes often slightly stale?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "They are cached in clients",
+    "Updates to remote index partitions are usually applied asynchronously",
+    "They are rebuilt nightly",
+    "They skip replication"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keeping them in sync synchronously would need distributed transactions."
+      }
+     ]
+    }
+   ],
+   "lesson": "secondary-indexes-by-document-vs-by-term"
+  },
+  {
+   "id": "quiz-partitioning-8",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why is hash(key) mod N a poor way to assign keys to nodes?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "It is slow to compute",
+    "Changing N moves most keys",
+    "It creates hot spots",
+    "It can't be replicated"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nearly every remainder changes when the divisor changes."
+      }
+     ]
+    }
+   ],
+   "lesson": "rebalancing-strategies"
+  },
+  {
+   "id": "quiz-partitioning-9",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the fixed-number-of-partitions strategy, what moves when a node joins?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Individual keys",
+    "Whole partitions",
+    "The hash function",
+    "Partition boundaries"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keys stay in their partitions; only partition-to-node assignment changes."
+      }
+     ]
+    }
+   ],
+   "lesson": "rebalancing-strategies"
+  },
+  {
+   "id": "quiz-partitioning-10",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What problem does pre-splitting solve?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Hot keys",
+    "All early writes hitting the single initial partition of an empty table",
+    "Stale global indexes",
+    "Clock skew"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dynamic partitioning starts with one partition until the first split."
+      }
+     ]
+    }
+   ],
+   "lesson": "rebalancing-strategies"
+  },
+  {
+   "id": "quiz-partitioning-11",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What makes automatic rebalancing risky?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "It needs a human",
+    "A slow node may be declared dead and moving its data adds more load",
+    "It loses data by design",
+    "It disables reads"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The added load can cascade into more false failure detections."
+      }
+     ]
+    }
+   ],
+   "lesson": "automatic-vs-manual-rebalancing"
+  },
+  {
+   "id": "quiz-partitioning-12",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a ZooKeeper-based design, how does the routing tier learn a partition moved?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Clients tell it",
+    "The coordination service notifies subscribers of the new mapping",
+    "DNS TTL expiry",
+    "It polls every node"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The coordination service holds the authoritative map and pushes changes."
+      }
+     ]
+    }
+   ],
+   "lesson": "request-routing-and-parallel-queries"
+  },
+  {
+   "id": "quiz-partitioning-13",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which databases spread cluster state via gossip instead of an external coordinator?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "HBase and SolrCloud",
+    "Cassandra and Riak",
+    "MongoDB only",
+    "None"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Gossip lets any node forward requests without a separate coordination service."
+      }
+     ]
+    }
+   ],
+   "lesson": "request-routing-and-parallel-queries"
+  }
+ ]
+}
