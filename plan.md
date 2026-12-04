@@ -2,7 +2,7 @@
 
 > **Update 2026-12-02:** the content source changes from the System Design
 > Primer to a complete course covering every section of four books: 9 parts,
-> 57 modules, 336 lessons, quizzes, exercises and exams. See
+> 57 modules, 337 lessons, quizzes, exercises and exams. See
 > `docs/CURRICULUM.md` (syllabus, learning design, rollout phases 2c and C1–C8).
 > Phase 2b (Notes: highlights, notes, saved figures, recall mode) is built.
 > Notes moved forward from Phase 4; Phase 4 keeps search, bookmarks and export.
@@ -768,7 +768,7 @@ Size: S < M < L (relative effort). Each phase ends with `flutter analyze` and
 ### Phase 2b–2c and C1–C8: Notes, course engine and course content (docs/CURRICULUM.md §7)
 - [x] 2b Notes: schema v2 (notes.kind, topic/section, anchors, color, image), `NotesRepository` (images copied to app-support `note_media/`), highlight rendering via `SelectionListener` per text block, selection menu (Highlight / Add Note), editor side sheet, Notes tab, recall mode, figure save. Tests: 11 unit + 8 widget.
 - [ ] 2c Course engine: Course tab (parts → modules → lessons), check-yourself blocks, module quizzes and summaries, design-exercise screen, part exams, book-coverage screen, pacing and finish date on Today; pipeline v3 (`content/parts/…`, `coverage.yaml` must cover every book section); Part 0.
-- [ ] C1–C8 content phases, one per course part (24, 25, 56, 45, 53, 55, 71 and 4 lessons), each with a factual review, the no-copy check and the coverage check. The primer is removed when C1 ships.
+- [ ] C1–C8 content phases, one per course part (24, 25, 56, 45, 53, 55, 72 and 4 lessons), each with a factual review, the no-copy check and the coverage check. The primer is removed when C1 ships.
 
 ### Phase 3: Active learning (L) → Milestone 2
 - [ ] `Sm2Scheduler` and tests (table-driven, edge cases: EF floor, lapses, caps, day rollover, undo).

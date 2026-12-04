@@ -61,7 +61,7 @@ Fonts (OFL): Inter 4.1, JetBrains Mono 2.304 (`assets/fonts`, checksums in SOURC
 | 2 | Design system, DB/import, Today, Learn, Reader, Settings | ✅ (`bdd285a`) + follow-ups `ec15085`, `6a5f316`, `c4d5971` |
 | 2b | Notes: highlights, notes, saved figures, recall mode | ✅ built 2026-12-02 (awaiting approval) |
 | 2c | Course engine (course tab, checks, quizzes, exercises, exams, coverage) | ⏳ **Next** |
-| C1–C8 | Course content: 336 lessons covering every section of the four books | after 2c, one part per phase |
+| C1–C8 | Course content: 337 lessons covering every section of the four books | after 2c, one part per phase |
 | 3 | Active learning: SM-2 review, quizzes, Practice exercises | — |
 | 4 | FTS search UI, bookmarks, notes export | — |
 | 5 | Reminders, streaks, insights, onboarding, privacy | — |
@@ -192,7 +192,7 @@ Windows from the `sysarch-windows` CI artifact.
 ## 12. Next steps
 
 0. **Course** (needs approval): Phase 2c course engine, then C1–C8 content
-   per `docs/CURRICULUM.md` (336 lessons, full coverage of all four books).
+   per `docs/CURRICULUM.md` (337 lessons, full coverage of all four books).
 1. **Phase 3** (needs approval to start): SM-2 scheduler + review session UI
    (reveal, Again/Hard/Good/Easy with interval previews, swipe accelerators, undo),
    Review tab, quizzes, Practice tab with guided 4-step exercises, full progress.

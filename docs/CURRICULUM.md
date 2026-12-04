@@ -33,6 +33,14 @@ titles use our own wording. Book PDFs and any text extracted from them are
 never committed. A check flags any lesson that shares 8 or more words in a row
 with the books' text, using local extracts only.
 
+**Coverage status (2026-12-04).** `content/coverage.yaml` lists 1,167
+sections from the 66 chapters, and every one maps to a lesson or a design
+exercise. Sources: DDIA and SWE@G from their contents pages, SDI-1 from its
+text headings, and SDI-2 from headings read off the page scans (it has no
+text layer). A few lessons have no matching heading: orientation, capstones,
+and Vol. 2 topics the scan missed (hotel cross-service consistency, trading
+basics, matching engine). They are kept on purpose.
+
 **Overlap is on purpose (spiral learning).** Some ideas appear in more than one
 book, for example replication in SDI-1 ch. 1 and DDIA ch. 5. The course first
 meets them in practical form, then returns to them in depth, and links the two
@@ -43,8 +51,9 @@ lessons together.
 | | Count |
 |---|---|
 | Parts | 9 (0–8) |
+| Book sections mapped | **1,167 of 1,167** across 66 chapters (`content/coverage.yaml`) |
 | Modules | 57 |
-| Lessons | **336** (10–20 min each, ~1,200–2,000 words) |
+| Lessons | **337** (10–20 min each, ~1,200–2,000 words) |
 | Check-yourself questions (inside lessons) | ~1,000 |
 | Recall cards (spaced repetition) | ~1,700 |
 | Module quizzes | 57 (10–15 questions each) |
@@ -236,7 +245,7 @@ Each module is a full guided design exercise.
 
 **Part 6 exam**
 
-### Part 7 · Engineering at scale (14 modules, 71 lessons)
+### Part 7 · Engineering at scale (14 modules, 72 lessons)
 
 **7.1 Software engineering vs programming**: SWE@G ch. 1, pp. 3–26
 1. Time and change; Hyrum's Law ★ · 2. Scale and efficiency: policies that scale ★ · 3. Trade-offs and costs; deciding with data ★ · 4. Shifting left; revisiting decisions
@@ -245,7 +254,7 @@ Each module is a full guided design exercise.
 1. Why hiding work hurts; the myth of the lone genius ★ · 2. Humility, respect, trust; blameless post-mortems ★ · 3. Psychological safety and asking good questions · 4. Scaling knowledge: communities, docs, teaching · 5. Canonical sources and code-review mentoring · 6. Engineering for equity: bias, diverse teams, outcomes
 
 **7.3 Leading teams**: SWE@G ch. 5–6, pp. 81–122
-1. Managers, tech leads and TLMs · 2. Becoming a leader; servant leadership · 3. Leadership antipatterns and good patterns · 4. Deciding with trade-offs at scale · 5. Building self-driving teams; protecting your energy
+1. Managers, tech leads and TLMs · 2. Becoming a leader; servant leadership · 3. Leadership antipatterns · 4. Good leadership patterns; intrinsic vs extrinsic motivation · 5. Deciding with trade-offs at scale · 6. Building self-driving teams; dividing the problem; protecting your energy
 
 **7.4 Measuring productivity**: SWE@G ch. 7, pp. 123–140
 1. When measuring is worth it · 2. Goals, signals and metrics; validating with data
@@ -293,7 +302,7 @@ Each module is a full guided design exercise.
 
 | Path | Lessons | Suggested pace |
 |---|---|---|
-| **Complete course** (default) | All 336, in order | 40 min/day → ~6 months |
+| **Complete course** (default) | All 337, in order | 40 min/day → ~6 months |
 | **Interview sprint** | The 189 ★ lessons and the Part 4 and 6 exercises | 60 min/day → ~10 weeks |
 | **Data systems deep dive** | Parts 1–3 and 5 (158 lessons) | 40 min/day → ~3 months |
 | **Engineering practices** | Parts 1 and 7 (95 lessons) | 30 min/day → ~2 months |
@@ -341,7 +350,7 @@ review, the no-copy check, the coverage check and your approval.
 | **C4** | Part 4 Classic designs | 45 |
 | **C5** | Part 5 Derived data and infrastructure | 53 |
 | **C6** | Part 6 Advanced designs | 55 |
-| **C7** | Part 7 Engineering at scale | 71 |
+| **C7** | Part 7 Engineering at scale | 72 |
 | **C8** | Part 8 Capstones and final exam | 4 |
 | 3 → 6 | SM-2 reviews, search, habit, polish and release (plan.md), running alongside the content phases | |
 
