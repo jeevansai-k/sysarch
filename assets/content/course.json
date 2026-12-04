@@ -2243,9 +2243,82 @@
    "title": "Chat system",
    "refs": "SDI-1 ch. 12",
    "order": 21,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " one-on-one and small groups (≤100), web and mobile, 50M DAU, text only, presence, multiple devices, push when offline, history forever. ~2B messages a day; tens of millions of open connections."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Transport:",
+       "strong": true
+      },
+      {
+       "text": " polling wastes requests; long polling holds requests but routes and detects disconnects poorly; WebSocket gives persistent two-way connections on ports 80/443. Use it for sending and receiving."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Architecture:",
+       "strong": true
+      },
+      {
+       "text": " stateless API services (login, profile, service discovery) behind a load balancer; stateful chat servers holding connections; presence servers; push notification servers; key-value stores. Many servers, not one."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storage:",
+       "strong": true
+      },
+      {
+       "text": " profiles in replicated relational DBs; history in a horizontally scaled key-value store, keyed (channel_id, message_id); IDs unique and time-ordered (Snowflake or per-channel sequence), never created_at."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Flows:",
+       "strong": true
+      },
+      {
+       "text": " discovery picks a chat server; messages get an ID, are stored, then relayed via a connection registry or pushed if offline; each device syncs from its own cur_max_message_id; small groups copy into each member's inbox."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Presence:",
+       "strong": true
+      },
+      {
+       "text": " heartbeats with a timeout to avoid flicker; per-friend pub/sub channels; fetch on demand for big groups."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope",
     "polling-long-polling-websockets",

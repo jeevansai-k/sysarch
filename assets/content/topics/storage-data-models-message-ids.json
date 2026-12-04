@@ -4,13 +4,895 @@
  "track": "part-4",
  "module": "chat-system",
  "title": "Storage, data models, message IDs",
- "summary": "",
+ "summary": "Generic data (profiles, friends) fits a replicated relational database; chat history is huge, write-heavy and mostly recent, which suits a horizontally scaled key-value store. Messages are keyed by channel and a time-ordered message ID from a global generator or a per-channel sequence.",
  "core": true,
  "order": 134,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 766,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "stateless-stateful-and-third-party-parts",
+  "snowflake-style-ids-bit-layout-clocks-limits"
+ ],
+ "sections": [
+  {
+   "id": "storage-data-models-message-ids.overview",
+   "title": "Storage, data models, message IDs",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Choosing the right storage is critical for a chat system, and the first question is the "
+      },
+      {
+       "text": "type of database",
+       "strong": true
+      },
+      {
+       "text": ": relational or NoSQL. Answer it by looking at the "
+      },
+      {
+       "text": "kinds of data",
+       "strong": true
+      },
+      {
+       "text": " and their "
+      },
+      {
+       "text": "read/write patterns",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-data-models-message-ids.two-kinds-of-data",
+   "title": "Two kinds of data",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 128,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Generic data",
+       "strong": true
+      },
+      {
+       "text": ": user profiles, settings, friend lists. This is ordinary application data, and it's stored in robust, reliable "
+      },
+      {
+       "text": "relational databases",
+       "strong": true
+      },
+      {
+       "text": ", with "
+      },
+      {
+       "text": "replication and sharding",
+       "strong": true
+      },
+      {
+       "text": " (Modules 3.1 and 3.2) for availability and scale."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chat history data",
+       "strong": true
+      },
+      {
+       "text": ": the messages themselves. This is unique to chat systems, so understand its read/write pattern:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The volume is enormous.",
+          "strong": true
+         },
+         {
+          "text": " Large messaging services handle tens of billions of messages a day; even our design reaches 2 billion a day (Lesson 4.6.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only recent chats are accessed frequently.",
+          "strong": true
+         },
+         {
+          "text": " Users rarely scroll back to old messages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Old history is still sometimes needed",
+          "strong": true
+         },
+         {
+          "text": ": search, viewing mentions, jumping to a specific message. Random access must work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reads and writes are roughly balanced",
+          "strong": true
+         },
+         {
+          "text": " in one-on-one chat: each message is written once and read roughly once."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-data-models-message-ids.why-a-key-value-store-for-messages",
+   "title": "Why a key-value store for messages",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 148,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Selecting the right storage system for chat history is critical. "
+      },
+      {
+       "text": "Key-value stores",
+       "strong": true
+      },
+      {
+       "text": " are recommended:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They allow easy "
+         },
+         {
+          "text": "horizontal scaling",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They provide very "
+         },
+         {
+          "text": "low latency",
+          "strong": true
+         },
+         {
+          "text": " for data access."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Relational databases don't handle the "
+         },
+         {
+          "text": "long tail",
+          "strong": true
+         },
+         {
+          "text": " of data well: when indexes grow large, random access becomes expensive."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Key-value stores are "
+         },
+         {
+          "text": "proven",
+          "strong": true
+         },
+         {
+          "text": " for chat: large messaging and gaming platforms have publicly described storing billions of messages in HBase, Cassandra and similar wide-column stores."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The wide-column flavour (Lesson 3.2.2) fits especially well: use the "
+      },
+      {
+       "text": "conversation ID as the partition key",
+       "strong": true
+      },
+      {
+       "text": " and the "
+      },
+      {
+       "text": "message ID as the clustering key",
+       "strong": true
+      },
+      {
+       "text": ", so a conversation's messages sit together on one partition, sorted by time, and \"the last 50 messages\" is a single efficient range read."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does chat history suit a horizontally scaled key-value (wide-column) store?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Messages need complex joins"
+       }
+      ],
+      [
+       {
+        "text": "History is huge and ever-growing, mostly recent reads, roughly 1:1 read/write, and fetched by conversation in time order"
+       }
+      ],
+      [
+       {
+        "text": "Key-value stores encrypt messages automatically"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Partitioning by conversation and sorting by message ID gives cheap writes and fast range reads at huge scale."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-data-models-message-ids.data-models",
+   "title": "Data models",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 132,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "One-on-one messages"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Column"
+       }
+      ],
+      [
+       {
+        "text": "Type"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "message_id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "bigint ("
+        },
+        {
+         "text": "primary key",
+         "strong": true
+        },
+        {
+         "text": ")"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "message_from",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "bigint"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "message_to",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "bigint"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "content",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "text"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "created_at",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "timestamp"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The primary key is "
+      },
+      {
+       "text": "message_id",
+       "code": true
+      },
+      {
+       "text": ", which also determines "
+      },
+      {
+       "text": "message order",
+       "strong": true
+      },
+      {
+       "text": ". Ordering comes from "
+      },
+      {
+       "text": "message_id",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "not ",
+       "strong": true
+      },
+      {
+       "text": "created_at",
+       "strong": true,
+       "code": true
+      },
+      {
+       "text": ": timestamps can tie, so they can't settle which message came first."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Group messages"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Column"
+       }
+      ],
+      [
+       {
+        "text": "Type"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "channel_id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "bigint ("
+        },
+        {
+         "text": "partition key",
+         "strong": true
+        },
+        {
+         "text": ")"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "message_id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "bigint ("
+        },
+        {
+         "text": "clustering key",
+         "strong": true
+        },
+        {
+         "text": ")"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user_id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "bigint"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "content",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "text"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "created_at",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "timestamp"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here the key has two parts, "
+      },
+      {
+       "text": "(channel_id, message_id)",
+       "code": true
+      },
+      {
+       "text": ", where a "
+      },
+      {
+       "text": "channel",
+       "strong": true
+      },
+      {
+       "text": " simply means a group. Partitioning by "
+      },
+      {
+       "text": "channel_id",
+       "code": true
+      },
+      {
+       "text": " puts each group's whole history together, which is right because "
+      },
+      {
+       "text": "every group query is scoped to one channel",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(One-on-one chats can use the same model by treating each pair of users as a two-member channel, which simplifies the code.)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-data-models-message-ids.message-ids",
+   "title": "Message IDs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 227,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How should "
+      },
+      {
+       "text": "message_id",
+       "code": true
+      },
+      {
+       "text": " be generated? It must satisfy two requirements:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unique",
+          "strong": true
+         },
+         {
+          "text": ": IDs must never repeat."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Increasing over time",
+          "strong": true
+         },
+         {
+          "text": ": a later message always gets a bigger ID."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Options:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Auto-increment",
+          "strong": true
+         },
+         {
+          "text": " in MySQL. But NoSQL databases usually don't provide that, and a single counter doesn't scale (Lesson 3.8.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A global 64-bit sequence generator",
+          "strong": true
+         },
+         {
+          "text": " like Snowflake (Lesson 3.8.2): unique across the system, time-ordered."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A local sequence number generator",
+          "strong": true
+         },
+         {
+          "text": ": IDs are unique only "
+         },
+         {
+          "text": "within a group",
+          "strong": true
+         },
+         {
+          "text": " (or one-on-one channel). That's sufficient, because ordering only matters inside one channel. It's also "
+         },
+         {
+          "text": "easier to implement",
+          "strong": true
+         },
+         {
+          "text": " than a global generator, for example a per-channel counter held by the channel's partition."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Global vs local message IDs",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A global Snowflake-style ID is unique everywhere and roughly time-ordered across the whole system, but needs a generator service. A per-channel sequence is simpler and gives exact ordering within a conversation, which is all a chat app needs, but IDs repeat across channels, so the key must include the channel ID."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two people in a group send messages within the same millisecond. Why can't the system order them by created_at, and what does it use instead?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Timestamps can collide (same millisecond) and come from different servers' clocks, so they can't give a reliable total order. The system orders by message_id, generated to be unique and increasing within the channel, either by a Snowflake-style generator or a per-channel sequence."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-data-models-message-ids.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Generic data (profiles, settings, friends) goes in replicated, sharded relational databases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Chat history is huge, mostly-recent, randomly accessed and about 1:1 read/write, which suits horizontally scalable key-value stores."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One-on-one table keyed by message_id; group table keyed by (channel_id, message_id) with channel_id as partition key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Don't order by created_at; order by message_id."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Message IDs must be unique and time-sortable: a global Snowflake-style generator or a simpler per-channel sequence."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-data-models-message-ids.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 12 · Storage; Data models; Message table for 1 on 1 chat; Message table for group chat; Message ID"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
