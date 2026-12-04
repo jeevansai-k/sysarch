@@ -1,0 +1,81 @@
+summary: |
+  **Guarantees:** eventual consistency only promises convergence. Stronger models cost speed and availability but are far easier to program against.
+
+  **Linearizability:** behave like one copy with atomic operations; once any read sees a new value, all later reads do. Needed for leader locks, uniqueness and cross-channel races. Single-leader (carefully) and consensus can provide it; multi-leader and most leaderless can't, even with strict quorums. CAP: during a partition, choose linearizability or availability; latency is the everyday cost.
+
+  **Ordering:** causality is a partial order; linearizability a total one. Causal consistency is the strongest model that stays available. Lamport timestamps give a causal total order but only in hindsight. Total order broadcast fixes order at delivery and equals consensus and linearizable compare-and-set.
+
+  **Atomic commit:** 2PC uses prepare votes and a logged coordinator decision; participants in doubt wait and hold locks. XA spans products but brings single points of failure and manual recovery.
+
+  **Consensus:** agreement, integrity, validity, termination with a live majority. Raft/Paxos/Zab: leaders per epoch, overlapping quorums. Coordination services (ZooKeeper, etcd) package it for leader election, partition assignment, discovery and membership.
+quiz:
+  - q: What does eventual consistency guarantee?
+    options: [Reads see the latest write, Replicas converge if writes stop, Causal order, Bounded staleness]
+    answer: 1
+    why: It only promises convergence, with no time bound.
+    lesson: 3.6.1
+  - q: Under linearizability, after client A reads a new value, what can client B's later read return?
+    options: [The old or new value, Only the new value, Only the old value]
+    answer: 1
+    why: Once any read sees the new value, no later read may go back.
+    lesson: 3.6.2
+  - q: Which situation does NOT need linearizability?
+    options: [Electing a single leader, Enforcing unique usernames, Showing a like count that's a few seconds old, Preventing double-booking a seat]
+    answer: 2
+    why: Slightly stale counts are acceptable; the others need one agreed value.
+    lesson: 3.6.3
+  - q: Which replication approach can be linearizable?
+    options: [Multi-leader, Leaderless with LWW, Consensus-based, Sloppy quorums]
+    answer: 2
+    why: Consensus provides linearizable operations by design.
+    lesson: 3.6.4
+  - q: What does CAP really say?
+    options: [Pick any two of three, During a network partition choose linearizability or availability, Consistency is impossible, Partitions are optional]
+    answer: 1
+    why: Partitions aren't a choice; the trade-off applies when one happens.
+    lesson: 3.6.5
+  - q: What is the strongest consistency model that stays available during network partitions?
+    options: [Linearizability, Causal consistency, Serializability, Strict serializability]
+    answer: 1
+    why: Causal consistency doesn't need to wait on network round trips.
+    lesson: 3.6.6
+  - q: A node with Lamport counter 4 receives a message carrying 9. What's its next timestamp's counter?
+    options: [5, 9, 10, 13]
+    answer: 2
+    why: Raise to the max seen (9), then increment.
+    lesson: 3.6.7
+  - q: What does total order broadcast guarantee that Lamport timestamps don't?
+    options: [Unique IDs, That the order is fixed when messages are delivered, Wall-clock accuracy, Lower latency]
+    answer: 1
+    why: Gap-free delivery means nothing can later be inserted earlier.
+    lesson: 3.6.8
+  - q: In 2PC, what is the commit point?
+    options: [When participants vote yes, When the coordinator writes its decision to its log, When the first participant commits, When the client sends commit]
+    answer: 1
+    why: The coordinator's logged decision is irrevocable.
+    lesson: 3.6.9
+  - q: What happens to a participant that voted yes when the coordinator crashes?
+    options: [It aborts after a timeout, It stays in doubt holding locks until the coordinator recovers, It commits immediately, It asks the client]
+    answer: 1
+    why: It can't decide alone without risking inconsistency.
+    lesson: 3.6.9
+  - q: What is an XA heuristic decision?
+    options: [A performance optimisation, A participant committing or aborting alone, breaking atomicity, A coordinator election, A deadlock detector]
+    answer: 1
+    why: It's an emergency escape hatch that gives up 2PC's guarantees.
+    lesson: 3.6.10
+  - q: How many nodes do you need for consensus to tolerate 2 failures?
+    options: [3, 4, 5, 6]
+    answer: 2
+    why: A majority of 5 is 3, so 2 can fail.
+    lesson: 3.6.11
+  - q: In Raft, what happens when two leaders from different terms conflict?
+    options: [The older term wins, The higher term wins, Both are deposed, The client decides]
+    answer: 1
+    why: Epoch (term) numbers only increase; the higher one prevails.
+    lesson: 3.6.11
+  - q: Which data belongs in ZooKeeper?
+    options: [User sessions updated every request, Partition-to-leader assignments, Product images, Click-stream events]
+    answer: 1
+    why: Coordination services hold small, slowly changing data that needs agreement.
+    lesson: 3.6.12

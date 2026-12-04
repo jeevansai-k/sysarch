@@ -4,13 +4,719 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Membership and coordination services (ZooKeeper, etcd)",
- "summary": "",
+ "summary": "Coordination services such as ZooKeeper and etcd package consensus into a small, linearizable key-value store with locks, ephemeral nodes, ordering and change notifications. Applications use them for leader election, partition assignment, service discovery and membership.",
  "core": true,
  "order": 99,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1248,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "fault-tolerant-consensus-paxos-raft-zab-epochs"
+ ],
+ "sections": [
+  {
+   "id": "membership-and-coordination-services.overview",
+   "title": "Membership and coordination services (ZooKeeper, etcd)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 121,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Few application developers implement Paxos or Raft themselves. Instead, they lean on "
+      },
+      {
+       "text": "coordination services",
+       "strong": true
+      },
+      {
+       "text": " such as "
+      },
+      {
+       "text": "ZooKeeper",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "etcd",
+       "strong": true
+      },
+      {
+       "text": ", which hide a consensus algorithm behind a small API. They look like a key-value store with a strange set of features. Why would a database need ZooKeeper?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trick is in the size and purpose of the data. A coordination service holds a "
+      },
+      {
+       "text": "little",
+       "strong": true
+      },
+      {
+       "text": " information, small enough to keep in RAM (it's also persisted to disk), on which every node must "
+      },
+      {
+       "text": "agree exactly",
+       "strong": true
+      },
+      {
+       "text": ". That data is replicated across all nodes with a fault-tolerant total order broadcast algorithm. Total order broadcast is exactly what's needed for database replication: apply the same writes in the same order on every replica, and they stay consistent."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "membership-and-coordination-services.what-zookeeper-offers",
+   "title": "What ZooKeeper offers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 278,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "ZooKeeper is modelled on Google's "
+      },
+      {
+       "text": "Chubby",
+       "strong": true
+      },
+      {
+       "text": " lock service. Beyond total order broadcast (and therefore consensus), it provides several features that are especially useful for distributed systems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizable atomic operations.",
+          "strong": true
+         },
+         {
+          "text": " With atomic compare-and-set, you can build a "
+         },
+         {
+          "text": "lock",
+          "strong": true
+         },
+         {
+          "text": ": if several nodes try the same operation concurrently, only one succeeds. Because the operation runs through consensus, that guarantee survives server crashes and network faults. A distributed lock is usually a "
+         },
+         {
+          "text": "lease",
+          "strong": true
+         },
+         {
+          "text": " with an expiry, so it's released if the client fails (Lesson 3.5.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One global order.",
+          "strong": true
+         },
+         {
+          "text": " Every change gets a place in a single sequence, numbered by an ever-growing transaction ID ("
+         },
+         {
+          "text": "zxid",
+          "code": true
+         },
+         {
+          "text": "), and each key carries a version counter. Those numbers make ready-made "
+         },
+         {
+          "text": "fencing tokens",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.5.7) for anything a lock protects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Failure detection.",
+          "strong": true
+         },
+         {
+          "text": " Clients keep a "
+         },
+         {
+          "text": "long-lived session",
+          "strong": true
+         },
+         {
+          "text": " open with ZooKeeper servers and exchange heartbeats periodically. Miss heartbeats for longer than the agreed timeout and the service ends the session. Any locks held by that session can be configured to be released automatically; ZooKeeper calls these "
+         },
+         {
+          "text": "ephemeral nodes",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Change notifications.",
+          "strong": true
+         },
+         {
+          "text": " A client can "
+         },
+         {
+          "text": "watch",
+          "strong": true
+         },
+         {
+          "text": " keys and be notified when they change. So a node can learn that a peer has arrived (it wrote a new key) or died (its session expired and its ephemeral keys vanished) without asking repeatedly. Subscribing avoids frequent polling."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Of these, only linearizable atomic operations really need consensus. But the "
+      },
+      {
+       "text": "combination",
+       "strong": true
+      },
+      {
+       "text": " is what makes ZooKeeper so useful for distributed coordination. etcd offers similar building blocks (leases, revisions, watches) with a different API."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is a ZooKeeper ephemeral node?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A node that stores large files"
+       }
+      ],
+      [
+       {
+        "text": "A key that is automatically deleted when the session of the client that created it ends"
+       }
+      ],
+      [
+       {
+        "text": "A replica in another region"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ephemeral nodes are tied to a client session, which makes them ideal for locks and membership that should vanish when the client dies."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "membership-and-coordination-services.what-applications-use-it-for",
+   "title": "What applications use it for",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 743,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Leader election and failover"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whenever several copies of a service run but only one may act as "
+      },
+      {
+       "text": "leader",
+       "strong": true
+      },
+      {
+       "text": " at a time, someone has to pick it and everyone has to agree. If the leader fails, another node must take over. This is useful for single-leader databases, and also for job schedulers and similar stateful systems."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Allocating work to nodes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If you have a "
+      },
+      {
+       "text": "partitioned",
+       "strong": true
+      },
+      {
+       "text": " resource (a database, message streams, file storage, a distributed actor system) and need to decide "
+      },
+      {
+       "text": "which partition is assigned to which node",
+       "strong": true
+      },
+      {
+       "text": ", coordination helps. As new nodes join, some partitions must move from existing nodes to new ones to rebalance load (Lesson 3.2.4). As nodes are removed or fail, others must take over their work."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These tasks can be built with ZooKeeper's atomic operations, ephemeral nodes and notifications. Done right, the application recovers from faults "
+      },
+      {
+       "text": "automatically",
+       "strong": true
+      },
+      {
+       "text": ", without human intervention. It isn't easy, despite libraries such as Apache Curator that provide higher-level tools on top of ZooKeeper's client API. Still, it beats writing your own consensus protocol, an exercise that has gone wrong for many teams."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "A small, slow-changing store"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An application might start with one node but eventually grow to "
+      },
+      {
+       "text": "thousands",
+       "strong": true
+      },
+      {
+       "text": ". Running a majority vote over that many nodes would be terribly inefficient. So the voting happens on a "
+      },
+      {
+       "text": "small, fixed ensemble",
+       "strong": true
+      },
+      {
+       "text": ", typically 3 or 5 servers, and everyone else is just a client of it. Your fleet of hundreds of nodes hands the hard parts (agreement, ordering, noticing failures) to that little ensemble."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What lives there should "
+      },
+      {
+       "text": "change rarely",
+       "strong": true
+      },
+      {
+       "text": ": a fact like \"partition 12 is led by 10.0.4.17\" might stay true for hours. It isn't meant for "
+      },
+      {
+       "text": "runtime state",
+       "strong": true
+      },
+      {
+       "text": " that changes thousands or millions of times per second. For replicating that kind of state from one node to another, use other tools such as Apache BookKeeper or a log-based system (Module 5.2)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A three-node ZooKeeper ensemble runs consensus among itself. Many application nodes keep sessions with it, register ephemeral entries, watch for changes, and read the leader and partition assignments from it.",
+     "caption": "A small consensus ensemble coordinates a large fleet.",
+     "nodes": [
+      {
+       "id": "zk1",
+       "label": "ZK node 1",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "zk2",
+       "label": "ZK node 2",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "zk3",
+       "label": "ZK node 3",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "app",
+       "label": "Hundreds of app nodes",
+       "kind": "client",
+       "row": 1,
+       "col": 1,
+       "note": "sessions · ephemeral nodes · watches"
+      }
+     ],
+     "edges": [
+      {
+       "from": "zk1",
+       "to": "zk2",
+       "dir": "both"
+      },
+      {
+       "from": "zk2",
+       "to": "zk3",
+       "dir": "both"
+      },
+      {
+       "from": "app",
+       "to": "zk2",
+       "label": "heartbeats and watches",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Service discovery"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Another everyday job for ZooKeeper, etcd and Consul is "
+      },
+      {
+       "text": "service discovery",
+       "strong": true
+      },
+      {
+       "text": ": finding which IP address to connect to for a particular service (Lesson 3.2.6). In cloud environments, where VMs come and go, you often don't know services' addresses ahead of time. Services register their network endpoints in a registry when they start up, and others find them there."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Does service discovery actually "
+      },
+      {
+       "text": "need",
+       "strong": true
+      },
+      {
+       "text": " consensus? Less clear. DNS is the traditional way to look up a service's IP address, and it uses multiple layers of caching for performance and availability. DNS answers can be minutes out of date; nobody expects them to be linearizable, and mostly that's fine. It's more important that DNS is reliably available and robust to network interruptions."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Service discovery doesn't strictly need consensus, but "
+      },
+      {
+       "text": "leader election",
+       "strong": true
+      },
+      {
+       "text": " does. The ensemble has to track the current leader anyway, so other services might as well ask it \"who leads right now?\" To make that cheap, some systems offer "
+      },
+      {
+       "text": "non-voting read replicas",
+       "strong": true
+      },
+      {
+       "text": ": they asynchronously receive the log of all consensus decisions, but don't vote. They can serve read requests that don't need linearizability."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Membership services"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Coordination services descend from decades of work on "
+      },
+      {
+       "text": "membership services",
+       "strong": true
+      },
+      {
+       "text": ", which date back to safety-critical systems built in the 1980s."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Its job is to maintain the list of "
+      },
+      {
+       "text": "who is in the cluster right now",
+       "strong": true
+      },
+      {
+       "text": ". No single node can tell for sure whether a peer is dead (Lesson 3.5.2), but if suspicions are fed into "
+      },
+      {
+       "text": "consensus",
+       "strong": true
+      },
+      {
+       "text": ", the cluster can at least "
+      },
+      {
+       "text": "agree",
+       "strong": true
+      },
+      {
+       "text": " on one official list of live members."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A node may still be wrongly declared dead by consensus, even though it's actually alive. But it's very useful for a system to have agreement on its current members. A simple rule like \"the member with the lowest ID leads\" only works if every node has the same member list; with differing lists, you'd get several leaders."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When a design needs a leader, partition assignments, distributed locks or a membership list, say \"store that in a coordination service like ZooKeeper or etcd\" instead of inventing your own protocol. Mention ephemeral nodes or leases for failure detection, watches for change notifications, and fencing tokens (zxid or revision) for safety. Keep high-churn data out of it."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team wants to store per-request session data (millions of updates per second) in ZooKeeper. Good idea?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "No. ZooKeeper is built for small, slowly changing coordination data agreed on by consensus; every write goes through a quorum vote on a small ensemble. High-churn runtime state belongs in a database, cache or log-based system designed for that throughput."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "membership-and-coordination-services.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Coordination services (ZooKeeper, etcd) package consensus as a small, replicated, in-memory key-value store."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Features: linearizable atomic operations (locks), total ordering with fencing tokens (zxid), session-based failure detection with ephemeral nodes, and watches."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Uses: leader election, assigning partitions to nodes, service discovery, and membership services."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A small fixed ensemble (3 or 5 nodes) coordinates many clients; data should change slowly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Service discovery doesn't strictly need consensus, but reusing the leader's identity from it is convenient."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Membership services combine failure detection with consensus so all nodes agree on who's alive."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "membership-and-coordination-services.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Membership and Coordination Services; Allocating work to nodes; Service discovery; Membership services · pp. 370–375"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

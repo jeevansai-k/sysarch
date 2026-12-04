@@ -4,13 +4,780 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Linearizability: what it is",
- "summary": "",
+ "summary": "Linearizability makes a replicated system look like it holds a single copy of the data, with every operation taking effect atomically at one instant. Once any read sees a new value, all later reads must too. It differs from serializability.",
  "core": true,
  "order": 89,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 962,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "consistency-guarantees-overview"
+ ],
+ "sections": [
+  {
+   "id": "linearizability-what-it-is.overview",
+   "title": "Linearizability: what it is",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In an eventually consistent database, ask two replicas the same question at the same moment and you may get two different answers. Wouldn't it be simpler if the database could pretend there's just "
+      },
+      {
+       "text": "one copy",
+       "strong": true
+      },
+      {
+       "text": " of the data? Clients would all agree on what they see, and replication lag would stop being their problem."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's the idea behind "
+      },
+      {
+       "text": "linearizability",
+       "strong": true
+      },
+      {
+       "text": " (also called "
+      },
+      {
+       "text": "atomic consistency",
+       "em": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "strong consistency",
+       "em": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "immediate consistency",
+       "em": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "external consistency",
+       "em": true
+      },
+      {
+       "text": "). The rigorous definition is subtle, but the gist is:"
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Make the system appear as if there's only one copy of the data, and every operation on it is atomic."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Behind the scenes there may be many replicas, but clients can't tell. As soon as one client's write completes, "
+      },
+      {
+       "text": "all",
+       "strong": true
+      },
+      {
+       "text": " clients reading from the database must see the new value. Linearizability is a "
+      },
+      {
+       "text": "recency guarantee",
+       "strong": true
+      },
+      {
+       "text": ": reads never return stale values."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "linearizability-what-it-is.a-non-linearizable-surprise",
+   "title": "A non-linearizable surprise",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 111,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two friends, Mia and Leo, are at home following a cup final on a sports app. The final whistle blows and the result is written to the database's leader. Mia refreshes and sees the final score. She shouts it across the room. Leo hits refresh a second later, but his request goes to a "
+      },
+      {
+       "text": "lagging replica",
+       "strong": true
+      },
+      {
+       "text": ", which still shows the match in progress."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If Leo had refreshed at exactly the same moment as Mia, getting a different answer would have been unsurprising. But Leo refreshed "
+      },
+      {
+       "text": "after",
+       "strong": true
+      },
+      {
+       "text": " he heard Mia announce the result, so he "
+      },
+      {
+       "text": "knows",
+       "strong": true
+      },
+      {
+       "text": " the result exists, and the system showed him an older state. That's a violation of linearizability."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The final score is written to the leader. Mia's read goes to an up-to-date replica and shows the result. Leo, after hearing Mia, reads from a stale replica and sees the game still in progress.",
+     "caption": "Leo reads after Mia, yet sees an older state.",
+     "nodes": [
+      {
+       "id": "l",
+       "label": "Leader",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "final score written"
+      },
+      {
+       "id": "r1",
+       "label": "Replica 1",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "up to date"
+      },
+      {
+       "id": "r2",
+       "label": "Replica 2",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "lagging"
+      },
+      {
+       "id": "mia",
+       "label": "Mia",
+       "kind": "client",
+       "row": 2,
+       "col": 0,
+       "note": "sees final score"
+      },
+      {
+       "id": "leo",
+       "label": "Leo",
+       "kind": "client",
+       "row": 2,
+       "col": 2,
+       "note": "later: sees game in progress"
+      }
+     ],
+     "edges": [
+      {
+       "from": "l",
+       "to": "r1"
+      },
+      {
+       "from": "l",
+       "to": "r2",
+       "label": "delayed",
+       "style": "dashed"
+      },
+      {
+       "from": "r1",
+       "to": "mia"
+      },
+      {
+       "from": "r2",
+       "to": "leo"
+      },
+      {
+       "from": "mia",
+       "to": "leo",
+       "label": "\"it's over!\"",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "linearizability-what-it-is.defining-it-more-precisely",
+   "title": "Defining it more precisely",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 379,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a single "
+      },
+      {
+       "text": "register",
+       "strong": true
+      },
+      {
+       "text": ": think of it as one key, or one row, or one document. Clients "
+      },
+      {
+       "text": "read(x)",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "write(x, v)",
+       "code": true
+      },
+      {
+       "text": ". Each operation takes some time: a client sends a request at one moment and gets a response later. We don't know exactly "
+      },
+      {
+       "text": "when",
+       "strong": true
+      },
+      {
+       "text": " the database processed it, only that it was somewhere in between."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now consider a read that is "
+      },
+      {
+       "text": "concurrent",
+       "strong": true
+      },
+      {
+       "text": " with a write of x from 0 to 1, overlapping in time. It could return either 0 or 1; both are acceptable, since we don't know whether the write has taken effect yet."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The danger is \"flip-flopping\": during a slow write, one read returns 1 and a later read returns 0. Readers would see the value jump to the new value, then back to the old one. Linearizability forbids that with one key rule:"
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The first time any client's read returns the new value, the old value is gone for good: every read that starts after that, by anyone, returns the new value too, whether or not the write has formally finished."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can picture each operation "
+      },
+      {
+       "text": "taking effect at a single point in time",
+       "strong": true
+      },
+      {
+       "text": " somewhere between its request and response. Connect those points in order and you get a line that always moves forward in time: hence "
+      },
+      {
+       "text": "linear",
+       "em": true
+      },
+      {
+       "text": "izable. The values read must follow that line: once a value is read, earlier values never reappear."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A timeline shows a write of x from 0 to 1 spanning some time. Client A reads 1 during the write. Client B's read starts after A's read finishes, so B must also read 1, even though the write hasn't completed.",
+     "caption": "After any read sees 1, every later read must see 1.",
+     "nodes": [
+      {
+       "id": "w",
+       "label": "write(x, 1)",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "in progress"
+      },
+      {
+       "id": "a",
+       "label": "Client A read",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "returns 1"
+      },
+      {
+       "id": "b",
+       "label": "Client B read",
+       "kind": "client",
+       "row": 1,
+       "col": 2,
+       "note": "starts after A's ends → must return 1"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "b",
+       "label": "later in time"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Adding compare-and-set"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With a "
+      },
+      {
+       "text": "cas(x, old, new)",
+       "code": true
+      },
+      {
+       "text": " operation (Lesson 3.4.2), the register supports atomic updates. In a linearizable system, every operation, including CAS, appears to take effect at a single instant, and all clients agree on the order. If two clients try "
+      },
+      {
+       "text": "cas(x, 0, 1)",
+       "code": true
+      },
+      {
+       "text": " concurrently, exactly one succeeds."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can "
+      },
+      {
+       "text": "check",
+       "strong": true
+      },
+      {
+       "text": " a system for linearizability after the fact: log when every operation started and ended, then search for a single sequential ordering that fits those time windows and the values returned. The search is computationally expensive, but feasible for test runs. Tools such as Jepsen (with its Knossos and Elle checkers) do this."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A write of x from 5 to 6 is in progress. Client A reads 6. Afterwards, client B reads x. Under linearizability, what can B see?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "5 or 6"
+       }
+      ],
+      [
+       {
+        "text": "Only 6"
+       }
+      ],
+      [
+       {
+        "text": "Only 5"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Once any read has returned the new value, all later reads must also return it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "linearizability-what-it-is.linearizability-vs-serializability",
+   "title": "Linearizability vs serializability",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 235,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The two words sound similar and both mean \"something like sequential order\", which makes them easy to mix up. They're different:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Serializability"
+       }
+      ],
+      [
+       {
+        "text": "Linearizability"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Is about"
+        }
+       ],
+       [
+        {
+         "text": "Transactions",
+         "strong": true
+        },
+        {
+         "text": " that may read and write "
+        },
+        {
+         "text": "many objects",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Single objects",
+         "strong": true
+        },
+        {
+         "text": " (one register)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Guarantees"
+        }
+       ],
+       [
+        {
+         "text": "Transactions behave "
+        },
+        {
+         "text": "as if",
+         "strong": true
+        },
+        {
+         "text": " run one at a time in "
+        },
+        {
+         "text": "some",
+         "strong": true
+        },
+        {
+         "text": " order; that order may differ from real time"
+        }
+       ],
+       [
+        {
+         "text": "A "
+        },
+        {
+         "text": "recency",
+         "strong": true
+        },
+        {
+         "text": " guarantee: reads see the latest value, consistent with real time"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Groups operations?"
+        }
+       ],
+       [
+        {
+         "text": "Yes, into transactions"
+        }
+       ],
+       [
+        {
+         "text": "No; doesn't prevent write skew on its own"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A database can provide both. The combination is called "
+      },
+      {
+       "text": "strict serializability",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "strong one-copy serializability",
+       "em": true
+      },
+      {
+       "text": ". Implementations based on "
+      },
+      {
+       "text": "two-phase locking",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.4.8) or "
+      },
+      {
+       "text": "actual serial execution",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.4.7) are typically linearizable."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Serializable snapshot isolation",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.4.9) is "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " linearizable, by design: every transaction reads the world as it was when it began, deliberately ignoring newer commits so that readers never wait for writers."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Two different promises",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Serializability is about isolating multi-object transactions from each other in some order. Linearizability is about each single object always showing its latest value in real-time order. You may need one, the other, or both."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A database uses serializable snapshot isolation. Is it linearizable? Explain."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "No. Reads come from a snapshot taken when the transaction started, so a read can miss writes that completed after the snapshot, even if they finished before the read happened in real time. That's serializable but violates linearizability's recency guarantee."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "linearizability-what-it-is.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizability makes a replicated system behave as if there's a single copy of the data with atomic operations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's a recency guarantee: once a read returns a new value, all later reads must return it too."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each operation appears to take effect at one point between its request and response, in a single real-time order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serializability is about multi-object transactions; linearizability is about single objects and real time. Both together are strict serializability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "2PL and serial execution are usually linearizable; SSI is not."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "linearizability-what-it-is.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Linearizability; What Makes a System Linearizable?; Linearizability Versus Serializability · pp. 324–332"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,692 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Distributed transactions in practice (XA)",
- "summary": "",
+ "summary": "Distributed transactions come in two kinds, inside one database or across different systems (XA). Exactly-once processing is a key use, but in-doubt transactions hold locks, coordinators become single points of failure, and XA limits what systems can do.",
  "core": false,
  "order": 97,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1200,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "atomic-commit-and-two-phase-commit"
+ ],
+ "sections": [
+  {
+   "id": "distributed-transactions-in-practice.overview",
+   "title": "Distributed transactions in practice (XA)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ask ten engineers about distributed transactions and you'll hear two stories. One: they're the only clean way to keep several systems in agreement. Two: they're slow, fragile and a nightmare to operate. Both stories are true, which is why several big cloud providers simply don't offer them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Speed is a real concern. Published benchmarks have shown MySQL's distributed transactions running "
+      },
+      {
+       "text": "an order of magnitude slower",
+       "strong": true
+      },
+      {
+       "text": " than ordinary ones. Most of that is unavoidable: 2PC adds extra forced disk flushes so decisions survive crashes, and extra network round trips for the votes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before judging, split \"distributed transaction\" into two quite different things."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-in-practice.two-kinds",
+   "title": "Two kinds",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Inside one database product.",
+       "strong": true
+      },
+      {
+       "text": " Distributed databases such as Spanner, CockroachDB, YugabyteDB, FoundationDB, VoltDB and MySQL Cluster run transactions across their own nodes. Every node runs the "
+      },
+      {
+       "text": "same code",
+       "strong": true
+      },
+      {
+       "text": ", so the designers can pick whatever commit protocol and shortcuts suit them, and these systems can work well."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Across different products.",
+       "strong": true
+      },
+      {
+       "text": " Now the participants are, say, PostgreSQL "
+      },
+      {
+       "text": "and",
+       "strong": true
+      },
+      {
+       "text": " a message broker, or databases from two vendors. They share no internals, yet must still all commit or all abort. These "
+      },
+      {
+       "text": "heterogeneous",
+       "strong": true
+      },
+      {
+       "text": " transactions are the hard case, and the rest of this lesson is mostly about them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-in-practice.the-killer-use-case-exactly-once-processing",
+   "title": "The killer use case: exactly-once processing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 132,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A consumer pulls message 88 from a queue and writes the result to a database. Two things must stay in step: \"message 88 is acknowledged\" and \"the result of 88 is stored\". If you wrap "
+      },
+      {
+       "text": "both",
+       "strong": true
+      },
+      {
+       "text": " in one distributed transaction, they succeed or fail together."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A message broker and a database participate in one distributed transaction. The consumer processes a message by writing to the database; the database commit and the message acknowledgement either both happen or both roll back.",
+     "caption": "Ack and database write commit together, or not at all.",
+     "nodes": [
+      {
+       "id": "mq",
+       "label": "Message broker",
+       "kind": "queue",
+       "row": 0,
+       "col": 0,
+       "note": "ack message 88"
+      },
+      {
+       "id": "app",
+       "label": "Consumer",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "one transaction"
+      },
+      {
+       "id": "db",
+       "label": "Database",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "write result of 88"
+      }
+     ],
+     "edges": [
+      {
+       "from": "app",
+       "to": "mq",
+       "label": "ack"
+      },
+      {
+       "from": "app",
+       "to": "db",
+       "label": "write"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now crashes are harmless. If the consumer dies halfway, the database write is rolled back "
+      },
+      {
+       "text": "and",
+       "strong": true
+      },
+      {
+       "text": " the message stays unacknowledged, so the broker hands it out again. However many attempts it takes, the visible effect happens once. That's "
+      },
+      {
+       "text": "exactly-once",
+       "strong": true
+      },
+      {
+       "text": " processing."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The catch: every system touched has to take part in the commit protocol. If processing also sends an email through a mail server that knows nothing of 2PC, a retry sends a second email. Lesson 5.3.5 shows how to get exactly-once effects without distributed transactions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-in-practice.xa-the-standard-glue",
+   "title": "XA: the standard glue",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 163,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "XA",
+       "strong": true
+      },
+      {
+       "text": " (from X/Open, 1991) standardises 2PC across products. Most relational databases (PostgreSQL, MySQL, Oracle, SQL Server, Db2) and several brokers (ActiveMQ, IBM MQ and others) support it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "XA isn't a wire protocol; it's a "
+      },
+      {
+       "text": "programming interface",
+       "strong": true
+      },
+      {
+       "text": " (in C, with a Java version called JTA). The application's database driver and broker client implement it, so a "
+      },
+      {
+       "text": "transaction manager",
+       "strong": true
+      },
+      {
+       "text": " can tell each participant \"prepare\", \"commit\" or \"roll back\"."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Where does the transaction manager run? Very often "
+      },
+      {
+       "text": "inside the application process",
+       "strong": true
+      },
+      {
+       "text": ", as a library. It records each participant's vote and its final decision in a log file on "
+      },
+      {
+       "text": "that machine's disk",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Follow that through. If the application server crashes, the coordinator crashes too. Participants that voted yes are now "
+      },
+      {
+       "text": "in doubt",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.6.9) and must wait. Only when that same server restarts and the library replays its log can the participants be told the outcome. The database can't go and ask anybody; it only ever hears from the coordinator through the client library."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-in-practice.why-in-doubt-hurts-locks",
+   "title": "Why \"in doubt\" hurts: locks",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Transactions take "
+      },
+      {
+       "text": "locks",
+       "strong": true
+      },
+      {
+       "text": ": exclusive locks on rows they've written (Lesson 3.4.3), and with two-phase locking, shared locks on rows they've read (Lesson 3.4.8). A participant can only drop those locks when it learns commit or abort."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So every minute a transaction spends in doubt is a minute its rows are frozen. If the coordinator takes 15 minutes to come back, other transactions wanting those rows wait 15 minutes. Depending on the database, even "
+      },
+      {
+       "text": "reads",
+       "strong": true
+      },
+      {
+       "text": " of those rows may block. Requests pile up behind the stuck rows, and a whole feature, or a whole application, can effectively go down."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-in-practice.when-recovery-doesnt-happen",
+   "title": "When recovery doesn't happen",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 177,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Coordinator logs get lost, corrupted, or written by buggy code. A transaction whose coordinator can never answer is "
+      },
+      {
+       "text": "orphaned",
+       "strong": true
+      },
+      {
+       "text": ". Rebooting the database doesn't help: a correct 2PC participant must "
+      },
+      {
+       "text": "keep",
+       "strong": true
+      },
+      {
+       "text": " an in-doubt transaction's locks across restarts, or it could break atomicity."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What's left is a person. An operator must inspect every participant, work out whether any of them already committed, and make the rest match, by hand, typically in the middle of an outage."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "XA implementations offer an emergency lever called a "
+      },
+      {
+       "text": "heuristic decision",
+       "strong": true
+      },
+      {
+       "text": ": a participant just commits or aborts on its own. Don't be fooled by the friendly name; it means "
+      },
+      {
+       "text": "giving up the atomicity guarantee",
+       "strong": true
+      },
+      {
+       "text": " to get unstuck. It exists for disasters, not daily use."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "In-doubt transactions hold locks",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A crashed 2PC coordinator leaves participants holding row locks until it recovers. If its log is lost, those locks can stay forever, blocking other transactions until an administrator intervenes by hand."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can an in-doubt XA transaction make large parts of an application unavailable?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It deletes data"
+       }
+      ],
+      [
+       {
+        "text": "It keeps holding row locks until the coordinator decides, so other transactions touching those rows block"
+       }
+      ],
+      [
+       {
+        "text": "It disconnects clients"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Locks can't be released until commit or abort, and the participant can't decide on its own."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-in-practice.the-bigger-picture-where-xa-falls-short",
+   "title": "The bigger picture: where XA falls short",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 310,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "XA does solve a genuine problem. But look at what it costs operationally:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The coordinator's log is a critical database.",
+          "strong": true
+         },
+         {
+          "text": " Treat it like one. If it lives on a single unreplicated machine, that machine is a "
+         },
+         {
+          "text": "single point of failure",
+          "strong": true
+         },
+         {
+          "text": " for every system it coordinates. Many transaction managers ship without proper high availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateless servers stop being stateless.",
+          "strong": true
+         },
+         {
+          "text": " We like application servers that hold nothing important, so we can add and kill them freely (Lesson 1.2.8). Put the coordinator log on them and each one now carries state as precious as the database's."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lowest common denominator.",
+          "strong": true
+         },
+         {
+          "text": " XA must work with every kind of participant, so it can't do anything clever. It can't spot "
+         },
+         {
+          "text": "deadlocks",
+          "strong": true
+         },
+         {
+          "text": " that span two systems, and it can't support "
+         },
+         {
+          "text": "serializable snapshot isolation",
+          "strong": true
+         },
+         {
+          "text": " across them (Lesson 3.4.9), because neither has a standard way to share that information."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Failure amplification.",
+          "strong": true
+         },
+         {
+          "text": " Even inside one database product, 2PC needs a yes from "
+         },
+         {
+          "text": "every",
+          "strong": true
+         },
+         {
+          "text": " participant. One sick node and the whole transaction fails. Fault-tolerant design tries to do the opposite: keep working when some parts are broken."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "None of this means you must give up on keeping systems consistent. Modules 5.2 and 5.3 show log-based approaches that avoid cross-product transactions entirely. First, though, we need real fault-tolerant consensus."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your team plans to make an application server the XA coordinator for transactions spanning PostgreSQL and a message broker. What operational risks should you raise?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The coordinator's log on the application server becomes critical durable state, so the server is no longer stateless. If that server crashes, participants stay in doubt holding locks until it recovers; if its log is lost, transactions are orphaned and need manual resolution. The coordinator may be a single point of failure unless replicated. XA also can't detect cross-system deadlocks and doesn't work with SSI, and any participant failure fails the whole transaction."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-in-practice.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Distributed transactions give strong guarantees but cost performance and operational trouble."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database-internal transactions (same software on all nodes) work well; heterogeneous ones (XA) are much harder."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomically committing message acks with database writes gives exactly-once processing, if every system supports 2PC."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "XA's coordinator often lives in the application process; if it fails, in-doubt transactions hold locks until it recovers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Orphaned transactions need manual resolution; heuristic decisions break atomicity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Coordinators can be single points of failure, make app servers stateful, and XA can't do cross-system deadlock detection or SSI; any participant failure fails the transaction."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-in-practice.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Distributed Transactions in Practice; Exactly-once message processing; XA transactions; Holding locks while in doubt; Recovering from coordinator failure; Limitations of distributed transactions · pp. 360–365"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

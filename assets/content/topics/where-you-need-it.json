@@ -4,13 +4,684 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Where you need it (locks, uniqueness, cross-channel)",
- "summary": "",
+ "summary": "Linearizability matters when nodes must agree on one answer right now. Leader election and locks, uniqueness constraints, and coordination across communication channels all break without it.",
  "core": false,
  "order": 90,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 925,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "linearizability-what-it-is"
+ ],
+ "sections": [
+  {
+   "id": "where-you-need-it.overview",
+   "title": "Where you need it (locks, uniqueness, cross-channel)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Seeing a stale sports score for a few seconds is harmless. So when does linearizability really matter? In a handful of situations, it's essential for correctness."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-you-need-it.locking-and-leader-election",
+   "title": "Locking and leader election",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 214,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Single-leader replication needs exactly "
+      },
+      {
+       "text": "one",
+       "strong": true
+      },
+      {
+       "text": " leader, or you get split brain. One popular recipe is a "
+      },
+      {
+       "text": "lock",
+       "strong": true
+      },
+      {
+       "text": " that doubles as a crown: each node, on boot, tries to grab it, and whoever gets it is leader."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whatever mechanism backs that lock, it has to be "
+      },
+      {
+       "text": "linearizable",
+       "strong": true
+      },
+      {
+       "text": ". The cluster needs one shared answer to \"who holds it?\", or two nodes may each think they won."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Coordination services such as "
+      },
+      {
+       "text": "Apache ZooKeeper",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "etcd",
+       "strong": true
+      },
+      {
+       "text": " are often used for distributed locks and leader election. Internally they run a consensus protocol, which is what lets them offer linearizable operations that survive node failures (Lesson 3.6.12). There are many subtle details to get right (fencing, Lesson 3.5.7, is one of them), so libraries such as "
+      },
+      {
+       "text": "Apache Curator",
+       "strong": true
+      },
+      {
+       "text": " add higher-level recipes on top of ZooKeeper."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Strictly, ZooKeeper reads",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "ZooKeeper and etcd offer linearizable writes. Their reads may by default be served by a replica and be slightly stale; you can request a linearizable read (etcd's default \"quorum read\", or a sync before reading in ZooKeeper) when it matters."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some shared-disk databases go further and take fine-grained distributed locks on individual storage pages during ordinary transactions. Because those locks sit on the hot path of every write, such clusters usually get a dedicated, very fast network just for lock traffic."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-you-need-it.uniqueness-constraints",
+   "title": "Uniqueness constraints",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 237,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Uniqueness constraints are common in databases:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "username",
+          "strong": true
+         },
+         {
+          "text": " or "
+         },
+         {
+          "text": "email address",
+          "strong": true
+         },
+         {
+          "text": " must identify one user."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In a file storage service, two files can't have the same "
+         },
+         {
+          "text": "path",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Enforcing such a constraint as data is written needs linearizability. Think of it like a lock: when a user registers \"nina\", they effectively acquire a lock on that name. The operation is like an atomic compare-and-set: set the owner of \"nina\" to this user, "
+      },
+      {
+       "text": "only if",
+       "strong": true
+      },
+      {
+       "text": " the name isn't already claimed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Similar issues arise when you need constraints like:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A bank account balance never goes "
+         },
+         {
+          "text": "negative",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stock for a product can't drop below zero, so no overselling."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Seat 14C on a given flight belongs to at most one passenger."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These require a single up-to-date value that all nodes agree on."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In practice, such constraints are sometimes treated "
+      },
+      {
+       "text": "loosely",
+       "strong": true
+      },
+      {
+       "text": ": if a flight is overbooked, customers can be moved to another flight and offered compensation. In that case, linearizability may not be needed (Lesson 5.3.6 explores this idea). A "
+      },
+      {
+       "text": "hard",
+       "strong": true
+      },
+      {
+       "text": " uniqueness constraint, such as a primary key in a relational database, does require linearizability. Other constraints, such as foreign keys, can be enforced without it."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A signup service checks \"is this username free?\" on one replica and inserts on another. Two users pick the same name at once. Why does this need linearizability?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To make signups faster"
+       }
+      ],
+      [
+       {
+        "text": "Both checks might see the name as free on stale replicas, so both inserts succeed; a linearizable compare-and-set ensures only one claim wins"
+       }
+      ],
+      [
+       {
+        "text": "Usernames are stored in caches"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Uniqueness requires all nodes to agree on a single up-to-date value at the moment of the claim."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-you-need-it.cross-channel-timing-dependencies",
+   "title": "Cross-channel timing dependencies",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 361,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Go back to the sports example (Lesson 3.6.2) for a moment. Leo only knew his result was stale because Mia "
+      },
+      {
+       "text": "told him",
+       "strong": true
+      },
+      {
+       "text": ". The violation was noticed through an "
+      },
+      {
+       "text": "extra communication channel",
+       "strong": true
+      },
+      {
+       "text": ": Mia's voice."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Software has extra channels too. Take a shop where placing an order kicks off a confirmation email:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "order service",
+          "strong": true
+         },
+         {
+          "text": " writes the new order to a replicated "
+         },
+         {
+          "text": "database",
+          "strong": true
+         },
+         {
+          "text": " (via the leader)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It publishes an \"order 7731 placed\" event on a "
+         },
+         {
+          "text": "message queue",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "email service",
+          "strong": true
+         },
+         {
+          "text": " receives the event, "
+         },
+         {
+          "text": "reads order 7731",
+          "strong": true
+         },
+         {
+          "text": " from a nearby replica to get the items and address, and sends the confirmation."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The order service writes an order to the database leader and publishes an event to a queue. The email service receives the event and reads the order from a replica. If the replica has not yet received the order, the read fails or returns old data.",
+     "caption": "Two channels race: database replication vs the message queue.",
+     "nodes": [
+      {
+       "id": "os",
+       "label": "Order service",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "db",
+       "label": "Database leader",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "rep",
+       "label": "Read replica",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "may lag"
+      },
+      {
+       "id": "q",
+       "label": "Message queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "em",
+       "label": "Email service",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "os",
+       "to": "db",
+       "label": "1. write order"
+      },
+      {
+       "from": "db",
+       "to": "rep",
+       "label": "replication",
+       "style": "dashed"
+      },
+      {
+       "from": "os",
+       "to": "q",
+       "label": "2. publish event"
+      },
+      {
+       "from": "q",
+       "to": "em",
+       "label": "3. deliver"
+      },
+      {
+       "from": "em",
+       "to": "rep",
+       "label": "4. read order",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the database is "
+      },
+      {
+       "text": "linearizable",
+       "strong": true
+      },
+      {
+       "text": ", step 4 always finds the order. If not, there's a race. Queues are often quick, while replication may be seconds behind, so the email service can ask the replica about order 7731 "
+      },
+      {
+       "text": "before the replica has heard of it",
+       "strong": true
+      },
+      {
+       "text": ". Depending on the code, the customer gets no email, an email with an empty basket, or (if the order was later edited) an email showing the "
+      },
+      {
+       "text": "wrong items",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nothing is wrong with either component on its own. The bug exists because information travels from the order service to the email service along "
+      },
+      {
+       "text": "two paths at once",
+       "strong": true
+      },
+      {
+       "text": ", the database and the queue, and nothing guarantees the slower path has caught up when the faster one delivers."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Linearizable storage is the simplest cure, but not the only one. If you control the message, you can make it carry what the reader needs: put the order's "
+      },
+      {
+       "text": "version or log position",
+       "strong": true
+      },
+      {
+       "text": " in the event, and have the email service read from the leader or wait until its replica has reached that position (a form of read-your-writes, Lesson 3.1.4). Or put the full order details in the event itself. Each of these adds some complexity."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the order-email example, name the two channels that can race, and one fix other than linearizable storage."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The replicated database and the message queue. Fixes include putting the order's version or log position in the event and reading from the leader or a replica that has caught up to it, or including the full order details in the event so no read is needed."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-you-need-it.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leader election and distributed locks need linearizable operations so all nodes agree who holds the lock; coordination services provide them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard uniqueness constraints (usernames, primary keys, no double booking) need a linearizable claim, like compare-and-set."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some constraints can be enforced loosely and compensated later, avoiding the need for linearizability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When two communication channels exist (storage and a queue), non-linearizable storage lets them race and produce inconsistent results."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-you-need-it.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Relying on Linearizability; Locking and leader election; Constraints and uniqueness guarantees; Cross-channel timing dependencies · pp. 330–332"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

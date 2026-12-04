@@ -4,13 +4,807 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Implementing linearizable systems",
- "summary": "",
+ "summary": "Which replication schemes can be linearizable? Consensus-based and (carefully) single-leader systems can; multi-leader and most leaderless systems can't. Even strict quorums can return stale data under variable delays.",
  "core": false,
  "order": 91,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 815,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "where-you-need-it"
+ ],
+ "sections": [
+  {
+   "id": "implementing-linearizable-systems.overview",
+   "title": "Implementing linearizable systems",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The bluntest route to linearizability is to "
+      },
+      {
+       "text": "keep just one copy",
+       "strong": true
+      },
+      {
+       "text": " of the data on one machine. That works until the one machine holding it fails. To tolerate faults we need replicas, so the real question is: "
+      },
+      {
+       "text": "which replication approaches from Module 3.1 can be made linearizable?",
+       "strong": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "implementing-linearizable-systems.going-through-the-options",
+   "title": "Going through the options",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 306,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Single-leader replication: potentially yes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All writes go through the leader, and followers keep backup copies (Lesson 3.1.1). If you "
+      },
+      {
+       "text": "read from the leader",
+       "strong": true
+      },
+      {
+       "text": ", or from followers that are kept synchronously up to date, you have a chance at linearizability."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's not automatic, though:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The node must "
+         },
+         {
+          "text": "really be",
+          "strong": true
+         },
+         {
+          "text": " the leader. If a node mistakenly believes it's leader (Lesson 3.5.7) and keeps serving reads, it may serve stale data. Delusional leaders break the guarantee."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With "
+         },
+         {
+          "text": "asynchronous",
+          "strong": true
+         },
+         {
+          "text": " replication, a failover can lose committed writes (Lesson 3.1.2). That violates both durability and linearizability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some systems serve reads from a leader without checking it still holds its lease, a corner-cutting optimisation that breaks linearizability during leader changes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Consensus algorithms: yes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consensus protocols (Lesson 3.6.11) look a lot like single-leader replication, but with built-in measures against split brain and stale replicas. That's how "
+      },
+      {
+       "text": "ZooKeeper",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "etcd",
+       "strong": true
+      },
+      {
+       "text": " provide linearizable operations: they're built on consensus (Zab and Raft respectively)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Multi-leader replication: no"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Several leaders accept writes "
+      },
+      {
+       "text": "concurrently",
+       "strong": true
+      },
+      {
+       "text": " and replicate them "
+      },
+      {
+       "text": "asynchronously",
+       "strong": true
+      },
+      {
+       "text": " to each other (Lesson 3.1.6). That's exactly what produces conflicting writes needing resolution. Such conflicts are the opposite of \"one copy of the data\". Multi-leader systems are "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " linearizable."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Leaderless replication: probably not"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dynamo-style stores (Lesson 3.1.9) sometimes advertise \"strong consistency\" once you configure overlapping quorums (w + r > n). That depends on configuration and on how \"strong\" is defined, and it's usually not linearizable:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Last write wins",
+          "strong": true
+         },
+         {
+          "text": " based on time-of-day clocks (as in Cassandra) is almost certainly non-linearizable, since clock timestamps can't be trusted to match real event order (Lesson 3.5.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sloppy quorums",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.1.9) rule it out entirely."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Even with "
+         },
+         {
+          "text": "strict quorums",
+          "strong": true
+         },
+         {
+          "text": ", non-linearizable behaviour is possible, as the next section shows."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Replication method"
+       }
+      ],
+      [
+       {
+        "text": "Linearizable?"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Single-leader"
+        }
+       ],
+       [
+        {
+         "text": "Potentially, with care"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Consensus"
+        }
+       ],
+       [
+        {
+         "text": "Yes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Multi-leader"
+        }
+       ],
+       [
+        {
+         "text": "No"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Leaderless"
+        }
+       ],
+       [
+        {
+         "text": "Probably not"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "implementing-linearizable-systems.quorums-arent-enough",
+   "title": "Quorums aren't enough",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 387,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's tempting to think a strict quorum (w + r > n) guarantees linearizability: every read overlaps with every write on at least one node. Variable network delay breaks this intuition."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Take n = 3, w = 3, r = 2. A writer updates x from 0 to 1 by sending the write to all three replicas. The messages arrive at different times:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The write reaches "
+         },
+         {
+          "text": "replica 1",
+          "strong": true
+         },
+         {
+          "text": " quickly. Replicas 2 and 3 haven't got it yet."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reader A",
+          "strong": true
+         },
+         {
+          "text": " queries replicas 1 and 2 (a quorum of 2). It gets 1 from replica 1 and 0 from replica 2, and returns the newest: "
+         },
+         {
+          "text": "1",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Afterwards, "
+         },
+         {
+          "text": "reader B",
+          "strong": true
+         },
+         {
+          "text": " queries replicas 2 and 3. Neither has the write yet. It returns "
+         },
+         {
+          "text": "0",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A write to all three replicas arrives at replica 1 first. Reader A reads replicas 1 and 2 and returns the new value 1. Later, reader B reads replicas 2 and 3, which haven't received the write, and returns the old value 0.",
+     "caption": "A later read returns an older value, even with w + r > n.",
+     "nodes": [
+      {
+       "id": "w",
+       "label": "Writer",
+       "kind": "client",
+       "row": 0,
+       "col": 1,
+       "note": "x = 1 sent to all"
+      },
+      {
+       "id": "r1",
+       "label": "Replica 1",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "has x = 1"
+      },
+      {
+       "id": "r2",
+       "label": "Replica 2",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "still x = 0"
+      },
+      {
+       "id": "r3",
+       "label": "Replica 3",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "still x = 0"
+      },
+      {
+       "id": "a",
+       "label": "Reader A",
+       "kind": "client",
+       "row": 2,
+       "col": 0,
+       "note": "reads 1, 2 → returns 1"
+      },
+      {
+       "id": "b",
+       "label": "Reader B (later)",
+       "kind": "client",
+       "row": 2,
+       "col": 2,
+       "note": "reads 2, 3 → returns 0"
+      }
+     ],
+     "edges": [
+      {
+       "from": "w",
+       "to": "r1"
+      },
+      {
+       "from": "w",
+       "to": "r2",
+       "style": "dashed"
+      },
+      {
+       "from": "w",
+       "to": "r3",
+       "style": "dashed"
+      },
+      {
+       "from": "a",
+       "to": "r1"
+      },
+      {
+       "from": "a",
+       "to": "r2"
+      },
+      {
+       "from": "b",
+       "to": "r2"
+      },
+      {
+       "from": "b",
+       "to": "r3"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The quorum condition is satisfied, but B's read started "
+      },
+      {
+       "text": "after",
+       "strong": true
+      },
+      {
+       "text": " A's finished and returned an "
+      },
+      {
+       "text": "older",
+       "strong": true
+      },
+      {
+       "text": " value. That's not linearizable."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Making Dynamo-style quorums linearizable"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's possible, at a cost:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Readers must perform read repair synchronously",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.1.9) before returning: if a reader sees a newer value on some replica, it writes that value to the lagging replicas in the quorum and waits for acknowledgement. Then no later read can see the older value."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writers must first read",
+          "strong": true
+         },
+         {
+          "text": " from a quorum to learn the current newest version, so their write is ordered after it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Riak doesn't do synchronous read repair, for performance. Cassandra "
+      },
+      {
+       "text": "does",
+       "strong": true
+      },
+      {
+       "text": " wait for read repair on quorum reads, but loses linearizability anyway when concurrent writes to the same key use last write wins."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even then, this only gives linearizable "
+      },
+      {
+       "text": "reads and writes",
+       "strong": true
+      },
+      {
+       "text": ". A linearizable "
+      },
+      {
+       "text": "compare-and-set",
+       "strong": true
+      },
+      {
+       "text": " can't be built this way; it needs a consensus algorithm."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "\"Strong consistency\" in marketing",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Leaderless stores advertising \"strong consistency\" via tunable quorums usually mean something weaker than linearizability. Ask: does the read repair synchronously? Does it use clock-based LWW? Are quorums strict? And is compare-and-set supported?"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can strict quorums (w + r > n) still violate linearizability?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Quorums don't overlap"
+       }
+      ],
+      [
+       {
+        "text": "Writes arrive at replicas at different times, so a later read can hit replicas the write hasn't reached yet after an earlier read saw the new value"
+       }
+      ],
+      [
+       {
+        "text": "Readers always go to the leader"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Variable network delay lets an earlier read see the new value while a later read, on different replicas, sees the old one."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A single-leader database serves reads from asynchronous followers. Is it linearizable?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "No. Asynchronous followers can lag behind the leader, so a read from a follower can return a value older than one another client has already read from the leader. Linearizable reads must go to the current leader (after confirming it still holds leadership) or to synchronously updated replicas."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "implementing-linearizable-systems.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizability with fault tolerance needs replication that behaves like a single copy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Single-leader: potentially linearizable if reads go to a true leader or synchronous followers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consensus-based systems (ZooKeeper, etcd): linearizable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-leader: not linearizable. Leaderless: generally not, especially with clock-based LWW or sloppy quorums."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Even strict quorums can return stale data under variable delays; synchronous read repair helps, but compare-and-set still needs consensus."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "implementing-linearizable-systems.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Implementing Linearizable Systems; Linearizability and quorums · pp. 332–335"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
