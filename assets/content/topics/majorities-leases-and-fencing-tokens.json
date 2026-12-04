@@ -4,13 +4,866 @@
  "track": "part-3",
  "module": "what-goes-wrong-in-distributed-systems",
  "title": "Majorities, leases and fencing tokens",
- "summary": "",
+ "summary": "A node can't trust its own view of the world, so decisions are made by a majority (quorum). Leases and locks need fencing tokens, increasing numbers the storage checks, so a paused ex-holder can't do damage.",
  "core": true,
  "order": 86,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1063,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "process-pauses"
+ ],
+ "sections": [
+  {
+   "id": "majorities-leases-and-fencing-tokens.overview",
+   "title": "Majorities, leases and fencing tokens",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Everything so far says a node "
+      },
+      {
+       "text": "can't be sure",
+       "strong": true
+      },
+      {
+       "text": " of much. It can't tell whether a silent peer is dead or slow. It can't trust its clock. It can't even be sure it wasn't asleep for the last ten seconds. Philosophers would enjoy this: how can a node know anything at all?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The practical answer: a distributed system works under explicit "
+      },
+      {
+       "text": "assumptions",
+       "strong": true
+      },
+      {
+       "text": " (a "
+      },
+      {
+       "text": "system model",
+       "em": true
+      },
+      {
+       "text": ", Lesson 3.5.8), and within those assumptions algorithms can still be proven correct. Even with an unreliable network and unreliable clocks, reliable behaviour is possible. But it takes care."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "majorities-leases-and-fencing-tokens.a-node-cant-decide-on-its-own",
+   "title": "A node can't decide on its own",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 158,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture three increasingly unsettling scenarios:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deaf but talking.",
+          "strong": true
+         },
+         {
+          "text": " A node's network card receives nothing but can still send. It hears no replies, while everyone else stops hearing "
+         },
+         {
+          "text": "useful",
+          "em": true
+         },
+         {
+          "text": " replies from it. Eventually its peers decide it's dead. From its own side, it sends messages into the void, receives nothing, and has no idea what's happening."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hearing but unheard.",
+          "strong": true
+         },
+         {
+          "text": " A node receives everything but its outgoing messages are dropped or badly delayed. It sees that peers have declared it dead and can do nothing about it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asleep.",
+          "strong": true
+         },
+         {
+          "text": " A node pauses for a minute in garbage collection. Its peers time out, declare it dead and carry it away (figuratively). Then the GC finishes, the node's threads resume as though nothing happened, and it carries on, still believing it's in charge. Everyone else is surprised the \"dead\" node is talking again."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The lesson: a node's "
+      },
+      {
+       "text": "own judgement",
+       "strong": true
+      },
+      {
+       "text": " of its situation isn't reliable. A system shouldn't depend on any single node's view."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "majorities-leases-and-fencing-tokens.the-truth-is-whatever-a-quorum-says",
+   "title": "The truth is whatever a quorum says",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 155,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many distributed algorithms therefore rely on a "
+      },
+      {
+       "text": "quorum",
+       "strong": true
+      },
+      {
+       "text": ": decisions require a minimum number of votes from several nodes, so no single node's mistaken belief can decide anything. That includes the decision that some node is dead. If a "
+      },
+      {
+       "text": "majority",
+       "strong": true
+      },
+      {
+       "text": " of nodes declare node X dead, X must accept it and step down, even if X feels perfectly healthy."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Majority quorums are common for a neat reason: there can only ever be "
+      },
+      {
+       "text": "one majority",
+       "strong": true
+      },
+      {
+       "text": " at a time. Two majorities of the same set must share at least one node, so two conflicting decisions can't both reach a majority. With 5 nodes, any decision needs 3 votes, so the system tolerates 2 failures. Lesson 3.6.11 uses this in consensus algorithms."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a 7-node cluster that uses majority quorums, how many node failures can it tolerate while still making decisions?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "1"
+       }
+      ],
+      [
+       {
+        "text": "3"
+       }
+      ],
+      [
+       {
+        "text": "4"
+       }
+      ],
+      [
+       {
+        "text": "6"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A majority of 7 is 4, so up to 3 nodes can fail and 4 remain."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "majorities-leases-and-fencing-tokens.when-i-am-the-leader-isnt-enough",
+   "title": "When \"I am the leader\" isn't enough",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 208,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Frequently, a system needs "
+      },
+      {
+       "text": "exactly one",
+       "strong": true
+      },
+      {
+       "text": " of something:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only one leader per database partition, to avoid split brain (Lesson 3.1.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only one transaction or client holding a lock on a resource, to avoid concurrent writes corrupting it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only one user registered with each username."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even if a node "
+      },
+      {
+       "text": "believes",
+       "strong": true
+      },
+      {
+       "text": " it's \"the chosen one\" (leader, lock holder, owner of a name), that doesn't mean a quorum agrees. Maybe it "
+      },
+      {
+       "text": "was",
+       "strong": true
+      },
+      {
+       "text": " the leader, but a quorum has since declared it dead and picked another. If the old one keeps acting on its belief, it can wreck things."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "A storage bug in slow motion"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Take a system where several workers upload results to a shared object store, and only one worker at a time may write a given output file. It uses a lock service with leases:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Worker 1 acquires the lease for "
+         },
+         {
+          "text": "report.csv",
+          "code": true
+         },
+         {
+          "text": " and starts writing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Worker 1 hits a "
+         },
+         {
+          "text": "long GC pause",
+          "strong": true
+         },
+         {
+          "text": ". Its lease "
+         },
+         {
+          "text": "expires",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Worker 2 acquires the lease and writes its version of "
+         },
+         {
+          "text": "report.csv",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Worker 1 wakes up, still believing it holds the lease, and "
+         },
+         {
+          "text": "writes over",
+          "strong": true
+         },
+         {
+          "text": " worker 2's file."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The file is now corrupted, a mixture or a stale version, even though the \"lock\" was used correctly according to each worker's view."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Worker 1 gets a lease, then pauses. The lease expires and worker 2 gets the lease and writes. Worker 1 resumes, still thinking it holds the lease, and overwrites worker 2's data in storage.",
+     "caption": "An expired lease plus a paused holder corrupts storage.",
+     "nodes": [
+      {
+       "id": "w1",
+       "label": "Worker 1",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "lease → GC pause → writes anyway"
+      },
+      {
+       "id": "ls",
+       "label": "Lock service",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "lease to 1 · expires · lease to 2"
+      },
+      {
+       "id": "w2",
+       "label": "Worker 2",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "gets lease, writes"
+      },
+      {
+       "id": "st",
+       "label": "Storage",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "2's data overwritten by 1"
+      }
+     ],
+     "edges": [
+      {
+       "from": "w1",
+       "to": "ls",
+       "dir": "both"
+      },
+      {
+       "from": "w2",
+       "to": "ls",
+       "dir": "both"
+      },
+      {
+       "from": "w2",
+       "to": "st"
+      },
+      {
+       "from": "w1",
+       "to": "st",
+       "label": "stale write",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "majorities-leases-and-fencing-tokens.fencing-tokens",
+   "title": "Fencing tokens",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 338,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The fix is to make the "
+      },
+      {
+       "text": "storage itself",
+       "strong": true
+      },
+      {
+       "text": " reject stale writes. Every time the lock service grants a lease, it also hands out a "
+      },
+      {
+       "text": "fencing token",
+       "strong": true
+      },
+      {
+       "text": ": a number that "
+      },
+      {
+       "text": "increases",
+       "strong": true
+      },
+      {
+       "text": " with every grant."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every write to storage must include the writer's current token."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The storage remembers the "
+         },
+         {
+          "text": "highest token",
+          "strong": true
+         },
+         {
+          "text": " it has seen, and "
+         },
+         {
+          "text": "rejects",
+          "strong": true
+         },
+         {
+          "text": " any write carrying a lower one."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replay the scenario:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Worker 1 gets the lease with token "
+         },
+         {
+          "text": "33",
+          "strong": true
+         },
+         {
+          "text": ", then pauses."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The lease expires. Worker 2 gets it with token "
+         },
+         {
+          "text": "34",
+          "strong": true
+         },
+         {
+          "text": " and writes; storage records 34."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Worker 1 wakes and writes with token "
+         },
+         {
+          "text": "33",
+          "strong": true
+         },
+         {
+          "text": ". Storage sees 33 < 34 and "
+         },
+         {
+          "text": "rejects",
+          "strong": true
+         },
+         {
+          "text": " it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Worker 1 holds token 33 and worker 2 later holds token 34. Storage accepts worker 2's write with 34, then rejects worker 1's late write with 33 because it is lower than the highest token seen.",
+     "caption": "Storage rejects any token lower than the highest it has seen.",
+     "nodes": [
+      {
+       "id": "w1",
+       "label": "Worker 1",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "token 33 (late)"
+      },
+      {
+       "id": "w2",
+       "label": "Worker 2",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "token 34"
+      },
+      {
+       "id": "st",
+       "label": "Storage",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "highest seen: 34"
+      }
+     ],
+     "edges": [
+      {
+       "from": "w2",
+       "to": "st",
+       "label": "write ok"
+      },
+      {
+       "from": "w1",
+       "to": "st",
+       "label": "rejected (33 < 34)",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With ZooKeeper as the lock service you get a suitable number for free: its transaction IDs ("
+      },
+      {
+       "text": "zxid",
+       "code": true
+      },
+      {
+       "text": ") and node versions only ever grow, so either works as a token."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notice what this design does: it "
+      },
+      {
+       "text": "doesn't trust the client",
+       "strong": true
+      },
+      {
+       "text": " to know whether it still holds the lock. The resource checks. That's wise, because clients are often run by people with different priorities from the storage team, and bugs or pauses in client code are guaranteed over time. It's a good principle for any service to "
+      },
+      {
+       "text": "protect itself",
+       "strong": true
+      },
+      {
+       "text": " from clients that are wrong, slow or confused."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the storage doesn't natively support fencing tokens, you can sometimes emulate them, for example by including the token in the file name, or using a conditional write that only succeeds if the stored token is lower."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Leases alone are not safety",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A lease with a timeout only bounds how long a crashed holder blocks others. It doesn't stop a paused holder from acting after expiry. Correctness needs the protected resource to check a monotonically increasing token."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A lock service issues fencing tokens. A client with token 12 tries to write after another client has written with token 15. What should the storage do, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Reject the write. The storage remembers the highest token seen (15), and 12 is lower, which means the client's lease expired and someone else has since held the lock. This prevents a paused former holder from overwriting newer data."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "majorities-leases-and-fencing-tokens.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A node can't trust its own view: it may be deaf, unheard or paused without knowing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decisions, including declaring a node dead, are made by a quorum, usually a majority, and there can only be one majority."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A node that believes it's the leader or lock holder may have been replaced; acting on that belief causes corruption."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fencing tokens are increasing numbers attached to each lease; the resource rejects writes with tokens lower than the highest seen."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Resources should protect themselves rather than trust clients."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "majorities-leases-and-fencing-tokens.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 24,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 8 · Knowledge, Truth, and Lies; The Truth Is Defined by the Majority; The leader and the lock; Fencing tokens · pp. 300–304"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

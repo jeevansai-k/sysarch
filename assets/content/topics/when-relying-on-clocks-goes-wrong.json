@@ -4,13 +4,843 @@
  "track": "part-3",
  "module": "what-goes-wrong-in-distributed-systems",
  "title": "When relying on clocks goes wrong (ordering, confidence intervals)",
- "summary": "",
+ "summary": "Bad clocks fail silently. Using timestamps to order writes across machines can drop data; clock readings should be treated as ranges with uncertainty, which is exactly what Spanner's TrueTime does.",
  "core": false,
  "order": 84,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1095,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "time-of-day-vs-monotonic-clocks-clock"
+ ],
+ "sections": [
+  {
+   "id": "when-relying-on-clocks-goes-wrong.overview",
+   "title": "When relying on clocks goes wrong (ordering, confidence intervals)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 111,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clocks look simple: a day has 86,400 seconds, and time goes forward. The previous lesson showed neither is reliably true. The scary part is "
+      },
+      {
+       "text": "how",
+       "strong": true
+      },
+      {
+       "text": " clock problems show up. A broken network card tends to fail loudly; a CPU fault usually crashes the machine. A clock that's slightly wrong, though, "
+      },
+      {
+       "text": "keeps working",
+       "strong": true
+      },
+      {
+       "text": ": everything looks fine while timestamps quietly drift away from reality. The damage is "
+      },
+      {
+       "text": "silent and subtle data loss",
+       "strong": true
+      },
+      {
+       "text": ", not a crash."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So any software that depends on clocks agreeing must "
+      },
+      {
+       "text": "watch the offsets",
+       "strong": true
+      },
+      {
+       "text": " between machines continuously, and treat a node whose clock wanders past a threshold as faulty: take it out of the cluster before it does damage."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-relying-on-clocks-goes-wrong.timestamps-for-ordering-events",
+   "title": "Timestamps for ordering events",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 422,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most dangerous habit is using clock timestamps to decide "
+      },
+      {
+       "text": "which of two writes happened later",
+       "strong": true
+      },
+      {
+       "text": ", across different machines."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a database with multi-leader replication. Two clients write to the same key "
+      },
+      {
+       "text": "x",
+       "code": true
+      },
+      {
+       "text": " via different nodes:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On node 1, client A sets "
+         },
+         {
+          "text": "x",
+          "code": true
+         },
+         {
+          "text": " to 1. Node 1's clock reads "
+         },
+         {
+          "text": "42.004 s",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "That write replicates to node 3."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client B, a moment later, increments "
+         },
+         {
+          "text": "x",
+          "code": true
+         },
+         {
+          "text": " on node 3, giving "
+         },
+         {
+          "text": "x = 2",
+          "code": true
+         },
+         {
+          "text": ". Node 3's clock reads "
+         },
+         {
+          "text": "42.003 s",
+          "strong": true
+         },
+         {
+          "text": ", a millisecond "
+         },
+         {
+          "text": "behind",
+          "strong": true
+         },
+         {
+          "text": " node 1's."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Node 3's write replicates to node 2."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Client B's write "
+      },
+      {
+       "text": "causally depends on",
+       "strong": true
+      },
+      {
+       "text": " A's (B saw "
+      },
+      {
+       "text": "x = 1",
+       "code": true
+      },
+      {
+       "text": " and incremented it). But its timestamp is "
+      },
+      {
+       "text": "earlier",
+       "strong": true
+      },
+      {
+       "text": ", because node 3's clock is slightly slow. Node 2 receives both writes and applies "
+      },
+      {
+       "text": "last write wins",
+       "strong": true
+      },
+      {
+       "text": " (LWW, Lesson 3.1.7): it keeps the one with the greater timestamp, "
+      },
+      {
+       "text": "x = 1",
+       "code": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "silently discards",
+       "strong": true
+      },
+      {
+       "text": " B's increment."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Node 1 timestamps A's write at 42.004. Node 3, whose clock lags slightly, timestamps B's later write at 42.003. Node 2 applies last write wins, keeps A's value, and discards B's later increment.",
+     "caption": "The later write has the earlier timestamp, so it loses.",
+     "nodes": [
+      {
+       "id": "n1",
+       "label": "Node 1",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "A: x=1 @ 42.004"
+      },
+      {
+       "id": "n3",
+       "label": "Node 3",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "B: x=2 @ 42.003 (clock slow)"
+      },
+      {
+       "id": "n2",
+       "label": "Node 2",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "LWW keeps x=1; B's write lost"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n3",
+       "label": "replicate"
+      },
+      {
+       "from": "n1",
+       "to": "n2"
+      },
+      {
+       "from": "n3",
+       "to": "n2"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A clock skew of "
+      },
+      {
+       "text": "one millisecond",
+       "strong": true
+      },
+      {
+       "text": ", which is excellent by NTP standards, was enough to lose data. LWW, used widely in Cassandra, Riak and others, has these fundamental problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writes can vanish.",
+          "strong": true
+         },
+         {
+          "text": " Any node whose clock runs behind effectively loses every race against a node whose clock runs ahead, until real time catches up with the gap. Whatever it writes in that window can be thrown away, and "
+         },
+         {
+          "text": "nobody is told",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "LWW can't tell sequential from concurrent.",
+          "strong": true
+         },
+         {
+          "text": " In the example, B's write came causally after A's. Telling the two cases apart needs version vectors (Lesson 3.1.9), not timestamps."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ties.",
+          "strong": true
+         },
+         {
+          "text": " With millisecond resolution, two nodes can generate the same timestamp. You need a tie-breaker (a random number, say), which can again cause causality violations."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Could NTP just be made accurate enough? No: the error is limited by network round-trip time and quartz drift, as well as all the other quirks. For correct ordering you'd need clock error "
+      },
+      {
+       "text": "far smaller",
+       "strong": true
+      },
+      {
+       "text": " than network delay, which isn't realistic."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Logical clocks",
+       "strong": true
+      },
+      {
+       "text": ", based on incrementing counters rather than oscillating quartz, are a safer way to order events (Lesson 3.6.7). They don't measure time of day or elapsed seconds, only the "
+      },
+      {
+       "text": "relative order",
+       "strong": true
+      },
+      {
+       "text": " of events. Physical clocks are best kept for what they're good at: durations and human-readable times."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two writes to the same key arrive at a replica with timestamps from different nodes. Under LWW, which is kept, and why might that be wrong?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The write with the larger timestamp is kept. If the node that produced the later write has a slightly slow clock, its timestamp can be smaller, so the causally later write is silently discarded."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-relying-on-clocks-goes-wrong.a-clock-reading-is-really-a-range",
+   "title": "A clock reading is really a range",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 190,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can read a machine's time-of-day clock with microsecond or nanosecond resolution. That doesn't mean the value is "
+      },
+      {
+       "text": "accurate",
+       "strong": true
+      },
+      {
+       "text": " to that level. As the last lesson showed, the clock may be off by milliseconds, or much more after a network problem."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A more truthful API would return an "
+      },
+      {
+       "text": "interval",
+       "strong": true
+      },
+      {
+       "text": ": \"it is somewhere between 14:02:07.310 and 14:02:07.420, and I'm 95% sure of that\". The uncertainty depends on the time source: a local GPS receiver or atomic clock might give a tight bound; syncing over the internet means the uncertainty is at least the round-trip time to the server, plus drift since the last sync."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most systems "
+      },
+      {
+       "text": "don't expose",
+       "strong": true
+      },
+      {
+       "text": " this uncertainty. Call "
+      },
+      {
+       "text": "clock_gettime()",
+       "code": true
+      },
+      {
+       "text": " and you get a number with no hint of how wrong it might be."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "TrueTime: making uncertainty explicit"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Google's "
+      },
+      {
+       "text": "Spanner",
+       "strong": true
+      },
+      {
+       "text": " is an exception. Its "
+      },
+      {
+       "text": "TrueTime",
+       "strong": true
+      },
+      {
+       "text": " API returns a pair "
+      },
+      {
+       "text": "[earliest, latest]",
+       "code": true
+      },
+      {
+       "text": ": the true current time is guaranteed (under the system's assumptions) to lie between them. The width comes from how long since the local clock was last synced with a GPS or atomic reference in the data center, plus the expected drift."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "TrueTime returns an interval from earliest to latest for each reading. If two intervals do not overlap, the event with the earlier interval definitely happened first; if they overlap, the order is unknown.",
+     "caption": "Non-overlapping intervals give a definite order.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Event A",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "[A.earliest, A.latest]"
+      },
+      {
+       "id": "b",
+       "label": "Event B",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "[B.earliest, B.latest]"
+      },
+      {
+       "id": "rule",
+       "label": "If A.latest < B.earliest",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "A definitely happened first"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "rule"
+      },
+      {
+       "from": "b",
+       "to": "rule"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-relying-on-clocks-goes-wrong.synchronised-clocks-for-global-snapshots",
+   "title": "Synchronised clocks for global snapshots",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 278,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Snapshot isolation (Lesson 3.4.4) needs a way to decide whether a write is before or after a snapshot. On a single node, a monotonically increasing "
+      },
+      {
+       "text": "transaction ID counter",
+       "strong": true
+      },
+      {
+       "text": " is enough. Across many machines and data centers, a global counter would need "
+      },
+      {
+       "text": "coordination",
+       "strong": true
+      },
+      {
+       "text": ", and generating huge numbers of transaction IDs through one place becomes a bottleneck."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Could timestamps from synchronised clocks serve as transaction IDs? Only if clocks were accurate enough to give the "
+      },
+      {
+       "text": "right order",
+       "strong": true
+      },
+      {
+       "text": ". Spanner does exactly this using TrueTime:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If two intervals "
+         },
+         {
+          "text": "don't overlap",
+          "strong": true
+         },
+         {
+          "text": " ("
+         },
+         {
+          "text": "A.latest < B.earliest",
+          "code": true
+         },
+         {
+          "text": "), then B definitely happened after A."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If they "
+         },
+         {
+          "text": "overlap",
+          "strong": true
+         },
+         {
+          "text": ", the order is uncertain."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before a read-write transaction is allowed to commit, Spanner "
+      },
+      {
+       "text": "pauses on purpose",
+       "strong": true
+      },
+      {
+       "text": " for as long as the current uncertainty interval, so that its timestamp can't be confused with anything that comes after. Any transaction that reads the data afterwards is guaranteed to start after the commit interval, so their intervals don't overlap. To keep that wait short, Google puts "
+      },
+      {
+       "text": "GPS receivers or atomic clocks in every data center",
+       "strong": true
+      },
+      {
+       "text": ", keeping uncertainty around "
+      },
+      {
+       "text": "7 ms",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Using synchronised clocks for distributed transaction semantics is an active area of work. Other databases have adopted weaker variants (for example, hybrid logical clocks in CockroachDB and YugabyteDB, which combine physical time with a logical counter)."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Physical clocks vs logical clocks",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Physical timestamps are convenient and human-meaningful but can't safely order events across machines without explicit uncertainty bounds and waiting (TrueTime). Logical clocks order events correctly by construction but carry no wall-clock meaning. Hybrid logical clocks combine the two."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does Spanner wait before committing a read-write transaction?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To batch writes for throughput"
+       }
+      ],
+      [
+       {
+        "text": "To ensure its commit-timestamp interval doesn't overlap with that of any later transaction, so timestamp order matches causal order"
+       }
+      ],
+      [
+       {
+        "text": "To let NTP finish synchronising"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Waiting out the uncertainty interval guarantees any transaction that sees the commit gets a strictly later timestamp."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-relying-on-clocks-goes-wrong.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clock faults are silent; monitor offsets and evict nodes whose clocks drift too far."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ordering cross-node writes by timestamp (LWW) can silently discard causally later writes, even with tiny skew."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Logical clocks are the safe way to order events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A clock reading is really an interval of uncertainty; most APIs hide this, TrueTime exposes it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Spanner uses TrueTime intervals plus commit-wait to use timestamps as globally ordered transaction IDs."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-relying-on-clocks-goes-wrong.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 8 · Relying on Synchronized Clocks; Timestamps for ordering events; Clock readings have a confidence interval; Synchronized clocks for global snapshots · pp. 291–295"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

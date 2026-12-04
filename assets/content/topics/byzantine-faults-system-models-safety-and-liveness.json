@@ -4,13 +4,1079 @@
  "track": "part-3",
  "module": "what-goes-wrong-in-distributed-systems",
  "title": "Byzantine faults, system models, safety and liveness",
- "summary": "",
+ "summary": "Byzantine faults are nodes that lie; most data systems assume honest nodes and guard only against accidental corruption. System models state timing and crash assumptions, and algorithm correctness splits into safety (nothing bad) and liveness (something good eventually).",
  "core": false,
  "order": 87,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1371,
+ "estMinutes": 9,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "majorities-leases-and-fencing-tokens"
+ ],
+ "sections": [
+  {
+   "id": "byzantine-faults-system-models-safety-and-liveness.overview",
+   "title": "Byzantine faults, system models, safety and liveness",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fencing tokens catch a node that is "
+      },
+      {
+       "text": "mistaken",
+       "strong": true
+      },
+      {
+       "text": ": one that honestly believes it still holds a lease. What about a node that "
+      },
+      {
+       "text": "lies",
+       "strong": true
+      },
+      {
+       "text": "?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "byzantine-faults-system-models-safety-and-liveness.byzantine-faults",
+   "title": "Byzantine faults",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 465,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose a node deliberately sends a fake fencing token, or claims to have received a message it never got, or reports a vote it never cast. A fault where nodes may behave arbitrarily, including maliciously, is a "
+      },
+      {
+       "text": "Byzantine fault",
+       "strong": true
+      },
+      {
+       "text": ". Reaching agreement when some nodes might lie is the "
+      },
+      {
+       "text": "Byzantine Generals Problem",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Where the name comes from",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The classic puzzle imagines several army generals who must agree on a battle plan by messenger. Some generals may be traitors sending contradictory messages to sabotage the plan. Loyal generals must still reach the same decision. The name is a historical flourish; the problem is about any system where some participants may lie."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A system is "
+      },
+      {
+       "text": "Byzantine fault-tolerant (BFT)",
+       "strong": true
+      },
+      {
+       "text": " if it keeps operating correctly even when some nodes are faulty or malicious. That matters in a few settings:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aerospace.",
+          "strong": true
+         },
+         {
+          "text": " Radiation can corrupt a computer's memory or CPU registers so it responds unpredictably. Flight control systems must tolerate this, since a failure could kill people."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple mutually distrusting organisations.",
+          "strong": true
+         },
+         {
+          "text": " When participants may cheat or defraud each other, no single node can be trusted. "
+         },
+         {
+          "text": "Blockchains",
+          "strong": true
+         },
+         {
+          "text": " and peer-to-peer networks address this, letting parties agree on transactions without a central authority."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the systems this course mostly discusses (databases and services inside one organisation's data centers), "
+      },
+      {
+       "text": "all nodes are controlled by you",
+       "strong": true
+      },
+      {
+       "text": ", and you can assume they're honest. Radiation is low enough that memory corruption isn't a major concern. BFT protocols are complicated and need a "
+      },
+      {
+       "text": "supermajority",
+       "strong": true
+      },
+      {
+       "text": " (more than two-thirds) of nodes working correctly, which is expensive. So most data systems "
+      },
+      {
+       "text": "don't",
+       "strong": true
+      },
+      {
+       "text": " attempt full Byzantine fault tolerance."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's another limit. A "
+      },
+      {
+       "text": "web application",
+       "strong": true
+      },
+      {
+       "text": " must expect arbitrary, malicious input from clients' browsers, which is why input validation, sanitisation and output escaping exist. But you don't solve that with BFT; the "
+      },
+      {
+       "text": "server",
+       "strong": true
+      },
+      {
+       "text": " is the authority on what's allowed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "BFT also doesn't save you from "
+      },
+      {
+       "text": "software bugs",
+       "strong": true
+      },
+      {
+       "text": ": if every node runs the same buggy code, they all make the same mistake. And it doesn't help if an attacker compromises one node, since they can likely compromise the rest the same way. Traditional security (authentication, access control, encryption, firewalls) remains the main protection against attackers."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Cheap protection against weak lying"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even without BFT, it's worth guarding against "
+      },
+      {
+       "text": "accidental",
+       "strong": true
+      },
+      {
+       "text": " corruption that looks like lying:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Checksums.",
+          "strong": true
+         },
+         {
+          "text": " Network packets occasionally get corrupted by hardware or software bugs, and TCP/UDP checksums don't catch everything. Application-level checksums do."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Input validation.",
+          "strong": true
+         },
+         {
+          "text": " Even internal services should sanity-check values (for example, reject absurd sizes) and handle parse errors gracefully, so one bad message can't take everything down."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple NTP servers.",
+          "strong": true
+         },
+         {
+          "text": " Configure several, so one rogue server reporting the wrong time is outvoted and the node notices."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why don't most databases inside one company's data center bother with Byzantine fault tolerance?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Their nodes never fail"
+       }
+      ],
+      [
+       {
+        "text": "Nodes are controlled by one organisation and assumed honest; BFT is complex and costly, and it doesn't stop shared bugs or real attackers anyway"
+       }
+      ],
+      [
+       {
+        "text": "BFT is illegal"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "BFT targets nodes that may lie; in a single trusted organisation, cheaper defences (checksums, validation, security) are used instead."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "byzantine-faults-system-models-safety-and-liveness.system-models-stating-your-assumptions",
+   "title": "System models: stating your assumptions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 188,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Algorithms are written to work "
+      },
+      {
+       "text": "under certain assumptions",
+       "strong": true
+      },
+      {
+       "text": " about what can go wrong. Those assumptions are captured in a "
+      },
+      {
+       "text": "system model",
+       "strong": true
+      },
+      {
+       "text": ": an abstraction of what the algorithm may assume."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Timing models"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Model"
+       }
+      ],
+      [
+       {
+        "text": "Assumption"
+       }
+      ],
+      [
+       {
+        "text": "Realistic?"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Synchronous",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Network delay, process pauses and clock drift all have "
+        },
+        {
+         "text": "known upper bounds",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Not for most real systems: delays are unbounded"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Partially synchronous",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "The system behaves synchronously "
+        },
+        {
+         "text": "most of the time",
+         "strong": true
+        },
+        {
+         "text": ", but sometimes exceeds the bounds, by an arbitrary amount"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        },
+        {
+         "text": ", a good model of most real systems"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Asynchronous",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "No timing assumptions at all, not even a clock (so no timeouts)"
+        }
+       ],
+       [
+        {
+         "text": "Very restrictive; few algorithms can work under it"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Node failure models"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Model"
+       }
+      ],
+      [
+       {
+        "text": "Assumption"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Crash-stop",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A node can fail only by crashing, and once crashed it "
+        },
+        {
+         "text": "never comes back",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Crash-recovery",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Nodes may crash and "
+        },
+        {
+         "text": "restart",
+         "strong": true
+        },
+        {
+         "text": " later; stable storage (disk) survives crashes, in-memory state is lost"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Byzantine",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Nodes may do "
+        },
+        {
+         "text": "absolutely anything",
+         "strong": true
+        },
+        {
+         "text": ", including lying and colluding"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For real systems, "
+      },
+      {
+       "text": "partially synchronous with crash-recovery",
+       "strong": true
+      },
+      {
+       "text": " is usually the most useful combination."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which system model best describes a typical cloud database cluster?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Synchronous, crash-stop"
+       }
+      ],
+      [
+       {
+        "text": "Partially synchronous, crash-recovery"
+       }
+      ],
+      [
+       {
+        "text": "Asynchronous, Byzantine"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Timing usually behaves but sometimes doesn't, and nodes crash and come back with their disks intact."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "byzantine-faults-system-models-safety-and-liveness.correctness-safety-and-liveness",
+   "title": "Correctness: safety and liveness",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 358,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To say an algorithm is "
+      },
+      {
+       "text": "correct",
+       "strong": true
+      },
+      {
+       "text": ", we list the "
+      },
+      {
+       "text": "properties",
+       "strong": true
+      },
+      {
+       "text": " it must satisfy. For example, an algorithm that issues fencing tokens for a lock might need:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Uniqueness",
+          "strong": true
+         },
+         {
+          "text": ": every token handed out is distinct."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monotonic sequence",
+          "strong": true
+         },
+         {
+          "text": ": when one grant finishes before another begins, the earlier grant's token is the smaller one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability",
+          "strong": true
+         },
+         {
+          "text": ": a node that requests a token and doesn't crash eventually gets a response."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "We call an algorithm correct, for a given model, when those properties hold in "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " execution the model permits. That raises an awkward question: if every node is down, or the network never delivers anything again, nothing can make progress, so how can the availability property hold? The answer is to sort properties into two kinds."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Safety"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "safety",
+       "strong": true
+      },
+      {
+       "text": " property says "
+      },
+      {
+       "text": "nothing bad happens",
+       "em": true
+      },
+      {
+       "text": ". Uniqueness and monotonic sequence are safety properties."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If it's violated, you can point at a "
+         },
+         {
+          "text": "particular moment",
+          "strong": true
+         },
+         {
+          "text": " when it broke (for example, the moment two requests got the same token)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Once violated, the damage is "
+         },
+         {
+          "text": "done",
+          "strong": true
+         },
+         {
+          "text": "; it can't be undone."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Liveness"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "liveness",
+       "strong": true
+      },
+      {
+       "text": " property says "
+      },
+      {
+       "text": "something good eventually happens",
+       "em": true
+      },
+      {
+       "text": ". Availability is a liveness property. Its definition usually contains the word "
+      },
+      {
+       "text": "\"eventually\"",
+       "strong": true
+      },
+      {
+       "text": " (eventual consistency is a liveness property too)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It may not hold at any given moment (a request may not have been answered yet), but there's always "
+         },
+         {
+          "text": "hope",
+          "strong": true
+         },
+         {
+          "text": " that it will be satisfied in the future."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The distinction helps with tricky system models. The usual standard for distributed algorithms is strict on one side and lenient on the other: "
+      },
+      {
+       "text": "safety must never break",
+       "strong": true
+      },
+      {
+       "text": ", no matter which faults the model permits. Even if all nodes crash or the whole network fails, the algorithm must never return a wrong result. "
+      },
+      {
+       "text": "Liveness",
+       "strong": true
+      },
+      {
+       "text": " properties are allowed to have caveats: for example, a request only needs a response if a majority of nodes are up and the network eventually recovers. The partially synchronous model requires exactly this: the system eventually returns to a synchronous state."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Safety first",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When a system can't make progress safely, it should stall (lose liveness) rather than give wrong answers (lose safety). A database that briefly refuses writes during a network fault is annoying; one that issues duplicate fencing tokens corrupts data permanently."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "byzantine-faults-system-models-safety-and-liveness.models-vs-reality",
+   "title": "Models vs reality",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 220,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "System models are simplifications. Real life breaks them:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Crash-recovery assumes stable storage survives crashes. But disks can be "
+         },
+         {
+          "text": "corrupted",
+          "strong": true
+         },
+         {
+          "text": ", firmware bugs can wipe data, and a server might restart with a "
+         },
+         {
+          "text": "misconfigured",
+          "strong": true
+         },
+         {
+          "text": " disk that isn't the one it had before."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Quorum algorithms assume a node "
+         },
+         {
+          "text": "remembers",
+          "strong": true
+         },
+         {
+          "text": " what it stored. If a node suffers amnesia and forgets data it previously acknowledged, quorum guarantees silently break."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Theory still matters. Proving an algorithm correct within a model is valuable because it reveals "
+      },
+      {
+       "text": "problems that might lurk unnoticed",
+       "strong": true
+      },
+      {
+       "text": " for a long time, and shows exactly which assumptions it depends on. In real code, though, you still write a branch for the case the model says can't occur. Often all it does is log loudly and stop, so a person can investigate instead of the system quietly carrying on with broken state. Theoretical analysis and "
+      },
+      {
+       "text": "empirical testing",
+       "strong": true
+      },
+      {
+       "text": " are both essential."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Classify each property as safety or liveness — \"no two clients ever hold the lock at once\" and \"every lock request eventually gets an answer\"."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "\"No two clients ever hold the lock at once\" is a safety property: if broken, there is a specific moment it happened and it can't be undone. \"Every lock request eventually gets an answer\" is a liveness property: it promises something good eventually, and may be unsatisfied at any given moment."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "byzantine-faults-system-models-safety-and-liveness.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Byzantine faults are nodes that lie or behave arbitrarily; BFT needs more than two-thirds honest nodes and is costly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Most data systems assume honest nodes and use checksums, validation and security for weaker forms of lying."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "System models state timing (synchronous, partially synchronous, asynchronous) and failure (crash-stop, crash-recovery, Byzantine) assumptions; partially synchronous crash-recovery fits most real systems."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Safety properties (nothing bad happens) must always hold; liveness properties (something good eventually happens) may have caveats."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Real systems violate model assumptions, so combine proofs with testing and defensive handling."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "byzantine-faults-system-models-safety-and-liveness.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 30,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 8 · Byzantine Faults; Weak forms of lying; System Model and Reality; Correctness of an algorithm; Safety and liveness; Mapping system models to the real world · pp. 304–312"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
