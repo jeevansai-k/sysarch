@@ -1,0 +1,89 @@
+summary: |
+  **Scope:** push (iOS, Android), SMS and email; soft real-time; triggered by apps and scheduled jobs; opt-outs; about 10M push, 1M SMS and 5M emails a day.
+
+  **Channels:** always through providers: APNs (device token + JSON payload), FCM, SMS gateways, email services. Contact info collected at install and signup; one user, many devices.
+
+  **Design:** a single server calling providers is a single point of failure and bottleneck. Instead: stateless notification servers (internal APIs, validation, data lookup) → cache and database → one queue per channel → workers → providers.
+
+  **Reliability:** delayed is fine, lost is not: notification log with status, retries, durable queues, late acknowledgement. Exactly-once is impossible; dedupe by event ID and idempotency keys.
+
+  **Extras:** templates, per-user settings and opt-outs, per-user rate limits, retry queue with backoff and alerts, appKey/appSecret security, queue-depth monitoring, event tracking.
+quiz:
+  - q: Which service delivers push notifications to iOS devices?
+    options: [FCM, APNs, Twilio, SendGrid]
+    answer: 1
+    why: Apple Push Notification service.
+    lesson: 4.4.1
+  - q: When does the system collect a device token?
+    options: [When the user opts out, When the app starts or is installed on a device, Once a year, When an email bounces]
+    answer: 1
+    why: The app registers with APNs or FCM and sends its token to your API servers.
+    lesson: 4.4.1
+  - q: What is the main benefit of one message queue per notification channel?
+    options: [Lower cost, A failing provider only backs up its own channel, Exactly-once delivery, No need for workers]
+    answer: 1
+    why: Channels are isolated from each other's outages.
+    lesson: 4.4.2
+  - q: What do workers do?
+    options: [Render HTML in browsers, Pull events from queues and send them to providers, Store device tokens, Authenticate users]
+    answer: 1
+    why: They're the bridge between queues and third-party services.
+    lesson: 4.4.2
+  - q: How does the system prevent losing notifications?
+    options: [It sends each one twice, It logs each notification with its status and retries unfinished ones, It uses UDP, It relies on providers to retry]
+    answer: 1
+    why: Durable logging plus retries survive worker and provider failures.
+    lesson: 4.4.3
+  - q: Why can't the system guarantee exactly-once delivery?
+    options: [Queues reorder messages, A lost provider response leaves the outcome unknown, so it must retry, Templates change, Users opt out]
+    answer: 1
+    why: Retrying after an uncertain send can produce a duplicate.
+    lesson: 4.4.3
+  - q: What reduces duplicate notifications?
+    options: [Bigger queues, Deduplicating by event ID, Faster workers, More templates]
+    answer: 1
+    why: Events seen before are discarded.
+    lesson: 4.4.3
+  - q: Why rate-limit notifications per user?
+    options: [To save database space, Users who feel spammed turn notifications off entirely, Providers require it, To enable templates]
+    answer: 1
+    why: Fewer, relevant notifications keep users opted in.
+    lesson: 4.4.4
+  - q: What does a steadily growing notification queue indicate?
+    options: [Users are opting out, Workers can't keep up and more are needed, Templates are cached, The database is down]
+    answer: 1
+    why: Queue depth is the key signal for worker capacity.
+    lesson: 4.4.4
+exercise:
+  title: Design a notification system
+  problem: |
+    Design a system that sends push notifications (iOS and Android), SMS and email for a large consumer app: about 10 million push, 1 million SMS and 5 million emails a day. Notifications are triggered by other services and scheduled jobs, should arrive quickly (soft real-time), must never be lost, and users can opt out.
+  steps:
+    - title: Scope and channels
+      prompt: |
+        Confirm requirements and explain how each channel actually reaches a user.
+      model: |
+        Push, SMS, email; soft real-time; app- and job-triggered; opt-outs; volumes as given. Every channel goes through a provider: **APNs** (device token + JSON payload), **FCM**, an **SMS gateway**, an **email service**. Gather contact info at install (device tokens) and signup (email, phone); store users and devices separately (one user, many devices).
+    - title: High-level design
+      prompt: |
+        Propose a first design, critique it, then improve it.
+      model: |
+        Draft: services → one notification system → providers. Problems: single point of failure, can't scale parts independently, slow provider calls bottleneck it. Improved: stateless **notification servers** (internal APIs, validation, data lookup) with separate **cache** and **database**; **one queue per channel**; **workers** pull and call providers. Flow: call API → fetch metadata → enqueue → worker sends → provider delivers.
+    - title: Reliability
+      prompt: |
+        How do you make sure notifications aren't lost, and how do you handle duplicates?
+      model: |
+        **Notification log** with status per notification; durable queues; acknowledge only after recording outcome; background retry of pending/failed items. Exactly-once isn't possible with external providers, so use **at-least-once** and **dedupe by caller-supplied event ID** (plus provider idempotency keys).
+    - title: Supporting components and wrap-up
+      prompt: |
+        What else does a production notification system need?
+      model: |
+        **Templates** (cached, localised). **Settings** checked before sending (channel and category opt-ins; legal for marketing). **Per-user rate limits** against fatigue. **Retry queue** with exponential backoff, alerts and fallback providers. **Security**: internal-only APIs, appKey/appSecret, provider credentials in a secrets manager. **Monitoring**: queue depth and age, provider errors, autoscale workers. **Event tracking**: sent, delivered, opened, clicked, unsubscribed into analytics.
+  rubric:
+    - Clarifies channels, volumes, soft real-time and opt-outs
+    - Explains provider-based delivery (APNs, FCM, SMS, email) and contact-info gathering
+    - Critiques the single-server design and proposes servers, cache, database, per-channel queues and workers
+    - Guarantees no data loss with a notification log, durable queues and retries
+    - Explains why exactly-once is impossible and dedupes by event ID
+    - Includes templates, settings checks and per-user rate limiting
+    - Covers retries with backoff, security of push APIs, monitoring and event tracking

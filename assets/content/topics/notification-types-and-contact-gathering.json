@@ -4,13 +4,1086 @@
  "track": "part-4",
  "module": "notification-system",
  "title": "Notification types and contact gathering",
- "summary": "",
+ "summary": "A notification system delivers alerts by mobile push, SMS and email through third-party providers such as APNs, FCM, SMS gateways and email services. Scope it first, then collect device tokens, phone numbers and emails when users install the app or sign up.",
  "core": true,
  "order": 123,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 765,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "extensibility-and-problem-content"
+ ],
+ "sections": [
+  {
+   "id": "notification-types-and-contact-gathering.overview",
+   "title": "Notification types and contact gathering",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 65,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Your parcel is out for delivery.\" \"Your card was charged £42.10.\" \"Your build failed.\" A "
+      },
+      {
+       "text": "notification system",
+       "strong": true
+      },
+      {
+       "text": " sends timely information like this to users, and almost every product has one. It's a popular interview question because it combines third-party integration, queues, retries and reliability, rather than heavy data modelling."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notifications come in three main formats:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mobile push notifications",
+          "strong": true
+         },
+         {
+          "text": " (iOS and Android)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SMS messages",
+          "strong": true
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Email",
+          "strong": true
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notification-types-and-contact-gathering.step-1-scope",
+   "title": "Step 1: scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 113,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A notification system isn't just \"send an email\". Questions to ask, with the answers this module assumes:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Assumed answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Which notification types?"
+        }
+       ],
+       [
+        {
+         "text": "Push, SMS and email"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Real-time?"
+        }
+       ],
+       [
+        {
+         "text": "Soft real-time",
+         "strong": true
+        },
+        {
+         "text": ": users should get notifications as soon as possible, but slight delays under heavy load are acceptable"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Supported devices?"
+        }
+       ],
+       [
+        {
+         "text": "iOS devices, Android devices, laptops and desktops"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "What triggers notifications?"
+        }
+       ],
+       [
+        {
+         "text": "Client applications, and "
+        },
+        {
+         "text": "scheduled jobs",
+         "strong": true
+        },
+        {
+         "text": " on the server side"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Can users opt out?"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        },
+        {
+         "text": ", users who opt out no longer receive that kind of notification"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Volume per day?"
+        }
+       ],
+       [
+        {
+         "text": "10 million",
+         "strong": true
+        },
+        {
+         "text": " push, "
+        },
+        {
+         "text": "1 million",
+         "strong": true
+        },
+        {
+         "text": " SMS, "
+        },
+        {
+         "text": "5 million",
+         "strong": true
+        },
+        {
+         "text": " emails"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does \"soft real-time\" mean for this notification system?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Notifications must arrive within a guaranteed deadline or the system has failed"
+       }
+      ],
+      [
+       {
+        "text": "Notifications should arrive quickly, but small delays under heavy load are acceptable"
+       }
+      ],
+      [
+       {
+        "text": "Notifications are sent once a day in a batch"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Soft real-time aims for speed without hard deadline guarantees."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notification-types-and-contact-gathering.how-each-channel-works",
+   "title": "How each channel works",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 289,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The key point for all three: "
+      },
+      {
+       "text": "you don't deliver the message yourself",
+       "strong": true
+      },
+      {
+       "text": ". Each channel goes through a "
+      },
+      {
+       "text": "third-party provider",
+       "strong": true
+      },
+      {
+       "text": ". Your system's job is to build the request and hand it to the provider reliably."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "iOS push"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Three parties are involved:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Provider",
+          "strong": true
+         },
+         {
+          "text": ": your service, which builds and sends notification requests to Apple. It needs:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "a "
+            },
+            {
+             "text": "device token",
+             "strong": true
+            },
+            {
+             "text": ", a unique identifier for sending to a specific device;"
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "a "
+            },
+            {
+             "text": "payload",
+             "strong": true
+            },
+            {
+             "text": ", a JSON dictionary with the notification content."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "APNs",
+          "strong": true
+         },
+         {
+          "text": " (Apple Push Notification service): Apple's remote service that delivers notifications to iOS devices."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "iOS device",
+          "strong": true
+         },
+         {
+          "text": ": the end client that displays the notification."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "{\n  \"aps\": {\n    \"alert\": { \"title\": \"Order shipped\", \"body\": \"Your order #5521 left the warehouse.\" },\n    \"badge\": 1,\n    \"sound\": \"default\"\n  }\n}"
+    },
+    {
+     "type": "diagram",
+     "alt": "Your provider service sends a request containing a device token and a JSON payload to APNs, which delivers the notification to the iOS device.",
+     "caption": "You talk to Apple; Apple talks to the phone.",
+     "nodes": [
+      {
+       "id": "p",
+       "label": "Provider (your service)",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "apns",
+       "label": "APNs",
+       "kind": "external",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "ios",
+       "label": "iOS device",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "p",
+       "to": "apns",
+       "label": "token + payload"
+      },
+      {
+       "from": "apns",
+       "to": "ios"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Android push"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The same shape, with "
+      },
+      {
+       "text": "Firebase Cloud Messaging (FCM)",
+       "strong": true
+      },
+      {
+       "text": " instead of APNs."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "SMS"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Third-party SMS services such as Twilio or Nexmo (Vonage) are commonly used. Most are paid per message, and prices vary by country."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Email"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Companies "
+      },
+      {
+       "text": "can",
+       "strong": true
+      },
+      {
+       "text": " run their own mail servers, but most use commercial email services such as SendGrid or Mailchimp, which offer better delivery rates (fewer messages flagged as spam), and data analytics."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Your notification provider sends to four third-party services: APNs for iOS, FCM for Android, an SMS service for phones, and an email service for inboxes.",
+     "caption": "One system, four delivery partners.",
+     "nodes": [
+      {
+       "id": "p",
+       "label": "Your notification service",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "apns",
+       "label": "APNs",
+       "kind": "external",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "fcm",
+       "label": "FCM",
+       "kind": "external",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "sms",
+       "label": "SMS service",
+       "kind": "external",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "em",
+       "label": "Email service",
+       "kind": "external",
+       "row": 3,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "p",
+       "to": "apns"
+      },
+      {
+       "from": "p",
+       "to": "fcm"
+      },
+      {
+       "from": "p",
+       "to": "sms"
+      },
+      {
+       "from": "p",
+       "to": "em"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Providers are part of the design",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each provider has its own API, limits, outages and costs. Mention that SMS is far more expensive per message than push or email, that providers rate-limit you, and that a provider can be unavailable for a while. Later lessons design for all three."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Comparing the channels"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Channel"
+       }
+      ],
+      [
+       {
+        "text": "Cost per message"
+       }
+      ],
+      [
+       {
+        "text": "Reach"
+       }
+      ],
+      [
+       {
+        "text": "Typical use"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Push"
+        }
+       ],
+       [
+        {
+         "text": "Near zero"
+        }
+       ],
+       [
+        {
+         "text": "Only users with the app and permission granted"
+        }
+       ],
+       [
+        {
+         "text": "Real-time updates, reminders"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "SMS"
+        }
+       ],
+       [
+        {
+         "text": "Highest, varies by country"
+        }
+       ],
+       [
+        {
+         "text": "Almost any phone"
+        }
+       ],
+       [
+        {
+         "text": "Security codes, critical alerts"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Email"
+        }
+       ],
+       [
+        {
+         "text": "Very low"
+        }
+       ],
+       [
+        {
+         "text": "Anyone with an address"
+        }
+       ],
+       [
+        {
+         "text": "Receipts, digests, longer content"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The table explains common product choices: one-time passcodes go by SMS because it reaches everyone, marketing goes by email because it's cheap, and chat replies go by push because they need to be instant."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notification-types-and-contact-gathering.contact-info-gathering",
+   "title": "Contact info gathering",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 196,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To send anything, you need "
+      },
+      {
+       "text": "contact information",
+       "strong": true
+      },
+      {
+       "text": ": device tokens, phone numbers and email addresses. It's captured at two moments: "
+      },
+      {
+       "text": "first launch of the app",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "account creation",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At signup, API servers store the user's "
+         },
+         {
+          "text": "email",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "phone number",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the app starts on a device, it registers with APNs or FCM, receives a "
+         },
+         {
+          "text": "device token",
+          "strong": true
+         },
+         {
+          "text": ", and sends it to your API servers, which store it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A user installs the app or signs up. The request goes through a load balancer to API servers, which store the email, phone number and device tokens in the database.",
+     "caption": "Contact details are saved at signup and app start.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User app",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "db",
+       "label": "Database",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "api",
+       "to": "db",
+       "label": "email, phone, tokens"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The data model"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two tables are enough:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Table"
+       }
+      ],
+      [
+       {
+        "text": "Columns"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "user",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "user_id",
+         "code": true
+        },
+        {
+         "text": " (PK), "
+        },
+        {
+         "text": "email",
+         "code": true
+        },
+        {
+         "text": ", "
+        },
+        {
+         "text": "country_code",
+         "code": true
+        },
+        {
+         "text": ", "
+        },
+        {
+         "text": "phone_number",
+         "code": true
+        },
+        {
+         "text": ", "
+        },
+        {
+         "text": "created_at",
+         "code": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "device",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "id",
+         "code": true
+        },
+        {
+         "text": " (PK), "
+        },
+        {
+         "text": "device_token",
+         "code": true
+        },
+        {
+         "text": ", "
+        },
+        {
+         "text": "user_id",
+         "code": true
+        },
+        {
+         "text": " (FK), "
+        },
+        {
+         "text": "last_logged_in_at",
+         "code": true
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A user can have "
+      },
+      {
+       "text": "many devices",
+       "strong": true
+      },
+      {
+       "text": " (a phone, a tablet, a work phone), and a push notification should reach all of them, so devices live in their own table. Tokens change (app reinstalls, OS updates), so update them on each app start and delete tokens the provider reports as invalid."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why store device tokens in a separate table instead of a column on the user?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user can have several devices, each with its own token, and notifications should reach all of them. Tokens also change independently (reinstalls, OS updates), so they need their own rows with update times."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notification-types-and-contact-gathering.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notifications come as mobile push (iOS, Android), SMS and email; scope includes soft real-time delivery, server-side triggers, opt-outs and daily volumes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every channel goes through a third-party provider: APNs, FCM, SMS gateways, email services."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "iOS push needs a device token and a JSON payload sent to APNs; Android uses FCM."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Contact info is collected at install and signup and stored in user and device tables (one user, many devices)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notification-types-and-contact-gathering.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 10 · Design a notification system; Step 1 – Understand the problem and establish design scope; Different types of notifications; iOS push notification; Android push notification; SMS message; Email; Contact info gathering flow"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

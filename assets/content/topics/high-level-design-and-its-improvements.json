@@ -4,13 +4,966 @@
  "track": "part-4",
  "module": "notification-system",
  "title": "High-level design and its improvements",
- "summary": "",
+ "summary": "A single notification server that calls providers directly is a single point of failure, hard to scale and a bottleneck. Split it into stateless notification servers, a cache-backed database, one message queue per channel and separate workers that call each provider.",
  "core": true,
  "order": 124,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 746,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "notification-types-and-contact-gathering"
+ ],
+ "sections": [
+  {
+   "id": "high-level-design-and-its-improvements.overview",
+   "title": "High-level design and its improvements",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With channels and contact data understood, design the flow that turns \"something happened\" into a message on a user's phone."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-design-and-its-improvements.a-first-draft",
+   "title": "A first draft",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 185,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Several services trigger notifications by calling a single notification system, which calls APNs, FCM, the SMS service and the email service directly.",
+     "caption": "First draft: one notification system calls every provider.\n",
+     "nodes": [
+      {
+       "id": "s1",
+       "label": "Service 1",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s2",
+       "label": "Service 2…N",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "ns",
+       "label": "Notification system",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "apns",
+       "label": "APNs",
+       "kind": "external",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "fcm",
+       "label": "FCM",
+       "kind": "external",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "sms",
+       "label": "SMS service",
+       "kind": "external",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "em",
+       "label": "Email service",
+       "kind": "external",
+       "row": 3,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "s1",
+       "to": "ns"
+      },
+      {
+       "from": "s2",
+       "to": "ns"
+      },
+      {
+       "from": "ns",
+       "to": "apns"
+      },
+      {
+       "from": "ns",
+       "to": "fcm"
+      },
+      {
+       "from": "ns",
+       "to": "sms"
+      },
+      {
+       "from": "ns",
+       "to": "em"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Services 1 to N",
+          "strong": true
+         },
+         {
+          "text": ": anything that triggers notifications. A billing service sends payment reminders; a shopping site tells customers their parcel arrives tomorrow."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notification system",
+          "strong": true
+         },
+         {
+          "text": ": the centrepiece. It provides APIs for services to call and builds the payloads for the third-party services."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Third-party services",
+          "strong": true
+         },
+         {
+          "text": ": deliver the notifications. One concern: "
+         },
+         {
+          "text": "extensibility",
+          "strong": true
+         },
+         {
+          "text": ". It should be easy to plug in or unplug a provider. Another: a provider may be "
+         },
+         {
+          "text": "unavailable in some markets",
+          "strong": true
+         },
+         {
+          "text": " (for example, FCM is unavailable in China, where other push services are used instead)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "iOS, Android, SMS, email",
+          "strong": true
+         },
+         {
+          "text": ": where users receive the notification."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What's wrong with it"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Single point of failure.",
+          "strong": true
+         },
+         {
+          "text": " One notification server means one place for everything to break."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard to scale.",
+          "strong": true
+         },
+         {
+          "text": " The server handles everything: API calls, database and cache access, and talking to providers. You can't scale these parts independently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Performance bottleneck.",
+          "strong": true
+         },
+         {
+          "text": " Building and sending notifications is slow and resource-intensive: building HTML pages, waiting for provider responses. Doing it all in one system overloads it at peak hours."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which is NOT a problem with the single-server first draft?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It's a single point of failure"
+       }
+      ],
+      [
+       {
+        "text": "Database, cache and sending can't be scaled independently"
+       }
+      ],
+      [
+       {
+        "text": "It can't build JSON payloads"
+       }
+      ],
+      [
+       {
+        "text": "Slow provider calls can overload it at peak"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Building payloads isn't the problem; reliability, independent scaling and slow provider calls are."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-design-and-its-improvements.the-improved-design",
+   "title": "The improved design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 455,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Three changes fix the draft:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pull storage out",
+          "strong": true
+         },
+         {
+          "text": ": the database and cache become separate services."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add more notification servers",
+          "strong": true
+         },
+         {
+          "text": " and automatic horizontal scaling."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Put queues between the parts",
+          "strong": true
+         },
+         {
+          "text": ", so producers and senders no longer depend on each other's speed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Services call notification servers. The servers read user and device data from a cache and database, then put messages onto one queue per channel: iOS, Android, SMS and email. Separate workers pull from each queue and call APNs, FCM, the SMS service or the email service, which deliver to users.",
+     "caption": "Stateless servers, per-channel queues, and workers that talk to providers.",
+     "nodes": [
+      {
+       "id": "svc",
+       "label": "Services 1…N",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "ns",
+       "label": "Notification servers",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c",
+       "label": "Cache",
+       "kind": "cache",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "db",
+       "label": "Database",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "qi",
+       "label": "iOS queue",
+       "kind": "queue",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "qa",
+       "label": "Android queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "qs",
+       "label": "SMS queue",
+       "kind": "queue",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "qe",
+       "label": "Email queue",
+       "kind": "queue",
+       "row": 3,
+       "col": 2
+      },
+      {
+       "id": "w",
+       "label": "Workers",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "tp",
+       "label": "APNs · FCM · SMS · Email",
+       "kind": "external",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "svc",
+       "to": "ns"
+      },
+      {
+       "from": "ns",
+       "to": "c",
+       "dir": "both"
+      },
+      {
+       "from": "ns",
+       "to": "db",
+       "dir": "both"
+      },
+      {
+       "from": "ns",
+       "to": "qi"
+      },
+      {
+       "from": "ns",
+       "to": "qa"
+      },
+      {
+       "from": "ns",
+       "to": "qs"
+      },
+      {
+       "from": "ns",
+       "to": "qe"
+      },
+      {
+       "from": "qi",
+       "to": "w"
+      },
+      {
+       "from": "qa",
+       "to": "w"
+      },
+      {
+       "from": "qs",
+       "to": "w"
+      },
+      {
+       "from": "qe",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "tp"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walking through it from left to right:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Services 1 to N",
+          "strong": true
+         },
+         {
+          "text": ": the internal services that want notifications sent, via the notification servers' APIs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notification servers",
+          "strong": true
+         },
+         {
+          "text": ":"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Provide "
+            },
+            {
+             "text": "APIs",
+             "strong": true
+            },
+            {
+             "text": " for services to send notifications. Only internal callers (or authenticated partners) may use them; an open endpoint would be a spam cannon."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Carry out "
+            },
+            {
+             "text": "basic validation",
+             "strong": true
+            },
+            {
+             "text": ": check email addresses, phone numbers and so on."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Look up",
+             "strong": true
+            },
+            {
+             "text": " whatever the message needs (names, tokens, template) in the cache, falling back to the database."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Put notification data into message queues",
+             "strong": true
+            },
+            {
+             "text": " for parallel processing."
+            }
+           ]
+          }
+         ]
+        ]
+       },
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An example API for sending an email:"
+         }
+        ]
+       },
+       {
+        "type": "code",
+        "lang": "text",
+        "code": "POST https://notify.internal.example/v1/email/send\n{\n  \"to\":   [{ \"user_id\": 123456 }],\n  \"from\": { \"email\": \"receipts@shop.example\" },\n  \"subject\": \"Your receipt for order #5521\",\n  \"content\": [{ \"type\": \"text/plain\", \"value\": \"Thanks for shopping with us.\" }]\n}"
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cache",
+          "strong": true
+         },
+         {
+          "text": ": user info, device info and "
+         },
+         {
+          "text": "notification templates",
+          "strong": true
+         },
+         {
+          "text": " are cached."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database",
+          "strong": true
+         },
+         {
+          "text": ": stores users, devices, notification settings and more."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Message queues",
+          "strong": true
+         },
+         {
+          "text": ": remove dependencies between components and act as "
+         },
+         {
+          "text": "buffers",
+          "strong": true
+         },
+         {
+          "text": " when large volumes of notifications are sent. "
+         },
+         {
+          "text": "Each notification type gets its own queue",
+          "strong": true
+         },
+         {
+          "text": ", so an outage at one provider doesn't affect the others: if the SMS service is down, push and email keep flowing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Workers",
+          "strong": true
+         },
+         {
+          "text": ": a pool of machines that "
+         },
+         {
+          "text": "take",
+          "strong": true
+         },
+         {
+          "text": " events off the queues and "
+         },
+         {
+          "text": "hand",
+          "strong": true
+         },
+         {
+          "text": " each one to the right provider."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Third-party services and devices",
+          "strong": true
+         },
+         {
+          "text": ", as before."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The end-to-end flow"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A service calls the notification servers' API to send a notification."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The servers gather what they need (user details, device tokens, the user's settings), cache first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A notification event is put into the queue for its channel. For instance, an iOS push event goes to the iOS queue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Workers pull events from the queues."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Workers send notifications to the third-party services."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The third-party services deliver to user devices."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Scheduled and bulk sends"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not every notification is triggered by a single user action. A "
+      },
+      {
+       "text": "scheduler",
+       "strong": true
+      },
+      {
+       "text": " service handles time-based sends (\"your subscription renews tomorrow\"), and campaign tools send to millions of users at once. Both go through the same notification servers, but bulk sends should be "
+      },
+      {
+       "text": "spread out",
+       "strong": true
+      },
+      {
+       "text": " over minutes or hours, at lower priority than transactional messages, so a marketing blast never delays someone's password-reset code."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Queues between servers and providers",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Queues absorb spikes (a marketing blast of millions of emails), isolate failures (a slow SMS provider only backs up the SMS queue) and let each layer scale on its own. The cost is another component to operate, and delivery becomes asynchronous: the caller gets \"accepted\", not \"delivered\"."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why give each notification channel its own queue?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "So a problem in one channel doesn't affect the others: if the SMS provider is down or slow, only the SMS queue backs up while push and email continue. Separate queues also let each channel's workers scale to its own volume."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-design-and-its-improvements.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The first draft (one notification system calling providers directly) is a single point of failure, hard to scale and a performance bottleneck."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Improvements: move database and cache out, scale notification servers horizontally, decouple with message queues."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notification servers expose internal APIs, validate input, fetch data, and enqueue events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One queue per channel isolates provider failures; workers pull from queues and call providers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Providers must be pluggable and may be unavailable in some markets."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-level-design-and-its-improvements.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 10 · Notification sending/receiving flow; High-level design (first draft and improved)"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
