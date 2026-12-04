@@ -29,7 +29,7 @@ void main() {
         );
         for (
           var i = 0;
-          i < 40 && find.textContaining('topics complete').evaluate().isEmpty;
+          i < 60 && find.textContaining('modules complete').evaluate().isEmpty;
           i++
         ) {
           await tester.runAsync(
@@ -37,7 +37,7 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 100));
         }
-        expect(find.textContaining('topics complete'), findsOneWidget);
+        expect(find.textContaining('modules complete'), findsOneWidget);
         await unmount(tester);
         await tester.runAsync(db.close);
       },

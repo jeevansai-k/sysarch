@@ -66,15 +66,18 @@ void main() {
   );
   testWidgets(
     'reader · phone · light',
-    (t) =>
-        shot(t, 'reader_phone_light', location: '/learn/topic/load-balancer'),
+    (t) => shot(
+      t,
+      'reader_phone_light',
+      location: '/learn/topic/what-a-system-designer-does?section=what-a-system-designer-does.the-building-blocks-you-will-meet',
+    ),
   );
   testWidgets(
     'reader · phone · dark',
     (t) => shot(
       t,
       'reader_phone_dark',
-      location: '/learn/topic/cache?section=cache.write-through',
+      location: '/learn/topic/how-to-study-system-design?section=how-to-study-system-design.the-four-tools-the-course-gives-you',
       settings: const AppSettings(appearance: AppearanceMode.dark),
     ),
   );
@@ -83,8 +86,24 @@ void main() {
     (t) => shot(
       t,
       'reader_phone_xl',
-      location: '/learn/topic/load-balancer',
+      location: '/learn/topic/how-to-study-system-design',
       textScale: 2,
+    ),
+  );
+  testWidgets(
+    'module · phone · light',
+    (t) => shot(
+      t,
+      'module_phone_light',
+      location: '/learn/module/how-to-use-this-course',
+    ),
+  );
+  testWidgets(
+    'quiz · phone · light',
+    (t) => shot(
+      t,
+      'quiz_phone_light',
+      location: '/learn/module/how-to-use-this-course/quiz',
     ),
   );
   testWidgets(
@@ -96,7 +115,7 @@ void main() {
     (t) => shot(
       t,
       'learn_desktop_light',
-      location: '/learn/topic/database?section=database.sharding',
+      location: '/learn/topic/what-a-system-designer-does',
       desktop: true,
     ),
   );

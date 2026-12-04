@@ -178,10 +178,12 @@ class ListRow extends StatelessWidget {
         : null;
     final content = bg == null ? row : ColoredBox(color: bg, child: row);
     if (onTap == null) return Semantics(label: semanticLabel, child: content);
+    // Always give the button its own label: when the row is partly scrolled
+    // out of view its child texts are clipped from the semantics tree.
     return Pressable(
       onPressed: onTap,
-      semanticLabel: semanticLabel,
-      excludeSemantics: semanticLabel != null,
+      semanticLabel: semanticLabel ?? [title, ?subtitle].join(', '),
+      excludeSemantics: true,
       selected: selected,
       pressedScale: 1,
       borderRadius: 0,
