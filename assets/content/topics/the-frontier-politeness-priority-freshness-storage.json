@@ -4,13 +4,1025 @@
  "track": "part-4",
  "module": "web-crawler",
  "title": "The frontier: politeness, priority, freshness, storage",
- "summary": "",
+ "summary": "The URL frontier enforces politeness with one queue per host, each served by one worker with delays, and priority with front queues chosen by a prioritiser. Freshness comes from recrawling by importance and change rate. Most of the frontier lives on disk with in-memory buffers.",
  "core": true,
  "order": 120,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 769,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "crawl-workflow-bfs-vs-dfs"
+ ],
+ "sections": [
+  {
+   "id": "the-frontier-politeness-priority-freshness-storage.overview",
+   "title": "The frontier: politeness, priority, freshness, storage",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 4.3.3 left two problems with a plain FIFO frontier: it's "
+      },
+      {
+       "text": "impolite",
+       "strong": true
+      },
+      {
+       "text": " and it "
+      },
+      {
+       "text": "ignores priority",
+       "strong": true
+      },
+      {
+       "text": ". A real "
+      },
+      {
+       "text": "URL frontier",
+       "strong": true
+      },
+      {
+       "text": " fixes both, and also handles "
+      },
+      {
+       "text": "freshness",
+       "strong": true
+      },
+      {
+       "text": ". It's the most important data structure in the crawler."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-frontier-politeness-priority-freshness-storage.politeness-one-queue-per-host",
+   "title": "Politeness: one queue per host",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 227,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A crawler must avoid sending too many requests to one server in a short time. The rule is simple: "
+      },
+      {
+       "text": "never have more than one request in flight to a given host",
+       "strong": true
+      },
+      {
+       "text": ", and pause between requests."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To implement it, maintain a mapping from "
+      },
+      {
+       "text": "host names",
+       "strong": true
+      },
+      {
+       "text": " to "
+      },
+      {
+       "text": "worker threads",
+       "strong": true
+      },
+      {
+       "text": ". Each worker has its own "
+      },
+      {
+       "text": "FIFO queue",
+       "strong": true
+      },
+      {
+       "text": " and only downloads URLs from that queue. So all URLs for one host go to one queue, and one worker serves that queue, one request at a time."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The queue router sends each URL to the FIFO queue for its host, using a mapping table. The queue selector assigns each queue to one worker thread, which downloads one page at a time from that host with a delay between requests.",
+     "caption": "Each host gets its own queue and its own worker.",
+     "nodes": [
+      {
+       "id": "r",
+       "label": "Queue router",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "uses host → queue table"
+      },
+      {
+       "id": "q1",
+       "label": "Queue b1",
+       "kind": "queue",
+       "row": 1,
+       "col": 0,
+       "note": "wikipedia.example"
+      },
+      {
+       "id": "q2",
+       "label": "Queue b2",
+       "kind": "queue",
+       "row": 1,
+       "col": 1,
+       "note": "news.example"
+      },
+      {
+       "id": "qn",
+       "label": "Queue bn",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "shop.example"
+      },
+      {
+       "id": "sel",
+       "label": "Queue selector",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "w1",
+       "label": "Worker 1",
+       "kind": "service",
+       "row": 3,
+       "col": 0
+      },
+      {
+       "id": "w2",
+       "label": "Worker 2",
+       "kind": "service",
+       "row": 3,
+       "col": 1
+      },
+      {
+       "id": "wn",
+       "label": "Worker n",
+       "kind": "service",
+       "row": 3,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "r",
+       "to": "q1"
+      },
+      {
+       "from": "r",
+       "to": "q2"
+      },
+      {
+       "from": "r",
+       "to": "qn"
+      },
+      {
+       "from": "q1",
+       "to": "sel"
+      },
+      {
+       "from": "q2",
+       "to": "sel"
+      },
+      {
+       "from": "qn",
+       "to": "sel"
+      },
+      {
+       "from": "sel",
+       "to": "w1"
+      },
+      {
+       "from": "sel",
+       "to": "w2"
+      },
+      {
+       "from": "sel",
+       "to": "wn"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pieces:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue router",
+          "strong": true
+         },
+         {
+          "text": ": makes sure each queue (b1, b2, …, bn) contains URLs from only "
+         },
+         {
+          "text": "one host",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mapping table",
+          "strong": true
+         },
+         {
+          "text": ": maps each host to a queue (for example "
+         },
+         {
+          "text": "wikipedia.example → b1",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "news.example → b2",
+          "code": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Host queues b1…bn",
+          "strong": true
+         },
+         {
+          "text": ": FIFO queues, each dedicated to a single host."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue selector",
+          "strong": true
+         },
+         {
+          "text": ": binds every worker to exactly one host queue and feeds it only from there."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Worker threads",
+          "strong": true
+         },
+         {
+          "text": ": fetch that host's pages strictly one after another, waiting a little between each."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The delay can be fixed or adaptive (for example, proportional to how long the host took to respond last time, so slow servers get gentler treatment). Many hosts also specify a desired crawl delay in their "
+      },
+      {
+       "text": "robots.txt",
+       "code": true
+      },
+      {
+       "text": " (Lesson 4.3.5)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How does the frontier make sure a crawler never hits one host with parallel requests?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It sorts URLs alphabetically"
+       }
+      ],
+      [
+       {
+        "text": "All of a host's URLs go into one queue served by a single worker that downloads one page at a time with delays"
+       }
+      ],
+      [
+       {
+        "text": "It skips large hosts"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "One queue and one worker per host serialises requests to that host."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-frontier-politeness-priority-freshness-storage.priority-front-queues",
+   "title": "Priority: front queues",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 104,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A random post on a discussion forum about an obscure product is less important than the front page of a major news site, even if both are new. The crawler should crawl important pages first. "
+      },
+      {
+       "text": "Prioritise",
+       "strong": true
+      },
+      {
+       "text": " URLs by usefulness: PageRank, website traffic, update frequency and so on."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "prioritiser",
+       "strong": true
+      },
+      {
+       "text": " computes each URL's priority and routes it into one of several "
+      },
+      {
+       "text": "front queues",
+       "strong": true
+      },
+      {
+       "text": ", each with a different priority level:"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The prioritiser assigns each URL a priority and places it in one of the front queues f1 to fn. The queue selector picks from front queues with a bias towards higher-priority ones.",
+     "caption": "The prioritiser sorts URLs into priority queues; selection favours the high ones.",
+     "nodes": [
+      {
+       "id": "in",
+       "label": "Incoming URLs",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "p",
+       "label": "Prioritiser",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "f1",
+       "label": "f1 (highest)",
+       "kind": "queue",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "f2",
+       "label": "f2",
+       "kind": "queue",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "fn",
+       "label": "fn (lowest)",
+       "kind": "queue",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "s",
+       "label": "Queue selector",
+       "kind": "service",
+       "row": 3,
+       "col": 1,
+       "note": "biased towards high priority"
+      }
+     ],
+     "edges": [
+      {
+       "from": "in",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "f1"
+      },
+      {
+       "from": "p",
+       "to": "f2"
+      },
+      {
+       "from": "p",
+       "to": "fn"
+      },
+      {
+       "from": "f1",
+       "to": "s"
+      },
+      {
+       "from": "f2",
+       "to": "s"
+      },
+      {
+       "from": "fn",
+       "to": "s"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prioritiser",
+          "strong": true
+         },
+         {
+          "text": ": takes URLs as input and computes their priorities."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Front queues f1…fn",
+          "strong": true
+         },
+         {
+          "text": ": one per priority level; the higher the level, the more often it's picked."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue selector",
+          "strong": true
+         },
+         {
+          "text": ": randomly chooses a queue, "
+         },
+         {
+          "text": "biased",
+          "strong": true
+         },
+         {
+          "text": " towards higher priority."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-frontier-politeness-priority-freshness-storage.putting-both-together",
+   "title": "Putting both together",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The complete frontier has "
+      },
+      {
+       "text": "two layers",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Front queues",
+          "strong": true
+         },
+         {
+          "text": " manage "
+         },
+         {
+          "text": "prioritisation",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Back queues",
+          "strong": true
+         },
+         {
+          "text": " manage "
+         },
+         {
+          "text": "politeness",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "URLs flow: prioritiser → front queues (by priority) → front-queue selector → back-queue router → back queues (by host) → back-queue selector → worker threads."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "URLs enter the prioritiser and are placed into front queues by priority. A selector biased to high priority moves URLs to the back-queue router, which places them into per-host back queues. A back-queue selector assigns each back queue to one worker.",
+     "caption": "Front queues for priority, back queues for politeness.",
+     "nodes": [
+      {
+       "id": "p",
+       "label": "Prioritiser",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "fq",
+       "label": "Front queues",
+       "kind": "queue",
+       "row": 0,
+       "col": 1,
+       "note": "by priority"
+      },
+      {
+       "id": "br",
+       "label": "Back-queue router",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "bq",
+       "label": "Back queues",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "one per host"
+      },
+      {
+       "id": "w",
+       "label": "Workers",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "one per back queue"
+      }
+     ],
+     "edges": [
+      {
+       "from": "p",
+       "to": "fq"
+      },
+      {
+       "from": "fq",
+       "to": "br",
+       "label": "biased selector"
+      },
+      {
+       "from": "br",
+       "to": "bq"
+      },
+      {
+       "from": "bq",
+       "to": "w",
+       "label": "selector"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-frontier-politeness-priority-freshness-storage.freshness",
+   "title": "Freshness",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Web pages are constantly added, deleted and edited. So pages already fetched must be "
+      },
+      {
+       "text": "visited again",
+       "strong": true
+      },
+      {
+       "text": " from time to time, or the index goes stale. Recrawling everything is time-consuming and resource-intensive, so optimise:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recrawl based on update history.",
+          "strong": true
+         },
+         {
+          "text": " A page that changes every hour deserves frequent visits; one unchanged for two years doesn't. Track how often each page actually changed between crawls."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prioritise important pages",
+          "strong": true
+         },
+         {
+          "text": " and recrawl them "
+         },
+         {
+          "text": "first and more frequently",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "HTTP helps too: conditional requests ("
+      },
+      {
+       "text": "If-Modified-Since",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "ETag",
+       "code": true
+      },
+      {
+       "text": ") let the server reply \"304 Not Modified\" without sending the page again, saving bandwidth on unchanged pages."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-frontier-politeness-priority-freshness-storage.storage-for-the-url-frontier",
+   "title": "Storage for the URL frontier",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 190,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a real search-engine crawl, the frontier can hold "
+      },
+      {
+       "text": "hundreds of millions of URLs",
+       "strong": true
+      },
+      {
+       "text": ". Where should it live?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All in memory",
+          "strong": true
+         },
+         {
+          "text": ": neither durable nor scalable; a crash loses everything, and RAM is expensive at that size."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All on disk",
+          "strong": true
+         },
+         {
+          "text": ": durable, but disk access is slow and would bottleneck the crawl."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So use a "
+      },
+      {
+       "text": "hybrid",
+       "strong": true
+      },
+      {
+       "text": ": most URLs are stored "
+      },
+      {
+       "text": "on disk",
+       "strong": true
+      },
+      {
+       "text": ", so space isn't a problem. To cut disk I/O, keep "
+      },
+      {
+       "text": "buffers in memory",
+       "strong": true
+      },
+      {
+       "text": " for enqueue and dequeue operations. The buffers are "
+      },
+      {
+       "text": "flushed to disk",
+       "strong": true
+      },
+      {
+       "text": " every so often, and refilled from disk in batches."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Frontier storage",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Memory is fast but small, expensive and volatile. Disk is large, cheap and durable but slow. An in-memory buffer at each end of a disk-backed queue gives the frontier near-memory speed with disk-scale capacity."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A news site's front page changes every 10 minutes; a museum's opening-hours page changes once a year. How should the crawler treat them?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Recrawl the news front page frequently, since its history shows constant change and it's important; revisit the museum page rarely. Use update history and importance to schedule recrawls, and conditional requests (If-Modified-Since or ETag) to avoid re-downloading unchanged pages."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-frontier-politeness-priority-freshness-storage.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Politeness: one FIFO back queue per host, routed by a mapping table, each served by one worker with delays."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Priority: a prioritiser places URLs into front queues by importance; a biased selector prefers high-priority queues."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The full frontier: front queues for priority, back queues for politeness."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Freshness: recrawl by update history and importance; use conditional requests to skip unchanged pages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Storage: disk-backed queues with in-memory buffers for enqueue and dequeue."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-frontier-politeness-priority-freshness-storage.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 9 · URL frontier; Politeness; Priority; Freshness; Storage for URL Frontier"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

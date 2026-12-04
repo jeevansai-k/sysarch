@@ -1,0 +1,360 @@
+{
+ "id": "web-crawler-exercise",
+ "kind": "design",
+ "title": "Design a web crawler",
+ "order": 18,
+ "module": "web-crawler",
+ "relatedTopics": [
+  "scope-and-estimates",
+  "components-frontier-downloader-parser-dedup",
+  "crawl-workflow-bfs-vs-dfs",
+  "the-frontier-politeness-priority-freshness-storage",
+  "fetching-robots-txt-performance-robustness",
+  "extensibility-and-problem-content"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a crawler for a search engine that downloads 1 billion HTML pages a month, picks up new and edited pages, stores content for five years and ignores duplicate content. It must be scalable, robust, polite to websites and easy to extend to new content types."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "web-crawler-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Confirm the requirements and estimate crawl rate and storage."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Purpose: search indexing; HTML only; new and edited pages; 5-year retention; skip duplicates. Qualities: scalable, robust, polite, extensible."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "1B pages/month ≈ "
+      },
+      {
+       "text": "400 pages/s",
+       "strong": true
+      },
+      {
+       "text": ", peak ≈ "
+      },
+      {
+       "text": "800",
+       "strong": true
+      },
+      {
+       "text": ". At 500 KB/page: "
+      },
+      {
+       "text": "500 TB/month",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "30 PB",
+       "strong": true
+      },
+      {
+       "text": " over five years. Bandwidth ≈ 200 MB/s average."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "web-crawler-exercise.step-2",
+   "title": "High-level pipeline",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "List the components and how a URL flows through them."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Seed URLs (by locality or topic) → "
+      },
+      {
+       "text": "URL frontier",
+       "strong": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "HTML downloader",
+       "strong": true
+      },
+      {
+       "text": " + "
+      },
+      {
+       "text": "DNS resolver",
+       "strong": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "content parser",
+       "strong": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "content seen?",
+       "strong": true
+      },
+      {
+       "text": " (hash) → "
+      },
+      {
+       "text": "content storage",
+       "strong": true
+      },
+      {
+       "text": " (disk, hot pages in memory) and "
+      },
+      {
+       "text": "URL extractor",
+       "strong": true
+      },
+      {
+       "text": " (absolute URLs) → "
+      },
+      {
+       "text": "URL filter",
+       "strong": true
+      },
+      {
+       "text": " (types, extensions, broken links, blocklists) → "
+      },
+      {
+       "text": "URL seen?",
+       "strong": true
+      },
+      {
+       "text": " (Bloom filter/hash table) → frontier + "
+      },
+      {
+       "text": "URL storage",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "web-crawler-exercise.step-3",
+   "title": "Traversal and the frontier",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "BFS or DFS? What's wrong with a plain FIFO queue, and how does the frontier fix it?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "BFS",
+       "strong": true
+      },
+      {
+       "text": ": DFS can go impractically deep. Plain FIFO BFS floods hosts (most links are same-host) and ignores importance. Frontier: "
+      },
+      {
+       "text": "front queues",
+       "strong": true
+      },
+      {
+       "text": " filled by a "
+      },
+      {
+       "text": "prioritiser",
+       "strong": true
+      },
+      {
+       "text": " (PageRank, traffic, change rate) with a selector biased to high priority; "
+      },
+      {
+       "text": "back queues",
+       "strong": true
+      },
+      {
+       "text": " one per host via a mapping table, each served by one worker with delays (honouring crawl-delay). "
+      },
+      {
+       "text": "Freshness",
+       "strong": true
+      },
+      {
+       "text": ": recrawl by change history and importance, conditional GETs. "
+      },
+      {
+       "text": "Storage",
+       "strong": true
+      },
+      {
+       "text": ": disk-backed queues with in-memory buffers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "web-crawler-exercise.step-4",
+   "title": "Downloader performance and robustness",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does the downloader stay polite, fast and resilient?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "robots.txt",
+       "strong": true
+      },
+      {
+       "text": " fetched and cached per host. "
+      },
+      {
+       "text": "Performance",
+       "strong": true
+      },
+      {
+       "text": ": many servers × threads partitioned by host, "
+      },
+      {
+       "text": "DNS cache",
+       "strong": true
+      },
+      {
+       "text": ", servers near target regions, short timeouts. "
+      },
+      {
+       "text": "Robustness",
+       "strong": true
+      },
+      {
+       "text": ": consistent hashing across downloaders, checkpointed crawl state, contained exception handling, data validation."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "web-crawler-exercise.step-5",
+   "title": "Problem content and wrap-up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you extend the crawler and avoid bad content? What else would you discuss?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Extensibility",
+       "strong": true
+      },
+      {
+       "text": ": plug-in modules (image downloader, web monitor). "
+      },
+      {
+       "text": "Duplicates",
+       "strong": true
+      },
+      {
+       "text": ": exact hashes plus SimHash/MinHash for near-duplicates. "
+      },
+      {
+       "text": "Spider traps",
+       "strong": true
+      },
+      {
+       "text": ": max URL length/depth, per-host page caps, repetition detection, blocklists. "
+      },
+      {
+       "text": "Noise",
+       "strong": true
+      },
+      {
+       "text": ": filter spam and ads. "
+      },
+      {
+       "text": "Wrap-up",
+       "strong": true
+      },
+      {
+       "text": ": JavaScript rendering, anti-spam, database replication and sharding, stateless horizontal scaling, crawl analytics."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Clarifies scope and the four qualities, and estimates crawl rate and storage",
+  "Names the pipeline components and the order a URL passes through them",
+  "Distinguishes URL-seen from content-seen deduplication",
+  "Chooses BFS and explains the politeness and priority problems of a FIFO queue",
+  "Designs a two-layer frontier with front queues for priority and per-host back queues",
+  "Addresses freshness and frontier storage",
+  "Covers robots.txt, DNS caching, distribution and timeouts",
+  "Covers robustness, duplicate detection, spider traps and extensibility"
+ ]
+}

@@ -4,13 +4,843 @@
  "track": "part-4",
  "module": "web-crawler",
  "title": "Components: frontier, downloader, parser, dedup",
- "summary": "",
+ "summary": "A crawler is a pipeline. Seed URLs feed a URL frontier; a downloader fetches pages using a DNS resolver; a parser validates them; a content-seen check drops duplicate pages; storage keeps them; an extractor finds links; a filter and URL-seen check decide which links to queue.",
  "core": true,
  "order": 118,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 732,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-estimates"
+ ],
+ "sections": [
+  {
+   "id": "components-frontier-downloader-parser-dedup.overview",
+   "title": "Components: frontier, downloader, parser, dedup",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once scope is agreed, sketch the high-level design. A crawler is a "
+      },
+      {
+       "text": "pipeline",
+       "strong": true
+      },
+      {
+       "text": " of components, each simple on its own."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Seed URLs enter the URL frontier. The HTML downloader takes URLs from the frontier, resolves hosts with the DNS resolver and fetches pages. The content parser validates pages; the content-seen check drops duplicates; new content is saved in content storage and passed to the URL extractor. Extracted links go through the URL filter and URL-seen check, and new URLs are added to the frontier and URL storage.",
+     "caption": "The crawler pipeline from seed URLs back to the frontier.",
+     "nodes": [
+      {
+       "id": "seed",
+       "label": "Seed URLs",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "fr",
+       "label": "URL frontier",
+       "kind": "queue",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "dl",
+       "label": "HTML downloader",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "dns",
+       "label": "DNS resolver",
+       "kind": "external",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "parse",
+       "label": "Content parser",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "cs",
+       "label": "Content seen?",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "store",
+       "label": "Content storage",
+       "kind": "store",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "ex",
+       "label": "URL extractor",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "filt",
+       "label": "URL filter",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "us",
+       "label": "URL seen?",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ustore",
+       "label": "URL storage",
+       "kind": "store",
+       "row": 2,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "seed",
+       "to": "fr"
+      },
+      {
+       "from": "fr",
+       "to": "dl"
+      },
+      {
+       "from": "dl",
+       "to": "dns",
+       "dir": "both"
+      },
+      {
+       "from": "dl",
+       "to": "parse"
+      },
+      {
+       "from": "parse",
+       "to": "cs"
+      },
+      {
+       "from": "cs",
+       "to": "store",
+       "label": "new"
+      },
+      {
+       "from": "cs",
+       "to": "ex"
+      },
+      {
+       "from": "ex",
+       "to": "filt"
+      },
+      {
+       "from": "filt",
+       "to": "us"
+      },
+      {
+       "from": "us",
+       "to": "fr",
+       "label": "new URL"
+      },
+      {
+       "from": "us",
+       "to": "ustore"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "components-frontier-downloader-parser-dedup.the-components",
+   "title": "The components",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 591,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Seed URLs"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The crawl's "
+      },
+      {
+       "text": "starting points",
+       "strong": true
+      },
+      {
+       "text": ". To crawl a university's site, the obvious seed is its home page. To crawl the whole web, choose seeds that let the crawler reach as many links as possible. A good strategy is to "
+      },
+      {
+       "text": "divide the URL space",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "By locality",
+          "strong": true
+         },
+         {
+          "text": ": different countries have different popular sites, so pick seeds per region."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "By topic",
+          "strong": true
+         },
+         {
+          "text": ": shopping, sports, health and so on, with popular sites for each."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Seed choice is open-ended; the interviewer doesn't expect a perfect answer, just a sensible strategy."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "URL frontier"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A crawler tracks two sets of URLs: those "
+      },
+      {
+       "text": "waiting to be fetched",
+       "strong": true
+      },
+      {
+       "text": " and those "
+      },
+      {
+       "text": "already fetched",
+       "strong": true
+      },
+      {
+       "text": ". The waiting set is called the "
+      },
+      {
+       "text": "URL frontier",
+       "strong": true
+      },
+      {
+       "text": ". Think of it as a "
+      },
+      {
+       "text": "first-in-first-out queue",
+       "strong": true
+      },
+      {
+       "text": " for now; Lesson 4.3.4 makes it much smarter."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "HTML downloader"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fetches pages over HTTP, taking its work from the URL frontier. It sends a clear "
+      },
+      {
+       "text": "User-Agent",
+       "code": true
+      },
+      {
+       "text": " string so site owners can identify the crawler."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "DNS resolver"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before any page can be fetched, its host name has to become an IP address. The downloader asks the "
+      },
+      {
+       "text": "DNS resolver",
+       "strong": true
+      },
+      {
+       "text": ": for example, "
+      },
+      {
+       "text": "www.example.edu",
+       "code": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "203.0.113.47",
+       "code": true
+      },
+      {
+       "text": ". DNS lookups can be slow, which Lesson 4.3.5 addresses with caching."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Content parser"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Downloaded pages must be "
+      },
+      {
+       "text": "parsed and validated",
+       "strong": true
+      },
+      {
+       "text": ": malformed pages can cause problems and waste storage. Running the parser "
+      },
+      {
+       "text": "inside",
+       "strong": true
+      },
+      {
+       "text": " the crawl servers would slow crawling, so parsing runs as its "
+      },
+      {
+       "text": "own component",
+       "strong": true
+      },
+      {
+       "text": ", scaled separately from the downloaders."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Content seen?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Research has found that around "
+      },
+      {
+       "text": "29% of web pages are duplicated content",
+       "strong": true
+      },
+      {
+       "text": ", the same page reachable at different URLs, which would make the crawler store the same thing many times. The "
+      },
+      {
+       "text": "content-seen",
+       "strong": true
+      },
+      {
+       "text": " component drops duplicates."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Comparing two pages character by character is slow, especially against billions of stored pages. Instead, compare "
+      },
+      {
+       "text": "hashes",
+       "strong": true
+      },
+      {
+       "text": " of pages: two pages with the same hash are (almost certainly) identical."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Content storage"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stores the HTML content. The choice depends on data type, size, access frequency and lifetime. Both "
+      },
+      {
+       "text": "disk and memory",
+       "strong": true
+      },
+      {
+       "text": " are used:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Most content is on disk",
+          "strong": true
+         },
+         {
+          "text": ", because the dataset (30 PB, Lesson 4.3.1) is far too big for memory."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Frequently accessed pages also live in memory",
+          "strong": true
+         },
+         {
+          "text": ", so reads of them are fast."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "URL extractor"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Parses links out of HTML pages. Links written as "
+      },
+      {
+       "text": "relative paths",
+       "strong": true
+      },
+      {
+       "text": " are turned into full "
+      },
+      {
+       "text": "absolute URLs",
+       "strong": true
+      },
+      {
+       "text": " using the address of the page they came from: on "
+      },
+      {
+       "text": "https://www.example.edu/courses/",
+       "code": true
+      },
+      {
+       "text": ", the link "
+      },
+      {
+       "text": "/courses/cs101",
+       "code": true
+      },
+      {
+       "text": " becomes "
+      },
+      {
+       "text": "https://www.example.edu/courses/cs101",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "URL filter"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Excludes URLs the crawler shouldn't fetch: unwanted "
+      },
+      {
+       "text": "content types",
+       "strong": true
+      },
+      {
+       "text": " (we only want HTML, so no images or videos), unwanted "
+      },
+      {
+       "text": "extensions",
+       "strong": true
+      },
+      {
+       "text": ", links that are known to be "
+      },
+      {
+       "text": "broken",
+       "strong": true
+      },
+      {
+       "text": ", and anything on a "
+      },
+      {
+       "text": "blocklisted",
+       "strong": true
+      },
+      {
+       "text": " site."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "URL seen?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tracks URLs that have "
+      },
+      {
+       "text": "been visited before",
+       "strong": true
+      },
+      {
+       "text": " or are "
+      },
+      {
+       "text": "already in the frontier",
+       "strong": true
+      },
+      {
+       "text": ", so the crawler doesn't add the same URL twice. Without it, the crawler would do redundant work and could loop forever on circular links."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Like content-seen, it must be fast at huge scale: "
+      },
+      {
+       "text": "Bloom filters",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.7.6) and "
+      },
+      {
+       "text": "hash tables",
+       "strong": true
+      },
+      {
+       "text": " are common implementations."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "URL storage"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stores "
+      },
+      {
+       "text": "already visited",
+       "strong": true
+      },
+      {
+       "text": " URLs."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The crawler finds the same article at three different URLs. Which component prevents storing it three times?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "URL seen?"
+       }
+      ],
+      [
+       {
+        "text": "Content seen?"
+       }
+      ],
+      [
+       {
+        "text": "URL filter"
+       }
+      ],
+      [
+       {
+        "text": "DNS resolver"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Content-seen compares page hashes, catching identical content behind different URLs; URL-seen only catches repeated URLs."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain the difference between \"URL seen?\" and \"content seen?\"."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "URL seen? checks whether a URL has already been crawled or queued, preventing repeated downloads of the same address and infinite loops. Content seen? checks whether a downloaded page's content (by hash) matches one already stored, catching the same content served at different URLs."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "components-frontier-downloader-parser-dedup.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Seed URLs start the crawl; choose them by locality or topic to reach as much of the web as possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The URL frontier holds URLs to download; the downloader fetches them using a DNS resolver."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A separate content parser validates pages; content-seen drops duplicate content by comparing hashes (around 29% of pages are duplicates)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Content storage keeps most pages on disk and popular ones in memory."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The URL extractor makes absolute links; the URL filter drops unwanted URLs; URL-seen (Bloom filter or hash table) avoids revisits; URL storage tracks visited URLs."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "components-frontier-downloader-parser-dedup.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 3,
+   "words": 30,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 9 · Step 2 – Propose high-level design; Seed URLs; URL Frontier; HTML Downloader; DNS Resolver; Content Parser; Content Seen?; Content Storage; URL Extractor; URL Filter; URL Seen?; URL Storage"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

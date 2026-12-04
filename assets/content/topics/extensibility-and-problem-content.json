@@ -4,13 +4,675 @@
  "track": "part-4",
  "module": "web-crawler",
  "title": "Extensibility and problem content (traps, spam)",
- "summary": "",
+ "summary": "Design the crawler so new content types plug in as modules. Detect and avoid redundant content with hashes, spider traps with URL length limits and blocklists, and low-value data such as spam and ads. Wrap up with server-side rendering, filtering, scaling and analytics.",
  "core": false,
  "order": 122,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 730,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "fetching-robots-txt-performance-robustness"
+ ],
+ "sections": [
+  {
+   "id": "extensibility-and-problem-content.overview",
+   "title": "Extensibility and problem content (traps, spam)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two more topics complete the crawler: making it "
+      },
+      {
+       "text": "extensible",
+       "strong": true
+      },
+      {
+       "text": ", and keeping it away from "
+      },
+      {
+       "text": "problematic content",
+       "strong": true
+      },
+      {
+       "text": ". Then a wrap-up checklist."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "extensibility-and-problem-content.extensibility",
+   "title": "Extensibility",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 113,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Almost every system evolves, and a crawler is no exception: today HTML, tomorrow images, PDFs, video metadata. One design goal is to make it "
+      },
+      {
+       "text": "flexible enough to support new content types",
+       "strong": true
+      },
+      {
+       "text": " without a rewrite."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trick is to treat processing steps as "
+      },
+      {
+       "text": "plug-in modules",
+       "strong": true
+      },
+      {
+       "text": " hanging off the pipeline. After a page is downloaded and parsed, it can be offered to any number of modules:"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The core pipeline passes downloaded content to the content-seen check, then to the link extractor. Alongside, pluggable modules such as a PNG downloader and a web monitor receive content and do their own processing.",
+     "caption": "New capabilities plug in beside the core pipeline.",
+     "nodes": [
+      {
+       "id": "dl",
+       "label": "HTML downloader",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "cs",
+       "label": "Content seen?",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "ex",
+       "label": "Link extractor",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "png",
+       "label": "PNG downloader module",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "new: images"
+      },
+      {
+       "id": "mon",
+       "label": "Web monitor module",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "new: copyright checks"
+      }
+     ],
+     "edges": [
+      {
+       "from": "dl",
+       "to": "cs"
+      },
+      {
+       "from": "cs",
+       "to": "ex"
+      },
+      {
+       "from": "cs",
+       "to": "png",
+       "label": "plug-in",
+       "style": "dashed"
+      },
+      {
+       "from": "cs",
+       "to": "mon",
+       "label": "plug-in",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Want images too? Add a "
+         },
+         {
+          "text": "PNG downloader",
+          "strong": true
+         },
+         {
+          "text": " module."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Want to catch pirated or counterfeit material? Add a "
+         },
+         {
+          "text": "web monitor",
+          "strong": true
+         },
+         {
+          "text": " module that scans pages for it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each module has a clear interface (input: a downloaded document; output: stored results and maybe new URLs), so adding one doesn't touch the core."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "extensibility-and-problem-content.detect-and-avoid-problematic-content",
+   "title": "Detect and avoid problematic content",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 259,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. Redundant content"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 4.3.2 noted that close to a third of pages duplicate others. Comparing "
+      },
+      {
+       "text": "hashes or checksums",
+       "strong": true
+      },
+      {
+       "text": " of content is the cheap way to spot them. Exact hashes catch identical pages; near-duplicates (the same article with a different ad or timestamp) need "
+      },
+      {
+       "text": "similarity hashing",
+       "strong": true
+      },
+      {
+       "text": " such as SimHash or MinHash, which give similar pages similar fingerprints."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. Spider traps"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "spider trap",
+       "strong": true
+      },
+      {
+       "text": " is any page or site that keeps a crawler busy indefinitely, generating new URLs without end. For example, an infinitely deep directory structure:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "https://calendar.example.org/2026/12/04/day/next/next/next/next/…"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "or a calendar whose \"next month\" link always generates another valid page, centuries into the future. Some traps are accidental (buggy sites), some deliberate (to punish badly behaved crawlers)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Defences:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Set a maximum URL length",
+          "strong": true
+         },
+         {
+          "text": ", and a maximum path depth."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Limit pages per host",
+          "strong": true
+         },
+         {
+          "text": " per crawl cycle, so no single site can absorb the crawl."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Detect repetition",
+          "strong": true
+         },
+         {
+          "text": ": URLs with repeated path segments are suspicious."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Manual blocklists",
+          "strong": true
+         },
+         {
+          "text": ": no one-size-fits-all solution exists, so when a trap is identified (often by noticing an unusually large number of pages from one site), the host can be excluded or given custom URL filters."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. Data noise"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some content has little or no value: advertisements, code snippets, spam URLs, auto-generated filler. That content isn't useful for the crawler's goal and should be "
+      },
+      {
+       "text": "excluded",
+       "strong": true
+      },
+      {
+       "text": " where possible, using filters and classifiers."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A crawler has fetched 4 million pages from one small hobby site whose URLs keep getting longer. What's likely happening, and what defences help?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The site is very popular; keep crawling"
+       }
+      ],
+      [
+       {
+        "text": "It's a spider trap; cap URL length and depth, limit pages per host, and blocklist or custom-filter the site"
+       }
+      ],
+      [
+       {
+        "text": "DNS is misconfigured"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ever-growing URLs and huge page counts from a small site are classic trap symptoms."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "extensibility-and-problem-content.wrap-up-what-else-to-discuss",
+   "title": "Wrap-up: what else to discuss",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 266,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A real crawler is a big project; in an interview, finish with a few extensions:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Server-side rendering.",
+          "strong": true
+         },
+         {
+          "text": " Many sites generate links with JavaScript or AJAX on the fly. Fetching raw HTML misses those links. "
+         },
+         {
+          "text": "Render pages first",
+          "strong": true
+         },
+         {
+          "text": " (dynamic rendering with a headless browser) before parsing, at a significant CPU cost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Filter unwanted pages.",
+          "strong": true
+         },
+         {
+          "text": " With finite storage and crawl budget, an "
+         },
+         {
+          "text": "anti-spam",
+          "strong": true
+         },
+         {
+          "text": " component that filters low-quality and spam pages is valuable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database replication and sharding",
+          "strong": true
+         },
+         {
+          "text": " (Modules 3.1 and 3.2) improve the data layer's availability, scalability and reliability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Horizontal scaling.",
+          "strong": true
+         },
+         {
+          "text": " Large crawls need hundreds or thousands of servers. Keep servers "
+         },
+         {
+          "text": "stateless",
+          "strong": true
+         },
+         {
+          "text": " so they're easy to add or remove; state lives in the frontier and storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability, consistency and reliability",
+          "strong": true
+         },
+         {
+          "text": ", as for any successful large system (Module 1.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Analytics.",
+          "strong": true
+         },
+         {
+          "text": " Collecting and analysing crawl data (pages per host, error rates, freshness, duplicates) is key to tuning the crawler."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A strong crawler answer covers: estimates (pages/s, petabytes), the pipeline components, BFS with a two-layer frontier (front queues for priority, back queues per host for politeness), freshness, robots.txt, DNS caching, distribution with consistent hashing, checkpointing, duplicate detection, spider traps, and JavaScript rendering as an extension."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A search team notices product prices on many shops are missing from crawled pages, though they're visible in a browser. What's the likely cause and fix?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The prices are added by JavaScript after the page loads, so the raw HTML the crawler fetches doesn't contain them. Fix it with server-side (dynamic) rendering: load pages in a headless browser before parsing, at extra CPU cost, perhaps only for sites known to need it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "extensibility-and-problem-content.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Extensibility: plug-in modules (PNG downloader, web monitor) attach to the pipeline without changing the core."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Redundant content: hashes for exact duplicates, similarity hashing for near-duplicates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Spider traps: maximum URL length and depth, per-host page limits, repetition detection, manual blocklists."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data noise: filter ads, spam and low-value content."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wrap-up: server-side rendering, spam filtering, replication and sharding, stateless horizontal scaling, analytics."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "extensibility-and-problem-content.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 9 · Extensibility; Detect and avoid problematic content; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

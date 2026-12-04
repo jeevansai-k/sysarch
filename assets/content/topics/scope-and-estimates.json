@@ -4,13 +4,820 @@
  "track": "part-4",
  "module": "web-crawler",
  "title": "Scope and estimates",
- "summary": "",
+ "summary": "A web crawler starts from seed URLs, downloads pages, extracts links and repeats. Uses range from search indexing to archiving and monitoring. A good crawler is scalable, robust, polite and extensible; at a billion pages a month that's about 400 pages a second and petabytes of storage.",
  "core": true,
  "order": 117,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 716,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "deep-dives-and-wrap-up"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-estimates.overview",
+   "title": "Scope and estimates",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 52,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "web crawler",
+       "strong": true
+      },
+      {
+       "text": " (also called a robot or spider) discovers new and updated content on the web: web pages, images, videos, PDFs. It starts with a set of web pages, follows the links on them to find new pages, follows the links on those, and so on, steadily expanding what it knows."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A crawler starts from a seed page, follows its links to discover three more pages, and follows their links to discover still more pages, expanding outward.",
+     "caption": "Start from seeds, follow links, repeat.",
+     "nodes": [
+      {
+       "id": "s",
+       "label": "Seed page",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "a",
+       "label": "Page A",
+       "kind": "note",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "Page B",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c",
+       "label": "Page C",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "d",
+       "label": "Page D",
+       "kind": "note",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "e",
+       "label": "Page E",
+       "kind": "note",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "s",
+       "to": "b"
+      },
+      {
+       "from": "s",
+       "to": "c"
+      },
+      {
+       "from": "a",
+       "to": "d"
+      },
+      {
+       "from": "c",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates.what-crawlers-are-used-for",
+   "title": "What crawlers are used for",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 124,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search engine indexing.",
+          "strong": true
+         },
+         {
+          "text": " The most common use: a crawler collects pages so a search engine can build its local index. Every major search engine runs one at enormous scale."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web archiving.",
+          "strong": true
+         },
+         {
+          "text": " Collecting web content to preserve it for the future. National libraries and non-profit archives crawl and store billions of pages, keeping a historical record of sites that change or disappear."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web mining.",
+          "strong": true
+         },
+         {
+          "text": " The web is a vast source of data for analysis. Financial firms, for example, crawl shareholder meetings and annual reports to learn about companies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web monitoring.",
+          "strong": true
+         },
+         {
+          "text": " Crawlers watch for copyright and trademark infringement across the internet, such as pirated media or counterfeit product listings."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each use shapes the design: an archive cares about completeness, a search engine about freshness and importance."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates.step-1-scope",
+   "title": "Step 1: scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 308,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The basic algorithm is simple:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Take some URLs and "
+         },
+         {
+          "text": "fetch",
+          "strong": true
+         },
+         {
+          "text": " the page behind each one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Extract",
+          "strong": true
+         },
+         {
+          "text": " URLs from those pages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue",
+          "strong": true
+         },
+         {
+          "text": " any links not seen before, and go round again."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Building a "
+      },
+      {
+       "text": "highly scalable",
+       "strong": true
+      },
+      {
+       "text": " crawler is anything but simple, though. Questions to ask:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Assumed answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Main purpose?"
+        }
+       ],
+       [
+        {
+         "text": "Search engine indexing",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Pages per month?"
+        }
+       ],
+       [
+        {
+         "text": "1 billion",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Content types?"
+        }
+       ],
+       [
+        {
+         "text": "HTML only",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "New and edited pages?"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        },
+        {
+         "text": ", consider both"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Store downloaded pages?"
+        }
+       ],
+       [
+        {
+         "text": "Yes, for up to 5 years",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Duplicate content?"
+        }
+       ],
+       [
+        {
+         "text": "Ignore",
+         "strong": true
+        },
+        {
+         "text": " pages with duplicate content"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Characteristics of a good crawler"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Beyond those answers, note what a good crawler must be:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalable.",
+          "strong": true
+         },
+         {
+          "text": " The web is enormous: billions of pages. Crawling must be extremely efficient, which means "
+         },
+         {
+          "text": "parallelisation",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Robust.",
+          "strong": true
+         },
+         {
+          "text": " Expect broken markup, servers that never answer, pages that crash parsers and links designed to cause trouble. None of it may stop the crawl, and a failure on one site must never slow down the others."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Polite.",
+          "strong": true
+         },
+         {
+          "text": " The crawler must not send too many requests to a website in a short time, or it becomes, in effect, a denial-of-service attack."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Extensible.",
+          "strong": true
+         },
+         {
+          "text": " Adding support for a new content type (say, images later) should require minimal change, not a redesign."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is politeness a core requirement for a crawler?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It improves search ranking"
+       }
+      ],
+      [
+       {
+        "text": "Sending too many requests to one site in a short time can overload it, effectively a denial-of-service attack"
+       }
+      ],
+      [
+       {
+        "text": "It reduces storage costs"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A crawler's parallelism can easily overwhelm a single small site if it isn't throttled per host."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why \"simple\" becomes hard"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The three-line algorithm hides several hard problems that later lessons tackle one at a time:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Which URL next?",
+          "strong": true
+         },
+         {
+          "text": " With billions of candidates, crawl order decides whether the index is useful (Lesson 4.3.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How fast per site?",
+          "strong": true
+         },
+         {
+          "text": " Parallelism that's good for throughput is bad manners towards each site (Lesson 4.3.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Seen it before?",
+          "strong": true
+         },
+         {
+          "text": " Without deduplication the crawler wastes most of its effort (Lesson 4.3.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What if it breaks?",
+          "strong": true
+         },
+         {
+          "text": " Machines, networks and pages fail constantly at this scale (Lesson 4.3.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates.back-of-the-envelope-estimation",
+   "title": "Back-of-the-envelope estimation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 146,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Agree on assumptions with the interviewer, write them down, then compute:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "pages per month            1,000,000,000\npages per second (QPS)     1e9 / 30 days / 24 h / 3600 s  ≈ 400\npeak QPS                   2 × average                      ≈ 800\naverage page size          500 KB\nstorage per month          1e9 × 500 KB                     = 500 TB\nstorage for 5 years        500 TB × 12 × 5                  = 30 PB"
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Quantity"
+       }
+      ],
+      [
+       {
+        "text": "Estimate"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Average crawl rate"
+        }
+       ],
+       [
+        {
+         "text": "~400 pages/s"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Peak crawl rate"
+        }
+       ],
+       [
+        {
+         "text": "~800 pages/s"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Monthly storage"
+        }
+       ],
+       [
+        {
+         "text": "500 TB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Five-year storage"
+        }
+       ],
+       [
+        {
+         "text": "30 PB",
+         "strong": true
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "30 petabytes is a lot of storage. For comparison, that's roughly 15,000 20-TB hard drives before replication: the design must use cheap, scalable storage for page content (object or distributed file storage), compressed where possible."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Bandwidth check",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "400 pages/s × 500 KB = 200 MB/s ≈ 1.6 Gbit/s of sustained inbound traffic on average, roughly twice that at peak. That's a meaningful network bill, and it tells you the downloader must be distributed across many machines."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Recompute the five-year storage if the average page were 100 KB instead of 500 KB."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "1 billion × 100 KB = 100 TB per month; × 12 × 5 = 6 PB over five years, a fifth of the original 30 PB."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A crawler starts from seed URLs, downloads pages, extracts links and repeats."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Uses: search indexing, web archiving, web mining and web monitoring."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Assumed scope: search indexing, 1 billion HTML pages a month, new and edited pages, 5-year storage, ignore duplicates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A good crawler is scalable, robust, polite and extensible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Estimates: ~400 pages/s average, ~800 peak, 500 TB/month, 30 PB over five years."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 9 · Design a web crawler (introduction); Step 1 – Understand the problem and establish design scope; Back of the envelope estimation"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
