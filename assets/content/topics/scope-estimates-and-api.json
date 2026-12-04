@@ -4,13 +4,747 @@
  "track": "part-4",
  "module": "url-shortener",
  "title": "Scope, estimates and API",
- "summary": "",
+ "summary": "A URL shortener turns long links into short aliases and redirects them back. Pin down volume, alias length and lifetime, estimate write and read rates and ten years of storage, then define two REST endpoints, one to shorten and one to redirect.",
  "core": true,
  "order": 113,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 716,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "distributed-limits-races-sync-performance-monitoring",
+  "worked-estimates-qps-storage-bandwidth"
+ ],
+ "sections": [
+  {
+   "id": "scope-estimates-and-api.overview",
+   "title": "Scope, estimates and API",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "URL shortener",
+       "strong": true
+      },
+      {
+       "text": " turns a long, ugly link into a short one, and sends anyone who opens the short link to the original page. You've used them in social posts, printed flyers and text messages, where every character counts. It's a favourite interview question because it's small enough to finish in an hour, yet touches estimation, API design, hashing, caching and databases."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "long:   https://shop.example.com/catalog/outdoor/tents?colour=green&size=4p&ref=newsletter-autumn\nshort:  https://sho.rt/k3Xq9aZ"
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-and-api.step-1-clarify-the-scope",
+   "title": "Step 1: clarify the scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As always, the design depends on the answers. Questions to ask, and the answers this module assumes:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Assumed answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "How does it work?"
+        }
+       ],
+       [
+        {
+         "text": "Given a long URL, return a short alias; opening the alias redirects to the long URL"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Traffic volume?"
+        }
+       ],
+       [
+        {
+         "text": "100 million",
+         "strong": true
+        },
+        {
+         "text": " new short URLs per day"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How short should the alias be?"
+        }
+       ],
+       [
+        {
+         "text": "As short as possible",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Which characters are allowed?"
+        }
+       ],
+       [
+        {
+         "text": "0–9, a–z, A–Z",
+         "strong": true
+        },
+        {
+         "text": " (62 characters)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Can short URLs be deleted or updated?"
+        }
+       ],
+       [
+        {
+         "text": "No",
+         "strong": true
+        },
+        {
+         "text": ", for simplicity; they live forever"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the basic use cases are:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "URL shortening",
+          "strong": true
+         },
+         {
+          "text": ": accept a long link and hand back a compact alias."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "URL redirecting",
+          "strong": true
+         },
+         {
+          "text": ": given a short URL, redirect to the original."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High availability, scalability and fault tolerance.",
+          "strong": true
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the interviewer's answer \"no deletes or updates\" simplify the design?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It removes the need for a database"
+       }
+      ],
+      [
+       {
+        "text": "Mappings are immutable, so they can be cached aggressively and never need invalidation"
+       }
+      ],
+      [
+       {
+        "text": "It makes hashing unnecessary"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An alias that never changes can be cached forever without worrying about stale entries."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-and-api.back-of-the-envelope-estimation",
+   "title": "Back-of-the-envelope estimation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 274,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Run the numbers (Module 1.3 showed the technique):"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writes",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "100 million URLs per day\n  ÷ 24 × 3600 seconds          ≈ 100,000,000 / 86,400\n                               ≈ 1,160 writes per second"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reads.",
+       "strong": true
+      },
+      {
+       "text": " Assume a "
+      },
+      {
+       "text": "10:1",
+       "strong": true
+      },
+      {
+       "text": " read-to-write ratio (each link is opened about ten times on average):"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "1,160 × 10 ≈ 11,600 reads per second"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Total records over ten years.",
+       "strong": true
+      },
+      {
+       "text": " If the service runs for 10 years:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "100 million/day × 365 days × 10 years = 365 billion records"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storage.",
+       "strong": true
+      },
+      {
+       "text": " Assume an average long URL is "
+      },
+      {
+       "text": "100 bytes",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "365 billion × 100 bytes = 36.5 TB"
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Quantity"
+       }
+      ],
+      [
+       {
+        "text": "Estimate"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Write QPS"
+        }
+       ],
+       [
+        {
+         "text": "~1,160"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Read QPS"
+        }
+       ],
+       [
+        {
+         "text": "~11,600"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Records in 10 years"
+        }
+       ],
+       [
+        {
+         "text": "365 billion"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Storage for long URLs"
+        }
+       ],
+       [
+        {
+         "text": "~36.5 TB (before indexes, metadata, replicas)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walk through these with the interviewer and agree on them. They'll drive two later decisions: "
+      },
+      {
+       "text": "how long the alias must be",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 4.2.3) and "
+      },
+      {
+       "text": "whether caching is worth it",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 4.2.4)."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Sanity-check the read rate",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "11,600 reads per second is an average. Links spike when a post goes viral, so peak traffic might be 5–10× higher. Mention the average, then design for the peak."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What else to ask"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A few more questions show the interviewer you're thinking about the product, not just the plumbing:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Do users need accounts?",
+          "strong": true
+         },
+         {
+          "text": " Anonymous shortening is simpler; accounts enable link management, analytics dashboards and per-user rate limits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Custom aliases?",
+          "strong": true
+         },
+         {
+          "text": " Letting users choose "
+         },
+         {
+          "text": "sho.rt/winter-sale",
+          "code": true
+         },
+         {
+          "text": " needs a uniqueness check and a policy for reserved or offensive words."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Expiry?",
+          "strong": true
+         },
+         {
+          "text": " Links that expire need a TTL column and a background clean-up job, and change the \"records forever\" estimate."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Analytics?",
+          "strong": true
+         },
+         {
+          "text": " If the business wants click counts, that affects the redirect status code (next lesson) and adds an event pipeline."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For this module we keep the simplest answers: anonymous, no custom aliases, no expiry. Writing those choices down keeps the design honest when the interviewer later asks \"what if links expired?\" We'll revisit analytics in the wrap-up."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-and-api.api-endpoints",
+   "title": "API endpoints",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 135,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clients talk to servers through API endpoints. A "
+      },
+      {
+       "text": "REST",
+       "strong": true
+      },
+      {
+       "text": " style is natural (Lesson 2.3.7). Two endpoints are enough."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. Shorten a URL"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "POST api/v1/data/shorten\n  request body:  { \"longUrl\": \"https://shop.example.com/catalog/outdoor/tents?…\" }\n  returns:       \"https://sho.rt/k3Xq9aZ\""
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A client sends a POST containing the long URL and receives the short URL."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. Redirect"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET api/v1/shortUrl\n  returns:       the long URL for an HTTP redirect"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In practice, the \"API\" for redirecting is simply the short URL itself: a browser requests "
+      },
+      {
+       "text": "https://sho.rt/k3Xq9aZ",
+       "code": true
+      },
+      {
+       "text": ", and the server answers with a redirect response pointing at the long URL. The next lesson looks at exactly which redirect status to use and why it matters."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The service creates 100 million short URLs a day with a 10:1 read-to-write ratio. Roughly what average read QPS should you plan for?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "About 11,600 reads per second: 100 million / 86,400 seconds ≈ 1,160 writes per second, times 10. Peaks may be several times higher."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-and-api.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A URL shortener has two core operations: shorten a long URL, and redirect a short one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Assumed scope: 100 million new URLs a day, aliases as short as possible from [0-9a-zA-Z], no deletes or updates, high availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Estimates: ~1,160 writes/s, ~11,600 reads/s, 365 billion records and ~36.5 TB over ten years."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API: "
+         },
+         {
+          "text": "POST api/v1/data/shorten",
+          "code": true
+         },
+         {
+          "text": " returns a short URL; "
+         },
+         {
+          "text": "GET",
+          "code": true
+         },
+         {
+          "text": " on the short URL returns a redirect to the long one."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-and-api.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 8 · Design a URL shortener; Step 1 – Understand the problem and establish design scope; Back of the envelope estimation; API Endpoints"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
