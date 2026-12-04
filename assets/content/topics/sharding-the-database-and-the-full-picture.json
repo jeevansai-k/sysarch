@@ -4,13 +4,714 @@
  "track": "part-1",
  "module": "from-one-server-to-millions-of-users",
  "title": "Sharding the database, and the full picture",
- "summary": "",
+ "summary": "When one database can no longer hold the data or the writes, shard it by a key. Sharding brings resharding, hot keys and lost joins; then review the whole scaling journey.",
  "core": true,
  "order": 19,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 797,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "message-queues-logging-metrics-and-automation"
+ ],
+ "sections": [
+  {
+   "id": "sharding-the-database-and-the-full-picture.overview",
+   "title": "Sharding the database, and the full picture",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replicas multiply read capacity, but every "
+      },
+      {
+       "text": "write",
+       "strong": true
+      },
+      {
+       "text": " still goes to one leader, and every copy holds "
+      },
+      {
+       "text": "all",
+       "strong": true
+      },
+      {
+       "text": " the data. Eventually one of two things happens: the leader cannot keep up with writes, or the dataset no longer fits comfortably on one machine. Now the database itself must scale."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sharding-the-database-and-the-full-picture.scaling-the-database-up",
+   "title": "Scaling the database up",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The first option, as always, is a bigger machine. Database servers with hundreds of cores and many terabytes of memory exist, and some very large services ran on a single powerful primary for a long time. But the limits from Lesson 1.2.3 still apply: a ceiling, rising cost, and a single point of failure for writes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sharding-the-database-and-the-full-picture.scaling-the-database-out-sharding",
+   "title": "Scaling the database out: sharding",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 192,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sharding",
+       "strong": true
+      },
+      {
+       "text": " (also called horizontal partitioning) splits a large database into smaller pieces called "
+      },
+      {
+       "text": "shards",
+       "strong": true
+      },
+      {
+       "text": ". All shards share the same schema, but each holds a different subset of the rows. Each shard is a separate database, usually with its own replicas."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To decide which shard holds a row, choose a "
+      },
+      {
+       "text": "sharding key",
+       "strong": true
+      },
+      {
+       "text": " (or partition key): one or more columns whose value determines the shard. A simple scheme is:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "shard = user_id % 4"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "User 1001 goes to shard 1, user 1002 to shard 2, and so on. Every query that includes the sharding key can go straight to the right shard."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The application computes the shard from the user ID and sends each query to one of four shard databases.",
+     "caption": "Hash of user_id picks the shard.",
+     "nodes": [
+      {
+       "id": "app",
+       "label": "Application",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "shard = user_id % 4"
+      },
+      {
+       "id": "s0",
+       "label": "Shard 0",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "s1",
+       "label": "Shard 1",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "s2",
+       "label": "Shard 2",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "s3",
+       "label": "Shard 3",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "app",
+       "to": "s0"
+      },
+      {
+       "from": "app",
+       "to": "s1"
+      },
+      {
+       "from": "app",
+       "to": "s2"
+      },
+      {
+       "from": "app",
+       "to": "s3"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Choosing the sharding key"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is the most important sharding decision. A good key:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "spreads data and load evenly",
+          "strong": true
+         },
+         {
+          "text": " across shards;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "appears in "
+         },
+         {
+          "text": "most queries",
+          "strong": true
+         },
+         {
+          "text": ", so queries can be routed to a single shard instead of being sent to all of them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For a social app, "
+      },
+      {
+       "text": "user_id",
+       "code": true
+      },
+      {
+       "text": " is often right: most queries are \"this user's posts\", \"this user's settings\"."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An e-commerce site shards orders by "
+        },
+        {
+         "text": "country",
+         "code": true
+        },
+        {
+         "text": ". Why is this likely a poor sharding key?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Country names are strings"
+       }
+      ],
+      [
+       {
+        "text": "A few large countries would hold most orders, overloading their shards"
+       }
+      ],
+      [
+       {
+        "text": "Orders never mention a country"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Data and load would be very uneven. A key with many evenly spread values, such as customer ID, balances shards far better."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sharding-the-database-and-the-full-picture.problems-that-sharding-introduces",
+   "title": "Problems that sharding introduces",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 269,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Resharding"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data must be moved between shards when a shard grows too large or the number of shards changes. With "
+      },
+      {
+       "text": "id % N",
+       "code": true
+      },
+      {
+       "text": ", changing N moves almost every row. Techniques such as "
+      },
+      {
+       "text": "consistent hashing",
+       "strong": true
+      },
+      {
+       "text": " (Module 3.3) and rebalancing schemes (Module 3.2) make this far less painful."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Hot keys"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If one key gets a disproportionate share of traffic, its shard is overloaded while others are idle. The classic example is a celebrity account in a social network, read and written far more than ordinary accounts. Remedies include giving very hot keys their own shard, or splitting a hot key's data further."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Joins and denormalisation"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once data is spread over several servers, a "
+      },
+      {
+       "text": "join",
+       "strong": true
+      },
+      {
+       "text": " across shards is expensive or impossible inside the database. A common workaround is to "
+      },
+      {
+       "text": "denormalise",
+       "strong": true
+      },
+      {
+       "text": ": store redundant copies of data so the queries you need can be answered from one shard (for example, keep the author's display name on each post). Denormalisation makes reads simpler and writes more complicated, because several copies must be updated."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "What sharding costs",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sharding gives nearly unlimited write capacity and storage, but adds routing logic, resharding work, hot-spot risk, and loses easy cross-shard joins and transactions. Postpone it until replication, caching and a bigger machine are no longer enough."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the three problems sharding introduces according to this lesson."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Resharding when shards fill up or the shard count changes; hot keys that overload one shard; and expensive cross-shard joins, often handled by denormalising."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A complementary step is moving some functionality to "
+      },
+      {
+       "text": "other stores",
+       "strong": true
+      },
+      {
+       "text": ": for example, putting non-relational data that needs no joins into a NoSQL database, which reduces the load on the relational one."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sharding-the-database-and-the-full-picture.the-full-picture",
+   "title": "The full picture",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Growth is handled in rounds, not in one leap. Looking back over this module, the techniques that take a service from one server to millions of users are:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep the "
+         },
+         {
+          "text": "web tier stateless",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Build "
+         },
+         {
+          "text": "redundancy",
+          "strong": true
+         },
+         {
+          "text": " at every tier."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cache",
+          "strong": true
+         },
+         {
+          "text": " data as much as you sensibly can."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Support "
+         },
+         {
+          "text": "multiple data centers",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Host static assets on a "
+         },
+         {
+          "text": "CDN",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale the data tier",
+          "strong": true
+         },
+         {
+          "text": " with replication and then sharding."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Split tiers into individual services",
+          "strong": true
+         },
+         {
+          "text": " that can scale independently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitor",
+          "strong": true
+         },
+         {
+          "text": " the system and "
+         },
+         {
+          "text": "automate",
+          "strong": true
+         },
+         {
+          "text": " its operation."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Going beyond millions of users requires continuous refinement: optimising, decoupling the system into smaller services, and much of what the rest of this course teaches."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "This list is a useful checklist at the end of a design discussion. Walk through it: is anything stateful that need not be, is any tier a single point of failure, what is cached, where is the data and how does it grow?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sharding-the-database-and-the-full-picture.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replication scales reads; sharding scales writes and storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sharding splits rows across databases by a sharding key; pick one that spreads load and appears in most queries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sharding brings resharding, hot keys and lost joins (often handled with denormalisation)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The scaling journey: stateless web tier, redundancy everywhere, caching, multiple data centers, CDN, replicated then sharded data, separate services, monitoring and automation."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sharding-the-database-and-the-full-picture.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 1 · Database scaling; Vertical scaling; Horizontal scaling; Millions of users and beyond"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 6 · Partitioning · p. 199"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

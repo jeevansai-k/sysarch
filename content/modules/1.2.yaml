@@ -1,0 +1,75 @@
+summary: |
+  The scaling journey, one bottleneck at a time:
+
+  1. **One server** runs everything; DNS resolves the name, HTTP carries requests, JSON carries data.
+  2. **Separate the database**; prefer relational unless you need very low latency, unstructured data, whole-object access or massive key-partitioned data.
+  3. **Scale up** for simplicity, **scale out** for capacity and redundancy.
+  4. **Load balancer**: one public address, health checks, servers on a private network.
+  5. **Replication**: writes to the leader, reads from followers; promote a follower on leader failure; beware replication lag; replicas are not backups.
+  6. **Cache tier**: read-through, TTLs, invalidate on write, several nodes, LRU eviction, beware thundering herds.
+  7. **CDN** for static files: TTLs, fallback, invalidation by purge or versioned URLs.
+  8. **Stateless web tier**: sessions in a shared store, so servers are interchangeable and can autoscale.
+  9. **Multiple data centers**: GeoDNS routing, failover, cross-region data sync.
+  10. **Message queues** decouple producers and consumers; **log, measure, automate**.
+  11. **Sharding** scales writes and storage; choose the key carefully; resharding, hot keys and lost joins follow.
+quiz:
+  - q: In the single-server setup, what turns `shop.example.com` into an address the browser can connect to?
+    options: [The load balancer, DNS, The web server, The database]
+    answer: 1
+    why: DNS resolves domain names to IP addresses before any HTTP request is sent.
+    lesson: 1.2.1
+  - q: Which workload most clearly suggests a non-relational key-value store?
+    options: [Accounting ledger with complex reports, Session data read and written by ID at very high rates, Orders joined with customers and products, A schema that rarely changes and needs transactions]
+    answer: 1
+    why: Whole-object access by key at high rates with no joins is exactly what key-value stores do best.
+    lesson: 1.2.2
+  - q: What remains true of vertical scaling no matter how big the machine?
+    options: [It needs a load balancer, It is still a single point of failure, It requires sharding, It needs stateless servers]
+    answer: 1
+    why: One machine, however powerful, still takes the whole service down when it fails.
+    lesson: 1.2.3
+  - q: How does a load balancer know to stop sending traffic to a broken server?
+    options: [DNS tells it, Health checks fail for that server, Users report errors, The database notices]
+    answer: 1
+    why: Periodic health checks mark failing servers unhealthy and remove them from rotation.
+    lesson: 1.2.4
+  - q: A user updates their bio and immediately sees the old one after refreshing. What is the most likely cause?
+    options: [The cache is too large, Replication lag, The CDN is down, Sticky sessions]
+    answer: 1
+    why: The write went to the leader; the refresh read a follower that had not yet applied it.
+    lesson: 1.2.5
+  - q: Why are database replicas not a replacement for backups?
+    options: [Replicas are slower, A mistaken delete is replicated to every copy, Replicas cannot be restored, Backups are faster to query]
+    answer: 1
+    why: Replication faithfully copies bad writes too.
+    lesson: 1.2.5
+  - q: Which change prevents customers seeing a stale price for the whole TTL after an update?
+    options: [Bigger cache servers, Invalidate the product's cache key on write, Switch to FIFO eviction, Add a CDN]
+    answer: 1
+    why: Deleting the key on write forces the next read to load the new value.
+    lesson: 1.2.6
+  - q: What is the most reliable way to make users get a new version of a CSS file served from a CDN?
+    options: [Lower the TTL to one second, Give the file a new versioned URL, Restart the CDN, Disable caching for CSS]
+    answer: 1
+    why: A new URL is a new object at every edge, so no stale copy can be served, and long TTLs stay safe.
+    lesson: 1.2.7
+  - q: What makes a web tier stateless?
+    options: [It has no database, Servers keep no client data between requests; state lives in a shared store, It uses sticky sessions, It runs in one data center]
+    answer: 1
+    why: Interchangeable servers are the point; state moves to a shared store.
+    lesson: 1.2.8
+  - q: Which is NOT one of the main challenges of multiple data centers?
+    options: [Redirecting traffic, Synchronising data across regions, Testing and deploying in every site, Choosing a JSON library]
+    answer: 3
+    why: Traffic redirection, data sync and consistent deployment are the challenges named.
+    lesson: 1.2.9
+  - q: Photo workers crash for ten minutes in a queue-based design. What happens to new uploads?
+    options: [They fail, They succeed and jobs wait in the queue, They are processed by web servers instead, They are dropped]
+    answer: 1
+    why: The queue decouples producers from consumers; messages persist until workers return.
+    lesson: 1.2.10
+  - q: Which is the best sharding key for a social app's posts table?
+    options: [Post creation year, Author's country, Author user ID, Post language]
+    answer: 2
+    why: User ID spreads load evenly and appears in most queries ("this user's posts").
+    lesson: 1.2.11

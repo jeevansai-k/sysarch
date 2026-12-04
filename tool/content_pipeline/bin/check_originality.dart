@@ -46,7 +46,13 @@ void main(List<String> args) {
         ).listSync(recursive: true).whereType<File>(),
   ]..sort((a, b) => a.path.compareTo(b.path));
   for (final f in files) {
-    final text = f.readAsStringSync().replaceAll(
+    var raw = f.readAsStringSync();
+    // Skip front matter: its refs are citations (book section titles).
+    if (raw.startsWith('---\n')) {
+      final end = raw.indexOf('\n---\n', 4);
+      if (end > 0) raw = raw.substring(end + 5);
+    }
+    final text = raw.replaceAll(
       RegExp(r'^\s*[a-z]+:\s', multiLine: true),
       ' ',
     );

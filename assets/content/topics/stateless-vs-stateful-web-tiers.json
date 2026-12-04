@@ -4,13 +4,615 @@
  "track": "part-1",
  "module": "from-one-server-to-millions-of-users",
  "title": "Stateless vs stateful web tiers",
- "summary": "",
+ "summary": "Move session state out of web servers into a shared store. Stateless servers can be added, removed and auto-scaled freely; stateful ones tie users to machines.",
  "core": true,
  "order": 16,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 757,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "content-delivery-networks"
+ ],
+ "sections": [
+  {
+   "id": "stateless-vs-stateful-web-tiers.overview",
+   "title": "Stateless vs stateful web tiers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 43,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To add and remove web servers freely, each server must be interchangeable. That is only possible if no server holds anything a particular user depends on. This property is called "
+      },
+      {
+       "text": "statelessness",
+       "strong": true
+      },
+      {
+       "text": ", and getting it right is what lets a web tier scale out."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-vs-stateful-web-tiers.stateful-servers",
+   "title": "Stateful servers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "stateful",
+       "strong": true
+      },
+      {
+       "text": " server remembers data about a client between requests. The classic example is "
+      },
+      {
+       "text": "session data",
+       "strong": true
+      },
+      {
+       "text": ": who is logged in, what is in the cart, which step of a checkout flow the user has reached. If a server keeps that in its own memory, every later request from that user must reach "
+      },
+      {
+       "text": "the same server",
+       "em": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose Alice logs in and her session is stored on server 1. If her next request is routed to server 2, server 2 has never heard of her session and treats her as logged out."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A stateful tier. Each user's session lives on one particular server, so that user's requests must always reach that server.",
+     "caption": "Stateful: users are pinned to the server holding their session.\n",
+     "nodes": [
+      {
+       "id": "alice",
+       "label": "Alice",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "bob",
+       "label": "Bob",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "s1",
+       "label": "Server 1",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "Alice's session"
+      },
+      {
+       "id": "s2",
+       "label": "Server 2",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "Bob's session"
+      }
+     ],
+     "edges": [
+      {
+       "from": "alice",
+       "to": "s1"
+      },
+      {
+       "from": "bob",
+       "to": "s2"
+      },
+      {
+       "from": "alice",
+       "to": "s2",
+       "label": "lost session",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Load balancers can work around this with "
+      },
+      {
+       "text": "sticky sessions",
+       "strong": true
+      },
+      {
+       "text": ": they route each user to the same server every time, usually by a cookie. Sticky sessions work, but they cause problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "adding or removing servers disturbs who is pinned where;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "if a server dies, its users lose their sessions;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "load becomes uneven when a few heavy users are stuck on one server."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-vs-stateful-web-tiers.stateless-servers",
+   "title": "Stateless servers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a "
+      },
+      {
+       "text": "stateless",
+       "strong": true
+      },
+      {
+       "text": " web tier, servers keep no client-specific data between requests. Session and similar state live in a "
+      },
+      {
+       "text": "shared data store",
+       "strong": true
+      },
+      {
+       "text": " that every web server can reach, such as a key-value store (Redis), a NoSQL database, or a relational database. Any server can handle any request: it fetches whatever state it needs from the shared store."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A stateless tier. All web servers read and write session data in one shared store, so any request can go to any server.",
+     "caption": "Stateless: state moves to a shared store, servers become interchangeable.\n",
+     "nodes": [
+      {
+       "id": "users",
+       "label": "Users",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "s1",
+       "label": "Server 1",
+       "kind": "service",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "s2",
+       "label": "Server 2",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "s3",
+       "label": "Server 3",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "store",
+       "label": "Shared session store",
+       "kind": "cache",
+       "row": 3,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "users",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "s1"
+      },
+      {
+       "from": "lb",
+       "to": "s2"
+      },
+      {
+       "from": "lb",
+       "to": "s3"
+      },
+      {
+       "from": "s1",
+       "to": "store",
+       "dir": "both"
+      },
+      {
+       "from": "s2",
+       "to": "store",
+       "dir": "both"
+      },
+      {
+       "from": "s3",
+       "to": "store",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "After moving sessions into Redis, server 2 crashes in the middle of a user's checkout. What happens to the user?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They are logged out and lose their cart"
+       }
+      ],
+      [
+       {
+        "text": "Their next request goes to another server, which reads their session from Redis and continues"
+       }
+      ],
+      [
+       {
+        "text": "The load balancer waits for server 2 to restart"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The session lives in the shared store, not on server 2, so any other server can continue the checkout."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-vs-stateful-web-tiers.why-stateless-wins",
+   "title": "Why stateless wins",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 224,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple scaling.",
+          "strong": true
+         },
+         {
+          "text": " Add a server and it is immediately useful; remove one and nobody loses anything."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Robustness.",
+          "strong": true
+         },
+         {
+          "text": " A server crash affects only the requests it was processing at that instant."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Autoscaling.",
+          "strong": true
+         },
+         {
+          "text": " Because servers are interchangeable, the platform can add servers automatically when traffic rises and remove them when it falls, often called "
+         },
+         {
+          "text": "autoscaling",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The state has not disappeared; it has moved to a component designed to hold it. That shared store must itself be reliable and fast, which is why session stores are typically replicated in-memory databases."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Stateless service",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A service that keeps no client-specific data between requests. Any instance can serve any request because all durable or session state lives in an external store."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Where the state goes",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stateless web servers are easy to scale and replace, but every request now pays a round trip to the shared store, and that store must be highly available. Keeping state in server memory is faster per request but ties users to servers."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Other hidden state",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sessions are the obvious case, but watch for others: files uploaded to a server's local disk, in-memory rate-limit counters, local caches assumed to be authoritative. Each one quietly makes servers non-interchangeable."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Besides sessions, name two kinds of state that can make web servers non-interchangeable."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Files written to a server's local disk (such as uploads), in-memory counters (such as rate limits), or local caches treated as the source of truth."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-vs-stateful-web-tiers.making-a-server-stateless-step-by-step",
+   "title": "Making a server stateless, step by step",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Converting an existing stateful tier usually happens in a few moves. Store sessions in the shared store behind the same interface the code already uses, so application code barely changes. Move uploaded files to an object store and keep only their keys. Replace in-memory counters with counters in the shared store or a dedicated service. Finally, turn off sticky sessions on the load balancer and watch error rates: anything that still breaks points to state you missed."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-vs-stateful-web-tiers.autoscaling-in-practice",
+   "title": "Autoscaling in practice",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Autoscaling adds or removes servers based on a signal, most often average CPU, request rate per server, or queue length. Three details decide whether it works well. First, new servers take time to start and warm up, so scale on a signal that rises "
+      },
+      {
+       "text": "before",
+       "em": true
+      },
+      {
+       "text": " users suffer, and keep some headroom. Second, scaling down too eagerly causes flapping, where servers are added and removed in quick succession; use cooldown periods and scale down more slowly than you scale up. Third, set minimum and maximum pool sizes: the minimum protects against a sudden spike after a quiet night, and the maximum protects your budget and your database from a runaway scale-out."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-vs-stateful-web-tiers.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateful servers keep client data between requests, which pins users to servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sticky sessions work around this but complicate scaling and lose sessions on failure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateless servers move state to a shared store; any server can handle any request."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Statelessness enables simple scaling, robustness to crashes, and autoscaling."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-vs-stateful-web-tiers.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 8,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 1 · Stateless web tier; Stateful architecture"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

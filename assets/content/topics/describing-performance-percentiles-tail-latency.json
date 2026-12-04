@@ -4,13 +4,669 @@
  "track": "part-1",
  "module": "what-makes-a-system-good",
  "title": "Describing performance: percentiles, tail latency",
- "summary": "",
+ "summary": "Performance is a distribution, not a number. Use throughput and response-time percentiles, watch the tail, and measure on the client side.",
  "core": true,
  "order": 7,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1008,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "describing-load"
+ ],
+ "sections": [
+  {
+   "id": "describing-performance-percentiles-tail-latency.overview",
+   "title": "Describing performance: percentiles, tail latency",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once load is described, you can ask what happens when it grows. There are two ways to look at it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Increase a load parameter and keep the resources (CPU, memory, network) the same. "
+         },
+         {
+          "text": "How does performance change?",
+          "strong": true
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Let load grow. "
+         },
+         {
+          "text": "How many more resources does it take to keep performance where it was?",
+          "strong": true
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both questions need a way to measure performance."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-performance-percentiles-tail-latency.throughput-and-response-time",
+   "title": "Throughput and response time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For batch systems the usual measure is "
+      },
+      {
+       "text": "throughput",
+       "strong": true
+      },
+      {
+       "text": ": records processed per second, or total time to process a dataset of a certain size. For online systems the more important measure is usually the service's "
+      },
+      {
+       "text": "response time",
+       "strong": true
+      },
+      {
+       "text": ": how long a client waits from sending a request until the answer arrives."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Latency vs response time",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "People often use the words interchangeably, but they differ. "
+        },
+        {
+         "text": "Response time",
+         "strong": true
+        },
+        {
+         "text": " is what the client sees: the actual processing plus any time spent travelling over the network or waiting in queues. "
+        },
+        {
+         "text": "Latency",
+         "strong": true
+        },
+        {
+         "text": " is the time a request spends "
+        },
+        {
+         "text": "waiting",
+         "em": true
+        },
+        {
+         "text": " to be handled, latent, before work on it begins."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-performance-percentiles-tail-latency.performance-is-a-distribution",
+   "title": "Performance is a distribution",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 241,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Send the same request over and over and the response time varies every time. Most requests are fairly fast, but some are much slower. A slow outlier can have many causes: a context switch to a background process, a lost network packet that had to be retransmitted, a garbage-collection pause, a page fault that forced a disk read, even mechanical vibration in a server rack. Response time is therefore best treated as a "
+      },
+      {
+       "text": "distribution",
+       "strong": true
+      },
+      {
+       "text": " rather than one number."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Averages are misleading"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It is common to report the "
+      },
+      {
+       "text": "mean",
+       "strong": true
+      },
+      {
+       "text": " response time. The mean tells you little about how many users actually experienced a given delay, because a few very slow requests pull it up. It is usually better to use "
+      },
+      {
+       "text": "percentiles",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sort all response times from fastest to slowest. The "
+      },
+      {
+       "text": "median",
+       "strong": true
+      },
+      {
+       "text": " (the 50th percentile, written "
+      },
+      {
+       "text": "p50",
+       "strong": true
+      },
+      {
+       "text": ") is the halfway point: half of requests are faster, half slower. The median tells you how long users typically wait."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To see how bad the outliers are, look at higher percentiles: "
+      },
+      {
+       "text": "p95",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "p99",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "p999",
+       "strong": true
+      },
+      {
+       "text": ". A p95 of 1.5 s means that in every hundred requests about ninety-five finish faster than 1.5 s and about five take at least that long."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your service's mean response time is 180 ms. Which statement can you make from that alone?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Half of users wait less than 180 ms"
+       }
+      ],
+      [
+       {
+        "text": "99% of users wait less than 180 ms"
+       }
+      ],
+      [
+       {
+        "text": "Nothing reliable about how many users wait longer than 180 ms"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The mean is pulled up or down by outliers and says nothing about the shape of the distribution. Percentiles answer \"how many users waited longer than X?\"."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-performance-percentiles-tail-latency.why-the-tail-matters",
+   "title": "Why the tail matters",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 153,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "High percentiles, the "
+      },
+      {
+       "text": "tail latencies",
+       "strong": true
+      },
+      {
+       "text": ", matter because they directly affect user experience. And the slowest requests are often from the most valuable users: a customer with years of order history has more data to load, so their requests are slower. Large online businesses have found measurable drops in sales and engagement from added delays of just a fraction of a second."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On the other hand, optimising the p9999 (one request in ten thousand) may be too expensive to be worth it: those outliers are dominated by random events outside your control."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Service level objectives"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Percentiles are the natural language of service agreements. A "
+      },
+      {
+       "text": "service level objective (SLO)",
+       "strong": true
+      },
+      {
+       "text": " might state: \"each month, the median request completes within 200 ms, the p99 within 1 s, and the service meets this for 99.9% of the time\". A "
+      },
+      {
+       "text": "service level agreement (SLA)",
+       "strong": true
+      },
+      {
+       "text": " is a contract with customers that may refund them if the SLO is missed."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-performance-percentiles-tail-latency.queueing-and-head-of-line-blocking",
+   "title": "Queueing and head-of-line blocking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A large part of tail latency often comes from "
+      },
+      {
+       "text": "queueing",
+       "strong": true
+      },
+      {
+       "text": ". A server can process only a few requests in parallel (bounded by, for example, its CPU cores). A handful of slow requests can hold up everything queued behind them, an effect called "
+      },
+      {
+       "text": "head-of-line blocking",
+       "strong": true
+      },
+      {
+       "text": ". Even if those later requests are fast to process, the client sees a slow response because they waited in line."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is why response time must be "
+      },
+      {
+       "text": "measured on the client side",
+       "strong": true
+      },
+      {
+       "text": ". The server may honestly report that it processed a request in 5 ms while the client waited 500 ms in a queue."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Load tests that wait politely",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When generating artificial load, the load generator must keep sending requests at the target rate regardless of how fast responses come back. If each simulated client waits for its previous request to finish before sending the next, queues never build up and the test hides exactly the effect you are trying to measure."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-performance-percentiles-tail-latency.tail-latency-amplification",
+   "title": "Tail latency amplification",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Backends often call several services to answer one user request. If the user's request waits for "
+      },
+      {
+       "text": "all",
+       "strong": true
+      },
+      {
+       "text": " of those calls in parallel, it is as slow as the slowest one. Even if only a small share of backend calls are slow, the chance that "
+      },
+      {
+       "text": "at least one",
+       "em": true
+      },
+      {
+       "text": " is slow grows with the number of calls."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Amplification in numbers",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If 1% of backend calls are slow and one user request makes 100 of them in parallel, the chance that at least one is slow is 1 − 0.99¹⁰⁰ ≈ 63%. A tail problem at the backend becomes a typical-case problem for users."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "One user request fans out to many backend calls in parallel; a single slow backend call delays the whole response.",
+     "caption": "The user waits for the slowest call.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User request",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "a",
+       "label": "Backend call",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "10 ms"
+      },
+      {
+       "id": "b",
+       "label": "Backend call",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "12 ms"
+      },
+      {
+       "id": "c",
+       "label": "Backend call",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "900 ms"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "a"
+      },
+      {
+       "from": "u",
+       "to": "b"
+      },
+      {
+       "from": "u",
+       "to": "c",
+       "label": "slow",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-performance-percentiles-tail-latency.measuring-percentiles-properly",
+   "title": "Measuring percentiles properly",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 130,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To show response-time percentiles on a dashboard you need to compute them over a rolling window, for example the last 10 minutes, updated every minute. Keeping every response time in a sorted list works but is wasteful. Practical systems use compact approximation structures (histogram-based or sketch-based algorithms) that use little memory and CPU."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One rule trips up many teams: "
+      },
+      {
+       "text": "you cannot average percentiles",
+       "strong": true
+      },
+      {
+       "text": ". To combine data from several machines or time windows, add up the underlying histograms and then compute the percentile from the combined histogram."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Machine A reports p99 = 100 ms and machine B reports p99 = 300 ms. Is the p99 across both 200 ms?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Not necessarily. Percentiles cannot be averaged; you must merge the underlying distributions (for example add the histograms) and compute the p99 from the result."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-performance-percentiles-tail-latency.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batch systems care about throughput; online systems care about response time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Response time is a distribution: report the median and high percentiles, not the mean."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tail latency affects real users, often the most valuable ones; SLOs and SLAs are written in percentiles."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queueing and head-of-line blocking inflate the tail; measure from the client and load-test without waiting."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fan-out amplifies tail latency; percentiles cannot be averaged, only recomputed from merged histograms."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-performance-percentiles-tail-latency.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 8,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 1 · Describing Performance · pp. 13–17"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

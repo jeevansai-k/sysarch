@@ -4,13 +4,711 @@
  "track": "part-1",
  "module": "back-of-the-envelope-estimation",
  "title": "Worked estimates: QPS, storage, bandwidth",
- "summary": "",
+ "summary": "A repeatable method for estimating requests per second, peak load, storage, bandwidth, cache size and server counts, worked through on a messaging service.",
  "core": true,
  "order": 22,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 741,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "availability-and-slas-in-numbers"
+ ],
+ "sections": [
+  {
+   "id": "worked-estimates-qps-storage-bandwidth.overview",
+   "title": "Worked estimates: QPS, storage, bandwidth",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Estimation is a skill, and like any skill it follows a method. This lesson walks through the method on one example, then lists the habits that keep estimates fast and trustworthy."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "worked-estimates-qps-storage-bandwidth.the-method",
+   "title": "The method",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write down assumptions",
+          "strong": true
+         },
+         {
+          "text": " with round numbers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Derive the traffic",
+          "strong": true
+         },
+         {
+          "text": ": requests per second (QPS), average and peak."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Derive the storage",
+          "strong": true
+         },
+         {
+          "text": ": per day, then per year and over the retention period."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Derive the bandwidth",
+          "strong": true
+         },
+         {
+          "text": ": bytes per second in and out."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Derive memory and servers",
+          "strong": true
+         },
+         {
+          "text": ": cache size, number of machines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sanity-check",
+          "strong": true
+         },
+         {
+          "text": " each result against what you know."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "worked-estimates-qps-storage-bandwidth.worked-example-a-messaging-service",
+   "title": "Worked example: a messaging service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 270,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a mobile messaging app. Assumptions:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "100 million "
+         },
+         {
+          "text": "daily active users (DAU)",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each user sends 40 messages a day on average."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Average message: 100 bytes of text plus 100 bytes of metadata (IDs, timestamps), so "
+         },
+         {
+          "text": "200 bytes",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "5% of messages carry an image averaging "
+         },
+         {
+          "text": "200 KB",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Messages are kept for "
+         },
+         {
+          "text": "5 years",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Traffic"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "messages per day   = 100 M × 40            = 4 × 10⁹\nseconds per day    ≈ 10⁵ (86,400 rounded)\naverage write QPS  = 4 × 10⁹ / 10⁵         ≈ 40,000\npeak write QPS     ≈ 2 × average           ≈ 80,000"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every message is also delivered to at least one recipient and often read more than once, so read traffic is several times higher."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "100,000 seconds in a day",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A day has 86,400 seconds; rounding to 10⁵ makes the division trivial and errs on the side of a slightly higher QPS. Peak is commonly taken as 2–3× the average unless the problem says otherwise."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Storage"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "text per day    = 4 × 10⁹ × 200 B             = 8 × 10¹¹ B ≈ 0.8 TB\nimages per day  = 4 × 10⁹ × 5% × 200 KB       = 2 × 10⁸ × 2 × 10⁵ B\n                                              = 4 × 10¹³ B ≈ 40 TB\nper year        ≈ (0.8 + 40) TB × 365         ≈ 15 PB\n5 years         ≈ 75 PB"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The text is almost irrelevant: "
+      },
+      {
+       "text": "images dominate storage",
+       "strong": true
+      },
+      {
+       "text": " by a factor of fifty. That single observation shapes the design: images belong in object storage behind a CDN, not in the messages database."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Using the numbers above, roughly how much text-only message data accumulates in five years?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "About 1.5 TB"
+       }
+      ],
+      [
+       {
+        "text": "About 1.5 PB"
+       }
+      ],
+      [
+       {
+        "text": "About 150 PB"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "0.8 TB/day × 365 × 5 ≈ 1,460 TB, about 1.5 PB."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Bandwidth"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "incoming image bytes per second = 40 TB / 10⁵ s ≈ 400 MB/s average\n                                ≈ 800 MB/s at peak"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Outgoing bandwidth is higher still, because each image is downloaded by every recipient, which is another argument for serving images from a CDN."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Cache and servers"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the most recent day of text messages is hot, caching it takes about 0.8 TB of memory. Spread over servers with 64 GB of usable cache each, that is around "
+      },
+      {
+       "text": "13 cache servers",
+       "strong": true
+      },
+      {
+       "text": ", plus headroom."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If one application server can handle about 4,000 message writes per second, peak write traffic of 80,000 per second needs about "
+      },
+      {
+       "text": "20 servers",
+       "strong": true
+      },
+      {
+       "text": ", before allowing for redundancy, reads and failover headroom."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "worked-estimates-qps-storage-bandwidth.habits-that-make-estimates-good",
+   "title": "Habits that make estimates good",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 121,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Round aggressively.",
+          "strong": true
+         },
+         {
+          "text": " 99,987 / 9.1 ≈ 100,000 / 10. Precision is not the point."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write your assumptions down",
+          "strong": true
+         },
+         {
+          "text": " so others can check and change them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Label units.",
+          "strong": true
+         },
+         {
+          "text": " \"5\" means nothing; \"5 MB\" or \"5 million\" does. Unit mistakes are the most common estimation error."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate average from peak",
+          "strong": true
+         },
+         {
+          "text": ", and say which one each number is."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Check orders of magnitude",
+          "strong": true
+         },
+         {
+          "text": " against what you know. If your estimate says one server needs 10 TB of RAM, something is wrong."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Look for the dominant term.",
+          "strong": true
+         },
+         {
+          "text": " As with the images above, one factor usually dwarfs the rest and drives the design."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Forgetting replication and overhead",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Raw storage estimates ignore replication (typically three copies), indexes, and free space. Multiply raw storage by 3–4 before talking about disks and cost."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "worked-estimates-qps-storage-bandwidth.commonly-requested-estimates",
+   "title": "Commonly requested estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 107,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In design discussions you will most often be asked for "
+      },
+      {
+       "text": "QPS",
+       "strong": true
+      },
+      {
+       "text": " (average and peak), "
+      },
+      {
+       "text": "storage",
+       "strong": true
+      },
+      {
+       "text": " over the retention period, "
+      },
+      {
+       "text": "bandwidth",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "cache memory",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "number of servers",
+       "strong": true
+      },
+      {
+       "text": ". With practice, each takes under a minute."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A photo service gets 10 million uploads a day averaging 2 MB. What is the average upload bandwidth?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "10⁷ × 2 MB = 20 TB per day; 20 TB / 10⁵ s ≈ 200 MB/s on average (and roughly double at peak)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Say your assumptions out loud and invite correction: \"I'll assume 100 million daily users sending 40 messages each; does that sound right?\" Interviewers care more about a clear, correctable method than about the exact figure."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "worked-estimates-qps-storage-bandwidth.cross-check-with-a-second-method",
+   "title": "Cross-check with a second method",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A good habit is to estimate the same quantity two different ways. For the messaging service, storage could also be estimated per user: 40 messages × 200 B ≈ 8 KB of text per user per day, times 100 M users ≈ 0.8 TB, matching the first method. When the two methods disagree by more than a small factor, one of your assumptions is wrong, and finding it is often more valuable than the estimate itself. Ranges help too: \"between 20 and 60 PB\" is honest when an assumption such as the share of messages with images is uncertain."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "worked-estimates-qps-storage-bandwidth.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 51,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Method: assumptions, traffic, storage, bandwidth, memory and servers, then sanity-check."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A day is about 10⁵ seconds; peak is typically 2–3× average."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Find the dominant term; it often decides the architecture (here: images, so object storage plus CDN)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Round, label units, state assumptions, and multiply raw storage for replication and overhead."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "worked-estimates-qps-storage-bandwidth.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 2 · Example: estimate QPS and storage requirements; Tips"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,674 @@
  "track": "part-1",
  "module": "from-one-server-to-millions-of-users",
  "title": "Message queues; logging, metrics and automation",
- "summary": "",
+ "summary": "Message queues decouple producers from consumers so each side scales and fails independently. Logging, metrics and automation keep a growing system observable and deployable.",
  "core": true,
  "order": 18,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 744,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "multiple-data-centers"
+ ],
+ "sections": [
+  {
+   "id": "message-queues-logging-metrics-and-automation.overview",
+   "title": "Message queues; logging, metrics and automation",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As a system grows, two kinds of problem appear that have nothing to do with raw capacity. Components become tightly coupled, so one slow part drags down another. And the system becomes too big for anyone to understand by looking at it. This lesson adds the tools that address both."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-queues-logging-metrics-and-automation.message-queues",
+   "title": "Message queues",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 317,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "message queue",
+       "strong": true
+      },
+      {
+       "text": " is a durable component, usually stored in memory with persistence to disk, that lets one part of a system hand work to another asynchronously."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producers",
+          "strong": true
+         },
+         {
+          "text": " (publishers) put messages onto the queue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumers",
+          "strong": true
+         },
+         {
+          "text": " (subscribers) take messages off and process them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The producer does not wait for the work to be done; it only waits for the queue to accept the message. Producer and consumer do not even need to be running at the same time."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "A worked example: photo processing"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A photo app lets users upload pictures. Each picture must be resized into several sizes, have its metadata stripped, and be scanned for prohibited content. That work takes seconds and is CPU-heavy. Doing it inside the upload request would make users wait and would tie up web servers."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With a queue:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The web server stores the original photo and puts a message "
+         },
+         {
+          "text": "{photo_id: 81723, user_id: 1001}",
+          "code": true
+         },
+         {
+          "text": " on the queue, then immediately replies \"upload received\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A pool of "
+         },
+         {
+          "text": "worker",
+          "strong": true
+         },
+         {
+          "text": " processes takes messages off the queue and processes each photo."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the queue grows long, add workers; when it is nearly empty, remove some. The web tier is unaffected either way."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Web servers publish photo-processing jobs to a queue; a pool of workers consumes the jobs and writes results to storage.",
+     "caption": "The queue decouples the fast web tier from slow background work.",
+     "nodes": [
+      {
+       "id": "web",
+       "label": "Web servers",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "producers"
+      },
+      {
+       "id": "q",
+       "label": "Message queue",
+       "kind": "queue",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "w",
+       "label": "Photo workers",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "consumers"
+      },
+      {
+       "id": "s",
+       "label": "Photo storage",
+       "kind": "store",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "web",
+       "to": "q",
+       "label": "publish job"
+      },
+      {
+       "from": "q",
+       "to": "w",
+       "label": "consume"
+      },
+      {
+       "from": "w",
+       "to": "s",
+       "label": "write sizes"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why decoupling matters"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Independent scaling.",
+          "strong": true
+         },
+         {
+          "text": " Producers and consumers scale separately, according to their own load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Absorbing bursts.",
+          "strong": true
+         },
+         {
+          "text": " A traffic spike fills the queue instead of overwhelming the consumers; workers catch up afterwards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fault isolation.",
+          "strong": true
+         },
+         {
+          "text": " If the workers crash, messages wait in the queue rather than being lost, and producers keep working."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The photo workers are down for ten minutes. What happens to uploads in a queue-based design?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Uploads fail until the workers return"
+       }
+      ],
+      [
+       {
+        "text": "Uploads succeed; jobs wait in the queue and are processed when workers return"
+       }
+      ],
+      [
+       {
+        "text": "The queue drops all jobs older than a minute"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The producer only needs the queue. Messages persist until consumers come back and process them."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "What queues cost",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Asynchronous work means the result is not ready when the request returns, so the user experience must show \"processing\" states. You also gain a component to operate, and must handle duplicate or out-of-order messages and work that fails repeatedly (Module 5.4)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-queues-logging-metrics-and-automation.logging-metrics-and-automation",
+   "title": "Logging, metrics and automation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 263,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A website on a handful of servers can be managed by hand. A large one cannot. Three practices become essential."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Logging"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Monitor "
+      },
+      {
+       "text": "error logs",
+       "strong": true
+      },
+      {
+       "text": " to find problems. Logs can be kept per server, but on a large fleet it is far more practical to send them to a "
+      },
+      {
+       "text": "centralised logging service",
+       "strong": true
+      },
+      {
+       "text": " where they can be searched and aggregated."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Metrics"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Collecting metrics tells you how the system and the business are doing. Useful categories:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Per-machine metrics:",
+          "strong": true
+         },
+         {
+          "text": " processor load, memory, storage throughput and network traffic of each server."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregated metrics:",
+          "strong": true
+         },
+         {
+          "text": " the performance of a whole tier, such as database query latency or cache hit rate."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Business metrics:",
+          "strong": true
+         },
+         {
+          "text": " how many people use the product each day, how many come back, sign-ups and revenue."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 5.5 designs a complete metrics and alerting system."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Automation"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a system is big and complex, automation improves productivity and reduces human error, which Lesson 1.1.3 identified as a leading cause of outages:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Continuous integration",
+          "strong": true
+         },
+         {
+          "text": ": every code change is automatically built and tested, so problems are caught early."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automated "
+         },
+         {
+          "text": "build, test and deploy",
+          "strong": true
+         },
+         {
+          "text": " pipelines make releases routine instead of risky."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Part 7 covers testing, CI and CD in depth."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Correlate everything",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Give each incoming request an ID and include it in every log line and downstream call. When something fails, you can then follow one user's request across every service it touched."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Give one example each of a host-level, an aggregated and a business metric."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Host-level: CPU or memory use of a server. Aggregated: p99 latency of the database tier or cache hit rate. Business: daily active users, revenue or retention."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-queues-logging-metrics-and-automation.the-design-so-far",
+   "title": "The design so far",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Load balancer, stateless web tier, shared session store, cache tier, CDN, leader-follower databases, multiple data centers, a message queue with workers, plus centralised logging, metrics and automated deployment. The remaining bottleneck is the one the database replicas could not solve: "
+      },
+      {
+       "text": "writes",
+       "strong": true
+      },
+      {
+       "text": ", and data that no longer fits on one machine. The final lesson of the module tackles it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-queues-logging-metrics-and-automation.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Message queues let producers hand off work asynchronously; consumers process it independently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queues enable independent scaling, absorb bursts and isolate failures."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Centralise logs; track host-level, aggregated and business metrics."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automate builds, tests and deploys to keep a large system safe to change."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-queues-logging-metrics-and-automation.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 1 · Message queue; Logging, metrics, automation; Adding message queues and different tools"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

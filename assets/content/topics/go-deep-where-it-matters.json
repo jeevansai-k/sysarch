@@ -4,13 +4,574 @@
  "track": "part-1",
  "module": "a-method-for-any-design-problem",
  "title": "Go deep where it matters",
- "summary": "",
+ "summary": "Step 3. Pick the few components that carry the most risk or scale, and design them properly, naming trade-offs as you go.",
  "core": true,
  "order": 25,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 714,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "propose-a-high-level-design-and-get"
+ ],
+ "sections": [
+  {
+   "id": "go-deep-where-it-matters.overview",
+   "title": "Go deep where it matters",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "After step 2 everyone agrees on the overall shape of the system and knows which areas are hard. Step 3 is where you show depth: you choose a few components and design them in detail. You cannot go deep on everything in the time available, so "
+      },
+      {
+       "text": "choosing what to go deep on",
+       "strong": true
+      },
+      {
+       "text": " is itself part of the skill."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go-deep-where-it-matters.how-to-choose-what-to-deepen",
+   "title": "How to choose what to deepen",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 181,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Prioritise the components where the design is most likely to fail or most interesting:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The bottleneck under load.",
+          "strong": true
+         },
+         {
+          "text": " Where do your estimates say the system breaks first?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The part that makes this problem special.",
+          "strong": true
+         },
+         {
+          "text": " For a URL shortener, it is generating short, unique keys. For a chat system, it is delivering messages to online users in real time. For a payments system, it is never charging twice."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Where correctness is subtle.",
+          "strong": true
+         },
+         {
+          "text": " Concurrency, consistency between stores, failure recovery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What the other person cares about.",
+          "strong": true
+         },
+         {
+          "text": " In an interview, the interviewer may steer you; in a team, someone may already be worried about a specific area. Ask."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For the comments system, three candidates stand out:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reading the first page fast",
+          "strong": true
+         },
+         {
+          "text": " for very popular articles (caching and hot keys)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Showing a new comment immediately to its author",
+          "strong": true
+         },
+         {
+          "text": " while others see it after moderation (read-your-writes)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ordering and pagination",
+          "strong": true
+         },
+         {
+          "text": " with time-ordered comment IDs and cursors."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "For a ticket-booking system, which area most deserves a deep dive?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The colour scheme of the confirmation email"
+       }
+      ],
+      [
+       {
+        "text": "Preventing two people from booking the same seat at the same moment"
+       }
+      ],
+      [
+       {
+        "text": "The exact logging library"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Double booking is the correctness problem that makes the design hard and that users care about. That is where depth matters."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go-deep-where-it-matters.going-deep-an-example",
+   "title": "Going deep: an example",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 199,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Take the first candidate: one viral article receives 30,000 comment-list reads per second, all for the same key."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Problem.",
+          "strong": true
+         },
+         {
+          "text": " The per-article cache entry lives on one cache node, which becomes a hot spot; when the entry is invalidated after a new comment, thousands of requests miss at once and hit the same database shard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Options.",
+          "strong": true
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": true,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Replicate hot keys across several cache nodes and read from a random one."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Keep a tiny in-process cache on each API server for the hottest articles, with a TTL of a second or two."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Instead of invalidating on every new comment, update the cached page in place (prepend the comment) or rebuild it with a single-flight lock so only one request goes to the database."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trade-offs.",
+          "strong": true
+         },
+         {
+          "text": " Options 1 and 2 add staleness (up to the TTL) and complexity; option 3 keeps freshness but requires careful handling of concurrent writers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decision.",
+          "strong": true
+         },
+         {
+          "text": " Combine 2 and 3: an in-process cache absorbs the read storm, and single-flight rebuilds protect the database. Staleness of a second or two for other readers is acceptable under the requirements from step 1."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notice the pattern: "
+      },
+      {
+       "text": "problem → options → trade-offs → decision tied to the requirements",
+       "strong": true
+      },
+      {
+       "text": ". Repeating that pattern is what depth looks like."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Each API server has a small in-process cache for the hottest articles in front of the shared cache; on a miss, a single-flight lock ensures only one request rebuilds the entry from the database.",
+     "caption": "Absorbing a read storm on one hot article.",
+     "nodes": [
+      {
+       "id": "api",
+       "label": "API server",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "local",
+       "label": "In-process cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 0,
+       "note": "TTL 1–2 s"
+      },
+      {
+       "id": "shared",
+       "label": "Shared cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "db",
+       "label": "Comments shard",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "api",
+       "to": "local",
+       "label": "1st",
+       "dir": "both"
+      },
+      {
+       "from": "api",
+       "to": "shared",
+       "label": "2nd",
+       "dir": "both"
+      },
+      {
+       "from": "shared",
+       "to": "db",
+       "label": "single-flight rebuild",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go-deep-where-it-matters.keep-the-time-in-mind",
+   "title": "Keep the time in mind",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 154,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It is easy to spend all of step 3 on one fascinating detail, say a custom hashing scheme, while never addressing the bottleneck that would actually take the system down. Check the clock and move on once you have made a decision and justified it."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Depth without relevance",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explaining a clever algorithm in detail impresses no one if it is not where the system's risk lies. Tie every deep dive back to a requirement or a number from your estimates."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Narrate trade-offs explicitly: \"Option A gives fresher data but costs a database read per new comment; option B serves data up to two seconds old but protects the database. The requirements allow a few seconds of staleness, so I'll pick B.\" That sentence shows exactly the judgement interviewers look for."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Describe the four-part pattern a good deep dive follows."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "State the problem, list options, compare their trade-offs, and make a decision justified by the requirements or estimates."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go-deep-where-it-matters.when-the-deep-dive-is-chosen-for-you",
+   "title": "When the deep dive is chosen for you",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sometimes the interviewer or a colleague asks you to go deep on something you did not plan for, such as how the cache stays consistent or how IDs are generated. Treat it the same way: restate the specific problem, think aloud about two or three options, and pick one. Not knowing a specific product is fine; reasoning from first principles about the trade-offs is what is being tested."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go-deep-where-it-matters.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 46,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Step 3 is depth on a few components, not breadth on all of them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Choose: the bottleneck, the special part of the problem, subtle correctness, and what your audience cares about."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Follow problem → options → trade-offs → decision tied to requirements."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Watch the time; depth must be relevant."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go-deep-where-it-matters.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 8,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 3 · Step 3 - Design deep dive"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

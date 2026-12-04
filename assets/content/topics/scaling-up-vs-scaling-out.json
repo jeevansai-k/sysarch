@@ -4,13 +4,550 @@
  "track": "part-1",
  "module": "from-one-server-to-millions-of-users",
  "title": "Scaling up vs scaling out",
- "summary": "",
+ "summary": "Vertical scaling is simple but capped and fragile; horizontal scaling removes the ceiling and the single point of failure, at the cost of distributing work.",
  "core": true,
  "order": 11,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 764,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "choosing-a-database-relational-or-not"
+ ],
+ "sections": [
+  {
+   "id": "scaling-up-vs-scaling-out.overview",
+   "title": "Scaling up vs scaling out",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Your web server is busy. Requests are slowing down at peak hours. There are two ways to give the service more capacity, and choosing between them is one of the most basic decisions in system design."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-up-vs-scaling-out.vertical-scaling-a-bigger-machine",
+   "title": "Vertical scaling: a bigger machine",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 150,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Vertical scaling",
+       "strong": true
+      },
+      {
+       "text": ", or "
+      },
+      {
+       "text": "scaling up",
+       "em": true
+      },
+      {
+       "text": ", means adding power to the machine you already have: more CPU cores, more RAM, faster disks, a faster network card. Its great attraction is "
+      },
+      {
+       "text": "simplicity",
+       "strong": true
+      },
+      {
+       "text": ". Nothing about the software changes. There is still one server, one copy of the data, one place to look when something goes wrong."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When traffic is low, vertical scaling is often the right first move. Modern servers are large: hundreds of cores and terabytes of memory are available, and cloud providers let you resize an instance in minutes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But vertical scaling has two serious limits."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A hard ceiling.",
+          "strong": true
+         },
+         {
+          "text": " There is a largest machine you can buy or rent. Past that, there is no next size."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No redundancy.",
+          "strong": true
+         },
+         {
+          "text": " It is still one server. If it fails, or needs a reboot, the service is down."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There is also cost: the biggest machines cost disproportionately more per unit of capacity than mid-sized ones."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-up-vs-scaling-out.horizontal-scaling-more-machines",
+   "title": "Horizontal scaling: more machines",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 174,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Horizontal scaling",
+       "strong": true
+      },
+      {
+       "text": ", or "
+      },
+      {
+       "text": "scaling out",
+       "em": true
+      },
+      {
+       "text": ", means adding more servers and spreading the work among them. Instead of one big web server you run, say, eight ordinary ones."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scaling out solves both limits of scaling up:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "there is no practical ceiling: add another machine when you need more capacity;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "if one machine fails, the others keep serving, so the machine is no longer a single point of failure."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The price is "
+      },
+      {
+       "text": "distribution",
+       "strong": true
+      },
+      {
+       "text": ". Something has to decide which server handles each request (a load balancer, next lesson). Servers must not depend on anything stored only locally (Lesson 1.2.8). And for stateful components such as databases, spreading data across machines raises hard questions about replication and consistency (Parts 2 and 3)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Left, one large server receiving all traffic. Right, several ordinary servers sharing the traffic.",
+     "caption": "Up versus out.",
+     "nodes": [
+      {
+       "id": "t1",
+       "label": "Traffic",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "big",
+       "label": "One large server",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "t2",
+       "label": "Traffic",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "s1",
+       "label": "Server",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "s2",
+       "label": "Server",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "s3",
+       "label": "Server",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "t1",
+       "to": "big"
+      },
+      {
+       "from": "t2",
+       "to": "s1"
+      },
+      {
+       "from": "t2",
+       "to": "s2"
+      },
+      {
+       "from": "t2",
+       "to": "s3"
+      }
+     ],
+     "groups": [
+      {
+       "label": "Scale up",
+       "nodes": [
+        "t1",
+        "big"
+       ]
+      },
+      {
+       "label": "Scale out",
+       "nodes": [
+        "t2",
+        "s1",
+        "s2",
+        "s3"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A startup's single web server is at 70% CPU at peak. The team has two weeks before a marketing launch that may triple traffic. What is a sensible plan?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Rewrite the application to run on 50 small machines before launch"
+       }
+      ],
+      [
+       {
+        "text": "Scale up now for headroom, and make the web tier stateless so it can scale out behind a load balancer"
+       }
+      ],
+      [
+       {
+        "text": "Do nothing until the server crashes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Scaling up buys quick headroom with no code changes; preparing a stateless web tier makes scaling out possible when one machine is no longer enough."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-up-vs-scaling-out.why-the-web-tier-scales-out-first",
+   "title": "Why the web tier scales out first",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 248,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not all components are equally easy to scale out. "
+      },
+      {
+       "text": "Stateless",
+       "strong": true
+      },
+      {
+       "text": " components, such as web servers that keep no user data between requests, are easy: every copy is identical, so any request can go to any copy. "
+      },
+      {
+       "text": "Stateful",
+       "strong": true
+      },
+      {
+       "text": " components, above all databases, are hard: every copy must agree on the data. That is why real systems usually scale out the web tier early and keep the database on one powerful machine as long as it can cope, adding replicas and caches before splitting data across machines."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Up vs out, summarised",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Scale up: simple, no code changes, fast to do; but capped, costly at the top end, and still a single point of failure. Scale out: no ceiling, tolerates machine loss, cheaper commodity hardware; but needs load balancing, stateless design and, for data, replication and partitioning."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Use both",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Good designs mix the two. Scale up the components that are hard to distribute (often the primary database), and scale out the components that are easy to replicate (web and application servers, caches, read replicas)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a large-scale application's database usually the last component to be scaled out?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It is stateful: copies must stay consistent, which needs replication and partitioning machinery. Stateless web servers, by contrast, can simply be copied behind a load balancer."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "State your scaling choice with its reason: \"the web tier is stateless, so I scale it out behind a load balancer; the database stays on one primary with read replicas until writes exceed what one machine can take\". Interviewers listen for the "
+        },
+        {
+         "text": "because",
+         "em": true
+        },
+        {
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-up-vs-scaling-out.signals-that-it-is-time-to-scale",
+   "title": "Signals that it is time to scale",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 82,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Do not scale on instinct; scale on evidence. Typical signals are sustained CPU above roughly 60–70% at peak (leaving no headroom for spikes), memory pressure that causes swapping or frequent garbage collection, rising p99 latency as load increases, queues of requests building up in the web server, and connection pools that are often exhausted. Track these over weeks: a steady upward trend tells you when you will run out, so you can scale before users notice rather than during an outage."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-up-vs-scaling-out.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 56,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Vertical scaling (bigger machine) is simple but has a hard ceiling, is costly at the top, and keeps a single point of failure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Horizontal scaling (more machines) removes the ceiling and the SPOF but requires distributing work and data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateless tiers scale out easily; stateful data tiers are the hard part."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Real systems combine both approaches."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-up-vs-scaling-out.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 1 · Vertical scaling vs horizontal scaling"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 1 · Approaches for Coping with Load · p. 17"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

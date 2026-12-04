@@ -4,13 +4,633 @@
  "track": "part-1",
  "module": "what-makes-a-system-good",
  "title": "Describing load",
- "summary": "",
+ "summary": "Saying a system is scalable means nothing until you describe the load. Load parameters such as request rates, read/write ratios and fan-out decide which design wins.",
  "core": true,
  "order": 6,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 849,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "software-errors-and-human-errors"
+ ],
+ "sections": [
+  {
+   "id": "describing-load.overview",
+   "title": "Describing load",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 52,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A system that works well today will not necessarily work well tomorrow. The most common reason is "
+      },
+      {
+       "text": "growth in load",
+       "strong": true
+      },
+      {
+       "text": ": ten times the users, a hundred times the data, a feature that is suddenly far more popular than expected. "
+      },
+      {
+       "text": "Scalability",
+       "strong": true
+      },
+      {
+       "text": " is the word for a system's ability to cope with that growth."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-load.is-it-scalable-is-the-wrong-question",
+   "title": "\"Is it scalable?\" is the wrong question",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Saying \"X is scalable\" or \"Y does not scale\" is meaningless on its own. Scalability is not a property you either have or lack. The useful questions are concrete:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When load grows in "
+         },
+         {
+          "text": "this specific way",
+          "em": true
+         },
+         {
+          "text": ", which options do we have?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Which resources would we add, and where, to absorb the "
+         },
+         {
+          "text": "extra",
+          "em": true
+         },
+         {
+          "text": " work?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before you can answer either, you must be able to describe the current load in numbers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-load.load-parameters",
+   "title": "Load parameters",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 150,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Load is described with a few numbers called "
+      },
+      {
+       "text": "load parameters",
+       "strong": true
+      },
+      {
+       "text": ". Which parameters matter depends entirely on the architecture:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "requests per second",
+          "strong": true
+         },
+         {
+          "text": " arriving at a web server;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "the "
+         },
+         {
+          "text": "read/write mix",
+          "strong": true
+         },
+         {
+          "text": " a database sees;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "how many users are "
+         },
+         {
+          "text": "online at the same moment",
+          "strong": true
+         },
+         {
+          "text": " in a chat room or a game;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "hit rate",
+          "strong": true
+         },
+         {
+          "text": " of a cache;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "fan-out",
+          "strong": true
+         },
+         {
+          "text": ": how many other items one request has to touch."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sometimes the average case is what matters; sometimes the bottleneck is driven by a small number of extreme cases. A good description of load names the parameters that actually stress "
+      },
+      {
+       "text": "your",
+       "em": true
+      },
+      {
+       "text": " design."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "For a key-value store that serves product pages, which load parameter would you look at first to decide whether a cache will help?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Number of engineers"
+       }
+      ],
+      [
+       {
+        "text": "Ratio of reads to writes and how concentrated reads are on popular keys"
+       }
+      ],
+      [
+       {
+        "text": "Size of the source code"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A cache pays off when reads dominate and many reads hit the same keys. The read/write ratio and the popularity distribution tell you how good the hit rate can be."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-load.a-worked-example-delivering-a-home-feed",
+   "title": "A worked example: delivering a home feed",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 325,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a photo-sharing app. Users post photos, and each user has a "
+      },
+      {
+       "text": "home feed",
+       "strong": true
+      },
+      {
+       "text": " showing recent posts from the accounts they follow. Suppose, at peak:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "users publish about "
+         },
+         {
+          "text": "5,000 posts per second",
+          "strong": true
+         },
+         {
+          "text": ";"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "users open their home feed about "
+         },
+         {
+          "text": "400,000 times per second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing 5,000 small posts per second is not hard. The difficulty is "
+      },
+      {
+       "text": "fan-out",
+       "strong": true
+      },
+      {
+       "text": ": each account is followed by many others, and each user follows many accounts. There are two broad ways to build the feed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Approach 1: compute the feed when it is read.",
+       "strong": true
+      },
+      {
+       "text": " Posts go into one global table. When a user opens their feed, look up everyone they follow, fetch each one's recent posts, and merge them by time. In SQL this is a join between follows and posts. Writes are cheap; every one of the 400,000 reads per second does a lot of work."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Approach 2: compute the feed when a post is written.",
+       "strong": true
+      },
+      {
+       "text": " Keep a per-user feed list, like a mailbox. When someone posts, look up all of their followers and insert the new post into each follower's feed list. Reading a feed is now a single cheap lookup; writes do the heavy lifting."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Fan-out on write. A new post from one account is copied into the feed lists of each of its followers; reading a feed then reads only that user's list.",
+     "caption": "Approach 2: pay at write time so that the far more frequent reads are cheap.\n",
+     "nodes": [
+      {
+       "id": "author",
+       "label": "Author posts",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "svc",
+       "label": "Fan-out service",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "f1",
+       "label": "Feed of follower 1",
+       "kind": "cache",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "f2",
+       "label": "Feed of follower 2",
+       "kind": "cache",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "f3",
+       "label": "Feed of follower N",
+       "kind": "cache",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "author",
+       "to": "svc",
+       "label": "new post"
+      },
+      {
+       "from": "svc",
+       "to": "f1"
+      },
+      {
+       "from": "svc",
+       "to": "f2"
+      },
+      {
+       "from": "svc",
+       "to": "f3"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Approach 2 works better here because there are "
+      },
+      {
+       "text": "80 times more feed reads than posts",
+       "strong": true
+      },
+      {
+       "text": ", so doing more work on write and less on read is a good trade. But it has a cost. If the average account has 300 followers, 5,000 posts per second become about "
+      },
+      {
+       "text": "1.5 million feed inserts per second",
+       "strong": true
+      },
+      {
+       "text": ". And the average hides the real problem: some accounts have tens of millions of followers. One post from such an account would trigger tens of millions of writes, and followers would wait for the post to appear."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the key load parameter for this design is not just posts per second but the "
+      },
+      {
+       "text": "distribution of followers per account",
+       "strong": true
+      },
+      {
+       "text": ", weighted by how often each account posts. That number decides how much fan-out work the system must do."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-load.hybrids-follow-from-the-load-description",
+   "title": "Hybrids follow from the load description",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 188,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once you can see the distribution, the obvious design is a hybrid. Most accounts use fan-out on write. The few accounts with enormous follower counts are excluded; their posts are fetched at read time and merged into the reader's precomputed feed, as in approach 1. Both approaches are used, each where the load makes it cheap."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Fan-out on write vs on read",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fan-out on write makes reads fast but multiplies writes, especially for accounts with huge audiences. Fan-out on read keeps writes cheap but makes every read expensive. The read/write ratio and the follower distribution decide which wins, and often the answer is both."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't you decide between the two feed approaches by looking only at the average number of followers?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The averages hide skew. A few accounts with millions of followers turn one post into millions of writes under fan-out on write; the distribution, weighted by how often those accounts post, decides the real cost."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "\"What are the read and write rates, and how skewed are they?\" is one of the first questions to ask in any design interview. Module 4.5 designs a complete news feed using exactly this reasoning."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-load.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 56,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalability is about specific kinds of growth and specific options for handling them, not a yes/no property."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Describe load with load parameters: request rates, read/write ratio, active users, hit rate, fan-out."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Averages hide skew; the extreme cases often decide the bottleneck."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The right architecture follows from the load description, and is often a hybrid."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describing-load.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 1 · Scalability; Describing Load · pp. 10–13"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

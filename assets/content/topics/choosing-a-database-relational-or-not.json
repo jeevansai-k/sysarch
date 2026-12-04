@@ -4,13 +4,677 @@
  "track": "part-1",
  "module": "from-one-server-to-millions-of-users",
  "title": "Choosing a database: relational or not",
- "summary": "",
+ "summary": "Separating the database from the web server is the first scaling step. Then comes the choice between a relational database and a non-relational one, and when each fits.",
  "core": true,
  "order": 10,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 723,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "a-single-server-setup-and-how-requests"
+ ],
+ "sections": [
+  {
+   "id": "choosing-a-database-relational-or-not.overview",
+   "title": "Choosing a database: relational or not",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 65,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The first growth step is usually to give the data its own home. Moving the database onto a separate server means the web tier (handling requests) and the data tier (storing and querying data) no longer fight for the same CPU and memory, and each can be scaled independently later."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The web server now runs on its own machine and talks to a separate database server; DNS still resolves the site name for clients.",
+     "caption": "Web tier and data tier on separate servers.",
+     "nodes": [
+      {
+       "id": "user",
+       "label": "Browser / app",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "dns",
+       "label": "DNS",
+       "kind": "external",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "web",
+       "label": "Web server",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "db",
+       "label": "Database server",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "user",
+       "to": "dns",
+       "dir": "both"
+      },
+      {
+       "from": "user",
+       "to": "web",
+       "label": "HTTP",
+       "dir": "both"
+      },
+      {
+       "from": "web",
+       "to": "db",
+       "label": "queries",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With the database on its own machine, the next question is "
+      },
+      {
+       "text": "which kind",
+       "em": true
+      },
+      {
+       "text": " of database."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "choosing-a-database-relational-or-not.relational-databases",
+   "title": "Relational databases",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 106,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Relational databases",
+       "strong": true
+      },
+      {
+       "text": " (an RDBMS, such as PostgreSQL, MySQL, Oracle or SQL Server) store data in "
+      },
+      {
+       "text": "tables",
+       "strong": true
+      },
+      {
+       "text": " made of rows and columns. A schema defines which columns each table has. Relationships between tables are expressed by keys, and you combine tables at query time with "
+      },
+      {
+       "text": "joins",
+       "strong": true
+      },
+      {
+       "text": ". Queries are written in "
+      },
+      {
+       "text": "SQL",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Relational databases have been the default for over forty years for good reasons:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a mature, well-understood model that fits a huge range of business data;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "transactions",
+          "strong": true
+         },
+         {
+          "text": " that keep related changes consistent (Module 3.4);"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a powerful declarative query language that lets the database choose how to execute a query;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "excellent tooling, operational knowledge and talent availability."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "choosing-a-database-relational-or-not.non-relational-databases",
+   "title": "Non-relational databases",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 155,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-relational",
+       "strong": true
+      },
+      {
+       "text": " databases, often grouped under the label "
+      },
+      {
+       "text": "NoSQL",
+       "strong": true
+      },
+      {
+       "text": ", drop some of the relational model's features to gain others. They come in several families:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Family"
+       }
+      ],
+      [
+       {
+        "text": "Data shape"
+       }
+      ],
+      [
+       {
+        "text": "Examples of systems"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Key-value",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "An opaque value per key"
+        }
+       ],
+       [
+        {
+         "text": "Redis, DynamoDB, Riak"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Document",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Self-contained JSON-like documents"
+        }
+       ],
+       [
+        {
+         "text": "MongoDB, Couchbase"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Wide-column",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Rows with many dynamic columns, grouped in families"
+        }
+       ],
+       [
+        {
+         "text": "Cassandra, HBase, Bigtable"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Graph",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Vertices and edges"
+        }
+       ],
+       [
+        {
+         "text": "Neo4j, JanusGraph"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many of these do not support joins at all, or support them only in limited ways. In exchange they may offer a more flexible schema, a data model closer to the application's objects, or easier horizontal scaling."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your data is a set of user profiles that are always read and written as a whole, by user ID, at very high rates. Which family fits most naturally?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Graph database"
+       }
+      ],
+      [
+       {
+        "text": "Key-value or document store"
+       }
+      ],
+      [
+       {
+        "text": "Relational with many joins"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Access is always \"get or put this profile by ID\", with no relationships to traverse. A key-value or document store models that directly and scales out easily."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "choosing-a-database-relational-or-not.how-to-choose",
+   "title": "How to choose",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 179,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For most applications a "
+      },
+      {
+       "text": "relational database is the right default",
+       "strong": true
+      },
+      {
+       "text": ": it is well understood, it handles a wide variety of access patterns, and it rarely surprises you. A non-relational store may be the better choice when:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "the application needs "
+         },
+         {
+          "text": "very low latency",
+          "strong": true
+         },
+         {
+          "text": " for simple lookups at enormous scale;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "the data is "
+         },
+         {
+          "text": "unstructured",
+          "strong": true
+         },
+         {
+          "text": " or its structure varies widely between records;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "you only ever need to "
+         },
+         {
+          "text": "serialise and deserialise",
+          "strong": true
+         },
+         {
+          "text": " whole objects (JSON, XML, YAML) by key, with no relational queries;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "you must store a "
+         },
+         {
+          "text": "massive amount of data",
+          "strong": true
+         },
+         {
+          "text": " and the workload partitions cleanly by key."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Relational vs non-relational",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Relational databases give you joins, transactions and flexible queries, but scaling writes beyond one machine takes work. Many non-relational stores scale out by design and offer flexible schemas, but push join logic, consistency handling and schema discipline into application code."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Choosing NoSQL \"for scale\" too early",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The scale at which a single well-tuned relational database stops being enough is far higher than most products ever reach. Choosing a non-relational store only because it \"scales\" often trades away transactions and query flexibility you will need, to solve a problem you may never have."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "choosing-a-database-relational-or-not.it-is-not-eitheror",
+   "title": "It is not either/or",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Large systems frequently use "
+      },
+      {
+       "text": "several kinds",
+       "strong": true
+      },
+      {
+       "text": " of database at once, each for the part of the problem it suits: relational for orders and payments, a key-value store for sessions, a search index for full-text queries, a wide-column store for event history. This pattern is sometimes called "
+      },
+      {
+       "text": "polyglot persistence",
+       "em": true
+      },
+      {
+       "text": ". As Module 1.1 warned, combining stores means you must keep them consistent, and that is your responsibility."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Part 2 of the course goes much deeper: how relational, document and graph models differ (Module 2.1), and how databases store and index data on disk (Module 2.2)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Give two situations where a non-relational database may be a better fit than a relational one."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Any two of: very low-latency simple lookups at huge scale; unstructured or highly variable data; only storing and fetching whole serialised objects by key; massive data volumes that partition cleanly by key."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "choosing-a-database-relational-or-not.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 56,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate the database from the web server so each tier can scale independently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Relational databases (tables, SQL, joins, transactions) are the sensible default."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Non-relational families: key-value, document, wide-column, graph."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consider non-relational stores for very low latency, unstructured data, whole-object access or massive key-partitioned data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Big systems often combine several databases, each for what it does best."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "choosing-a-database-relational-or-not.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 1 · Database; Which databases to use?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Relational Model Versus Document Model · p. 28"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

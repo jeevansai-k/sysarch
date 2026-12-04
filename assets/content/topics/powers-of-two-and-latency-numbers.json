@@ -4,13 +4,819 @@
  "track": "part-1",
  "module": "back-of-the-envelope-estimation",
  "title": "Powers of two and latency numbers",
- "summary": "",
+ "summary": "Fast estimates rest on two tables you should know by heart, powers of two for sizes and typical latencies for operations, plus the lessons they teach about memory, disks and networks.",
  "core": true,
  "order": 20,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 737,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "sharding-the-database-and-the-full-picture"
+ ],
+ "sections": [
+  {
+   "id": "powers-of-two-and-latency-numbers.overview",
+   "title": "Powers of two and latency numbers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In design discussions you constantly need rough numbers. Will a year of data fit on one disk? Can one server handle the load? Is a cross-region call affordable inside a request? Engineers answer these in seconds with "
+      },
+      {
+       "text": "back-of-the-envelope estimation",
+       "strong": true
+      },
+      {
+       "text": ": quick calculations built on a few memorised facts and sensible assumptions. This module teaches the facts and the method."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "powers-of-two-and-latency-numbers.powers-of-two",
+   "title": "Powers of two",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 107,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data sizes are counted in powers of two. A byte is 8 bits; an ASCII character takes one byte. The units you will use constantly:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Power"
+       }
+      ],
+      [
+       {
+        "text": "Approximate value"
+       }
+      ],
+      [
+       {
+        "text": "Name"
+       }
+      ],
+      [
+       {
+        "text": "Short"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "2¹⁰"
+        }
+       ],
+       [
+        {
+         "text": "1 thousand"
+        }
+       ],
+       [
+        {
+         "text": "kilobyte"
+        }
+       ],
+       [
+        {
+         "text": "1 KB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2²⁰"
+        }
+       ],
+       [
+        {
+         "text": "1 million"
+        }
+       ],
+       [
+        {
+         "text": "megabyte"
+        }
+       ],
+       [
+        {
+         "text": "1 MB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2³⁰"
+        }
+       ],
+       [
+        {
+         "text": "1 billion"
+        }
+       ],
+       [
+        {
+         "text": "gigabyte"
+        }
+       ],
+       [
+        {
+         "text": "1 GB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2⁴⁰"
+        }
+       ],
+       [
+        {
+         "text": "1 trillion"
+        }
+       ],
+       [
+        {
+         "text": "terabyte"
+        }
+       ],
+       [
+        {
+         "text": "1 TB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2⁵⁰"
+        }
+       ],
+       [
+        {
+         "text": "1 quadrillion"
+        }
+       ],
+       [
+        {
+         "text": "petabyte"
+        }
+       ],
+       [
+        {
+         "text": "1 PB"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For estimates, treat 2¹⁰ as 1,000. The 2.4% error does not matter when the goal is the right order of magnitude."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Roughly how much storage do 2 billion records of 500 bytes each need?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "About 1 GB"
+       }
+      ],
+      [
+       {
+        "text": "About 1 TB"
+       }
+      ],
+      [
+       {
+        "text": "About 1 PB"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "2 × 10⁹ × 500 B = 10¹² B, which is about 1 TB."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "powers-of-two-and-latency-numbers.latency-numbers-worth-knowing",
+   "title": "Latency numbers worth knowing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 199,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The table below gives typical orders of magnitude for common operations on a modern server. Exact values vary with hardware and change over time; what matters is the "
+      },
+      {
+       "text": "ratios",
+       "strong": true
+      },
+      {
+       "text": " between rows."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Operation"
+       }
+      ],
+      [
+       {
+        "text": "Typical time"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "L1 cache reference"
+        }
+       ],
+       [
+        {
+         "text": "~1 ns"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Branch mispredict"
+        }
+       ],
+       [
+        {
+         "text": "~3 ns"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "L2 cache reference"
+        }
+       ],
+       [
+        {
+         "text": "~4 ns"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Mutex lock/unlock"
+        }
+       ],
+       [
+        {
+         "text": "~20 ns"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Main memory reference"
+        }
+       ],
+       [
+        {
+         "text": "~100 ns"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Compress 1 KB with a fast compressor"
+        }
+       ],
+       [
+        {
+         "text": "~2 µs"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Send 2 KB over a 10 Gbps network"
+        }
+       ],
+       [
+        {
+         "text": "~2 µs"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Read 1 MB sequentially from memory"
+        }
+       ],
+       [
+        {
+         "text": "~5–10 µs"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "SSD random read"
+        }
+       ],
+       [
+        {
+         "text": "~16–100 µs"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Round trip within one data center"
+        }
+       ],
+       [
+        {
+         "text": "~500 µs"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Read 1 MB sequentially from SSD"
+        }
+       ],
+       [
+        {
+         "text": "~50 µs–1 ms"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Disk (spinning) seek"
+        }
+       ],
+       [
+        {
+         "text": "~2–10 ms"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Read 1 MB sequentially from a spinning disk"
+        }
+       ],
+       [
+        {
+         "text": "~1–5 ms"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Round trip between continents"
+        }
+       ],
+       [
+        {
+         "text": "~100–150 ms"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Units: 1 ns (nanosecond) = 10⁻⁹ s; 1 µs (microsecond) = 10⁻⁶ s = 1,000 ns; 1 ms (millisecond) = 10⁻³ s = 1,000 µs."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Feel the gaps",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If an L1 cache reference took one second, a main memory reference would take a couple of minutes, a round trip inside the data center about a week, and a request from Europe to the US and back several years."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "powers-of-two-and-latency-numbers.what-the-table-teaches",
+   "title": "What the table teaches",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 178,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Memory is fast; disk is slow.",
+          "strong": true
+         },
+         {
+          "text": " A memory reference is roughly a thousand times faster than an SSD read and tens of thousands of times faster than a disk seek. This is why caches exist."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoid disk seeks.",
+          "strong": true
+         },
+         {
+          "text": " Random reads on spinning disks are especially costly; sequential reads are far cheaper. Storage engines that turn random writes into sequential ones (Module 2.2) exploit this."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple compression is cheap.",
+          "strong": true
+         },
+         {
+          "text": " Compressing data costs a few microseconds per kilobyte, often less than sending the uncompressed bytes. Compress before sending over a network."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Network round trips inside a data center are cheap; across the world they are not.",
+          "strong": true
+         },
+         {
+          "text": " One cross-continent round trip costs as much as hundreds of in-region calls. Keep chatty conversations within a region and use CDNs and regional deployments for users far away."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A ladder of latencies from about one nanosecond for an L1 cache hit, through memory, SSD and data-center round trips, up to over a hundred milliseconds for an intercontinental round trip.",
+     "caption": "Each step is roughly two to three orders of magnitude slower.",
+     "nodes": [
+      {
+       "id": "l1",
+       "label": "CPU cache",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "~1 ns"
+      },
+      {
+       "id": "mem",
+       "label": "Memory",
+       "kind": "cache",
+       "row": 0,
+       "col": 1,
+       "note": "~100 ns"
+      },
+      {
+       "id": "ssd",
+       "label": "SSD read",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "~0.1 ms"
+      },
+      {
+       "id": "dc",
+       "label": "DC round trip",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "~0.5 ms"
+      },
+      {
+       "id": "disk",
+       "label": "Disk seek",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "~5 ms"
+      },
+      {
+       "id": "world",
+       "label": "Intercontinental",
+       "kind": "external",
+       "row": 1,
+       "col": 0,
+       "note": "~150 ms"
+      }
+     ],
+     "edges": [
+      {
+       "from": "l1",
+       "to": "mem"
+      },
+      {
+       "from": "mem",
+       "to": "ssd"
+      },
+      {
+       "from": "ssd",
+       "to": "dc"
+      },
+      {
+       "from": "dc",
+       "to": "disk"
+      },
+      {
+       "from": "disk",
+       "to": "world"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A request handler makes 20 sequential calls to a service in another continent. Roughly how much time do those calls add?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "About 20 ms"
+       }
+      ],
+      [
+       {
+        "text": "About 2–3 seconds"
+       }
+      ],
+      [
+       {
+        "text": "About 20 µs"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each round trip is ~100–150 ms, so 20 sequential calls add 2–3 s. Batch them, parallelise them, or move the service closer."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "powers-of-two-and-latency-numbers.throughput-from-latency",
+   "title": "Throughput from latency",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 126,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Latency also bounds throughput. If a single-threaded worker needs 5 ms of disk work per request, it can serve at most 200 requests per second. Ten such workers on separate disks might reach 2,000. This kind of quick reasoning tells you how many machines a design needs before you write any code."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Precision is not the goal",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Do not argue about whether a memory reference is 80 or 120 ns. The point is the order of magnitude and the ratios between levels. Round aggressively and keep moving."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do caches sit in memory rather than on disk?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A memory read is about a thousand times faster than an SSD read and tens of thousands of times faster than a disk seek, so serving hot data from memory cuts latency dramatically."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "powers-of-two-and-latency-numbers.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 57,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Know the powers of two: KB, MB, GB, TB, PB; treat 2¹⁰ as a thousand."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Know the latency ladder: cache, memory, SSD, data-center round trip, disk seek, intercontinental round trip."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Memory beats disk, sequential beats random, compression is cheap, and long-distance round trips are expensive."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency bounds throughput: requests per second per worker ≈ 1 / time per request."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "powers-of-two-and-latency-numbers.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 2 · Power of two; Latency numbers every programmer should know"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

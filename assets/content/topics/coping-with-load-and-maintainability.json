@@ -4,13 +4,631 @@
  "track": "part-1",
  "module": "what-makes-a-system-good",
  "title": "Coping with load, and maintainability (operability, simplicity, evolvability)",
- "summary": "",
+ "summary": "Scale up or scale out, manually or elastically, and design for your own load. Then keep the system maintainable through operability, simplicity and evolvability.",
  "core": true,
  "order": 8,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1136,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "describing-performance-percentiles-tail-latency"
+ ],
+ "sections": [
+  {
+   "id": "coping-with-load-and-maintainability.overview",
+   "title": "Coping with load, and maintainability (operability, simplicity, evolvability)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Knowing how to describe load and measure performance, we can ask the real question: how do we keep performance good when load grows?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coping-with-load-and-maintainability.rethink-the-architecture-as-you-grow",
+   "title": "Rethink the architecture as you grow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An architecture that suits one level of load is unlikely to suit ten times that load. A fast-growing service will probably need to rethink its architecture at every order of magnitude, and sometimes more often. Do not expect today's design to be the final one."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coping-with-load-and-maintainability.scaling-up-vs-scaling-out",
+   "title": "Scaling up vs scaling out",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 208,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are two basic ways to add capacity:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scaling up",
+          "strong": true
+         },
+         {
+          "text": " (vertical scaling): move to a more powerful machine with more CPU, memory and disk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scaling out",
+          "strong": true
+         },
+         {
+          "text": " (horizontal scaling): spread the load across several smaller machines. Spreading load across machines this way is also called a "
+         },
+         {
+          "text": "shared-nothing",
+          "strong": true
+         },
+         {
+          "text": " architecture, because each machine has its own CPU, memory and disks and coordinates with others only over the network."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One machine keeps things simple, but the price of top-end hardware climbs steeply and no machine can grow forever. Very intensive workloads therefore cannot avoid scaling out. In practice good architectures are a pragmatic mix: a handful of strong servers is often easier to run, and cheaper, than a swarm of tiny virtual machines."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Up vs out",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Scaling up keeps the design simple (no network coordination) but costs grow faster than capacity and there is a hard ceiling. Scaling out has almost no ceiling and tolerates machine loss, but adds the complexity of distributed systems."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A database server is at 85% CPU and the team wants a quick fix for the next six months. Which is usually simpler?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Scale up to a bigger machine"
+       }
+      ],
+      [
+       {
+        "text": "Split the database across ten machines"
+       }
+      ],
+      [
+       {
+        "text": "Rewrite the data model"
+       }
+      ]
+     ],
+     "answer": 0,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Scaling up keeps the same single-node design and needs no data redistribution. It buys time; scaling out is the longer-term answer when one machine is no longer enough."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coping-with-load-and-maintainability.elastic-or-manual",
+   "title": "Elastic or manual",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some systems are "
+      },
+      {
+       "text": "elastic",
+       "strong": true
+      },
+      {
+       "text": ": they automatically add resources when they detect rising load. Others are scaled manually: a person analyses capacity and decides to add machines. Elasticity is useful when load is highly unpredictable, but manually scaled systems are simpler and have fewer operational surprises."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coping-with-load-and-maintainability.stateless-is-easy-stateful-is-hard",
+   "title": "Stateless is easy; stateful is hard",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Distributing "
+      },
+      {
+       "text": "stateless",
+       "strong": true
+      },
+      {
+       "text": " services (ones that keep no data between requests) across many machines is fairly straightforward: add more copies behind a load balancer. Spreading a "
+      },
+      {
+       "text": "stateful",
+       "strong": true
+      },
+      {
+       "text": " data system over many nodes is a different matter, and much harder: replication, partitioning, consistency. That is why teams have traditionally kept the database on one big node for as long as possible, distributing it only when cost or availability left no alternative. As distributed data systems become easier to use, that default may change, at least for some applications."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coping-with-load-and-maintainability.there-is-no-magic-scaling-sauce",
+   "title": "There is no magic scaling sauce",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 132,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The architecture of a large-scale system is usually highly specific to the application. The pressure may come from read volume, write volume, data size, data complexity, latency targets or access patterns, and in practice usually from several of these at once. A system designed for 100,000 requests per second of 1 kB each looks very different from one designed for 3 requests per minute of 2 GB each, even though both move about the same amount of data."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every scalable architecture bets on "
+      },
+      {
+       "text": "which operations will be frequent and which will be unusual",
+       "strong": true
+      },
+      {
+       "text": ": the load parameters. Bet wrong and the scaling work is wasted, or even makes things worse. An early-stage product usually benefits more from being able to iterate quickly on features than from scaling to a hypothetical future load."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coping-with-load-and-maintainability.maintainability",
+   "title": "Maintainability",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 521,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The bulk of software's lifetime cost comes after launch, in "
+      },
+      {
+       "text": "maintenance",
+       "strong": true
+      },
+      {
+       "text": ": fixing bugs, keeping it running, investigating failures, adapting it to new platforms and use cases, repaying technical debt, adding features. Many people dislike maintaining \"legacy\" systems, so we should design systems that minimise that pain. Three design principles help."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Operability: make life easy for operations"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Skilled operators can compensate for weak software to a point, but no software stays reliable when it is operated badly. Operations teams are responsible for monitoring health and restoring service, tracking down the causes of problems, keeping software and platforms patched, understanding how systems affect each other, anticipating problems (for example capacity planning), establishing good deployment and configuration practices, performing complex maintenance (such as moving to another platform), keeping the system secure, and preserving knowledge about the system as people come and go."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data systems make routine tasks easy when they:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "provide "
+         },
+         {
+          "text": "visibility",
+          "strong": true
+         },
+         {
+          "text": " into runtime behaviour and internals, with good monitoring;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "support "
+         },
+         {
+          "text": "automation",
+          "strong": true
+         },
+         {
+          "text": " and integrate with standard tools;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "avoid dependence on individual machines, so machines can be taken down for maintenance;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "are "
+         },
+         {
+          "text": "documented",
+          "strong": true
+         },
+         {
+          "text": " well, with a mental model operators can predict (\"this action leads to that result\");"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "have good defaults but let administrators override them;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "self-heal",
+          "strong": true
+         },
+         {
+          "text": " where appropriate, while giving administrators manual control;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "behave "
+         },
+         {
+          "text": "predictably",
+          "strong": true
+         },
+         {
+          "text": ", minimising surprises."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Simplicity: manage complexity"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Small projects can have delightfully simple code; large projects tend to become a "
+      },
+      {
+       "text": "big ball of mud",
+       "strong": true
+      },
+      {
+       "text": ". Warning signs include state spread everywhere, modules that cannot change independently, dependency knots, names that mean different things in different places, performance workarounds, and exceptions layered on exceptions. Complexity makes maintenance slow and increases the risk of bugs when changes are made."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The key distinction is between "
+      },
+      {
+       "text": "essential complexity",
+       "strong": true
+      },
+      {
+       "text": ", inherent in the problem users want solved, and "
+      },
+      {
+       "text": "accidental complexity",
+       "strong": true
+      },
+      {
+       "text": ", which is introduced by the way we built the solution. "
+      },
+      {
+       "text": "Abstraction",
+       "strong": true
+      },
+      {
+       "text": " is among the most effective ways to remove it: a well-chosen abstraction lets people use a capability without knowing how it works underneath. High-level programming languages hide machine code; SQL hides on-disk data structures and concurrency. In distributed systems, finding good abstractions is hard, and much of this course is about the abstractions that make it manageable."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Evolvability: make change easy"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Requirements change: you learn new facts, unexpected use cases appear, business priorities shift, users request features, platforms are replaced, legal requirements change, growth forces architectural change. Agile practices help teams adapt at the level of a codebase; we need the same agility at the level of a whole data system, made of several applications and services. Systems that are simple and well abstracted are also the ones that are easy to change. We call this agility at the data-system level "
+      },
+      {
+       "text": "evolvability",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the three design principles behind maintainability and give a one-line meaning for each."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Operability (easy for operations teams to keep running), simplicity (easy for new engineers to understand; remove accidental complexity), and evolvability (easy to change for new requirements)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When you propose a design, mention how it will be operated: what you would monitor, how you would deploy safely, and what would page someone at 3 a.m. It shows you think beyond the diagram."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coping-with-load-and-maintainability.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Expect to rethink the architecture at each order-of-magnitude increase in load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale up for simplicity, scale out for capacity and fault tolerance; most real systems mix both."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateless services scale out easily; stateful data systems are where the hard problems live."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Architectures are built on assumptions about common and rare operations; get the load parameters right."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Maintainability = operability + simplicity + evolvability. Abstractions remove accidental complexity."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coping-with-load-and-maintainability.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 1 · Approaches for Coping with Load; Maintainability · pp. 17–22"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

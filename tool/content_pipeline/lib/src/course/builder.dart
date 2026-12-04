@@ -56,7 +56,10 @@ BuildResult buildCourse(String contentDir, {bool requireComplete = false}) {
       try {
         lesson.content = parseLesson(lesson, f.readAsStringSync(), ctx);
       } on FormatException catch (e) {
-        problems.add(e.message);
+        final where = p.relative(f.path, from: contentDir);
+        problems.add(
+          e.message.startsWith('lesson ') ? e.message : '$where: $e',
+        );
       }
     }
   }
