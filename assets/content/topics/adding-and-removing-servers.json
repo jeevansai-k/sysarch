@@ -4,13 +4,797 @@
  "track": "part-3",
  "module": "consistent-hashing",
  "title": "Adding and removing servers",
- "summary": "",
+ "summary": "On a hash ring, a new server takes over only the arc just counter-clockwise of it, and a departing server hands its arc to the next server clockwise. Everything else stays put.",
  "core": true,
  "order": 69,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 851,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "the-rehashing-problem-and-the-hash-ring"
+ ],
+ "sections": [
+  {
+   "id": "adding-and-removing-servers.overview",
+   "title": "Adding and removing servers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The ring from Lesson 3.3.1 earns its keep when the server list changes. Let's walk through both directions and count exactly which keys move."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-and-removing-servers.setting-the-scene",
+   "title": "Setting the scene",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Four servers sit on the ring. Reading clockwise from the top: s0, s1, s2, s3. Each server owns the "
+      },
+      {
+       "text": "arc",
+       "strong": true
+      },
+      {
+       "text": " between the previous server and itself. Think of it as each server \"catching\" every key that rolls clockwise into it."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Server"
+       }
+      ],
+      [
+       {
+        "text": "Owns the arc from … to …"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "s0"
+        }
+       ],
+       [
+        {
+         "text": "just after s3 → s0"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "s1"
+        }
+       ],
+       [
+        {
+         "text": "just after s0 → s1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "s2"
+        }
+       ],
+       [
+        {
+         "text": "just after s1 → s2"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "s3"
+        }
+       ],
+       [
+        {
+         "text": "just after s2 → s3"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-and-removing-servers.adding-a-server",
+   "title": "Adding a server",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 188,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A fifth server, s4, is hashed and lands somewhere between s3 and s0."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A new server s4 lands on the ring between s3 and s0. Keys on the arc between s3 and s4 now stop at s4 instead of continuing to s0. All other keys keep their servers.",
+     "caption": "Only the arc between s3 and the newcomer changes hands.",
+     "nodes": [
+      {
+       "id": "s3",
+       "label": "s3",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "k",
+       "label": "keys on arc s3 → s4",
+       "kind": "note",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "s4",
+       "label": "s4 (new)",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "s0",
+       "label": "s0",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "rest",
+       "label": "all other keys",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "unchanged"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s3",
+       "to": "k",
+       "style": "dashed",
+       "dir": "none"
+      },
+      {
+       "from": "k",
+       "to": "s4",
+       "label": "now stop here"
+      },
+      {
+       "from": "s4",
+       "to": "s0",
+       "style": "dashed",
+       "dir": "none"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ask what changes for a key at each position:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A key between s3 and s4.",
+          "strong": true
+         },
+         {
+          "text": " Before, it walked clockwise past where s4 now sits and stopped at s0. Now it bumps into s4 first. "
+         },
+         {
+          "text": "It moves from s0 to s4.",
+          "strong": true
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A key between s4 and s0.",
+          "strong": true
+         },
+         {
+          "text": " It still walks into s0. No change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Any key anywhere else.",
+          "strong": true
+         },
+         {
+          "text": " Its clockwise walk never passes s4, so it ends at the same server as before."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So exactly one arc changes hands, and it comes from exactly one server, s0. Every other server is untouched. If servers are spread evenly, the newcomer takes about "
+      },
+      {
+       "text": "1/5",
+       "strong": true
+      },
+      {
+       "text": " of the keys, and the rest of the cluster doesn't notice."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare the modulo scheme, where adding a fifth server to four reshuffles roughly four fifths of everything."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A new server is inserted on the ring between servers B and C (clockwise order A, B, C). Which server gives up keys?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A"
+       }
+      ],
+      [
+       {
+        "text": "B"
+       }
+      ],
+      [
+       {
+        "text": "C"
+       }
+      ],
+      [
+       {
+        "text": "All of them equally"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Keys between B and the newcomer used to walk on to C; now they stop at the newcomer. Only C loses keys."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-and-removing-servers.removing-a-server",
+   "title": "Removing a server",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 65,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now s1 fails. Its marker disappears from the ring."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A key that s1 owned",
+          "strong": true
+         },
+         {
+          "text": " (between s0 and s1) walks clockwise, finds no s1, and continues to "
+         },
+         {
+          "text": "s2",
+          "strong": true
+         },
+         {
+          "text": ". It moves from s1 to s2."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every other key",
+          "strong": true
+         },
+         {
+          "text": " walks the same path as before and ends at the same server."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the dead server's whole arc is inherited by its "
+      },
+      {
+       "text": "clockwise neighbour",
+       "strong": true
+      },
+      {
+       "text": ", and nobody else is disturbed."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Server s1 is removed from the ring. The keys it owned, between s0 and s1, now continue clockwise to s2. Keys owned by s0, s2 and s3 stay where they were.",
+     "caption": "The departed server's arc rolls on to its clockwise neighbour.",
+     "nodes": [
+      {
+       "id": "s0",
+       "label": "s0",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "gone",
+       "label": "s1 (removed)",
+       "kind": "note",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "s2",
+       "label": "s2",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "s0",
+       "to": "gone",
+       "style": "dashed",
+       "dir": "none"
+      },
+      {
+       "from": "gone",
+       "to": "s2",
+       "label": "s1's keys move here"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-and-removing-servers.putting-numbers-on-it",
+   "title": "Putting numbers on it",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose the cache holds 10 million keys over 5 evenly spaced servers."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Event"
+       }
+      ],
+      [
+       {
+        "text": "Modulo hashing"
+       }
+      ],
+      [
+       {
+        "text": "Hash ring"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Add a 6th server"
+        }
+       ],
+       [
+        {
+         "text": "~8.3 million keys move"
+        }
+       ],
+       [
+        {
+         "text": "~1.7 million move (to the newcomer)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Lose 1 of 5 servers"
+        }
+       ],
+       [
+        {
+         "text": "~8 million keys move"
+        }
+       ],
+       [
+        {
+         "text": "2 million move (the lost server's keys)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The ring only ever moves keys that "
+      },
+      {
+       "text": "must",
+       "strong": true
+      },
+      {
+       "text": " move: the ones the newcomer should now own, or the ones the departed server can no longer hold. That is precisely the \"k / n\" goal from Lesson 3.3.1."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Inheritance can overload a neighbour",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When a server leaves, its entire arc lands on one neighbour. If arcs were already uneven, that neighbour might suddenly carry double or triple its usual share. The next lesson shows why this happens and how virtual nodes fix it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-and-removing-servers.in-a-cache-vs-in-a-database",
+   "title": "In a cache vs in a database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 137,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What \"moving a key\" means depends on the system:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A cache",
+          "strong": true
+         },
+         {
+          "text": " doesn't copy anything. The keys on the changed arc simply start missing on their new owner and get refilled from the database. The ring's job is to keep that miss storm small."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A database",
+          "strong": true
+         },
+         {
+          "text": " (Dynamo, Cassandra, Riak) must actually "
+         },
+         {
+          "text": "stream",
+          "strong": true
+         },
+         {
+          "text": " the affected data to the new owner before it can serve it, and replicas of each arc are usually kept on the next few servers clockwise, so a failure doesn't lose data at all (Lesson 3.7.3)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A server is removed from a hash ring. Which keys need to move, and where do they go?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Only the keys the removed server owned, on the arc between its counter-clockwise neighbour and itself. They move to the next server clockwise. All other keys stay where they are."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-and-removing-servers.planned-vs-unplanned-changes",
+   "title": "Planned vs unplanned changes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 170,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The ring arithmetic is the same either way, but the experience differs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Planned join or leave.",
+          "strong": true
+         },
+         {
+          "text": " You can warm things up first. A new cache node can be pre-filled with its future arc before clients switch to the new ring; a database node can stream its arc and only start owning it once the copy has caught up. Clients see almost nothing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Crash.",
+          "strong": true
+         },
+         {
+          "text": " There is no warning. A cache simply loses that arc's entries and refills them on demand. A database falls back on replicas that already sit on the next servers clockwise, then re-creates the missing copies in the background."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Either way, every client must agree on the new ring. If half the clients still use the old ring for a few seconds, the same key can be written to two different servers. Systems avoid this by distributing ring changes through a coordination service or gossip (Lesson 3.2.6) and by tolerating brief disagreement, for example by letting a server forward requests for keys it no longer owns."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-and-removing-servers.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each server owns the arc between the previous server and itself."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adding a server moves only the keys on the arc just before it, all taken from its clockwise neighbour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Removing a server hands its whole arc to its clockwise neighbour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only keys that must move do move: about k / n of them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A single neighbour absorbs each change, which can create imbalance."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adding-and-removing-servers.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 5 · Add a server; Remove a server"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

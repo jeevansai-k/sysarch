@@ -1,0 +1,51 @@
+summary: |
+  **Rehashing problem:** hash(key) mod N remaps most keys when N changes, emptying caches and forcing mass data movement.
+
+  **Hash ring:** hash servers and keys onto the same circular space; each key belongs to the first server clockwise. Implement with a sorted array and binary search.
+
+  **Membership changes:** a new server takes only the arc just before it, from its clockwise neighbour; a removed server's arc rolls on to its clockwise neighbour. About k / n keys move.
+
+  **Virtual nodes:** many positions per server even out arcs, spread a failed server's load across survivors, and let bigger machines take more. Cost: bigger ring metadata and more, smaller moves.
+
+  **Affected keys:** the arc between a server's position and the previous position counter-clockwise.
+quiz:
+  - q: Why does hash(key) mod N hurt a cache cluster when a server fails?
+    options: [It slows hashing, Most keys map to a different server so most lookups miss, It corrupts values, It disables replication]
+    answer: 1
+    why: Changing N remaps nearly every key, not just the failed server's.
+    lesson: 3.3.1
+  - q: On a hash ring, which server owns a key?
+    options: [The nearest server in either direction, The first server clockwise from the key, The server with the smallest hash, A random server]
+    answer: 1
+    why: Lookup walks clockwise from the key's position.
+    lesson: 3.3.1
+  - q: What data structure makes ring lookup fast?
+    options: [A linked list of keys, A sorted array of server positions with binary search, A hash map of keys to servers, A B-tree of values]
+    answer: 1
+    why: Binary search finds the first position at or after the key's hash in O(log n).
+    lesson: 3.3.1
+  - q: A server joins the ring. Which existing servers lose keys (without virtual nodes)?
+    options: [All of them, Only its clockwise neighbour, Only its counter-clockwise neighbour, None]
+    answer: 1
+    why: Keys on the new arc used to walk on to the next server clockwise.
+    lesson: 3.3.2
+  - q: With 10 million keys on 5 evenly spaced servers, roughly how many keys move when a 6th joins a ring?
+    options: [About 1.7 million, About 5 million, About 8.3 million, All 10 million]
+    answer: 0
+    why: The newcomer takes about one sixth of the keys; nothing else moves.
+    lesson: 3.3.2
+  - q: What problem do virtual nodes NOT solve?
+    options: [Uneven arcs, A failed server's load landing on one neighbour, Unequal hardware capacity, A single extremely hot key]
+    answer: 3
+    why: One key still hashes to one position and one server; hot keys need other techniques.
+    lesson: 3.3.3
+  - q: What is a cost of using many virtual nodes per server?
+    options: [Lookups become O(n²), More ring metadata to store and refresh, Keys can't be replicated, Servers can't be removed]
+    answer: 1
+    why: Every vnode is an entry in the ring that clients must hold and update.
+    lesson: 3.3.3
+  - q: When replicating each arc to the next servers clockwise with vnodes, what must you do?
+    options: [Use the next N vnodes regardless, Skip vnodes owned by a physical server already chosen, Replicate only to the counter-clockwise neighbour, Disable vnodes]
+    answer: 1
+    why: Otherwise two replicas could end up on the same machine.
+    lesson: 3.3.3

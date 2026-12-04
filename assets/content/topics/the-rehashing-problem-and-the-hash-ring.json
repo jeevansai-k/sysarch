@@ -4,13 +4,1026 @@
  "track": "part-3",
  "module": "consistent-hashing",
  "title": "The rehashing problem and the hash ring",
- "summary": "",
+ "summary": "Placing keys with hash mod N reshuffles almost everything when N changes. Consistent hashing bends the hash space into a ring and gives each key to the first server clockwise, so only a small slice moves.",
  "core": true,
  "order": 68,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 780,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "rebalancing-strategies"
+ ],
+ "sections": [
+  {
+   "id": "the-rehashing-problem-and-the-hash-ring.overview",
+   "title": "The rehashing problem and the hash ring",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 3.2.4 warned you never to place keys with "
+      },
+      {
+       "text": "hash(key) mod N",
+       "code": true
+      },
+      {
+       "text": ". This module builds the classic fix from scratch, because you will meet it everywhere: in caches, in Dynamo-style databases, in load balancers, in content delivery networks. It is one of the ideas interviewers love to hear explained clearly."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-rehashing-problem-and-the-hash-ring.the-problem-made-concrete",
+   "title": "The problem, made concrete",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 329,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a cache tier of four servers. A client decides where each key goes with:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "server = hash(key) % 4"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here are eight keys and where they land:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Key"
+       }
+      ],
+      [
+       {
+        "text": "hash(key)"
+       }
+      ],
+      [
+       {
+        "text": "% 4"
+       }
+      ],
+      [
+       {
+        "text": "Server"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "user:17"
+        }
+       ],
+       [
+        {
+         "text": "18,358,617"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "s1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:42"
+        }
+       ],
+       [
+        {
+         "text": "26,143,584"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "s0"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:88"
+        }
+       ],
+       [
+        {
+         "text": "18,131,146"
+        }
+       ],
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "s2"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:93"
+        }
+       ],
+       [
+        {
+         "text": "35,863,496"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "s0"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:11"
+        }
+       ],
+       [
+        {
+         "text": "34,085,809"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "s1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:51"
+        }
+       ],
+       [
+        {
+         "text": "27,581,703"
+        }
+       ],
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "s3"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:60"
+        }
+       ],
+       [
+        {
+         "text": "38,164,978"
+        }
+       ],
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "s2"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:77"
+        }
+       ],
+       [
+        {
+         "text": "22,530,729"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "s1"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The spread is decent. Now server s1 crashes. The pool list becomes "
+      },
+      {
+       "text": "[s0, s2, s3]",
+       "code": true
+      },
+      {
+       "text": " and every client switches to "
+      },
+      {
+       "text": "% 3",
+       "code": true
+      },
+      {
+       "text": ", using the result as an index into that list:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Key"
+       }
+      ],
+      [
+       {
+        "text": "Before"
+       }
+      ],
+      [
+       {
+        "text": "hash % 3"
+       }
+      ],
+      [
+       {
+        "text": "After"
+       }
+      ],
+      [
+       {
+        "text": "Moved?"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "user:17"
+        }
+       ],
+       [
+        {
+         "text": "s1"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "s0"
+        }
+       ],
+       [
+        {
+         "text": "yes (had to)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:42"
+        }
+       ],
+       [
+        {
+         "text": "s0"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "s0"
+        }
+       ],
+       [
+        {
+         "text": "no"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:88"
+        }
+       ],
+       [
+        {
+         "text": "s2"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "s2"
+        }
+       ],
+       [
+        {
+         "text": "no"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:93"
+        }
+       ],
+       [
+        {
+         "text": "s0"
+        }
+       ],
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "s3"
+        }
+       ],
+       [
+        {
+         "text": "yes, needlessly",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:11"
+        }
+       ],
+       [
+        {
+         "text": "s1"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "s2"
+        }
+       ],
+       [
+        {
+         "text": "yes (had to)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:51"
+        }
+       ],
+       [
+        {
+         "text": "s3"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "s0"
+        }
+       ],
+       [
+        {
+         "text": "yes, needlessly",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:60"
+        }
+       ],
+       [
+        {
+         "text": "s2"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "s2"
+        }
+       ],
+       [
+        {
+         "text": "no"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user:77"
+        }
+       ],
+       [
+        {
+         "text": "s1"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "s0"
+        }
+       ],
+       [
+        {
+         "text": "yes (had to)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Three keys lived on the dead server, so they had to move. But user:93 and user:51 were on healthy servers and got shuffled anyway. Eight keys understate the damage: work through every remainder modulo 12 and you find that about "
+      },
+      {
+       "text": "three quarters",
+       "strong": true
+      },
+      {
+       "text": " of all keys change server, even though only a quarter lived on s1. For a cache that is a disaster: most lookups miss at once, and the load falls through to the database behind it. That is the "
+      },
+      {
+       "text": "rehashing problem",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What we want instead: when a server joins or leaves, only about "
+      },
+      {
+       "text": "k / n",
+       "strong": true
+      },
+      {
+       "text": " keys should move (k keys, n servers). The keys on the departing server have to go somewhere; nothing else should budge."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With hash mod N, a cache cluster loses one of its 10 servers. Roughly what share of cached keys suddenly miss?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "About 10%"
+       }
+      ],
+      [
+       {
+        "text": "About 50%"
+       }
+      ],
+      [
+       {
+        "text": "About 90%"
+       }
+      ],
+      [
+       {
+        "text": "None"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Changing the divisor remaps almost every key, not just the lost server's tenth."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-rehashing-problem-and-the-hash-ring.bend-the-hash-space-into-a-circle",
+   "title": "Bend the hash space into a circle",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 125,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pick a hash function with a fixed output range. SHA-1, for example, produces numbers from 0 up to 2^160 − 1. Lay that range out on a line, then join the two ends so the largest value sits right next to 0. You now have a "
+      },
+      {
+       "text": "hash ring",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trick is that "
+      },
+      {
+       "text": "servers and keys are hashed onto the same ring",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Place the servers.",
+          "strong": true
+         },
+         {
+          "text": " Hash something stable about each server, such as its name or IP address, and put a marker at that point on the ring."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Place the keys.",
+          "strong": true
+         },
+         {
+          "text": " Hash each key onto the same ring. Note there is no "
+         },
+         {
+          "text": "% N",
+          "code": true
+         },
+         {
+          "text": " anywhere."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Look up the owner.",
+          "strong": true
+         },
+         {
+          "text": " From the key's position, walk "
+         },
+         {
+          "text": "clockwise",
+          "strong": true
+         },
+         {
+          "text": " until you hit the first server marker. That server owns the key."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A ring of hash values with four servers placed at points around it. Each key walks clockwise to the next server; key 0 goes to server 0, key 1 to server 1, and so on.",
+     "caption": "Walk clockwise from the key; the first server you meet owns it.",
+     "nodes": [
+      {
+       "id": "s0",
+       "label": "Server 0",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "k0",
+       "label": "key 0",
+       "kind": "note",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s1",
+       "label": "Server 1",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "k1",
+       "label": "key 1",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "s2",
+       "label": "Server 2",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "k2",
+       "label": "key 2",
+       "kind": "note",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "s3",
+       "label": "Server 3",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "k3",
+       "label": "key 3",
+       "kind": "note",
+       "row": 2,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "k0",
+       "to": "s0",
+       "label": "clockwise"
+      },
+      {
+       "from": "k1",
+       "to": "s1"
+      },
+      {
+       "from": "k2",
+       "to": "s2"
+      },
+      {
+       "from": "k3",
+       "to": "s3"
+      },
+      {
+       "from": "s0",
+       "to": "s1",
+       "style": "dashed",
+       "dir": "none"
+      },
+      {
+       "from": "s1",
+       "to": "s2",
+       "style": "dashed",
+       "dir": "none"
+      },
+      {
+       "from": "s2",
+       "to": "s3",
+       "style": "dashed",
+       "dir": "none"
+      },
+      {
+       "from": "s3",
+       "to": "s0",
+       "style": "dashed",
+       "dir": "none"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-rehashing-problem-and-the-hash-ring.how-lookup-works-in-code",
+   "title": "How lookup works in code",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 192,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You never draw a circle in memory. A sorted list of server positions is enough:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "ring = sorted([(hash(\"s0\"), \"s0\"), (hash(\"s1\"), \"s1\"), (hash(\"s2\"), \"s2\"), (hash(\"s3\"), \"s3\")])\n\ndef owner(key):\n    h = hash(key)\n    i = first index in ring with position >= h     # binary search\n    if i == len(ring): i = 0                        # wrap past the top back to the start\n    return ring[i].server"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lookup is a "
+      },
+      {
+       "text": "binary search",
+       "strong": true
+      },
+      {
+       "text": ", O(log n) in the number of server positions, which is tiny even with thousands of entries. The wrap-around line is the \"circle\": a key hashed beyond the last server belongs to the first one."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Consistent hashing",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A way of mapping keys to servers such that adding or removing a server moves, on average, only about k / n of the keys. The classic construction hashes servers and keys onto a ring and assigns each key to the next server clockwise."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Which hash function?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Consistent hashing doesn't need cryptographic strength; it needs a stable, well-spread hash that every client computes identically. Production systems often use MurmurHash, xxHash or MD5 truncated to 64 bits. SHA-1 appears in many textbook descriptions simply because its output range is easy to state."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a hash ring, how is a key's owner found?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Hash the key onto the ring, then move clockwise to the first server position; that server owns the key. In code, binary-search a sorted list of server positions and wrap to the first entry if you run off the end."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-rehashing-problem-and-the-hash-ring.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "hash mod N remaps almost every key when N changes, which empties caches and floods databases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistent hashing aims to move only about k / n keys when membership changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Servers and keys are hashed onto the same ring; a key belongs to the first server clockwise."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Implement the ring as a sorted array of positions and binary-search it, wrapping at the end."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-rehashing-problem-and-the-hash-ring.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 5 · The rehashing problem; Consistent hashing; Hash space and hash ring; Hash servers; Hash keys; Server lookup"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
