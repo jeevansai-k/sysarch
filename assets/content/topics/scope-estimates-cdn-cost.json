@@ -4,13 +4,803 @@
  "track": "part-4",
  "module": "video-platform",
  "title": "Scope, estimates, CDN cost",
- "summary": "",
+ "summary": "A video platform lets users upload and watch videos on any device. Scope it to fast uploads, smooth streaming, adjustable quality, low cost and high availability, then estimate storage and the CDN bill, which turns out to be the dominant cost.",
  "core": true,
  "order": 141,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 714,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "updating-the-trie-scaling-the-storage",
+  "content-delivery-networks"
+ ],
+ "sections": [
+  {
+   "id": "scope-estimates-cdn-cost.overview",
+   "title": "Scope, estimates, CDN cost",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Video platforms look simple from the outside: you upload a clip, others press play. Behind that button sits one of the most demanding systems on the internet. The biggest services report "
+      },
+      {
+       "text": "billions",
+       "strong": true
+      },
+      {
+       "text": " of monthly users, "
+      },
+      {
+       "text": "hundreds of hours of video uploaded every minute",
+       "strong": true
+      },
+      {
+       "text": ", and a large share of all internet traffic. Even a modest video site moves enormous amounts of data."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This module designs a "
+      },
+      {
+       "text": "video-sharing platform",
+       "strong": true
+      },
+      {
+       "text": ": users upload videos, and anyone can watch them on phones, laptops and TVs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-cdn-cost.step-1-scope",
+   "title": "Step 1: scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 254,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The feature list of a real video platform is endless: comments, likes, subscriptions, recommendations, live streams, ads, captions. Narrow it down. These are the answers assumed here:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Assumed answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Most important features?"
+        }
+       ],
+       [
+        {
+         "text": "Upload",
+         "strong": true
+        },
+        {
+         "text": " a video and "
+        },
+        {
+         "text": "watch",
+         "strong": true
+        },
+        {
+         "text": " a video"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Clients?"
+        }
+       ],
+       [
+        {
+         "text": "Mobile apps, web browsers and smart TVs",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Daily active users?"
+        }
+       ],
+       [
+        {
+         "text": "8 million",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Average daily time spent?"
+        }
+       ],
+       [
+        {
+         "text": "About "
+        },
+        {
+         "text": "30 minutes",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "International users?"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        },
+        {
+         "text": ", a large share"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Supported video resolutions?"
+        }
+       ],
+       [
+        {
+         "text": "Most",
+         "strong": true
+        },
+        {
+         "text": " resolutions and formats"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Encryption?"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Maximum file size?"
+        }
+       ],
+       [
+        {
+         "text": "Focus on small and medium videos; cap uploads at "
+        },
+        {
+         "text": "1 GB",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Cloud services?"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        },
+        {
+         "text": ": building everything from scratch is unrealistic, so use existing cloud infrastructure where sensible"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Requirements"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast uploads.",
+          "strong": true
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Smooth video streaming",
+          "strong": true
+         },
+         {
+          "text": ", with little buffering."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ability to change video quality",
+          "strong": true
+         },
+         {
+          "text": ", manually or automatically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low infrastructure cost.",
+          "strong": true
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stays up and grows",
+          "strong": true
+         },
+         {
+          "text": ": highly available, scalable and reliable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients",
+          "strong": true
+         },
+         {
+          "text": ": mobile apps, web browsers, smart TVs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Build vs buy",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The interviewer said cloud services are fine. Choosing a managed "
+        },
+        {
+         "text": "CDN",
+         "strong": true
+        },
+        {
+         "text": " and "
+        },
+        {
+         "text": "blob storage",
+         "strong": true
+        },
+        {
+         "text": " isn't cheating: few companies build their own, and recommending existing services for undifferentiated parts is a sign of judgment. Spend your design effort on the parts that are specific to video: the upload pipeline and transcoding."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What we leave out"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Comments, likes, subscriptions, recommendations, search and ads are all real features, and each could fill an interview on its own. Say so, then park them. The recommendation feed in particular matters to the business, but it reads from the same metadata store and doesn't change how video is uploaded, processed or delivered, which is where this design's difficulty lies."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-cdn-cost.back-of-the-envelope-estimation",
+   "title": "Back-of-the-envelope estimation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 277,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assumptions (agree on them first):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "8 million DAU, each watching "
+         },
+         {
+          "text": "6 videos",
+          "strong": true
+         },
+         {
+          "text": " a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "5%",
+          "strong": true
+         },
+         {
+          "text": " of users upload "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " video a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The average "
+         },
+         {
+          "text": "stored",
+          "strong": true
+         },
+         {
+          "text": " size of an uploaded video is "
+         },
+         {
+          "text": "250 MB",
+          "strong": true
+         },
+         {
+          "text": " (before making extra copies at different resolutions)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "uploads per day         8,000,000 × 5%            = 400,000 videos\nnew storage per day     400,000 × 250 MB          = 100 TB\nviews per day           8,000,000 × 6             = 48 million"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "100 TB of new originals a day",
+       "strong": true
+      },
+      {
+       "text": ", before transcoding creates extra copies in several formats and resolutions (which can double or triple it) and before replication. Storage must be cheap, durable and effectively unlimited: "
+      },
+      {
+       "text": "blob storage",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The CDN bill"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Video is served from a "
+      },
+      {
+       "text": "CDN",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 1.2.7), whose edge servers sit close to viewers. CDNs charge per gigabyte delivered. Assume an average of "
+      },
+      {
+       "text": "$0.02 per GB",
+       "strong": true
+      },
+      {
+       "text": ", and that the average view transfers about "
+      },
+      {
+       "text": "150 MB",
+       "strong": true
+      },
+      {
+       "text": " (people often don't watch to the end, and many use lower resolutions):"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "data served per day   48 million × 150 MB         = 7.2 PB  (7,200,000 GB)\nCDN cost per day      7,200,000 GB × $0.02        = $144,000\nCDN cost per year     ≈ $52 million"
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Quantity"
+       }
+      ],
+      [
+       {
+        "text": "Estimate"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Uploads per day"
+        }
+       ],
+       [
+        {
+         "text": "400,000"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "New original storage per day"
+        }
+       ],
+       [
+        {
+         "text": "100 TB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Views per day"
+        }
+       ],
+       [
+        {
+         "text": "48 million"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Data served per day"
+        }
+       ],
+       [
+        {
+         "text": "7.2 PB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "CDN cost"
+        }
+       ],
+       [
+        {
+         "text": "~$144,000 a day, ~$52 million a year"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even with generous rounding, serving video from a CDN is "
+      },
+      {
+       "text": "very expensive",
+       "strong": true
+      },
+      {
+       "text": ". Storage grows fast, but "
+      },
+      {
+       "text": "delivery",
+       "strong": true
+      },
+      {
+       "text": " is where the money goes. Lesson 4.8.5 returns to this with cost-saving ideas, such as serving only popular videos from the CDN."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Using these assumptions, what would happen to the daily CDN bill if the average view transferred 300 MB instead of 150 MB?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It would halve"
+       }
+      ],
+      [
+       {
+        "text": "It would stay the same"
+       }
+      ],
+      [
+       {
+        "text": "It would double to about $288,000 a day"
+       }
+      ],
+      [
+       {
+        "text": "It would increase tenfold"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Cost scales linearly with data delivered: twice the bytes, twice the bill."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Recompute daily upload storage if 10% of users upload one 200 MB video a day."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "8 million × 10% = 800,000 uploads; × 200 MB = 160 TB of new original video per day, before transcoded copies and replication."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-cdn-cost.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: upload and watch videos on mobile, web and TV; 8 million DAU; international; most resolutions; encryption; uploads up to 1 GB; cloud services allowed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requirements: fast uploads, smooth streaming, adjustable quality, low cost, high availability and scalability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Estimates: ~400,000 uploads and ~100 TB of originals per day; ~48 million views and ~7.2 PB served per day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CDN delivery (~$144,000 a day here) dominates cost; design must keep it in mind."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Buy commodity parts (CDN, blob storage); design the video-specific parts."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-cdn-cost.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 14 · Design YouTube; Step 1 – Understand the problem and establish design scope; Back of the envelope estimation"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

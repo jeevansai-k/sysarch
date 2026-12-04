@@ -4,13 +4,794 @@
  "track": "part-4",
  "module": "video-platform",
  "title": "Error handling",
- "summary": "",
+ "summary": "In a large system errors are unavoidable. Recoverable errors, like a failed transcode, are retried a few times; non-recoverable ones, like a malformed file, stop the task and return an error. Each component has its own playbook, and the wrap-up covers scaling the API tier and database, live streaming and takedowns.",
  "core": false,
  "order": 146,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 744,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "optimizations-speed-safety-cost"
+ ],
+ "sections": [
+  {
+   "id": "error-handling.overview",
+   "title": "Error handling",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 141,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For a large-scale system, errors are "
+      },
+      {
+       "text": "unavoidable",
+       "strong": true
+      },
+      {
+       "text": ". A highly fault-tolerant system handles them "
+      },
+      {
+       "text": "gracefully",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "recovers fast",
+       "strong": true
+      },
+      {
+       "text": ". Two types:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recoverable errors.",
+          "strong": true
+         },
+         {
+          "text": " For example, a video segment fails to transcode because a worker crashed or ran out of memory. The general idea: "
+         },
+         {
+          "text": "retry",
+          "strong": true
+         },
+         {
+          "text": " the operation a few times. If it still fails after several attempts, give up on it and report a clear error to the client."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Non-recoverable errors.",
+          "strong": true
+         },
+         {
+          "text": " For example, a "
+         },
+         {
+          "text": "malformed video format",
+          "strong": true
+         },
+         {
+          "text": " that no encoder can read. The system "
+         },
+         {
+          "text": "stops",
+          "strong": true
+         },
+         {
+          "text": " running the tasks for that video and returns a proper error to the client, rather than burning resources on retries."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The skill is telling them apart. A timeout, a lost worker or a temporary storage failure is usually recoverable. A corrupt file, an unsupported codec or a file that fails content checks will fail the same way every time."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "error-handling.a-playbook-per-component",
+   "title": "A playbook per component",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 271,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Typical errors and how to handle them:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Component"
+       }
+      ],
+      [
+       {
+        "text": "Error"
+       }
+      ],
+      [
+       {
+        "text": "Handling"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Upload",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Chunk or upload fails"
+        }
+       ],
+       [
+        {
+         "text": "Retry a few times; resumable uploads continue from the last good chunk"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Split video",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Old clients can't split by GOP"
+        }
+       ],
+       [
+        {
+         "text": "Upload the whole video; the server splits it"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Transcoding",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Encoding task fails"
+        }
+       ],
+       [
+        {
+         "text": "Retry the task (from cached segments)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Preprocessor",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fails"
+        }
+       ],
+       [
+        {
+         "text": "Regenerate the DAG diagram from configuration"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "DAG scheduler",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fails to schedule a task"
+        }
+       ],
+       [
+        {
+         "text": "Reschedule the task"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Resource manager queue",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Unavailable"
+        }
+       ],
+       [
+        {
+         "text": "Switch to its "
+        },
+        {
+         "text": "replica",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Task worker",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Crashes"
+        }
+       ],
+       [
+        {
+         "text": "Hand its task to "
+        },
+        {
+         "text": "another worker",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "API server",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Crashes"
+        }
+       ],
+       [
+        {
+         "text": "Nothing is lost: it's "
+        },
+        {
+         "text": "stateless",
+         "strong": true
+        },
+        {
+         "text": ", so the load balancer sends traffic elsewhere"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Metadata cache",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Node lost"
+        }
+       ],
+       [
+        {
+         "text": "Entries exist on "
+        },
+        {
+         "text": "several replicas",
+         "strong": true
+        },
+        {
+         "text": "; serve from a surviving copy and start a replacement node"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Metadata DB, leader",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Down"
+        }
+       ],
+       [
+        {
+         "text": "Promote",
+         "strong": true
+        },
+        {
+         "text": " a follower to leader (Lesson 3.1.2)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Metadata DB, follower",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Down"
+        }
+       ],
+       [
+        {
+         "text": "Use another follower for reads; bring up a replacement"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notice how most rows rely on ideas from earlier modules: stateless services, replication, failover, retries with cached intermediate results."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A video fails to transcode three times in a row with \"unsupported codec\". What should the system do?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Retry indefinitely"
+       }
+      ],
+      [
+       {
+        "text": "Treat it as non-recoverable, stop processing that video and return a clear error to the user"
+       }
+      ],
+      [
+       {
+        "text": "Delete the user's account"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The same input will fail every time; retrying only wastes resources."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Retries done well"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Retries can make things worse if done carelessly:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use "
+         },
+         {
+          "text": "exponential backoff with jitter",
+          "strong": true
+         },
+         {
+          "text": ", so a struggling component isn't hammered by synchronised retries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cap",
+          "strong": true
+         },
+         {
+          "text": " the number of attempts, then move the task to a "
+         },
+         {
+          "text": "dead-letter queue",
+          "strong": true
+         },
+         {
+          "text": " for inspection."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Make tasks "
+         },
+         {
+          "text": "idempotent",
+          "strong": true
+         },
+         {
+          "text": ": re-running \"encode segment 17 at 720p\" should overwrite its own output, never produce duplicates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Track "
+         },
+         {
+          "text": "retry rates",
+          "strong": true
+         },
+         {
+          "text": " per error type; a sudden rise usually signals a broken deploy or a failing dependency."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "error-handling.wrap-up",
+   "title": "Wrap-up",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 248,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With time left, discuss:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale the API tier.",
+          "strong": true
+         },
+         {
+          "text": " API servers are stateless, so they scale horizontally behind load balancers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale the database.",
+          "strong": true
+         },
+         {
+          "text": " Replication and sharding (Modules 3.1 and 3.2) for the metadata database."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Live streaming.",
+          "strong": true
+         },
+         {
+          "text": " Recording and broadcasting in real time. It shares the high-level design (upload, encode, stream), with differences:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Latency requirements",
+             "strong": true
+            },
+            {
+             "text": " are much stricter, so a different streaming protocol may be needed."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Less parallelism",
+             "strong": true
+            },
+            {
+             "text": ": small chunks of data are processed in real time, so heavy batch parallelism doesn't apply."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Error handling",
+             "strong": true
+            },
+            {
+             "text": " is different: anything that takes too long is unacceptable; it's better to drop frames than to buffer."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Video takedowns.",
+          "strong": true
+         },
+         {
+          "text": " Videos that violate copyright, contain illegal content or break platform rules must be removed. Some are caught by automated checks "
+         },
+         {
+          "text": "during upload",
+          "strong": true
+         },
+         {
+          "text": "; others are found later through "
+         },
+         {
+          "text": "user reports",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Close a video-platform answer by naming the costs (CDN dominates), the pipeline (chunked upload → pre-signed URL → DAG transcoding with preprocessor, scheduler, resource manager and workers → CDN), the optimisations (parallelism with queues, regional upload centres, long-tail cost savings, DRM), and error handling (recoverable vs not, per-component playbook). Then mention live streaming and takedowns."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How does live streaming differ from video on demand for this design?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Live streaming needs much lower latency (possibly a different protocol), processes small chunks in real time so it can't use the heavy batch parallelism of the transcoding DAG, and handles errors differently: late data is useless, so it's better to drop frames or lower quality than to buffer or retry slowly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "error-handling.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Errors are inevitable; handle them gracefully and recover fast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recoverable errors are retried (with backoff, caps and idempotent tasks); non-recoverable errors stop the task and return a clear error."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each component has a playbook: retry uploads and tasks, regenerate DAGs, reschedule, fail over to replicas or new workers, rely on stateless API servers and replicated caches, and promote database followers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wrap-up: scale stateless API servers and the database, live streaming's different constraints, and video takedowns."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "error-handling.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 14 · Error handling; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
