@@ -1,0 +1,333 @@
+{
+ "id": "chat-system-exercise",
+ "kind": "design",
+ "title": "Design a chat system",
+ "order": 21,
+ "module": "chat-system",
+ "relatedTopics": [
+  "scope",
+  "polling-long-polling-websockets",
+  "stateless-stateful-and-third-party-parts",
+  "storage-data-models-message-ids",
+  "service-discovery-message-flows-multi-device-sync",
+  "online-presence"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a chat app for 50 million daily users on web and mobile. It supports one-on-one chat and groups of up to 100, text messages only, online indicators, several devices per account, push notifications for offline users, and keeps history forever."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "chat-system-exercise.step-1",
+   "title": "Scope and scale",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Confirm the features and estimate message volume, storage and connections."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "1:1 + groups ≤100, text <100k chars, presence, multi-device, push, history forever. ~40 messages/user/day → "
+      },
+      {
+       "text": "2B/day",
+       "strong": true
+      },
+      {
+       "text": ", ~23k/s average (~70k/s peak). ~200 B each → "
+      },
+      {
+       "text": "~400 GB/day",
+       "strong": true
+      },
+      {
+       "text": ", ~150 TB/year. Tens of millions of concurrent connections at peak → "
+      },
+      {
+       "text": "≥ hundreds of chat servers",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chat-system-exercise.step-2",
+   "title": "Choose the transport",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How will the server deliver messages in real time? Compare options."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Polling wastes requests and delays messages. Long polling holds requests open but suffers from routing across stateless servers, can't detect disconnects, and churns for idle users. "
+      },
+      {
+       "text": "WebSocket",
+       "strong": true
+      },
+      {
+       "text": ": HTTP upgrade to a persistent, bidirectional connection on 80/443; use it for both sending and receiving. Cost: connection management on servers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chat-system-exercise.step-3",
+   "title": "High-level architecture",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lay out the components and which are stateless or stateful."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stateless",
+       "strong": true
+      },
+      {
+       "text": " (HTTP behind LB): login, signup, profiles, "
+      },
+      {
+       "text": "service discovery",
+       "strong": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "Stateful",
+       "strong": true
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "chat servers",
+       "strong": true
+      },
+      {
+       "text": " holding WebSockets. "
+      },
+      {
+       "text": "Presence servers",
+       "strong": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "Push notification servers",
+       "strong": true
+      },
+      {
+       "text": " (third-party). "
+      },
+      {
+       "text": "KV stores",
+       "strong": true
+      },
+      {
+       "text": " for history; relational DB for profiles and friends. Multiple servers of each type; never a single chat server."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chat-system-exercise.step-4",
+   "title": "Storage and message IDs",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Where do messages live, how are they keyed, and how are IDs generated?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "History in a horizontally scaled "
+      },
+      {
+       "text": "key-value / wide-column",
+       "strong": true
+      },
+      {
+       "text": " store: huge, mostly recent reads, random access to old messages, ~1:1 read/write. 1:1 table keyed by message_id; groups keyed "
+      },
+      {
+       "text": "(channel_id, message_id)",
+       "strong": true
+      },
+      {
+       "text": " with channel_id as partition key. IDs "
+      },
+      {
+       "text": "unique and increasing",
+       "strong": true
+      },
+      {
+       "text": ": Snowflake-style or "
+      },
+      {
+       "text": "per-channel sequence",
+       "strong": true
+      },
+      {
+       "text": "; never order by created_at."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chat-system-exercise.step-5",
+   "title": "Message flows and sync",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walk through login, a 1:1 message, multi-device sync and a group message."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Login: API server authenticates, discovery (ZooKeeper registry) picks a chat server, client opens WebSocket. 1:1: ID → sync queue → "
+      },
+      {
+       "text": "store first",
+       "strong": true
+      },
+      {
+       "text": " → if B online, look up B's server in a "
+      },
+      {
+       "text": "connection registry",
+       "strong": true
+      },
+      {
+       "text": " and relay; else "
+      },
+      {
+       "text": "push",
+       "strong": true
+      },
+      {
+       "text": "; client acks. Multi-device: each device keeps "
+      },
+      {
+       "text": "cur_max_message_id",
+       "strong": true
+      },
+      {
+       "text": " and fetches newer messages. Groups: copy into "
+      },
+      {
+       "text": "each member's inbox",
+       "strong": true
+      },
+      {
+       "text": "; switch to a shared channel log for very large groups."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chat-system-exercise.step-6",
+   "title": "Presence and wrap-up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Design online presence and list remaining concerns."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Login sets online + last_active_at; logout sets offline. "
+      },
+      {
+       "text": "Heartbeats",
+       "strong": true
+      },
+      {
+       "text": " (e.g. every 5 s, offline after 30 s silence) avoid flicker. Status changes published on "
+      },
+      {
+       "text": "per-friend-pair channels",
+       "strong": true
+      },
+      {
+       "text": "; for big groups, fetch presence on demand. Wrap-up: media (storage, compression, thumbnails), end-to-end encryption, client-side caching, faster loads via edge caches, chat server failover through discovery, message resend."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Clarifies features and estimates messages, storage and concurrent connections",
+  "Compares polling, long polling and WebSocket and chooses WebSocket for both directions",
+  "Separates stateless services from stateful chat servers, with presence and push components",
+  "Chooses a scalable key-value store for history with channel-based keys",
+  "Generates unique, time-ordered message IDs and doesn't order by timestamp",
+  "Uses service discovery and a connection registry to route messages; stores before delivering; pushes when offline",
+  "Explains multi-device sync with per-device cursors and inbox fan-out for small groups",
+  "Designs heartbeat-based presence and handles large-group presence and server failover"
+ ]
+}

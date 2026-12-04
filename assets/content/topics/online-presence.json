@@ -4,13 +4,930 @@
  "track": "part-4",
  "module": "chat-system",
  "title": "Online presence",
- "summary": "",
+ "summary": "Presence servers track online status. Login and logout update a key-value store; flaky connections are handled with heartbeats and a timeout so status doesn't flicker. Status changes fan out to friends through per-pair channels, which works for small groups but not huge ones.",
  "core": true,
  "order": 136,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 896,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "service-discovery-message-flows-multi-device-sync"
+ ],
+ "sections": [
+  {
+   "id": "online-presence.overview",
+   "title": "Online presence",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The green dot next to a contact's name, the "
+      },
+      {
+       "text": "online presence indicator",
+       "strong": true
+      },
+      {
+       "text": ", is a defining feature of many chat apps. Presence servers manage it and talk to clients over WebSocket. Four flows trigger status changes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "online-presence.user-login",
+   "title": "User login",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 40,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once A's app has its WebSocket open (Lesson 4.6.5), the presence servers record two things for A in a key-value store: "
+      },
+      {
+       "text": "status = online",
+       "strong": true
+      },
+      {
+       "text": " and a "
+      },
+      {
+       "text": "last_active_at",
+       "strong": true,
+       "code": true
+      },
+      {
+       "text": " time. The presence indicator then shows the user as online."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "presence:user_A → { status: \"online\", last_active_at: 2026-12-05T09:14:03Z }"
+    }
+   ]
+  },
+  {
+   "id": "online-presence.user-logout",
+   "title": "User logout",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 24,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On logout, the API servers update the user's status to "
+      },
+      {
+       "text": "offline",
+       "strong": true
+      },
+      {
+       "text": " in the key-value store. The presence indicator then shows the user as offline."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "User A logs out through the load balancer and API servers, which set user A's status to offline in the key-value store used by the presence servers.",
+     "caption": "Logout sets the status to offline.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User A",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "ps",
+       "label": "Presence servers",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "kv",
+       "label": "KV store",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "status: offline"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "api",
+       "label": "logout"
+      },
+      {
+       "from": "api",
+       "to": "kv"
+      },
+      {
+       "from": "ps",
+       "to": "kv",
+       "dir": "both"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "online-presence.user-disconnection",
+   "title": "User disconnection",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 214,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "We'd all like reliable internet, but that isn't reality. When a user disconnects, the persistent connection is lost. The naive approach: mark the user "
+      },
+      {
+       "text": "offline",
+       "strong": true
+      },
+      {
+       "text": " on disconnect, and "
+      },
+      {
+       "text": "online",
+       "strong": true
+      },
+      {
+       "text": " again on reconnect."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The flaw: users disconnect and reconnect "
+      },
+      {
+       "text": "frequently",
+       "strong": true
+      },
+      {
+       "text": " over a short time. A train going through a tunnel, a phone switching from wifi to mobile data: each causes a brief drop. Updating status on every disconnect and reconnect makes the indicator "
+      },
+      {
+       "text": "flicker",
+       "strong": true
+      },
+      {
+       "text": " constantly, which is a poor experience, and it floods friends with status updates."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Heartbeats"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Instead, use a "
+      },
+      {
+       "text": "heartbeat mechanism",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An online client "
+         },
+         {
+          "text": "periodically sends a heartbeat",
+          "strong": true
+         },
+         {
+          "text": " event to the presence servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "As long as a heartbeat arrives at least every "
+         },
+         {
+          "text": "x seconds",
+          "strong": true
+         },
+         {
+          "text": ", the user counts as "
+         },
+         {
+          "text": "online",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Otherwise, the user is considered "
+         },
+         {
+          "text": "offline",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: the client sends a heartbeat every "
+      },
+      {
+       "text": "5 seconds",
+       "strong": true
+      },
+      {
+       "text": ". After sending three heartbeats, it loses connectivity for a while. If it doesn't reconnect within "
+      },
+      {
+       "text": "x = 30 seconds",
+       "strong": true
+      },
+      {
+       "text": ", the presence server marks it offline. A 10-second tunnel never shows up as \"offline\"."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The client sends heartbeats every five seconds. After the third heartbeat it goes quiet. The presence server waits thirty seconds without a heartbeat before marking the user offline.",
+     "caption": "Offline only after a heartbeat gap longer than the timeout.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "heartbeat every 5 s"
+      },
+      {
+       "id": "ps",
+       "label": "Presence server",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "timeout x = 30 s"
+      },
+      {
+       "id": "st",
+       "label": "Status",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "offline after 30 s silence"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "ps",
+       "label": "heartbeats"
+      },
+      {
+       "from": "ps",
+       "to": "st"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is a failure detector (Lesson 3.5.2) with a timeout tuned for user experience: long enough to ride out brief drops, short enough that \"online\" means something."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why not mark a user offline the instant their connection drops?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It's too expensive to write to the database"
+       }
+      ],
+      [
+       {
+        "text": "Mobile connections drop and recover constantly, so the indicator would flicker and flood friends with updates"
+       }
+      ],
+      [
+       {
+        "text": "WebSocket can't detect drops"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A heartbeat timeout smooths over brief disconnections."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "online-presence.online-status-fan-out",
+   "title": "Online status fan-out",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 182,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do user A's friends learn about status changes? Presence servers use "
+      },
+      {
+       "text": "publish–subscribe",
+       "strong": true
+      },
+      {
+       "text": ", with one channel for "
+      },
+      {
+       "text": "every pair of friends",
+       "strong": true
+      },
+      {
+       "text": ". When user A's status changes, the event is published to three channels: "
+      },
+      {
+       "text": "A–B",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "A–C",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "A–D",
+       "strong": true
+      },
+      {
+       "text": ", subscribed to by B, C and D respectively. So it's easy for friends to get status updates. Communication between clients and servers uses real-time WebSocket."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "User A's status change is published by the presence servers to three channels, A-B, A-C and A-D. Users B, C and D each subscribe to their channel and receive the update over WebSocket.",
+     "caption": "One status change, one publish per friend channel.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "User A",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "status changed"
+      },
+      {
+       "id": "ps",
+       "label": "Presence servers",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ab",
+       "label": "Channel A–B",
+       "kind": "queue",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "ac",
+       "label": "Channel A–C",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "ad",
+       "label": "Channel A–D",
+       "kind": "queue",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "b",
+       "label": "User B",
+       "kind": "client",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "c",
+       "label": "User C",
+       "kind": "client",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "d",
+       "label": "User D",
+       "kind": "client",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "ps"
+      },
+      {
+       "from": "ps",
+       "to": "ab"
+      },
+      {
+       "from": "ps",
+       "to": "ac"
+      },
+      {
+       "from": "ps",
+       "to": "ad"
+      },
+      {
+       "from": "ab",
+       "to": "b"
+      },
+      {
+       "from": "ac",
+       "to": "c"
+      },
+      {
+       "from": "ad",
+       "to": "d"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This works for "
+      },
+      {
+       "text": "small groups",
+       "strong": true
+      },
+      {
+       "text": ". WeChat-style products use a similar approach because their groups are capped at a few hundred members."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It breaks down for "
+      },
+      {
+       "text": "big groups",
+       "strong": true
+      },
+      {
+       "text": ". Picture "
+      },
+      {
+       "text": "100,000 members",
+       "strong": true
+      },
+      {
+       "text": ": a single person going offline would trigger 100,000 updates. The fix is to stop pushing: look presence up "
+      },
+      {
+       "text": "when someone opens the group",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "refreshes the member list",
+       "strong": true
+      },
+      {
+       "text": ", and show what's current at that moment."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Push vs pull for presence",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Pushing every status change keeps small friend lists perfectly live but explodes for huge groups. Pulling presence on demand (when a group or contact list opens) costs a little latency and freshness but scales to any group size. Many apps push for close contacts and pull for everything else."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "online-presence.wrap-up",
+   "title": "Wrap-up",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 298,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This module designed a chat system supporting one-on-one and small group chat: WebSocket for real-time communication between clients and servers; "
+      },
+      {
+       "text": "chat servers",
+       "strong": true
+      },
+      {
+       "text": " for messaging, "
+      },
+      {
+       "text": "presence servers",
+       "strong": true
+      },
+      {
+       "text": " for status, "
+      },
+      {
+       "text": "push notification servers",
+       "strong": true
+      },
+      {
+       "text": " for offline users, "
+      },
+      {
+       "text": "key-value stores",
+       "strong": true
+      },
+      {
+       "text": " for history, and "
+      },
+      {
+       "text": "API servers",
+       "strong": true
+      },
+      {
+       "text": " for everything else."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Extra topics to raise with time left:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Media files.",
+          "strong": true
+         },
+         {
+          "text": " Photos and videos are much larger than text. Discuss compression, cloud storage and thumbnails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "End-to-end encryption.",
+          "strong": true
+         },
+         {
+          "text": " Only the sender and recipient can read messages; the service stores ciphertext and can't read it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Caching messages on the client",
+          "strong": true
+         },
+         {
+          "text": " to cut data transfer between client and server."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Improving load time.",
+          "strong": true
+         },
+         {
+          "text": " Some large chat platforms use geographically distributed networks to cache users' data and channels so the app loads faster."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Error handling.",
+          "strong": true
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Chat server errors.",
+             "strong": true
+            },
+            {
+             "text": " A chat server may hold hundreds of thousands of persistent connections or more. If it goes offline, service discovery (ZooKeeper) gives clients a "
+            },
+            {
+             "text": "new chat server",
+             "strong": true
+            },
+            {
+             "text": " to reconnect to."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Message resend.",
+             "strong": true
+            },
+            {
+             "text": " Undelivered messages stay queued and are retried, and clients re-fetch anything newer than their bookmark after reconnecting."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A strong chat answer: scope (1:1 and small groups, presence, multi-device), WebSocket over polling, stateless API vs stateful chat servers, key-value storage keyed by channel and time-ordered message IDs, service discovery plus a connection registry, store-then-deliver with push for offline users, per-device sync cursors, inbox fan-out for small groups, heartbeat-based presence, and failover by reconnecting through discovery."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A group has 50,000 members. Why shouldn't every member's status change be pushed to everyone, and what's the alternative?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each status change would produce 50,000 events, and with many members changing status constantly the fan-out becomes enormous and costly. Instead, fetch members' presence only when a user opens the group or refreshes the member list, pushing live updates only for small groups and close contacts."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "online-presence.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Login stores online status and last_active_at in a key-value store; logout sets offline via the API servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use heartbeats with a timeout (for example every 5 s, offline after 30 s silent) so brief disconnections don't make the indicator flicker."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Status changes fan out through per-friend-pair pub/sub channels over WebSocket, which suits small groups."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For large groups, fetch presence on demand instead of pushing every change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wrap-up: media, end-to-end encryption, client caching, faster load times, chat-server failover via discovery, and message resend."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "online-presence.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 12 · Online presence; User login; User logout; User disconnection; Online status fanout; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

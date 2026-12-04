@@ -4,13 +4,803 @@
  "track": "part-4",
  "module": "chat-system",
  "title": "Stateless, stateful and third-party parts",
- "summary": "",
+ "summary": "Split the system into stateless HTTP services (login, signup, profiles, service discovery) behind a load balancer, stateful chat servers that hold WebSocket connections, a presence service, and push notifications for offline users. Many servers, not one, for both scale and resilience.",
  "core": true,
  "order": 133,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 741,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "polling-long-polling-websockets"
+ ],
+ "sections": [
+  {
+   "id": "stateless-stateful-and-third-party-parts.overview",
+   "title": "Stateless, stateful and third-party parts",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 38,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "WebSocket handles real-time messaging, but most of a chat app is ordinary: signing up, logging in, editing a profile, listing friends. Those features use the normal "
+      },
+      {
+       "text": "request–response",
+       "strong": true
+      },
+      {
+       "text": " model over HTTP. So the system divides into three categories."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Users connect over HTTP through a load balancer to stateless API servers, which handle login, signup and profiles and use service discovery. Users also hold WebSocket connections to stateful chat servers, which work with a presence service. A notification service handles push notifications through third-party providers. Key-value stores hold data.",
+     "caption": "Stateless HTTP services, stateful chat servers, and third-party push.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "Users",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "login · signup · profile"
+      },
+      {
+       "id": "sd",
+       "label": "Service discovery",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "chat",
+       "label": "Chat servers",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "WebSocket"
+      },
+      {
+       "id": "pres",
+       "label": "Presence servers",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "kv",
+       "label": "Key-value stores",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "push",
+       "label": "Push notifications",
+       "kind": "external",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb",
+       "label": "HTTP"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "api",
+       "to": "sd"
+      },
+      {
+       "from": "u",
+       "to": "chat",
+       "label": "WebSocket",
+       "dir": "both"
+      },
+      {
+       "from": "chat",
+       "to": "pres"
+      },
+      {
+       "from": "chat",
+       "to": "kv"
+      },
+      {
+       "from": "api",
+       "to": "kv"
+      },
+      {
+       "from": "chat",
+       "to": "push"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-stateful-and-third-party-parts.stateless-services",
+   "title": "Stateless services",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 104,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stateless services",
+       "strong": true
+      },
+      {
+       "text": " are the ordinary request–response features every app has: "
+      },
+      {
+       "text": "login, signup, user profile",
+       "strong": true
+      },
+      {
+       "text": " and so on. They're common to many websites and apps."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "load balancer",
+       "strong": true
+      },
+      {
+       "text": " in front sends each request to the right service by its URL path. Whether those services are one application or many small ones doesn't matter much here. Many of them don't need to be built from scratch: there are services on the market for authentication, for example, that can be integrated easily."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One stateless service deserves attention: "
+      },
+      {
+       "text": "service discovery",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 4.6.5). It tells each client "
+      },
+      {
+       "text": "which chat server(s)",
+       "strong": true
+      },
+      {
+       "text": " to open a WebSocket to."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-stateful-and-third-party-parts.stateful-service",
+   "title": "Stateful service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 185,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Only the "
+      },
+      {
+       "text": "chat service",
+       "strong": true
+      },
+      {
+       "text": " holds state. Every online client keeps "
+      },
+      {
+       "text": "one long-lived connection to one particular chat server",
+       "strong": true
+      },
+      {
+       "text": ", and stays on that server for as long as it's healthy."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That changes the operational rules:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancing",
+          "strong": true
+         },
+         {
+          "text": " isn't per request. A new connection is assigned once, and then all traffic for that user flows to the same server for hours."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Service discovery and the chat servers cooperate so that "
+         },
+         {
+          "text": "no server gets overloaded",
+          "strong": true
+         },
+         {
+          "text": ": new connections go where there's spare capacity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deploys and failures",
+          "strong": true
+         },
+         {
+          "text": " drop connections. Clients must reconnect (to the same or another server) and catch up on missed messages (Lesson 4.6.5). Graceful deploys drain servers slowly, asking clients to reconnect elsewhere in batches."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Draining a chat server"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Deploying new code to a chat server means closing its connections. Doing that all at once would cause a reconnect storm, so the usual pattern is:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mark the server as "
+         },
+         {
+          "text": "draining",
+          "strong": true
+         },
+         {
+          "text": " in service discovery, so it gets no new clients."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ask connected clients to reconnect elsewhere "
+         },
+         {
+          "text": "in small batches",
+          "strong": true
+         },
+         {
+          "text": ", spread over minutes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Once empty, restart it and register it again."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The same machinery handles autoscaling down."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-stateful-and-third-party-parts.third-party-integration",
+   "title": "Third-party integration",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Push notifications",
+       "strong": true
+      },
+      {
+       "text": " are the most important third-party integration for a chat app. They tell users about new messages even when the app isn't running. Proper integration is crucial; Module 4.4 covered how a notification system works."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-stateful-and-third-party-parts.scalability",
+   "title": "Scalability",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 280,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At small scale, every service above could fit on a "
+      },
+      {
+       "text": "single server",
+       "strong": true
+      },
+      {
+       "text": ". Is that realistic? Assume 1 million concurrent users, each connection needing about "
+      },
+      {
+       "text": "10 KB",
+       "strong": true
+      },
+      {
+       "text": " of server memory (a rough figure that varies a lot by language and runtime):"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "1,000,000 connections × 10 KB = 10 GB of memory"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So technically "
+      },
+      {
+       "text": "all connections could fit on one modern server",
+       "strong": true
+      },
+      {
+       "text": ". But proposing a single server would raise a big red flag in an interview. The reason is clear: it's a "
+      },
+      {
+       "text": "single point of failure",
+       "strong": true
+      },
+      {
+       "text": ". And at our scale (Lesson 4.6.1: tens of millions online at peak) one machine is far too small anyway."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's fine to "
+      },
+      {
+       "text": "start",
+       "strong": true
+      },
+      {
+       "text": " the high-level design with one server and evolve it, as long as you explain why you're moving to many."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The adjusted design. Clients connect through a load balancer to API servers for stateless operations, and directly to a pool of chat servers for messaging. Presence servers track online status. Notification servers send push notifications. API servers and chat servers both use key-value stores.",
+     "caption": "The adjusted high-level design with pools of each server type.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "Clients",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "chat",
+       "label": "Chat servers",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "pres",
+       "label": "Presence servers",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "notif",
+       "label": "Notification servers",
+       "kind": "service",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "kv",
+       "label": "KV stores",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "u",
+       "to": "chat",
+       "label": "real-time",
+       "dir": "both"
+      },
+      {
+       "from": "u",
+       "to": "pres",
+       "label": "real-time",
+       "dir": "both"
+      },
+      {
+       "from": "api",
+       "to": "kv"
+      },
+      {
+       "from": "chat",
+       "to": "kv"
+      },
+      {
+       "from": "chat",
+       "to": "notif"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the adjusted design:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Chat servers",
+          "strong": true
+         },
+         {
+          "text": " facilitate message sending and receiving."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Presence servers",
+          "strong": true
+         },
+         {
+          "text": " manage online and offline status (Lesson 4.6.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API servers",
+          "strong": true
+         },
+         {
+          "text": " handle everything else: login, signup, profile changes and so on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notification servers",
+          "strong": true
+         },
+         {
+          "text": " send push notifications."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Key-value stores",
+          "strong": true
+         },
+         {
+          "text": " keep the message history, so a user returning after hours away finds every conversation intact (Lesson 4.6.4)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is the chat service called stateful while the API servers are stateless?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Chat servers store passwords"
+       }
+      ],
+      [
+       {
+        "text": "Each online client keeps a persistent connection to one particular chat server, so that server holds state about who is connected to it"
+       }
+      ],
+      [
+       {
+        "text": "API servers have no database"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The persistent connection pins a user to a server, unlike independent HTTP requests."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An interviewer asks, \"Couldn't 1 million connections fit on one server?\" How do you answer?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Yes, roughly: at about 10 KB per connection that's around 10 GB of memory, which one modern server can hold. But a single server is a single point of failure, can't be deployed without dropping everyone, and doesn't fit the stated scale of tens of millions online. So I'd use a pool of chat servers with service discovery to spread connections."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-stateful-and-third-party-parts.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateless services (login, signup, profile, service discovery) use HTTP behind a load balancer; some can be bought rather than built."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The chat service is stateful: each client holds a persistent connection to one chat server."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Service discovery assigns clients to chat servers and avoids overloading any one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Push notifications are the key third-party integration for offline users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One server could hold a million connections in memory, but it's a single point of failure; use pools of chat, presence, API and notification servers plus key-value stores."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stateless-stateful-and-third-party-parts.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 12 · High-level design; Stateless Services; Stateful Service; Third-party integration; Scalability"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

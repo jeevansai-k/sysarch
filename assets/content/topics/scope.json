@@ -4,13 +4,718 @@
  "track": "part-4",
  "module": "chat-system",
  "title": "Scope",
- "summary": "",
+ "summary": "Chat apps vary from one-to-one messengers to team tools and gaming voice chat, so scope first. This module designs one-on-one and small-group text chat for 50 million daily users, with online presence, multiple devices, push notifications and permanent history.",
  "core": true,
  "order": 131,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 705,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "feed-retrieval-and-cache-layers"
+ ],
+ "sections": [
+  {
+   "id": "scope.overview",
+   "title": "Scope",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Chat apps are everywhere: personal messengers, team workspaces, in-game voice and text, customer-support widgets. They look alike on screen but differ enormously behind it. A personal messenger focuses on one-to-one conversations and phones; a workplace tool on channels, search and integrations; a gaming app on voice and low latency in huge temporary groups. So the first job is to find out "
+      },
+      {
+       "text": "which",
+       "strong": true
+      },
+      {
+       "text": " chat app the interviewer means."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope.step-1-scope",
+   "title": "Step 1: scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Questions to ask, and the answers this module assumes:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Assumed answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "One-on-one or group?"
+        }
+       ],
+       [
+        {
+         "text": "Both",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Mobile, web, or both?"
+        }
+       ],
+       [
+        {
+         "text": "Both",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Scale?"
+        }
+       ],
+       [
+        {
+         "text": "50 million daily active users",
+         "strong": true
+        },
+        {
+         "text": " (DAU)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Group size limit?"
+        }
+       ],
+       [
+        {
+         "text": "100 people",
+         "strong": true
+        },
+        {
+         "text": " maximum"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Important features?"
+        }
+       ],
+       [
+        {
+         "text": "One-on-one chat, group chat, "
+        },
+        {
+         "text": "online indicator",
+         "strong": true
+        },
+        {
+         "text": "; "
+        },
+        {
+         "text": "text messages only",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Message size limit?"
+        }
+       ],
+       [
+        {
+         "text": "Text under "
+        },
+        {
+         "text": "100,000 characters",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "End-to-end encryption?"
+        }
+       ],
+       [
+        {
+         "text": "Not required",
+         "strong": true
+        },
+        {
+         "text": " for now, but worth discussing if time allows"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How long is chat history stored?"
+        }
+       ],
+       [
+        {
+         "text": "Forever",
+         "strong": true
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From that, the features:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Direct (one-on-one) chat",
+          "strong": true
+         },
+         {
+          "text": ", where messages arrive almost instantly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Small group chat",
+          "strong": true
+         },
+         {
+          "text": " (up to 100 people)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Online presence",
+          "strong": true
+         },
+         {
+          "text": ": showing whether contacts are online."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple device support",
+          "strong": true
+         },
+         {
+          "text": ": one account logged in on several devices at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Push notifications",
+          "strong": true
+         },
+         {
+          "text": " when the user is offline."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the answer \"history is kept forever\" matter so much for this design?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It means messages can be deleted freely"
+       }
+      ],
+      [
+       {
+        "text": "Storage grows without bound, so the data store must scale horizontally and handle huge volumes of old, rarely read messages"
+       }
+      ],
+      [
+       {
+        "text": "It removes the need for a database"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Permanent history at 50 million DAU means an enormous, ever-growing dataset with a long tail of cold data."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope.rough-numbers",
+   "title": "Rough numbers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 131,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Agree on a few assumptions to get a feel for scale:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "DAU                          50 million\nmessages sent per user/day   40\nmessages per day             2 billion\naverage write rate           2e9 / 86,400 ≈ 23,000 messages/second\npeak (×3)                    ≈ 70,000 messages/second\naverage message size         100 bytes of text + metadata ≈ 200 bytes\nstorage per day              2e9 × 200 B = 400 GB\nstorage per year             ≈ 146 TB (before replication)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two conclusions follow:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The write rate is high and "
+         },
+         {
+          "text": "steady",
+          "strong": true
+         },
+         {
+          "text": ", and storage grows by hundreds of terabytes a year. That points to a horizontally scalable store optimised for appends (Lesson 4.6.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low delivery latency at this scale means clients must hold "
+         },
+         {
+          "text": "persistent connections",
+          "strong": true
+         },
+         {
+          "text": " to servers, so messages can be pushed instantly rather than fetched. With tens of millions of users online at peak, that's tens of millions of open connections (Lesson 4.6.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Connections, not requests",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If 10 million users are online at peak and one chat server can hold about 100,000 concurrent connections (well within reach of a tuned modern server), the cluster needs at least 100 chat servers just for connections, plus headroom for failures and deploys."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope.non-functional-goals",
+   "title": "Non-functional goals",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 117,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Beyond features, agree on qualities:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low latency",
+          "strong": true
+         },
+         {
+          "text": ": a message should appear on the recipient's screen within a few hundred milliseconds when both are online."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Durability",
+          "strong": true
+         },
+         {
+          "text": ": once the sender sees \"sent\", the message must never be lost, even if a server crashes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ordering",
+          "strong": true
+         },
+         {
+          "text": ": within one conversation, everyone sees messages in the same order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability",
+          "strong": true
+         },
+         {
+          "text": ": chat is often the most-used feature of an app; brief outages are very visible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Efficiency on mobile",
+          "strong": true
+         },
+         {
+          "text": ": connections and heartbeats should be light on battery and data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security",
+          "strong": true
+         },
+         {
+          "text": ": messages travel over TLS, and only conversation members can read a conversation's history."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Durability and ordering are the hardest to add later, after launch, so they shape the storage and message ID design from the start."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope.what-makes-chat-different",
+   "title": "What makes chat different",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 156,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most designs in Part 4 are "
+      },
+      {
+       "text": "request–response",
+       "strong": true
+      },
+      {
+       "text": ": a client asks, a server answers. Chat flips this. The server must "
+      },
+      {
+       "text": "push",
+       "strong": true
+      },
+      {
+       "text": " messages to a client the moment they arrive, without the client asking. Everything distinctive about chat architecture follows from that:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Long-lived connections and how to keep track of which server holds which user (Lessons 4.6.2 and 4.6.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateful servers that can't be load-balanced like ordinary web servers (Lesson 4.6.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ordering of messages and syncing several devices (Lessons 4.6.4 and 4.6.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Knowing who's online (Lesson 4.6.6)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is the fundamental difference between a chat system and a typical web API?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A typical API is request–response: the client asks and the server answers. Chat requires the server to push new messages to clients the instant they arrive, without a request, which needs long-lived connections and stateful servers that know where each user is connected."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Chat apps differ widely; clarify the type before designing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: one-on-one and small groups (≤100), web and mobile, 50 million DAU, text only (under 100,000 characters), online presence, multiple devices, push notifications, history kept forever."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rough scale: ~2 billion messages a day, ~23,000/s average, hundreds of terabytes of storage a year, tens of millions of concurrent connections."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Chat needs server push, which shapes the whole architecture."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 12 · Design a chat system; Step 1 – Understand the problem and establish design scope"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

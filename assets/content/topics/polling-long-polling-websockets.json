@@ -4,13 +4,766 @@
  "track": "part-4",
  "module": "chat-system",
  "title": "Polling, long polling, WebSockets",
- "summary": "",
+ "summary": "Sending is easy over HTTP; receiving is the problem. Polling wastes requests, long polling ties up connections and struggles with load balancing, and WebSocket gives a persistent two-way connection, so it's the usual choice for both sending and receiving.",
  "core": true,
  "order": 132,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 739,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope"
+ ],
+ "sections": [
+  {
+   "id": "polling-long-polling-websockets.overview",
+   "title": "Polling, long polling, WebSockets",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a chat system, clients don't talk to each other directly. Every message goes through a "
+      },
+      {
+       "text": "chat service",
+       "strong": true
+      },
+      {
+       "text": ", which:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "receives",
+          "strong": true
+         },
+         {
+          "text": " messages from senders,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "finds the right recipients",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "relays",
+          "strong": true
+         },
+         {
+          "text": " the message to them,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "holds",
+          "strong": true
+         },
+         {
+          "text": " messages for recipients who aren't online until they come back."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Sender sends a message to the chat service, which stores it and relays it to the receiver.",
+     "caption": "All messages pass through the chat service.",
+     "nodes": [
+      {
+       "id": "s",
+       "label": "Sender",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "cs",
+       "label": "Chat service",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "store + relay"
+      },
+      {
+       "id": "r",
+       "label": "Receiver",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "cs",
+       "label": "message"
+      },
+      {
+       "from": "cs",
+       "to": "r",
+       "label": "message"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "polling-long-polling-websockets.sending-is-easy",
+   "title": "Sending is easy",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a client starts a chat, it connects to the chat service. The sender side is a classic "
+      },
+      {
+       "text": "client-initiated",
+       "strong": true
+      },
+      {
+       "text": " request, and plain "
+      },
+      {
+       "text": "HTTP",
+       "strong": true
+      },
+      {
+       "text": " works well: the client opens a connection, sends the message, and the service replies. "
+      },
+      {
+       "text": "keep-alive",
+       "strong": true
+      },
+      {
+       "text": " keeps the connection open across requests so the client doesn't pay for a new TCP and TLS handshake every time."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "polling-long-polling-websockets.receiving-is-the-hard-part",
+   "title": "Receiving is the hard part",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 556,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "HTTP is client-initiated: the server can't send something the client didn't ask for. But a chat server must deliver a message the moment it arrives. Over the years, three techniques have been used to simulate or provide "
+      },
+      {
+       "text": "server-initiated",
+       "strong": true
+      },
+      {
+       "text": " delivery."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Polling"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The client "
+      },
+      {
+       "text": "periodically asks",
+       "strong": true
+      },
+      {
+       "text": " the server whether there are new messages: every few seconds, \"anything for me?\""
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The client repeatedly asks the server for new messages at a fixed interval. Most responses say there is nothing new; occasionally one returns a message.",
+     "caption": "Polling asks on a timer, usually to hear \"nothing yet\".",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s",
+       "label": "Server",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "s",
+       "label": "new messages? (every few s)",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Depending on frequency, polling is "
+      },
+      {
+       "text": "costly",
+       "strong": true
+      },
+      {
+       "text": ": it consumes server resources answering questions whose answer is \"no\" most of the time. Poll rarely, and messages arrive late; poll often, and you waste requests."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Long polling"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The client sends a request and the server "
+      },
+      {
+       "text": "holds the connection open",
+       "strong": true
+      },
+      {
+       "text": " until either new messages arrive or a "
+      },
+      {
+       "text": "timeout",
+       "strong": true
+      },
+      {
+       "text": " passes. When the client gets a response (messages or timeout), it immediately sends another request."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The client sends a request that the server holds open. When a message arrives, or after a timeout, the server responds and the client immediately opens a new request.",
+     "caption": "Long polling waits on the server until there's news or a timeout.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s",
+       "label": "Server",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "holds request open"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "s",
+       "label": "request (held)"
+      },
+      {
+       "from": "s",
+       "to": "c",
+       "label": "messages or timeout",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Better than polling, but with drawbacks:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sender and receiver may not be on the same server.",
+          "strong": true
+         },
+         {
+          "text": " HTTP servers are usually stateless, and with round-robin load balancing, the server that receives a message might not be the one holding the recipient's long-poll connection."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The server can't tell if a client has disconnected",
+          "strong": true
+         },
+         {
+          "text": " while it waits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inefficient for quiet users.",
+          "strong": true
+         },
+         {
+          "text": " A user who rarely chats still reconnects after every timeout."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "WebSocket"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "WebSocket",
+       "strong": true
+      },
+      {
+       "text": " is what most chat systems use today to let the server push at any moment."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The client always opens the connection. It begins life as a normal HTTP request and is then "
+      },
+      {
+       "text": "upgraded",
+       "strong": true
+      },
+      {
+       "text": " to a WebSocket connection via a well-defined handshake. Once established, the connection is "
+      },
+      {
+       "text": "persistent",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "bidirectional",
+       "strong": true
+      },
+      {
+       "text": ": the server can send updates to the client at any time."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET /chat HTTP/1.1\nHost: chat.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: …\n\nHTTP/1.1 101 Switching Protocols\nUpgrade: websocket\nConnection: Upgrade"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "WebSocket connections generally work even when a "
+      },
+      {
+       "text": "firewall",
+       "strong": true
+      },
+      {
+       "text": " is in place, because they use ports "
+      },
+      {
+       "text": "80 or 443",
+       "strong": true
+      },
+      {
+       "text": ", the same as HTTP and HTTPS."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The client sends an HTTP handshake that upgrades to WebSocket. After that, client and server exchange messages in both directions over the same persistent connection.",
+     "caption": "One handshake, then a persistent two-way channel.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s",
+       "label": "Server",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "s",
+       "label": "HTTP upgrade handshake"
+      },
+      {
+       "from": "c",
+       "to": "s",
+       "label": "messages both ways",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Use WebSocket for sending too"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Earlier we said HTTP is fine for "
+      },
+      {
+       "text": "sending",
+       "strong": true
+      },
+      {
+       "text": ". But since WebSocket is "
+      },
+      {
+       "text": "bidirectional",
+       "strong": true
+      },
+      {
+       "text": ", there's no strong reason not to use it for sending as well. Using WebSocket for both "
+      },
+      {
+       "text": "simplifies",
+       "strong": true
+      },
+      {
+       "text": " the design and the client and server implementations."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost: WebSocket connections are "
+      },
+      {
+       "text": "persistent",
+       "strong": true
+      },
+      {
+       "text": ", so efficient "
+      },
+      {
+       "text": "connection management",
+       "strong": true
+      },
+      {
+       "text": " on the server side is critical. Tens of millions of open connections need memory, file descriptors and careful handling of reconnects (Lesson 4.6.3)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Keeping connections alive"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Persistent connections bring their own chores. Mobile networks and proxies silently drop idle connections, so clients and servers exchange small "
+      },
+      {
+       "text": "ping/pong frames",
+       "strong": true
+      },
+      {
+       "text": " every few tens of seconds. Clients must "
+      },
+      {
+       "text": "reconnect automatically",
+       "strong": true
+      },
+      {
+       "text": " with exponential backoff and jitter after any drop, otherwise a server restart causes a thundering herd of millions of simultaneous reconnects. And on mobile, when the app is backgrounded the operating system may close the socket, which is exactly when push notifications take over."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Polling, long polling, WebSocket",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Polling: trivial to build, but wasteful and slow to deliver. Long polling: near-real-time over plain HTTP, but holds connections, complicates routing and can't detect disconnects. WebSocket: true two-way, low-latency and efficient, but every online user holds a stateful connection that servers must manage."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is long polling awkward for chat at scale?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It can't carry text"
+       }
+      ],
+      [
+       {
+        "text": "The server holding a user's long-poll may not be the one that receives their messages, disconnects are hard to detect, and quiet users reconnect constantly"
+       }
+      ],
+      [
+       {
+        "text": "It requires UDP"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stateless HTTP servers and timeouts make routing and connection tracking clumsy."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user is behind a strict corporate firewall that only allows web traffic. Will WebSocket work, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Usually yes. WebSocket begins as an ordinary HTTP request on port 80 or 443 and is upgraded in place, so it passes firewalls that allow normal web traffic (some proxies need WSS over port 443 to avoid interfering)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "polling-long-polling-websockets.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients communicate through a chat service that receives, relays and holds messages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sending works fine over HTTP with keep-alive; receiving needs server-initiated delivery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Polling asks repeatedly and wastes resources; long polling holds requests open but complicates routing and can't detect disconnects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WebSocket upgrades an HTTP connection into a persistent, bidirectional one on ports 80/443; use it for both sending and receiving."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Persistent connections make server-side connection management critical."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "polling-long-polling-websockets.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 12 · Step 2 – Propose high-level design; Polling; Long polling; WebSocket"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

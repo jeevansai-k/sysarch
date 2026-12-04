@@ -1,0 +1,107 @@
+summary: |
+  **Scope:** one-on-one and small groups (≤100), web and mobile, 50M DAU, text only, presence, multiple devices, push when offline, history forever. ~2B messages a day; tens of millions of open connections.
+
+  **Transport:** polling wastes requests; long polling holds requests but routes and detects disconnects poorly; WebSocket gives persistent two-way connections on ports 80/443. Use it for sending and receiving.
+
+  **Architecture:** stateless API services (login, profile, service discovery) behind a load balancer; stateful chat servers holding connections; presence servers; push notification servers; key-value stores. Many servers, not one.
+
+  **Storage:** profiles in replicated relational DBs; history in a horizontally scaled key-value store, keyed (channel_id, message_id); IDs unique and time-ordered (Snowflake or per-channel sequence), never created_at.
+
+  **Flows:** discovery picks a chat server; messages get an ID, are stored, then relayed via a connection registry or pushed if offline; each device syncs from its own cur_max_message_id; small groups copy into each member's inbox.
+
+  **Presence:** heartbeats with a timeout to avoid flicker; per-friend pub/sub channels; fetch on demand for big groups.
+quiz:
+  - q: Which transport lets a chat server push messages instantly over one persistent two-way connection?
+    options: [Polling, Long polling, WebSocket, SMTP]
+    answer: 2
+    why: WebSocket upgrades an HTTP connection into a persistent bidirectional channel.
+    lesson: 4.6.2
+  - q: What is a drawback of long polling for chat?
+    options: [It can't carry text, The server holding a client's request may not be the one receiving its messages, It needs UDP, It's always slower than polling]
+    answer: 1
+    why: Stateless HTTP servers behind a load balancer complicate routing.
+    lesson: 4.6.2
+  - q: Which service in the chat design is stateful?
+    options: [Login, User profile, Chat service, Service discovery]
+    answer: 2
+    why: Each client keeps a persistent connection to one chat server.
+    lesson: 4.6.3
+  - q: Why is a single chat server a bad idea even if connections fit in memory?
+    options: [WebSocket forbids it, It's a single point of failure, Memory is unlimited, Clients can't find it]
+    answer: 1
+    why: One failure or deploy would disconnect everyone.
+    lesson: 4.6.3
+  - q: Why are messages ordered by message_id rather than created_at?
+    options: [IDs are shorter, Timestamps can tie, so they can't decide order, created_at is encrypted, Databases can't sort timestamps]
+    answer: 1
+    why: Unique, increasing IDs give a reliable order.
+    lesson: 4.6.4
+  - q: What's the partition key for group messages?
+    options: [user_id, message_id, channel_id, created_at]
+    answer: 2
+    why: Every group query is scoped to one channel.
+    lesson: 4.6.4
+  - q: How does a device know which messages it hasn't seen yet?
+    options: [It downloads everything, It tracks the highest message ID it has received and fetches newer ones, The server guesses, It asks other devices]
+    answer: 1
+    why: Each device keeps its own cur_max_message_id.
+    lesson: 4.6.5
+  - q: In a small group, how is a new message delivered to members?
+    options: [Members poll the sender, It's copied into each member's inbox (sync queue), Only the first member gets it, It's broadcast by email]
+    answer: 1
+    why: Per-member inboxes keep syncing simple for small groups.
+    lesson: 4.6.5
+  - q: Why use heartbeats with a timeout for presence?
+    options: [To save storage, So brief connection drops don't make the status flicker, To encrypt status, Because WebSocket can't detect drops]
+    answer: 1
+    why: Users count as online until heartbeats stop for longer than the timeout.
+    lesson: 4.6.6
+  - q: How should presence work for a 50,000-member group?
+    options: [Push every change to all members, Fetch members' status when the group is opened or refreshed, Never show presence, Use email]
+    answer: 1
+    why: Pushing every change to tens of thousands of members is too expensive.
+    lesson: 4.6.6
+exercise:
+  title: Design a chat system
+  problem: |
+    Design a chat app for 50 million daily users on web and mobile. It supports one-on-one chat and groups of up to 100, text messages only, online indicators, several devices per account, push notifications for offline users, and keeps history forever.
+  steps:
+    - title: Scope and scale
+      prompt: |
+        Confirm the features and estimate message volume, storage and connections.
+      model: |
+        1:1 + groups ≤100, text <100k chars, presence, multi-device, push, history forever. ~40 messages/user/day → **2B/day**, ~23k/s average (~70k/s peak). ~200 B each → **~400 GB/day**, ~150 TB/year. Tens of millions of concurrent connections at peak → **≥ hundreds of chat servers**.
+    - title: Choose the transport
+      prompt: |
+        How will the server deliver messages in real time? Compare options.
+      model: |
+        Polling wastes requests and delays messages. Long polling holds requests open but suffers from routing across stateless servers, can't detect disconnects, and churns for idle users. **WebSocket**: HTTP upgrade to a persistent, bidirectional connection on 80/443; use it for both sending and receiving. Cost: connection management on servers.
+    - title: High-level architecture
+      prompt: |
+        Lay out the components and which are stateless or stateful.
+      model: |
+        **Stateless** (HTTP behind LB): login, signup, profiles, **service discovery**. **Stateful**: **chat servers** holding WebSockets. **Presence servers**. **Push notification servers** (third-party). **KV stores** for history; relational DB for profiles and friends. Multiple servers of each type; never a single chat server.
+    - title: Storage and message IDs
+      prompt: |
+        Where do messages live, how are they keyed, and how are IDs generated?
+      model: |
+        History in a horizontally scaled **key-value / wide-column** store: huge, mostly recent reads, random access to old messages, ~1:1 read/write. 1:1 table keyed by message_id; groups keyed **(channel_id, message_id)** with channel_id as partition key. IDs **unique and increasing**: Snowflake-style or **per-channel sequence**; never order by created_at.
+    - title: Message flows and sync
+      prompt: |
+        Walk through login, a 1:1 message, multi-device sync and a group message.
+      model: |
+        Login: API server authenticates, discovery (ZooKeeper registry) picks a chat server, client opens WebSocket. 1:1: ID → sync queue → **store first** → if B online, look up B's server in a **connection registry** and relay; else **push**; client acks. Multi-device: each device keeps **cur_max_message_id** and fetches newer messages. Groups: copy into **each member's inbox**; switch to a shared channel log for very large groups.
+    - title: Presence and wrap-up
+      prompt: |
+        Design online presence and list remaining concerns.
+      model: |
+        Login sets online + last_active_at; logout sets offline. **Heartbeats** (e.g. every 5 s, offline after 30 s silence) avoid flicker. Status changes published on **per-friend-pair channels**; for big groups, fetch presence on demand. Wrap-up: media (storage, compression, thumbnails), end-to-end encryption, client-side caching, faster loads via edge caches, chat server failover through discovery, message resend.
+  rubric:
+    - Clarifies features and estimates messages, storage and concurrent connections
+    - Compares polling, long polling and WebSocket and chooses WebSocket for both directions
+    - Separates stateless services from stateful chat servers, with presence and push components
+    - Chooses a scalable key-value store for history with channel-based keys
+    - Generates unique, time-ordered message IDs and doesn't order by timestamp
+    - Uses service discovery and a connection registry to route messages; stores before delivering; pushes when offline
+    - Explains multi-device sync with per-device cursors and inbox fan-out for small groups
+    - Designs heartbeat-based presence and handles large-group presence and server failover
