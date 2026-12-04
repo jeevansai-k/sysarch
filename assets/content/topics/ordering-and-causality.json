@@ -4,13 +4,788 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Ordering and causality",
- "summary": "",
+ "summary": "Ordering keeps coming up because it preserves causality, cause before effect. Linearizability imposes a total order; causal consistency only a partial one, and it's the strongest model that stays available during network faults.",
  "core": false,
  "order": 93,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1007,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "the-cost-cap-properly-understood"
+ ],
+ "sections": [
+  {
+   "id": "ordering-and-causality.overview",
+   "title": "Ordering and causality",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Order\" has come up again and again in this course:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A single leader's main job is to pick "
+         },
+         {
+          "text": "one sequence",
+          "strong": true
+         },
+         {
+          "text": " for all writes; followers replay that sequence (Module 3.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serializability means transactions behave as if executed in "
+         },
+         {
+          "text": "some sequential order",
+          "strong": true
+         },
+         {
+          "text": " (Module 3.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Timestamps and clocks were an attempt to decide "
+         },
+         {
+          "text": "which of two writes happened first",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.5.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizability means operations take effect in a "
+         },
+         {
+          "text": "single, well-defined order",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.6.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's a deep reason for this recurring theme: ordering helps preserve "
+      },
+      {
+       "text": "causality",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ordering-and-causality.causality-cause-before-effect",
+   "title": "Causality: cause before effect",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 235,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Causality says an effect can't come before its cause. In data systems it shows up all over:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Question before answer.",
+          "strong": true
+         },
+         {
+          "text": " In a support chat, a reply only makes sense after the question it answers. If a replica shows the answer first, someone reading it sees something that couldn't have happened (the consistent prefix problem, Lesson 3.1.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create before update.",
+          "strong": true
+         },
+         {
+          "text": " A row must exist before you can update it. If replicas receive the update before the insert, the update refers to nothing (Lesson 3.1.8)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Happened-before.",
+          "strong": true
+         },
+         {
+          "text": " Two operations are concurrent if neither knew about the other; otherwise one happened before the other and may depend on it (Lesson 3.1.9)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Snapshots.",
+          "strong": true
+         },
+         {
+          "text": " What makes a snapshot (Lesson 3.4.4) \"consistent\" is that it "
+         },
+         {
+          "text": "respects causality",
+          "strong": true
+         },
+         {
+          "text": ": any reply in it comes with the question it answers. Seeing the effect without the cause is the read-skew anomaly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write skew.",
+          "strong": true
+         },
+         {
+          "text": " A transaction decides based on what it read, and its write causally depends on that read. SSI (Lesson 3.4.9) works by tracking these dependencies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cross-channel races.",
+          "strong": true
+         },
+         {
+          "text": " In the order-email example (Lesson 3.6.3), the event was caused by the order write; reading a replica without the order violates causality."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A system that never shows an effect without its cause is called "
+      },
+      {
+       "text": "causally consistent",
+       "strong": true
+      },
+      {
+       "text": ". For example, snapshot isolation provides causal consistency: reading some data, you also see any data that causally precedes it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ordering-and-causality.total-order-vs-partial-order",
+   "title": "Total order vs partial order",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 156,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "total order",
+       "strong": true
+      },
+      {
+       "text": " lets you compare "
+      },
+      {
+       "text": "any",
+       "strong": true
+      },
+      {
+       "text": " two elements: for any two numbers, you can always say which is bigger. Mathematical sets aren't totally ordered: is {a, b} bigger than {b, c}? Neither contains the other, so they're "
+      },
+      {
+       "text": "incomparable",
+       "strong": true
+      },
+      {
+       "text": ". Sets are "
+      },
+      {
+       "text": "partially ordered",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The two consistency models differ in exactly this way:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizability",
+          "strong": true
+         },
+         {
+          "text": " gives a "
+         },
+         {
+          "text": "total order",
+          "strong": true
+         },
+         {
+          "text": ": because everything acts on what looks like one copy, you can always say which of two operations came first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Causality",
+          "strong": true
+         },
+         {
+          "text": " gives a "
+         },
+         {
+          "text": "partial order",
+          "strong": true
+         },
+         {
+          "text": ". Two operations are ordered if one happened before the other; they're "
+         },
+         {
+          "text": "incomparable",
+          "strong": true
+         },
+         {
+          "text": " if they're "
+         },
+         {
+          "text": "concurrent",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So there are "
+      },
+      {
+       "text": "no concurrent operations",
+       "strong": true
+      },
+      {
+       "text": " in a linearizable datastore: a single timeline holds everything. Concurrency means the timeline "
+      },
+      {
+       "text": "branches and merges",
+       "strong": true
+      },
+      {
+       "text": ", and operations on different branches are incomparable."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On the left, linearizability arranges all operations on a single straight timeline. On the right, causal ordering is a branching graph where concurrent operations sit on separate branches that later merge.",
+     "caption": "One line vs a branching graph of history.",
+     "nodes": [
+      {
+       "id": "lin",
+       "label": "Linearizable",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "a → b → c → d (one line)"
+      },
+      {
+       "id": "a",
+       "label": "a",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "b",
+       "label": "b",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "c",
+       "label": "c",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "concurrent with b"
+      },
+      {
+       "id": "d",
+       "label": "d",
+       "kind": "service",
+       "row": 0,
+       "col": 3,
+       "note": "after b and c"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "a",
+       "to": "c"
+      },
+      {
+       "from": "b",
+       "to": "d"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Git",
+       "strong": true
+      },
+      {
+       "text": " history is a good mental picture. Mostly commits form a straight chain; when two people work in parallel you get "
+      },
+      {
+       "text": "branches",
+       "strong": true
+      },
+      {
+       "text": ", and a "
+      },
+      {
+       "text": "merge commit",
+       "strong": true
+      },
+      {
+       "text": " later ties them back together."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ordering-and-causality.linearizability-is-stronger-than-causal-consistency",
+   "title": "Linearizability is stronger than causal consistency",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 155,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What's the relationship between the two? "
+      },
+      {
+       "text": "Linearizability implies causality",
+       "strong": true
+      },
+      {
+       "text": ": any linearizable system preserves causality correctly. That's part of what makes linearizable systems easy to understand, and why they're appealing. But as Lesson 3.6.5 showed, linearizability hurts performance and availability, especially with significant network delays."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The good news: a middle ground exists. "
+      },
+      {
+       "text": "Causal consistency is the strongest consistency model that doesn't slow down due to network delays and stays available during network failures.",
+       "strong": true
+      },
+      {
+       "text": " In many cases, systems that seem to need linearizability really only need causal consistency, which can be implemented much more efficiently."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Researchers have built databases on this idea that keep causal order while performing and staying available much like eventually consistent stores. Most of that work hasn't reached mainstream products yet, but it's an encouraging direction."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why might a system choose causal consistency over linearizability?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It's stronger"
+       }
+      ],
+      [
+       {
+        "text": "It preserves cause-before-effect while staying available during network faults and avoiding linearizability's latency cost"
+       }
+      ],
+      [
+       {
+        "text": "It needs no metadata"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Causal consistency is the strongest model that doesn't need to block on network delays or partitions."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ordering-and-causality.capturing-causal-dependencies",
+   "title": "Capturing causal dependencies",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 273,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Preserving causality means tracking "
+      },
+      {
+       "text": "happened-before",
+       "strong": true
+      },
+      {
+       "text": ". Concurrent operations can be applied in either order, but a dependent operation must never be applied ahead of what it depends on. A replica that receives the answer before the question has to "
+      },
+      {
+       "text": "hold the answer back",
+       "strong": true
+      },
+      {
+       "text": " until the question arrives."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The test for \"came before\" is about "
+      },
+      {
+       "text": "what the writer knew",
+       "strong": true
+      },
+      {
+       "text": ". If a client had seen X at the moment it wrote Y, then Y might depend on X."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The tools for this extend the "
+      },
+      {
+       "text": "version vectors",
+       "strong": true
+      },
+      {
+       "text": " from Lesson 3.1.9 from one key to the whole database: the system needs to know "
+      },
+      {
+       "text": "which versions",
+       "strong": true
+      },
+      {
+       "text": " a client had read when it wrote. That's why some systems pass the version number from a previous read back to the database with a write."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SSI's conflict detection (Lesson 3.4.9) uses a similar idea: when a transaction commits, the database checks whether the versions of the data it read are still up to date, by tracking which data was read by which transaction."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The catch is "
+      },
+      {
+       "text": "cost",
+       "strong": true
+      },
+      {
+       "text": ". A typical request reads many rows before writing one, and the database can't tell which of those reads actually matter, so tracking all of them is heavy. The next lesson presents a cheaper approach."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a support chat, a replica shows an agent's reply before the customer's question. Which property is violated, and what would prevent it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Causality: the reply causally depends on the question, but the replica shows the effect without its cause. A causally consistent system would make the replica wait until it has processed the question before showing the reply, for example by tracking dependencies with version vectors."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ordering-and-causality.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ordering appears everywhere because it preserves causality: causes before effects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Causal consistency respects happened-before; snapshot isolation is causally consistent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizability is a total order; causality is a partial order where concurrent operations are incomparable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizability implies causality but costs performance and availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Causal consistency is the strongest model that stays available during partitions and doesn't wait on network delay."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tracking causal dependencies requires knowing which versions were read, which can be expensive."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ordering-and-causality.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Ordering Guarantees; Ordering and Causality; The causal order is not a total order; Linearizability is stronger than causal consistency; Capturing causal dependencies · pp. 339–346"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

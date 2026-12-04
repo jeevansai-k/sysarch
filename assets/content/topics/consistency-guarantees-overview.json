@@ -4,13 +4,634 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Consistency guarantees overview",
- "summary": "",
+ "summary": "Fault-tolerant systems are built from general-purpose abstractions with strong guarantees, such as consensus. Eventual consistency is a weak, hard-to-use promise; stronger models cost performance and availability but are much easier to program against.",
  "core": true,
  "order": 88,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 718,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "byzantine-faults-system-models-safety-and-liveness"
+ ],
+ "sections": [
+  {
+   "id": "consistency-guarantees-overview.overview",
+   "title": "Consistency guarantees overview",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 38,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 3.5 was a catalogue of misery: lost packets, wrong clocks, frozen processes, lying nodes. This module turns to the constructive side. Given all that can go wrong, how do you build systems that still behave correctly?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-guarantees-overview.build-abstractions-then-lean-on-them",
+   "title": "Build abstractions, then lean on them",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 140,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The approach that has worked best in practice is the one transactions used (Module 3.4): find a "
+      },
+      {
+       "text": "general-purpose abstraction",
+       "strong": true
+      },
+      {
+       "text": " with useful guarantees, implement it "
+      },
+      {
+       "text": "once",
+       "strong": true
+      },
+      {
+       "text": ", carefully, and let applications rely on it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Transactions let an application pretend there are no crashes (atomicity), no concurrent users (isolation) and no unreliable storage (durability). Faults still happen; the abstraction "
+      },
+      {
+       "text": "hides",
+       "strong": true
+      },
+      {
+       "text": " them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most important abstraction for distributed systems is "
+      },
+      {
+       "text": "consensus",
+       "strong": true
+      },
+      {
+       "text": ": getting all nodes to "
+      },
+      {
+       "text": "agree on something",
+       "strong": true
+      },
+      {
+       "text": ". Once you have a reliable consensus implementation, you can use it for many purposes. For example, with single-leader replication, when the leader dies, nodes must agree on a new one. If two nodes each think they're the leader ("
+      },
+      {
+       "text": "split brain",
+       "em": true
+      },
+      {
+       "text": "), data gets corrupted. Correct consensus prevents that."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before consensus, we need to understand the range of "
+      },
+      {
+       "text": "guarantees",
+       "strong": true
+      },
+      {
+       "text": " a distributed system can offer, and their costs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-guarantees-overview.eventual-consistency-a-weak-promise",
+   "title": "Eventual consistency: a weak promise",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 156,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most replicated databases (Module 3.1) promise at least "
+      },
+      {
+       "text": "eventual consistency",
+       "strong": true
+      },
+      {
+       "text": ". Translated: stop sending writes, wait a while (how long is not specified), and every replica will then give the same answer. Inconsistency is temporary and resolves itself."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A better name might be "
+      },
+      {
+       "text": "convergence",
+       "strong": true
+      },
+      {
+       "text": ": all replicas eventually converge to the same value."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's a very weak guarantee:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It says "
+         },
+         {
+          "text": "nothing about when",
+          "strong": true
+         },
+         {
+          "text": " replicas will converge."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Until then, a read could return "
+         },
+         {
+          "text": "anything",
+          "strong": true
+         },
+         {
+          "text": ", or nothing. Write a value and read it right back, and you might not see it (Lesson 3.1.4), because the read may go to a different replica."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Eventual consistency is "
+      },
+      {
+       "text": "hard for application developers",
+       "strong": true
+      },
+      {
+       "text": ". It behaves very differently from variables in a single-threaded program, where you assign a value and read it back. Bugs are subtle and hard to find by testing: the app might work fine most of the time and fail only during a network fault or under high concurrency."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-guarantees-overview.stronger-models",
+   "title": "Stronger models",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 111,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The lessons ahead look at "
+      },
+      {
+       "text": "stronger models",
+       "strong": true
+      },
+      {
+       "text": " that some systems offer instead. They aren't free:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stronger guarantees often come with "
+         },
+         {
+          "text": "worse performance",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They may be "
+         },
+         {
+          "text": "less fault-tolerant",
+          "strong": true
+         },
+         {
+          "text": ": harder to keep available during network problems."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But stronger guarantees are "
+      },
+      {
+       "text": "much easier to use correctly",
+       "strong": true
+      },
+      {
+       "text": ". Once you've seen a few models, you can choose the one that fits your needs."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Isolation vs consistency",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Distributed consistency models and transaction isolation levels (Module 3.4) are related but different. Isolation is about avoiding race conditions between "
+        },
+        {
+         "text": "concurrently executing transactions",
+         "strong": true
+        },
+        {
+         "text": ". Distributed consistency asks how the "
+        },
+        {
+         "text": "copies on different replicas",
+         "strong": true
+        },
+        {
+         "text": " line up with each other despite slow networks and crashes. They meet in some places, which later lessons point out."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-guarantees-overview.map-of-this-module",
+   "title": "Map of this module",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 197,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The module builds up step by step:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Lessons"
+       }
+      ],
+      [
+       {
+        "text": "Topic"
+       }
+      ],
+      [
+       {
+        "text": "Key idea"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "3.6.2–3.6.5"
+        }
+       ],
+       [
+        {
+         "text": "Linearizability",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "The strongest common model: behave as if there's one copy of the data"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3.6.6–3.6.8"
+        }
+       ],
+       [
+        {
+         "text": "Ordering",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Causality, sequence numbers, Lamport timestamps, total order broadcast"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3.6.9–3.6.10"
+        }
+       ],
+       [
+        {
+         "text": "Atomic commit",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Making a transaction commit or abort on all nodes: two-phase commit"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3.6.11–3.6.12"
+        }
+       ],
+       [
+        {
+         "text": "Consensus",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fault-tolerant agreement (Paxos, Raft, Zab) and coordination services"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keep one question in mind throughout: "
+      },
+      {
+       "text": "what does this guarantee let my application assume, and what does it cost?",
+       "em": true
+      },
+      {
+       "text": " These ideas are tightly linked. By the end, you'll see that linearizable compare-and-set, total order broadcast and consensus are really "
+      },
+      {
+       "text": "the same problem",
+       "strong": true
+      },
+      {
+       "text": " in different clothes."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does eventual consistency guarantee?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Reads always return the latest write"
+       }
+      ],
+      [
+       {
+        "text": "If writes stop, replicas eventually converge to the same value, with no bound on when"
+       }
+      ],
+      [
+       {
+        "text": "Writes are applied in the same order everywhere"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It's a convergence promise with no timing guarantee and no constraint on reads before convergence."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why might a team accept a stronger consistency model despite its costs?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stronger models make the system behave more like a single-copy, single-threaded program, so application code is far easier to write correctly. Weak models push subtle race conditions onto developers, and those bugs often surface only under faults or high concurrency."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-guarantees-overview.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fault-tolerant systems rely on general-purpose abstractions with strong guarantees; consensus is the key one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Eventual consistency only promises convergence, with no timing bound and no constraint on reads in the meantime."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Weak guarantees make application bugs subtle and hard to test."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stronger models cost performance and availability but are much easier to program against."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Distributed consistency (replica state) differs from transaction isolation (concurrent transactions)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-guarantees-overview.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Consistency and Consensus (introduction); Consistency Guarantees · pp. 321–325"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,773 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Total order broadcast",
- "summary": "",
+ "summary": "Total order broadcast delivers every message reliably to every node in the same order. It underpins state machine replication and serializable transactions, and it's equivalent to linearizable compare-and-set and to consensus.",
  "core": false,
  "order": 95,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1100,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "sequence-numbers-and-lamport-timestamps"
+ ],
+ "sections": [
+  {
+   "id": "total-order-broadcast.overview",
+   "title": "Total order broadcast",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 104,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On one CPU core, \"the order of events\" is simply the order the core ran them. Spread work over many machines and the question \"what happened in what order?\" has no free answer. A single leader can impose an order by funnelling everything through itself, but that raises two follow-ups: what if one leader can't keep up, and what happens when it dies? Researchers call the general problem "
+      },
+      {
+       "text": "total order broadcast",
+       "strong": true
+      },
+      {
+       "text": " (also "
+      },
+      {
+       "text": "atomic broadcast",
+       "em": true
+      },
+      {
+       "text": ")."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Scope of ordering",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Systems with one leader per partition usually order events "
+        },
+        {
+         "text": "inside",
+         "strong": true
+        },
+        {
+         "text": " each partition and promise nothing "
+        },
+        {
+         "text": "between",
+         "strong": true
+        },
+        {
+         "text": " partitions. Getting one order across all partitions is possible, but it costs extra coordination."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "total-order-broadcast.the-two-promises",
+   "title": "The two promises",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Think of total order broadcast as a special group chat for servers. It makes two promises, and both must survive crashes and network trouble:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nobody misses a message.",
+          "strong": true
+         },
+         {
+          "text": " If any node receives a message, eventually every node receives it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Everybody sees the same order.",
+          "strong": true
+         },
+         {
+          "text": " If one node gets message A before B, so does every other node."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "During a network outage some nodes obviously can't receive anything. The protocol just keeps trying; once connectivity returns, the backlog arrives, still in the agreed order."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "total-order-broadcast.what-you-can-build-with-it",
+   "title": "What you can build with it",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 240,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Replicas that can't drift apart"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Feed every database write through total order broadcast. Each replica applies writes in exactly the order delivered. Start from the same state, apply the same steps in the same order, and you end in the same state, possibly a little late on a slow replica, but never different. This is "
+      },
+      {
+       "text": "state machine replication",
+       "strong": true
+      },
+      {
+       "text": ", and it's how ZooKeeper and etcd keep their replicas identical."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A total order broadcast layer delivers the same sequence of messages, m1, m2, m3, to three replicas. Each replica applies them in that order, so all reach the same state.",
+     "caption": "Same messages, same order, same state.",
+     "nodes": [
+      {
+       "id": "tob",
+       "label": "Total order broadcast",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "m1, m2, m3 …"
+      },
+      {
+       "id": "r1",
+       "label": "Replica 1",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "applies m1, m2, m3"
+      },
+      {
+       "id": "r2",
+       "label": "Replica 2",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "applies m1, m2, m3"
+      },
+      {
+       "id": "r3",
+       "label": "Replica 3",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "applies m1, m2, m3"
+      }
+     ],
+     "edges": [
+      {
+       "from": "tob",
+       "to": "r1"
+      },
+      {
+       "from": "tob",
+       "to": "r2"
+      },
+      {
+       "from": "tob",
+       "to": "r3"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Serializable transactions"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Make each message a whole transaction written as a deterministic stored procedure (Lesson 3.4.7). Every node runs the same transactions in the same sequence, so every partition and replica agrees on the outcome."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "An append-only log"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here's the crucial difference from Lamport timestamps: once a node has received messages 1 through 7, the order of 1–7 is "
+      },
+      {
+       "text": "settled forever",
+       "strong": true
+      },
+      {
+       "text": ". Nothing can later be slipped in between 3 and 4. That's why total order broadcast is best pictured as a shared, "
+      },
+      {
+       "text": "append-only log",
+       "strong": true
+      },
+      {
+       "text": ". Broadcasting a message means adding a line at the end; every node reads the same lines top to bottom. Replication logs, write-ahead logs and Kafka-style event logs (Module 5.2) are all variations on this."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Fencing tokens for free"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A lock service can put every \"I want the lock\" request into the log. Each entry's position is a number that only ever grows, which is exactly what a fencing token needs (Lesson 3.5.7). ZooKeeper's transaction ID, the "
+      },
+      {
+       "text": "zxid",
+       "code": true
+      },
+      {
+       "text": ", is used for precisely this."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "total-order-broadcast.from-a-log-to-linearizable-storage",
+   "title": "From a log to linearizable storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 296,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's a mismatch to notice. Total order broadcast fixes "
+      },
+      {
+       "text": "order",
+       "strong": true
+      },
+      {
+       "text": " but says nothing about "
+      },
+      {
+       "text": "timing",
+       "strong": true
+      },
+      {
+       "text": ": a lagging node will get message 7 eventually, but maybe not yet. Linearizability (Lesson 3.6.2) is about timing: a read must reflect every write that finished before it began."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can still build linearizable operations on top of the log. Here's a username registry that guarantees each name goes to exactly one person:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Announce.",
+          "strong": true
+         },
+         {
+          "text": " Append \"I, user 51, claim "
+         },
+         {
+          "text": "nina",
+          "em": true
+         },
+         {
+          "text": "\" to the log."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wait for the echo.",
+          "strong": true
+         },
+         {
+          "text": " Keep reading the log until your own announcement comes back to you."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Look back.",
+          "strong": true
+         },
+         {
+          "text": " Scan everything delivered up to and including your announcement. If the earliest claim on "
+         },
+         {
+          "text": "nina",
+          "em": true
+         },
+         {
+          "text": " is yours, you've got it. If someone else's claim on "
+         },
+         {
+          "text": "nina",
+          "em": true
+         },
+         {
+          "text": " appears earlier, you've lost."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because every node reads the identical log, every node reaches the identical verdict about who claimed "
+      },
+      {
+       "text": "nina",
+       "em": true
+      },
+      {
+       "text": " first. No two nodes can disagree."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That gives linearizable "
+      },
+      {
+       "text": "writes",
+       "strong": true
+      },
+      {
+       "text": ". Reads need care, since a replica fed asynchronously from the log may be behind. Three ways to fix that:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Put the read in the log too.",
+          "strong": true
+         },
+         {
+          "text": " Append a \"read\" marker, wait for it to come back, and answer the read at that point in the sequence. (etcd's quorum reads follow this idea.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Catch up first.",
+          "strong": true
+         },
+         {
+          "text": " Ask the log for its current end position in a linearizable way, wait until you've applied everything up to there, then read. (ZooKeeper's "
+         },
+         {
+          "text": "sync()",
+          "code": true
+         },
+         {
+          "text": " does this.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read from a node that's updated synchronously",
+          "strong": true
+         },
+         {
+          "text": " as part of every write, as in chain replication, where the tail node is always current."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Using total order broadcast to claim a username, how does a node decide whether its claim succeeded?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It checks its local clock"
+       }
+      ],
+      [
+       {
+        "text": "It waits for its own claim to come back through the log and checks whether it's the first claim for that name"
+       }
+      ],
+      [
+       {
+        "text": "It asks a random node"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "All nodes see claims in the same order, so \"first claim in the log wins\" gives everyone the same answer."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "total-order-broadcast.from-linearizable-storage-to-a-log",
+   "title": "From linearizable storage to a log",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The construction also runs backwards. Suppose you already have a fault-tolerant linearizable register supporting atomic "
+      },
+      {
+       "text": "increment-and-get",
+       "strong": true
+      },
+      {
+       "text": ". To broadcast a message:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Increment the register and take the returned number, say 42, as the message's sequence number."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Send the message, stamped 42, to every node, retrying as needed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each node delivers messages strictly in number order: 40, 41, 42, …"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The magic is that the register's numbers have "
+      },
+      {
+       "text": "no holes",
+       "strong": true
+      },
+      {
+       "text": ". A node holding 41 and 43 knows for certain that 42 exists and is on its way, so it waits. Lamport timestamps can't give you that: after 41 the next timestamp might be 57, and a node can never be sure nothing lies in between."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Of course, this just moves the hard part. Building a linearizable counter that survives a machine dying (move the counter somewhere else, without two machines both thinking they own it) turns out to require, once again, consensus."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "total-order-broadcast.three-faces-of-one-problem",
+   "title": "Three faces of one problem",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 118,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Formal proofs confirm what these constructions suggest:"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "The equivalence",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Linearizable compare-and-set ⇔ total order broadcast ⇔ consensus. Each can be built from any of the others. Implementing one fault-tolerantly is as hard as implementing all of them."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the next lessons, on commit protocols and consensus, aren't changing topic. They're attacking the same core problem from different angles."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does a linearizable counter give total order broadcast something Lamport timestamps don't?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The counter produces gap-free sequence numbers, so a node that has delivered message 41 and receives 43 knows message 42 exists and waits for it. Lamport timestamps can have gaps, so a node can't tell whether it's still missing an earlier message, which means the order isn't fixed at delivery time."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "total-order-broadcast.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Total order broadcast: every message is delivered to every node, all in the same order; the order is fixed at delivery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It enables state machine replication, serializable transactions via stored procedures, logs, and fencing tokens."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizable writes can be built on it by appending claims and taking the first in log order; linearizable reads need extra steps."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Total order broadcast can be built from a linearizable increment-and-get register thanks to gap-free sequence numbers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizable compare-and-set, total order broadcast and consensus are equivalent problems."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "total-order-broadcast.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Total Order Broadcast; Using total order broadcast; Implementing linearizable storage using total order broadcast; Implementing total order broadcast using linearizable storage · pp. 348–352"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

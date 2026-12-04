@@ -4,13 +4,726 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "The cost: CAP properly understood",
- "summary": "",
+ "summary": "When the network splits, a linearizable system must refuse some requests, while a non-linearizable one can stay available. That's the real content of CAP, which is narrower than its slogan. Linearizability also costs latency even without faults.",
  "core": true,
  "order": 92,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 874,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "implementing-linearizable-systems"
+ ],
+ "sections": [
+  {
+   "id": "the-cost-cap-properly-understood.overview",
+   "title": "The cost: CAP properly understood",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Linearizability is useful. What does it cost? The clearest way to see is to cut a network in half."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-cost-cap-properly-understood.two-data-centers-one-cable",
+   "title": "Two data centers, one cable",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 140,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose a database runs in two data centers, East and West, and the link between them fails. Clients can still reach their "
+      },
+      {
+       "text": "local",
+       "strong": true
+      },
+      {
+       "text": " data center; the two sites just can't talk to each other."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With multi-leader replication",
+       "strong": true
+      },
+      {
+       "text": ", each site has a leader. Writes are queued and exchanged when the link returns. Both sites keep accepting reads and writes: the application stays "
+      },
+      {
+       "text": "available",
+       "strong": true
+      },
+      {
+       "text": " on both sides. It's not linearizable, but it works."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With single-leader replication",
+       "strong": true
+      },
+      {
+       "text": ", the leader lives in one site, say East. Clients in "
+      },
+      {
+       "text": "West",
+       "strong": true
+      },
+      {
+       "text": " have a problem:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writes and linearizable reads must go to the leader, which they can't reach. They're "
+         },
+         {
+          "text": "unavailable",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They could read from the West follower, but it can't receive updates, so those reads may be "
+         },
+         {
+          "text": "stale",
+          "strong": true
+         },
+         {
+          "text": ", which isn't linearizable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "West stays unavailable until the link is repaired. Clients that can reach East directly are fine."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two data centers, East with the leader and West with a follower, are cut off from each other. Clients in East keep working. Clients in West either get errors or stale reads.",
+     "caption": "A linearizable system must leave one side unavailable.",
+     "nodes": [
+      {
+       "id": "e",
+       "label": "East",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "leader"
+      },
+      {
+       "id": "w",
+       "label": "West",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "follower (cut off)"
+      },
+      {
+       "id": "ce",
+       "label": "East clients",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "fine"
+      },
+      {
+       "id": "cw",
+       "label": "West clients",
+       "kind": "client",
+       "row": 1,
+       "col": 2,
+       "note": "errors or stale reads"
+      }
+     ],
+     "edges": [
+      {
+       "from": "e",
+       "to": "w",
+       "label": "link down",
+       "style": "dashed",
+       "dir": "none"
+      },
+      {
+       "from": "ce",
+       "to": "e"
+      },
+      {
+       "from": "cw",
+       "to": "w"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-cost-cap-properly-understood.the-cap-theorem-stated-carefully",
+   "title": "The CAP theorem, stated carefully",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 353,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This trade-off applies to "
+      },
+      {
+       "text": "any",
+       "strong": true
+      },
+      {
+       "text": " linearizable database, however it's built:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Need linearizability?",
+          "strong": true
+         },
+         {
+          "text": " Then any replica cut off from the rest "
+         },
+         {
+          "text": "must stop serving",
+          "strong": true
+         },
+         {
+          "text": " requests (block or return errors) until it can coordinate again. On that side, the system is "
+         },
+         {
+          "text": "unavailable",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If your application "
+         },
+         {
+          "text": "doesn't require linearizability",
+          "strong": true
+         },
+         {
+          "text": ", each replica can process requests "
+         },
+         {
+          "text": "independently",
+          "strong": true
+         },
+         {
+          "text": ", even when disconnected. It stays "
+         },
+         {
+          "text": "available",
+          "strong": true
+         },
+         {
+          "text": ", but isn't linearizable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So applications that don't need linearizability tolerate network problems better."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is what people mean by the "
+      },
+      {
+       "text": "CAP theorem",
+       "strong": true
+      },
+      {
+       "text": ". Eric Brewer popularised it as a conjecture in 2000 (database researchers had discussed the trade-off for decades before that), and Gilbert and Lynch proved a formal version in 2002."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why \"pick 2 of 3\" is misleading"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The popular slogan says you choose any two of C, A and P. As a framing it misleads:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Network partitions aren't a choice.",
+          "strong": true
+         },
+         {
+          "text": " They're a kind of fault; they "
+         },
+         {
+          "text": "will",
+          "strong": true
+         },
+         {
+          "text": " happen. You don't get to \"pick\" not having them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "So the real statement is: "
+         },
+         {
+          "text": "when a network partition occurs, choose between linearizability and total availability.",
+          "strong": true
+         },
+         {
+          "text": " When the network is fine, you can have both."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A better phrasing: "
+         },
+         {
+          "text": "either Consistent or Available when Partitioned.",
+          "strong": true
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CAP also has a very "
+      },
+      {
+       "text": "narrow scope",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It considers only "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " consistency model (linearizability) and "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " kind of fault (network partitions, not node crashes, not network delays)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Its \"availability\" has a specific formal meaning that doesn't match how most people use the word."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It is silent on slow networks, crashed nodes and every other trade-off you'll actually face."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CAP did useful work in its day: it gave engineers permission to try designs beyond the classic relational database. As a design tool today it offers "
+      },
+      {
+       "text": "very little",
+       "strong": true
+      },
+      {
+       "text": "; later theoretical results are both sharper and more relevant."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If CAP comes up, don't recite \"pick two\". Say: partitions happen regardless; during one, a system must choose between linearizability and accepting requests on both sides. Then talk about what your design does in that case, and mention that latency, not just partitions, is why many systems relax consistency (see PACELC below)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does the CAP theorem actually say?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Pick any two of consistency, availability and partition tolerance"
+       }
+      ],
+      [
+       {
+        "text": "When a network partition occurs, a system must choose between linearizability and full availability"
+       }
+      ],
+      [
+       {
+        "text": "Distributed systems can't be consistent"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Partitions aren't optional; the choice only bites when one happens."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-cost-cap-properly-understood.the-everyday-cost-latency",
+   "title": "The everyday cost: latency",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 267,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Linearizability is rarer than you might expect. The memory in your own multi-core laptop "
+      },
+      {
+       "text": "doesn't provide it",
+       "strong": true
+      },
+      {
+       "text": ": if one thread writes to memory and another reads the same address shortly afterwards, it isn't guaranteed to see the new value, because each core has its own cache and writes reach main memory asynchronously. Memory barriers (fences) are needed to enforce ordering."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nobody would explain that with CAP; cores don't get partitioned from each other. Chip designers gave up linearizability purely for "
+      },
+      {
+       "text": "speed",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many distributed databases make the same call for the same reason. Linearizable operations are slow "
+      },
+      {
+       "text": "every day",
+       "strong": true
+      },
+      {
+       "text": ", not just on the rare day the network splits."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Could a cleverer algorithm fix that? Theory says no. Attiya and Welch proved that a linearizable read or write must take time on the order of the network's "
+      },
+      {
+       "text": "delay uncertainty",
+       "strong": true
+      },
+      {
+       "text": ". Real networks have wildly variable delays (Lesson 3.5.3), so linearizable operations will always be comparatively slow. Weaker models escape that bound, which is why latency-sensitive systems so often choose them."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "PACELC",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An extension of CAP: if there's a Partition, choose Availability or Consistency; Else, in normal operation, choose Latency or Consistency. It captures the point that the consistency vs speed trade-off exists every day, not just during failures."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team says, \"We don't need to worry about linearizability's cost, because network partitions are rare.\" What are they missing?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Linearizability costs latency all the time, not only during partitions: every read and write must coordinate across replicas, and its response time is bounded below by network delay variability. Many systems give up linearizability for speed, not just for partition tolerance."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-cost-cap-properly-understood.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "During a network split, a linearizable system must make some replicas unavailable; a non-linearizable one can stay available."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CAP: when partitioned, choose consistency (linearizability) or availability. Partitions aren't optional, so \"pick 2 of 3\" is misleading."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CAP is narrow: one consistency model, one fault type, a special definition of availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linearizability costs latency even without faults; response time is bounded below by network delay uncertainty."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many systems (and even CPU caches) drop linearizability for performance. PACELC captures this."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-cost-cap-properly-understood.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · The Cost of Linearizability; The CAP theorem; Linearizability and network delays · pp. 335–338"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

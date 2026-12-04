@@ -4,13 +4,1061 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Atomic commit and two-phase commit",
- "summary": "",
+ "summary": "When one transaction spans several nodes, they must all commit or all abort. Two-phase commit does this with a coordinator, a prepare vote and a point of no return, but if the coordinator crashes at the wrong moment, participants are stuck in doubt.",
  "core": true,
  "order": 96,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1469,
+ "estMinutes": 9,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "total-order-broadcast"
+ ],
+ "sections": [
+  {
+   "id": "atomic-commit-and-two-phase-commit.overview",
+   "title": "Atomic commit and two-phase commit",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 202,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consensus",
+       "strong": true
+      },
+      {
+       "text": " is the job of making a group of nodes settle on one answer. Stated like that it sounds trivial, and a long list of broken systems was built by people who thought so. It's one of the most important and subtle problems in distributed computing. Agreement is needed in many places:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leader election.",
+          "strong": true
+         },
+         {
+          "text": " All nodes must agree which one is leader. If two nodes each think they lead (split brain), they can make conflicting changes and lose data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomic commit.",
+          "strong": true
+         },
+         {
+          "text": " A transaction that touches several nodes or partitions might succeed on some and fail on others. To keep it atomic, all nodes must agree on the outcome: "
+         },
+         {
+          "text": "all commit",
+          "strong": true
+         },
+         {
+          "text": " or "
+         },
+         {
+          "text": "all abort",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson tackles atomic commit, using the most common (and most criticised) algorithm for it: "
+      },
+      {
+       "text": "two-phase commit (2PC)",
+       "strong": true
+      },
+      {
+       "text": ". The next lessons show why 2PC is a flawed form of consensus and what better algorithms look like."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "The FLP result",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A famous impossibility result (Fischer, Lynch and Paterson, 1985) shows that no algorithm can always reach consensus if a node may crash, in a fully asynchronous model where you can't use clocks or timeouts. Real systems escape it by using timeouts or randomness to suspect crashed nodes, so consensus is solvable in practice."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "atomic-commit-and-two-phase-commit.atomicity-on-one-node",
+   "title": "Atomicity on one node",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With one node, the storage engine takes care of it. On a commit request it does two things in order:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The database makes the transaction's writes durable, usually in a write-ahead log."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Last of all, it writes a small "
+         },
+         {
+          "text": "commit record",
+          "strong": true
+         },
+         {
+          "text": " to the end of that log and flushes it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the database crashes in between, recovery checks the log. A commit record present before the crash means committed; no commit record means rolled back. So the moment the disk finishes writing the commit record is the "
+      },
+      {
+       "text": "one instant",
+       "strong": true
+      },
+      {
+       "text": " that decides the outcome. Before it, abort is still possible; after it, the transaction is committed, even if the database crashes a millisecond later. A "
+      },
+      {
+       "text": "single device",
+       "strong": true
+      },
+      {
+       "text": " (one disk controller, attached to one node) makes the commit atomic."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "atomic-commit-and-two-phase-commit.why-multiple-nodes-are-harder",
+   "title": "Why multiple nodes are harder",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 175,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now let the transaction touch several machines: rows on different partitions, or a row plus its entry in a global secondary index stored elsewhere (Lesson 3.2.3). Sending \"commit\" to every node and letting each commit independently isn't enough. Some might commit while others abort:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some nodes might detect a "
+         },
+         {
+          "text": "constraint violation",
+          "strong": true
+         },
+         {
+          "text": " or conflict and abort, while others succeed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The network might deliver \"commit\" to one node and "
+         },
+         {
+          "text": "drop",
+          "strong": true
+         },
+         {
+          "text": " it on the way to another."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One node might "
+         },
+         {
+          "text": "crash",
+          "strong": true
+         },
+         {
+          "text": " mid-commit and roll back when it restarts, while the others went ahead."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If some nodes commit and others abort, the nodes become "
+      },
+      {
+       "text": "inconsistent",
+       "strong": true
+      },
+      {
+       "text": ". And once a transaction has committed on a node, it "
+      },
+      {
+       "text": "can't be retracted",
+       "strong": true
+      },
+      {
+       "text": ": other transactions may already have read its data and acted on it (read committed, Lesson 3.4.3). So a node must commit only when it's certain "
+      },
+      {
+       "text": "all",
+       "strong": true
+      },
+      {
+       "text": " other nodes will commit too."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(A committed transaction can be undone only by a separate "
+      },
+      {
+       "text": "compensating transaction",
+       "strong": true
+      },
+      {
+       "text": ", for example a refund. To the database, that's a new transaction, not a retraction.)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "atomic-commit-and-two-phase-commit.two-phase-commit",
+   "title": "Two-phase commit",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 453,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2PC is an algorithm for atomic commit across multiple nodes. It's used inside some databases and also exposed to applications as "
+      },
+      {
+       "text": "XA transactions",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.6.10)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2PC introduces a new component: the "
+      },
+      {
+       "text": "coordinator",
+       "strong": true
+      },
+      {
+       "text": " (also called the "
+      },
+      {
+       "text": "transaction manager",
+       "em": true
+      },
+      {
+       "text": "). It's often a library inside the application process that requests the transaction, but it can also be a separate process. The database nodes are "
+      },
+      {
+       "text": "participants",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The coordinator sends prepare to both participants. Each replies yes. The coordinator writes its commit decision to its log, then sends commit to both participants, who commit.",
+     "caption": "Prepare and vote, decide and log, then commit.",
+     "nodes": [
+      {
+       "id": "co",
+       "label": "Coordinator",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "logs decision before phase 2"
+      },
+      {
+       "id": "p1",
+       "label": "Participant A",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "votes yes, waits"
+      },
+      {
+       "id": "p2",
+       "label": "Participant B",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "votes yes, waits"
+      }
+     ],
+     "edges": [
+      {
+       "from": "co",
+       "to": "p1",
+       "label": "1. prepare? → yes",
+       "dir": "both"
+      },
+      {
+       "from": "co",
+       "to": "p2",
+       "label": "1. prepare? → yes",
+       "dir": "both"
+      },
+      {
+       "from": "co",
+       "to": "p1",
+       "label": "2. commit",
+       "style": "dashed"
+      },
+      {
+       "from": "co",
+       "to": "p2",
+       "label": "2. commit",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Until commit time, nothing special happens: the application reads and writes on each participant just as it would in any transaction. When it's ready to commit:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Phase 1 (prepare).",
+          "strong": true
+         },
+         {
+          "text": " The coordinator asks each participant: \"can you commit?\""
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Phase 2 (commit or abort).",
+          "strong": true
+         },
+         {
+          "text": " If "
+         },
+         {
+          "text": "all",
+          "strong": true
+         },
+         {
+          "text": " say yes, the coordinator sends "
+         },
+         {
+          "text": "commit",
+          "strong": true
+         },
+         {
+          "text": " to all. If "
+         },
+         {
+          "text": "any",
+          "strong": true
+         },
+         {
+          "text": " says no (or doesn't answer), it sends "
+         },
+         {
+          "text": "abort",
+          "strong": true
+         },
+         {
+          "text": " to all."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This looks like a wedding ceremony: the officiant asks each partner \"do you?\", and only when both say \"I do\" is the marriage declared. If either says no, the whole thing is off."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why the two phases make it work"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Look more closely at the sequence:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The application asks the coordinator for a globally unique "
+         },
+         {
+          "text": "transaction ID",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It starts a single-node transaction on each participant, tagged with that ID. Reads and writes happen there. If anything fails at this stage, the coordinator or any participant can abort."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When ready, the coordinator sends "
+         },
+         {
+          "text": "prepare",
+          "strong": true
+         },
+         {
+          "text": " to all participants. If any request fails or times out, it sends abort to all."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a participant receives prepare, it makes sure it "
+         },
+         {
+          "text": "can definitely commit",
+          "strong": true
+         },
+         {
+          "text": " under all circumstances: it writes all transaction data to disk (a crash, power failure or full disk won't be an excuse later) and checks constraints. By replying "
+         },
+         {
+          "text": "yes",
+          "strong": true
+         },
+         {
+          "text": ", it "
+         },
+         {
+          "text": "promises",
+          "strong": true
+         },
+         {
+          "text": " to commit if asked, without question. It surrenders its right to abort, but doesn't actually commit yet."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the coordinator has all responses, it makes a definitive "
+         },
+         {
+          "text": "decision",
+          "strong": true
+         },
+         {
+          "text": " and writes it to its "
+         },
+         {
+          "text": "transaction log on disk",
+          "strong": true
+         },
+         {
+          "text": ", so it remembers the decision after a crash. This is the "
+         },
+         {
+          "text": "commit point",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Then it sends commit or abort to all participants. If a request fails or times out, it "
+         },
+         {
+          "text": "retries forever",
+          "strong": true
+         },
+         {
+          "text": " until it succeeds. There's no going back: if the decision was commit, it must be enforced, however many retries it takes. A crashed participant commits when it recovers, because it voted yes and can't refuse."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are two "
+      },
+      {
+       "text": "points of no return",
+       "strong": true
+      },
+      {
+       "text": ": a participant voting yes promises it can commit later; and once the coordinator decides, the decision is irrevocable. Those promises are what make 2PC atomic. (Single-node atomic commit lumps both into one event: writing the commit record.)"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "After a participant votes \"yes\" in 2PC, what has it given up?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nothing; it can still abort freely"
+       }
+      ],
+      [
+       {
+        "text": "The right to abort on its own; it must commit if the coordinator says so, even after a crash"
+       }
+      ],
+      [
+       {
+        "text": "Its locks"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The yes vote is a promise; that's what lets the coordinator's decision be enforced everywhere."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "atomic-commit-and-two-phase-commit.when-the-coordinator-fails",
+   "title": "When the coordinator fails",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 249,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What if a participant or the network fails? If a prepare request fails or times out, the coordinator aborts. If a commit or abort request fails, the coordinator retries indefinitely."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The real trouble is "
+      },
+      {
+       "text": "coordinator failure",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the coordinator fails "
+         },
+         {
+          "text": "before",
+          "strong": true
+         },
+         {
+          "text": " sending prepare, a participant can safely abort."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "But once a participant has voted "
+         },
+         {
+          "text": "yes",
+          "strong": true
+         },
+         {
+          "text": ", it "
+         },
+         {
+          "text": "can't abort unilaterally",
+          "strong": true
+         },
+         {
+          "text": ": it must wait to hear from the coordinator. Lose contact with the coordinator now, through a crash or a network fault, and the participant is "
+         },
+         {
+          "text": "in doubt",
+          "strong": true
+         },
+         {
+          "text": ": it has no idea which way the decision went."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why can't it just decide after a timeout? Consider: the coordinator decided to commit, sent commit to participant A, then crashed before reaching participant B. If B timed out and aborted on its own, A and B would be "
+      },
+      {
+       "text": "inconsistent",
+       "strong": true
+      },
+      {
+       "text": ". Nor can B safely commit on its own, because another participant may have voted no. Without hearing from the coordinator, the participant "
+      },
+      {
+       "text": "can't know",
+       "strong": true
+      },
+      {
+       "text": " what to do."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The coordinator decides commit and sends it to participant A, then crashes before reaching participant B. A commits. B has voted yes and is stuck in doubt, holding its locks, unable to commit or abort until the coordinator recovers.",
+     "caption": "A participant that voted yes must wait for the coordinator.",
+     "nodes": [
+      {
+       "id": "co",
+       "label": "Coordinator",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "decided commit, then crashed"
+      },
+      {
+       "id": "a",
+       "label": "Participant A",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "committed"
+      },
+      {
+       "id": "b",
+       "label": "Participant B",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "in doubt: can't commit or abort"
+      }
+     ],
+     "edges": [
+      {
+       "from": "co",
+       "to": "a"
+      },
+      {
+       "from": "co",
+       "to": "b",
+       "label": "commit never arrived",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Participants could, in theory, compare notes with each other, but 2PC doesn't include that step. Under 2PC, a stuck participant has exactly one way out: "
+      },
+      {
+       "text": "wait until the coordinator is back",
+       "strong": true
+      },
+      {
+       "text": ". That's why the coordinator must write its decision to its log "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " sending it: when it recovers, it reads the log to find in-doubt transactions. Any transaction without a commit record in the coordinator's log is aborted. In other words, the whole distributed decision hinges on one ordinary local commit: the coordinator writing its decision record."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "atomic-commit-and-two-phase-commit.three-phase-commit",
+   "title": "Three-phase commit",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 160,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2PC is called a "
+      },
+      {
+       "text": "blocking",
+       "strong": true
+      },
+      {
+       "text": " atomic commit protocol because it can get stuck waiting for the coordinator. An alternative, "
+      },
+      {
+       "text": "three-phase commit (3PC)",
+       "strong": true
+      },
+      {
+       "text": ", tries to be "
+      },
+      {
+       "text": "non-blocking",
+       "strong": true
+      },
+      {
+       "text": ". Its safety, though, depends on message delays and node response times having "
+      },
+      {
+       "text": "known upper limits",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.5.3). In real systems with unbounded delays and process pauses, it can't guarantee atomicity."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In general, non-blocking atomic commit needs a "
+      },
+      {
+       "text": "perfect failure detector",
+       "strong": true
+      },
+      {
+       "text": ": a reliable way to tell whether a node has crashed. With unbounded delays, a timeout isn't one, since a request may time out without the node having crashed. So 2PC remains in use despite its known coordinator problem."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't a participant in doubt simply abort after a timeout?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The coordinator might already have decided to commit and told other participants, who have committed. If this participant aborted on its own, the transaction would be committed on some nodes and aborted on others, breaking atomicity. It must wait for the coordinator's decision."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "atomic-commit-and-two-phase-commit.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consensus underlies leader election and atomic commit across nodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On one node, atomic commit hinges on writing the commit record to disk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Across nodes, each must commit only if all will, because commits can't be retracted."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "2PC: prepare (participants promise they can commit), coordinator logs its decision (commit point), then commit or abort everywhere with retries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the coordinator crashes after participants vote yes, they're in doubt and must wait; 2PC is blocking."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "3PC needs bounded delays and a perfect failure detector, which real networks don't provide."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "atomic-commit-and-two-phase-commit.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Distributed Transactions and Consensus; Atomic Commit and Two-Phase Commit (2PC) · pp. 352–359"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,856 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Sequence numbers and Lamport timestamps",
- "summary": "",
+ "summary": "Counters can order events cheaply and consistently with causality. Lamport timestamps pair a counter with a node ID and carry the highest counter seen, giving a total order, but that order is only known after the fact, so it can't enforce rules like unique usernames.",
  "core": false,
  "order": 94,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1083,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "ordering-and-causality"
+ ],
+ "sections": [
+  {
+   "id": "sequence-numbers-and-lamport-timestamps.overview",
+   "title": "Sequence numbers and Lamport timestamps",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tracking every causal dependency (Lesson 3.6.6) is expensive. There's a cheaper trick: give every operation a "
+      },
+      {
+       "text": "number",
+       "strong": true
+      },
+      {
+       "text": ", and use the numbers to order operations."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sequence-numbers-and-lamport-timestamps.sequence-numbers",
+   "title": "Sequence numbers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 106,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Physical clocks can't be trusted for ordering (Lesson 3.5.5). But a plain "
+      },
+      {
+       "text": "counter",
+       "strong": true
+      },
+      {
+       "text": " can work: each operation gets the next value. Such numbers are compact (a few bytes) and give a "
+      },
+      {
+       "text": "total order",
+       "strong": true
+      },
+      {
+       "text": ": any two can be compared."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "We want numbers that are "
+      },
+      {
+       "text": "consistent with causality",
+       "strong": true
+      },
+      {
+       "text": ": if A happened before B, A's number must be smaller. Concurrent operations can be ordered arbitrarily, as long as the order is consistent."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In "
+      },
+      {
+       "text": "single-leader",
+       "strong": true
+      },
+      {
+       "text": " replication this is easy. The leader increments a counter for every write in its replication log. If followers apply writes in log order, their state is always causally consistent, even if they lag."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sequence-numbers-and-lamport-timestamps.when-theres-no-single-leader",
+   "title": "When there's no single leader",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 215,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With multi-leader or leaderless replication, or a partitioned database, there's no single place to hand out numbers. Common workarounds:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Scheme"
+       }
+      ],
+      [
+       {
+        "text": "How it works"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Odd and even",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Each node generates its own sequence in a disjoint range: one node uses odd numbers, another even (or reserve a few bits for a node ID)"
+        }
+       ],
+       [
+        {
+         "text": "Two nodes: node A gives 1, 3, 5…; node B gives 2, 4, 6…"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Physical timestamps",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Attach a time-of-day timestamp with high resolution"
+        }
+       ],
+       [
+        {
+         "text": "LWW systems"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Preallocated blocks",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Each node gets a block of numbers to hand out"
+        }
+       ],
+       [
+        {
+         "text": "Node A: 1–1,000; node B: 1,001–2,000"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These scale better than a single counter and give every operation a "
+      },
+      {
+       "text": "unique",
+       "strong": true
+      },
+      {
+       "text": " number. But none is "
+      },
+      {
+       "text": "consistent with causality",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Odd and even.",
+          "strong": true
+         },
+         {
+          "text": " Nodes process different numbers of operations per second. Node A might be at 9,001 while node B is at 120. Comparing an odd and an even number tells you nothing about which happened first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Timestamps.",
+          "strong": true
+         },
+         {
+          "text": " Clock skew means a causally later event can get an earlier timestamp (Lesson 3.5.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Blocks.",
+          "strong": true
+         },
+         {
+          "text": " Operation 1,500 (from node B's block) might happen "
+         },
+         {
+          "text": "long before",
+          "strong": true
+         },
+         {
+          "text": " operation 900 (node A's block), and might even be caused by it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(Lesson 3.8.1 looks at ID generators from the interview angle, including these trade-offs.)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sequence-numbers-and-lamport-timestamps.lamport-timestamps",
+   "title": "Lamport timestamps",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 309,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's a simple way to generate sequence numbers that "
+      },
+      {
+       "text": "are",
+       "strong": true
+      },
+      {
+       "text": " consistent with causality across many nodes: the "
+      },
+      {
+       "text": "Lamport timestamp",
+       "strong": true
+      },
+      {
+       "text": ", proposed by Leslie Lamport in 1978 in one of the most cited papers in distributed systems."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each node has:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a unique "
+         },
+         {
+          "text": "node ID",
+          "strong": true
+         },
+         {
+          "text": ", and"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a "
+         },
+         {
+          "text": "counter",
+          "strong": true
+         },
+         {
+          "text": " of how many operations it has processed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The Lamport timestamp is the pair "
+      },
+      {
+       "text": "(counter, node ID)",
+       "strong": true
+      },
+      {
+       "text": ". Two nodes may have the same counter, but the node ID makes each timestamp unique."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The ordering rule: compare counters first; the bigger counter is later. If counters are equal, the bigger node ID is later."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The key idea that makes it consistent with causality:"
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Everyone, nodes and clients alike, remembers the "
+        },
+        {
+         "text": "highest counter they've ever seen",
+         "strong": true
+        },
+        {
+         "text": " and attaches it to every message they send. A node that receives a message carrying a higher counter than its own "
+        },
+        {
+         "text": "jumps its counter up",
+         "strong": true
+        },
+        {
+         "text": " to match before doing anything else."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Client A writes to node 1, which stamps the write with counter 5 and returns it. Client A then writes to node 2, whose own counter is only 1, but because the client sends the max it has seen (5), node 2 jumps to 6 and stamps the new write with counter 6, which correctly comes after 5.",
+     "caption": "Carrying the maximum forward keeps causal order.",
+     "nodes": [
+      {
+       "id": "n1",
+       "label": "Node 1",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "stamps (5, n1)"
+      },
+      {
+       "id": "c",
+       "label": "Client A",
+       "kind": "client",
+       "row": 1,
+       "col": 1,
+       "note": "remembers max = 5"
+      },
+      {
+       "id": "n2",
+       "label": "Node 2",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "was at 1 → jumps to 6, stamps (6, n2)"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "n1",
+       "label": "write → (5, n1)",
+       "dir": "both"
+      },
+      {
+       "from": "c",
+       "to": "n2",
+       "label": "write + max 5"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because that high-water mark travels with every message, anything that could have influenced an operation pushes its counter upwards. So if B causally follows A, B's timestamp is guaranteed to be larger."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Lamport timestamps vs version vectors"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lamport timestamps can look like version vectors (Lesson 3.1.9), but they have different purposes:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version vectors",
+          "strong": true
+         },
+         {
+          "text": " can tell whether two operations are "
+         },
+         {
+          "text": "concurrent",
+          "strong": true
+         },
+         {
+          "text": " or one causally depends on the other."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lamport timestamps",
+          "strong": true
+         },
+         {
+          "text": " squeeze everything into one "
+         },
+         {
+          "text": "total order",
+          "strong": true
+         },
+         {
+          "text": ". Looking at two of them, you "
+         },
+         {
+          "text": "can't",
+          "strong": true
+         },
+         {
+          "text": " tell whether the operations were concurrent or one depended on the other."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The advantage of Lamport timestamps is that they're "
+      },
+      {
+       "text": "much more compact",
+       "strong": true
+      },
+      {
+       "text": " than version vectors: one counter plus one ID, regardless of the number of nodes."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Node X has counter 3. It receives a message carrying counter 10. What should its counter be before stamping its next operation?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "4"
+       }
+      ],
+      [
+       {
+        "text": "10"
+       }
+      ],
+      [
+       {
+        "text": "11"
+       }
+      ],
+      [
+       {
+        "text": "13"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It raises its counter to the max seen (10), then increments for the new operation, giving 11."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sequence-numbers-and-lamport-timestamps.why-a-total-order-isnt-always-enough",
+   "title": "Why a total order isn't always enough",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 330,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lamport timestamps give a total order consistent with causality. Is that enough to solve real problems? Consider enforcing "
+      },
+      {
+       "text": "unique usernames",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.6.3)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It sounds easy: when two people race for the same name, the claim with the "
+      },
+      {
+       "text": "smaller timestamp",
+       "strong": true
+      },
+      {
+       "text": " wins and the other is rejected. Any two timestamps can be compared, so there's always a winner."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The catch is timing. Picking the winner requires every claim in the system to be on the table, which means the answer only exists "
+      },
+      {
+       "text": "in hindsight",
+       "strong": true
+      },
+      {
+       "text": ". But when a node receives a request to create a username and must decide "
+      },
+      {
+       "text": "right now",
+       "strong": true
+      },
+      {
+       "text": " whether to succeed or fail, it doesn't know whether another node is concurrently creating the same name, or what timestamp that operation will get."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To be sure no other node is in the middle of claiming the same name with a lower timestamp, you'd have to "
+      },
+      {
+       "text": "ask every other node",
+       "strong": true
+      },
+      {
+       "text": ". If one of them has failed or can't be reached due to a network problem, the system "
+      },
+      {
+       "text": "grinds to a halt",
+       "strong": true
+      },
+      {
+       "text": ". That's not the fault-tolerant system we want."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So having an order isn't enough. A node also needs to know when the order "
+      },
+      {
+       "text": "stops changing",
+       "strong": true
+      },
+      {
+       "text": ": the point after which no claim can still show up ahead of its own. Only then can it safely say \"yes, the name is yours\"."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That idea of knowing when the total order is finalised is captured in the next lesson's topic: "
+      },
+      {
+       "text": "total order broadcast",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Ordering isn't deciding",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A total order you can only reconstruct later doesn't help a node that must answer \"yes\" or \"no\" now. Enforcing uniqueness needs agreement on the order at the moment of the decision."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't Lamport timestamps alone enforce unique usernames?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A node must accept or reject a registration immediately, but it can't know whether another node is concurrently registering the same name with a lower timestamp without asking every node. If any node is unreachable, the system can't decide. The total order is only known once all operations are collected."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sequence-numbers-and-lamport-timestamps.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sequence numbers give a compact total order; with a single leader they're consistent with causality."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Distributed generators (odd/even, timestamps, preallocated blocks) are unique but not causally consistent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lamport timestamps pair (counter, node ID); everyone carries the maximum counter seen, so causal successors get higher timestamps."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unlike version vectors, Lamport timestamps can't distinguish concurrent from causally related operations, but they're compact."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A total order known only after the fact can't enforce constraints that need an immediate decision."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sequence-numbers-and-lamport-timestamps.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Sequence Number Ordering; Noncausal sequence number generators; Lamport timestamps; Timestamp ordering is not sufficient · pp. 346–351"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

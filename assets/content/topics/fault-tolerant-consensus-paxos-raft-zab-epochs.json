@@ -4,13 +4,1051 @@
  "track": "part-3",
  "module": "consistency-and-consensus",
  "title": "Fault-tolerant consensus: Paxos, Raft, Zab, epochs",
- "summary": "",
+ "summary": "Consensus algorithms let nodes agree despite crashes, as long as a majority is alive. Raft, Paxos and Zab elect a leader per numbered epoch and need a quorum for every decision, which costs latency and makes them sensitive to network glitches.",
  "core": true,
  "order": 98,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1358,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "distributed-transactions-in-practice"
+ ],
+ "sections": [
+  {
+   "id": "fault-tolerant-consensus-paxos-raft-zab-epochs.overview",
+   "title": "Fault-tolerant consensus: Paxos, Raft, Zab, epochs",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 40,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two-phase commit gets stuck when one node, the coordinator, disappears. Real "
+      },
+      {
+       "text": "fault-tolerant consensus",
+       "strong": true
+      },
+      {
+       "text": " must keep going when nodes fail. This lesson looks at what such algorithms promise, how the famous ones work at a high level, and what they cost."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerant-consensus-paxos-raft-zab-epochs.what-consensus-must-guarantee",
+   "title": "What consensus must guarantee",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 298,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the formal version, one or more nodes "
+      },
+      {
+       "text": "propose",
+       "strong": true
+      },
+      {
+       "text": " values, and the algorithm "
+      },
+      {
+       "text": "decides",
+       "strong": true
+      },
+      {
+       "text": " on one of them. Booking the last seat on a flight: several nodes each propose \"this customer gets seat 14C\", and consensus decides which customer wins."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A correct consensus algorithm satisfies four properties:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Property"
+       }
+      ],
+      [
+       {
+        "text": "Meaning"
+       }
+      ],
+      [
+       {
+        "text": "Kind"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Uniform agreement",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "No two nodes decide differently"
+        }
+       ],
+       [
+        {
+         "text": "Safety"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Integrity",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "No node decides twice"
+        }
+       ],
+       [
+        {
+         "text": "Safety"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Validity",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A decided value was actually proposed by some node"
+        }
+       ],
+       [
+        {
+         "text": "Safety"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Termination",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Every node that doesn't crash eventually decides"
+        }
+       ],
+       [
+        {
+         "text": "Liveness"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Agreement and integrity are the heart of it: everyone ends up with the same answer, and nobody changes their mind. Validity rules out silly solutions like \"always decide null\". "
+      },
+      {
+       "text": "Termination",
+       "strong": true
+      },
+      {
+       "text": " is what makes it "
+      },
+      {
+       "text": "fault-tolerant",
+       "strong": true
+      },
+      {
+       "text": ": the algorithm can't just sit and wait forever when something breaks. 2PC fails this test, since a crashed coordinator can leave participants waiting indefinitely."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How many failures?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If "
+      },
+      {
+       "text": "all",
+       "strong": true
+      },
+      {
+       "text": " nodes crash, nothing can decide anything. There's a limit, and it's been proved: any consensus algorithm needs at least a "
+      },
+      {
+       "text": "majority",
+       "strong": true
+      },
+      {
+       "text": " of nodes working correctly to guarantee termination. That majority forms a "
+      },
+      {
+       "text": "quorum",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.5.7)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With 3 nodes, 1 can fail."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With 5 nodes, 2 can fail."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Safety (agreement, integrity, validity) holds "
+      },
+      {
+       "text": "even if",
+       "strong": true
+      },
+      {
+       "text": " a majority fails or the network is badly broken. A large outage can stop the system from processing requests, but it can't make it decide two different things."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most consensus algorithms assume no "
+      },
+      {
+       "text": "Byzantine",
+       "strong": true
+      },
+      {
+       "text": " faults (Lesson 3.5.8): nodes follow the protocol correctly, they just might crash. Byzantine-tolerant consensus is possible if fewer than a third of nodes are faulty, but it's more complex."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A 2PC coordinator crashes and participants wait forever. Which consensus property does 2PC fail?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Uniform agreement"
+       }
+      ],
+      [
+       {
+        "text": "Integrity"
+       }
+      ],
+      [
+       {
+        "text": "Validity"
+       }
+      ],
+      [
+       {
+        "text": "Termination"
+       }
+      ]
+     ],
+     "answer": 3,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Participants can't decide while the coordinator is down, so not every non-crashed node eventually decides."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerant-consensus-paxos-raft-zab-epochs.the-famous-algorithms",
+   "title": "The famous algorithms",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Four names come up again and again: "
+      },
+      {
+       "text": "Paxos",
+       "strong": true
+      },
+      {
+       "text": " (with its practical Multi-Paxos form), "
+      },
+      {
+       "text": "Raft",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Zab",
+       "strong": true
+      },
+      {
+       "text": " (inside ZooKeeper) and the older "
+      },
+      {
+       "text": "Viewstamped Replication",
+       "strong": true
+      },
+      {
+       "text": ". They share a lot of ideas, though the details differ."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most of them don't directly use the propose-and-decide formulation above. What they really agree on is a "
+      },
+      {
+       "text": "log",
+       "strong": true
+      },
+      {
+       "text": ": entry 1, entry 2, entry 3 and so on. That makes them "
+      },
+      {
+       "text": "total order broadcast",
+       "strong": true
+      },
+      {
+       "text": " protocols (Lesson 3.6.8). Conceptually each log slot is its own consensus round (\"what goes in slot 57?\"), but the algorithms are engineered to fill many slots cheaply rather than run each round from scratch."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerant-consensus-paxos-raft-zab-epochs.consensus-looks-a-lot-like-single-leader-replication",
+   "title": "Consensus looks a lot like single-leader replication",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 117,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Single-leader replication (Lesson 3.1.1) is essentially total order broadcast: the leader puts all writes in one order and sends them to followers. Why didn't we need consensus there?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because of "
+      },
+      {
+       "text": "how the leader is chosen",
+       "strong": true
+      },
+      {
+       "text": ". If an administrator picks the leader by hand, you have a \"consensus algorithm\" of a dictatorial kind: one human decides. That works, but the system isn't fault-tolerant: if the leader dies, nothing happens until the human acts."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Automatic failover",
+       "strong": true
+      },
+      {
+       "text": " (promoting a follower when the leader fails) gets closer to fault-tolerant total order broadcast. But there's a chicken-and-egg problem: to elect a leader, nodes must agree; to agree, you seem to need a leader. How do consensus algorithms break the loop?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerant-consensus-paxos-raft-zab-epochs.epochs-and-quorums",
+   "title": "Epochs and quorums",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 398,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every consensus protocol in the list uses a leader, but doesn't guarantee the leader is "
+      },
+      {
+       "text": "unique",
+       "strong": true
+      },
+      {
+       "text": " at all times. Instead it makes a weaker promise:"
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Within each "
+        },
+        {
+         "text": "epoch",
+         "strong": true
+        },
+        {
+         "text": " (Raft: "
+        },
+        {
+         "text": "term",
+         "em": true
+        },
+        {
+         "text": "; Paxos: "
+        },
+        {
+         "text": "ballot number",
+         "em": true
+        },
+        {
+         "text": "; VSR: "
+        },
+        {
+         "text": "view number",
+         "em": true
+        },
+        {
+         "text": "), the leader is unique."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Epochs are "
+      },
+      {
+       "text": "numbered",
+       "strong": true
+      },
+      {
+       "text": ", and the numbers only increase. Whenever nodes suspect the current leader is dead, they start a vote to elect a new one, and that election gets a "
+      },
+      {
+       "text": "new, higher epoch number",
+       "strong": true
+      },
+      {
+       "text": ". If two leaders from different epochs conflict (perhaps the old one wasn't dead after all), the one with the "
+      },
+      {
+       "text": "higher epoch",
+       "strong": true
+      },
+      {
+       "text": " wins."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before a leader can decide anything, it must check that no other leader with a higher epoch exists. How can it know? It can't trust its own judgement (it might be a zombie, paused, Lesson 3.5.6). So it collects votes from a "
+      },
+      {
+       "text": "quorum",
+       "strong": true
+      },
+      {
+       "text": " of nodes:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For every decision, the leader sends the proposed value to the other nodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It waits for a "
+         },
+         {
+          "text": "quorum",
+          "strong": true
+         },
+         {
+          "text": " to respond in favour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A node votes in favour only if it isn't aware of any leader with a "
+         },
+         {
+          "text": "higher epoch",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A leader for epoch 7 sends a proposal to four followers. Three of them (a majority with the leader) vote yes because they know of no higher epoch. One follower that has already joined epoch 8 refuses.",
+     "caption": "A proposal needs votes from a quorum that has seen no newer epoch.",
+     "nodes": [
+      {
+       "id": "l",
+       "label": "Leader (epoch 7)",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "proposes value"
+      },
+      {
+       "id": "f1",
+       "label": "Node A",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "yes"
+      },
+      {
+       "id": "f2",
+       "label": "Node B",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "yes"
+      },
+      {
+       "id": "f3",
+       "label": "Node C",
+       "kind": "db",
+       "row": 1,
+       "col": 3,
+       "note": "yes"
+      },
+      {
+       "id": "f4",
+       "label": "Node D",
+       "kind": "db",
+       "row": 1,
+       "col": 4,
+       "note": "no: saw epoch 8"
+      }
+     ],
+     "edges": [
+      {
+       "from": "l",
+       "to": "f1",
+       "dir": "both"
+      },
+      {
+       "from": "l",
+       "to": "f2",
+       "dir": "both"
+      },
+      {
+       "from": "l",
+       "to": "f3",
+       "dir": "both"
+      },
+      {
+       "from": "l",
+       "to": "f4",
+       "style": "dashed",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Votes therefore happen at two moments: when a "
+      },
+      {
+       "text": "leader is elected",
+       "strong": true
+      },
+      {
+       "text": ", and every time that leader "
+      },
+      {
+       "text": "proposes a value",
+       "strong": true
+      },
+      {
+       "text": ". What makes this safe is that "
+      },
+      {
+       "text": "every election quorum shares at least one member with every proposal quorum",
+       "strong": true
+      },
+      {
+       "text": ". If a proposal succeeds, at least one node that voted for it must also have taken part in the most recent leader election. So if no node in the proposal's quorum has heard of a higher epoch, the leader can be sure no newer leader exists, and it can safely decide."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This looks a lot like 2PC, with important differences:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In 2PC the coordinator isn't elected; consensus elects a leader, with recovery when it fails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "2PC needs a yes from "
+         },
+         {
+          "text": "every",
+          "strong": true
+         },
+         {
+          "text": " participant; consensus needs only a "
+         },
+         {
+          "text": "majority",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a new leader takes over, the protocol first "
+         },
+         {
+          "text": "repairs",
+          "strong": true
+         },
+         {
+          "text": " the log so every node agrees on what was already decided, keeping safety intact across the handover."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These differences are what make consensus correct and fault-tolerant."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why must the quorums for leader election and for proposals overlap?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Overlap guarantees that any successful proposal's quorum includes at least one node that participated in the most recent election. If none of them has seen a higher epoch, the proposing leader knows it's still the latest leader, so two leaders can't both get decisions accepted."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerant-consensus-paxos-raft-zab-epochs.limitations-of-consensus",
+   "title": "Limitations of consensus",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 302,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consensus is a huge breakthrough: it brings safety (agreement, integrity, validity) to systems where everything is uncertain, and stays fault-tolerant as long as a majority is alive. It provides total order broadcast and therefore linearizable atomic operations. But it isn't free:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Synchronous replication.",
+          "strong": true
+         },
+         {
+          "text": " The voting on proposals is a kind of synchronous replication. Databases are often configured with "
+         },
+         {
+          "text": "asynchronous",
+          "strong": true
+         },
+         {
+          "text": " replication precisely because it's faster, accepting some lost writes on failover. Consensus doesn't lose committed writes, and pays in latency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A strict majority is needed.",
+          "strong": true
+         },
+         {
+          "text": " To tolerate 1 failure you need 3 nodes; to tolerate 2, you need 5. If a network fault cuts some nodes off, only the majority side can make progress; the rest is blocked."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fixed membership.",
+          "strong": true
+         },
+         {
+          "text": " Most algorithms assume a fixed set of voting nodes, so you can't just add or remove nodes. "
+         },
+         {
+          "text": "Dynamic membership",
+          "strong": true
+         },
+         {
+          "text": " extensions exist but are much harder to understand."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Timeout-based failure detection.",
+          "strong": true
+         },
+         {
+          "text": " Consensus relies on timeouts to detect failed leaders. In environments with highly variable network delay, especially geographically distributed ones, nodes often falsely think the leader failed due to a transient network glitch. That doesn't hurt safety, but frequent "
+         },
+         {
+          "text": "leader elections",
+          "strong": true
+         },
+         {
+          "text": " cause terrible performance, because the system spends more time electing than working."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fragile on flaky links.",
+          "strong": true
+         },
+         {
+          "text": " Researchers have shown that plain Raft can be tripped up by a network where everything works except one link that keeps dropping packets: leadership may "
+         },
+         {
+          "text": "ping-pong",
+          "strong": true
+         },
+         {
+          "text": " between two nodes, or the leader keeps getting deposed, and useful work stalls. Other protocols have their own versions of this problem, and making consensus robust on partly broken networks is still being researched."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Consensus",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Gives agreement and linearizable operations that survive crashes of a minority of nodes. Costs a quorum round trip per decision, needs an odd-sized majority, depends on timeouts that misfire on flaky networks, and makes membership changes tricky."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerant-consensus-paxos-raft-zab-epochs.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consensus properties: uniform agreement, integrity, validity (safety) and termination (liveness)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Termination needs a working majority; safety holds even when the majority fails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "VSR, Paxos, Raft and Zab implement total order broadcast: repeated consensus on a sequence."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leaders are unique within a numbered epoch; higher epochs win."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every decision needs a quorum that hasn't seen a newer epoch; election and proposal quorums overlap."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Costs: synchronous voting latency, majority requirements, fixed membership, timeout sensitivity, and fragility on flaky networks."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerant-consensus-paxos-raft-zab-epochs.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 9 · Fault-Tolerant Consensus; Consensus algorithms and total order broadcast; Single-leader replication and consensus; Epoch numbering and quorums; Limitations of consensus · pp. 364–369"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
