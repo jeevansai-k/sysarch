@@ -224,6 +224,24 @@ class Notes extends Table {
   TextColumn get body => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+
+  // Schema v2 (Notes feature).
+  /// highlight | note | figure
+  TextColumn get kind => text().withDefault(const Constant('note'))();
+  TextColumn get topicId => text().nullable()();
+  TextColumn get sectionId => text().nullable()();
+
+  /// JSON list of text anchors: [{"b": blockId, "s": start, "e": end, "t": text}].
+  TextColumn get anchors => text().nullable()();
+
+  /// Highlight color name (yellow, green, blue, pink, purple).
+  TextColumn get color => text().nullable()();
+
+  /// File name of an image copied into the app's note-media folder.
+  TextColumn get imagePath => text().nullable()();
+  TextColumn get imageCaption => text().nullable()();
+  RealColumn get imageAspect => real().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

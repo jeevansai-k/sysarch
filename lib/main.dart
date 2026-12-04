@@ -11,6 +11,7 @@ Future<void> main() async {
   installErrorHandlers();
   registerLicenses();
   final db = openAppDatabase();
+  final noteMedia = await noteMediaDirectory();
   var settings = const AppSettings();
   try {
     settings = await SettingsRepository(db).load();
@@ -22,6 +23,7 @@ Future<void> main() async {
       overrides: [
         databaseProvider.overrideWithValue(db),
         initialSettingsProvider.overrideWithValue(settings),
+        noteMediaDirProvider.overrideWithValue(noteMedia),
       ],
       child: const SysarchApp(),
     ),

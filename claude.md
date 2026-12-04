@@ -36,18 +36,22 @@ accounts, server push notifications, or a shared backend service.
 
 ## Source content
 
-Upstream repository:
-https://github.com/donnemartin/system-design-primer
+Since 2026-12-02 the curriculum follows four books (see `docs/CURRICULUM.md`):
+*Designing Data-Intensive Applications*, *System Design Interview* Vol. 1 and
+Vol. 2, and *Software Engineering at Google*. The System Design Primer is being
+phased out (its content stays in the app until Content v2 replaces it).
 
-Content strategy:
-- Clone the upstream repository; do not scrape GitHub pages at runtime.
-- Use a separate content pipeline to convert Markdown into app-ready JSON
-  and/or SQLite content.
-- Bundle lessons, images, and flashcards with the app.
-- Preserve source attribution and license information in the app.
+Content rules:
+- **Hard rule: never copy or closely paraphrase text, figures, tables, code or
+  problem write-ups from the books into the app or the repo.** Lessons, cards,
+  quizzes, exercises and diagrams are original Sysarch work. Books are cited
+  only as "Go deeper" references (book, chapter, title, page).
+- Book PDFs and any text extracted from them stay outside the repo and are
+  never committed.
+- Lesson sources live in `content/` as original Markdown/YAML; the pipeline
+  converts them into bundled JSON (schema and IDs as before).
+- Bundle lessons, images, and flashcards with the app; no network at runtime.
 - Store a content schema/version so future content updates can migrate safely.
-
-Do not parse raw GitHub HTML or fetch repository content during normal app use.
 
 ## Architecture
 

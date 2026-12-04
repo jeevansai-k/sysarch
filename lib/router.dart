@@ -7,6 +7,7 @@ import 'design/components/controls.dart';
 import 'design/layout/app_page.dart';
 import 'design/tokens/app_metrics.dart';
 import 'features/learn/learn_screen.dart';
+import 'features/notes/notes_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/today/today_screen.dart';
@@ -51,6 +52,11 @@ GoRouter buildRouter({String initialLocation = '/today'}) => GoRouter(
                 ),
               ],
             ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/notes', builder: (_, _) => const NotesScreen()),
           ],
         ),
       ],

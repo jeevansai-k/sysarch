@@ -5,6 +5,7 @@ import '../../design/theme/app_theme.dart';
 import '../../design/tokens/app_metrics.dart';
 import '../../domain/models/content.dart';
 import '../common/text_utils.dart';
+import '../notes/highlights.dart';
 import 'block_views.dart';
 
 /// One section of a lesson. Lesson sections show their heading and text;
@@ -105,31 +106,34 @@ class SectionView extends StatelessWidget {
         );
     }
 
-    return Padding(
-      padding: EdgeInsets.only(top: topGap),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          body,
-          KeyedSubtree(
-            key: endKey,
-            child: s.countsForProgress
-                ? Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.sm),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: ReadToggle(
-                        isRead: isRead,
-                        onPressed: onToggleRead,
-                        sectionTitle: s.level == 0
-                            ? 'Overview'
-                            : displaySectionTitle(s.title),
+    return SectionScope(
+      sectionId: s.id,
+      child: Padding(
+        padding: EdgeInsets.only(top: topGap),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            body,
+            KeyedSubtree(
+              key: endKey,
+              child: s.countsForProgress
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.sm),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: ReadToggle(
+                          isRead: isRead,
+                          onPressed: onToggleRead,
+                          sectionTitle: s.level == 0
+                              ? 'Overview'
+                              : displaySectionTitle(s.title),
+                        ),
                       ),
-                    ),
-                  )
-                : const SizedBox(height: 1),
-          ),
-        ],
+                    )
+                  : const SizedBox(height: 1),
+            ),
+          ],
+        ),
       ),
     );
   }

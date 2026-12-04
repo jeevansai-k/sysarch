@@ -33,6 +33,7 @@ class AppPage extends StatefulWidget {
     this.titleWidget,
     this.selectable = false,
     this.fadeInTitle = false,
+    this.contextMenuBuilder,
   });
 
   final String title;
@@ -50,6 +51,9 @@ class AppPage extends StatefulWidget {
 
   /// Wrap the content in a SelectionArea (lesson text can be copied).
   final bool selectable;
+
+  /// Custom menu for selected text (only with [selectable]).
+  final SelectableRegionContextMenuBuilder? contextMenuBuilder;
 
   /// Without a large title: fade the bar title in once the page header
   /// has scrolled away (the page shows its own title at the top).
@@ -227,7 +231,15 @@ class _AppPageState extends State<AppPage> {
     Widget page = Stack(
       children: [
         Positioned.fill(
-          child: widget.selectable ? SelectionArea(child: scroll) : scroll,
+          child: !widget.selectable
+              ? scroll
+              : widget.contextMenuBuilder == null
+              // Passing null would remove the default menu.
+              ? SelectionArea(child: scroll)
+              : SelectionArea(
+                  contextMenuBuilder: widget.contextMenuBuilder,
+                  child: scroll,
+                ),
         ),
         Positioned(left: 0, right: 0, top: 0, child: barWidget),
       ],

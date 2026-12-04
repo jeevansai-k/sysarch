@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../design/layout/adaptive_nav.dart';
 
-/// Tabs: Today and Learn (Review, Practice and Saved arrive in later
+/// Tabs: Today, Learn and Notes (Review and Practice arrive in later
 /// phases). Keyboard: ⌘/Ctrl+1…n switches tabs, ⌘/Ctrl+, opens Settings.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.shell});
@@ -20,6 +20,11 @@ class AppShell extends StatelessWidget {
       icon: CupertinoIcons.book,
       selectedIcon: CupertinoIcons.book_fill,
       label: 'Learn',
+    ),
+    NavDestination(
+      icon: CupertinoIcons.pencil_outline,
+      selectedIcon: CupertinoIcons.pencil_circle_fill,
+      label: 'Notes',
     ),
   ];
 

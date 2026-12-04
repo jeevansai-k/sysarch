@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +20,7 @@ Widget buildTestApp({
   String location = '/today',
   AppSettings settings = const AppSettings(),
   Clock? clock,
+  Directory? noteMedia,
 }) {
   return ProviderScope(
     overrides: [
@@ -25,6 +28,7 @@ Widget buildTestApp({
       contentReadyProvider.overrideWith((ref) async => ImportOutcome.upToDate),
       initialSettingsProvider.overrideWithValue(settings),
       clockProvider.overrideWithValue(clock ?? FixedClock(testNow())),
+      if (noteMedia != null) noteMediaDirProvider.overrideWithValue(noteMedia),
       routerProvider.overrideWith((ref) {
         final r = buildRouter(initialLocation: location);
         ref.onDispose(r.dispose);

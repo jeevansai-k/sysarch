@@ -209,13 +209,19 @@ Future<T?> showPanel<T>(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): close},
         child: Focus(
           autofocus: true,
-          child: SafeArea(
-            bottom: false,
-            child: Align(
-              alignment: side
-                  ? AlignmentDirectional.centerEnd
-                  : (compact ? Alignment.bottomCenter : Alignment.center),
-              child: panel,
+          child: Padding(
+            // Keep text fields in the panel above the on-screen keyboard.
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Align(
+                alignment: side
+                    ? AlignmentDirectional.centerEnd
+                    : (compact ? Alignment.bottomCenter : Alignment.center),
+                child: panel,
+              ),
             ),
           ),
         ),

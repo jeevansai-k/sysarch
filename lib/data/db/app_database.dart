@@ -48,12 +48,25 @@ class AppDatabase extends _$AppDatabase {
 
   /// Bump with every user-table change and add a step to [migration].
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        // v2: Notes feature (highlights, anchors, saved figures).
+        await m.addColumn(notes, notes.kind);
+        await m.addColumn(notes, notes.topicId);
+        await m.addColumn(notes, notes.sectionId);
+        await m.addColumn(notes, notes.anchors);
+        await m.addColumn(notes, notes.color);
+        await m.addColumn(notes, notes.imagePath);
+        await m.addColumn(notes, notes.imageCaption);
+        await m.addColumn(notes, notes.imageAspect);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

@@ -12,8 +12,9 @@ Future<void> openImageViewer(
   BuildContext context,
   FigureBlock figure,
   ImageMeta image,
-  String heroTag,
-) {
+  String heroTag, {
+  Future<void> Function()? onAddToNotes,
+}) {
   final reduce = context.reduceMotion;
   return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
@@ -25,6 +26,7 @@ Future<void> openImageViewer(
         figure: figure,
         image: image,
         heroTag: reduce ? null : heroTag,
+        onAddToNotes: onAddToNotes,
       ),
       transitionsBuilder: (_, anim, _, child) =>
           FadeTransition(opacity: anim, child: child),
@@ -41,10 +43,14 @@ class ImageViewer extends StatefulWidget {
     required this.figure,
     required this.image,
     this.heroTag,
+    this.onAddToNotes,
   });
   final FigureBlock figure;
   final ImageMeta image;
   final String? heroTag;
+
+  /// Saves this figure into Notes (shown as a button when set).
+  final Future<void> Function()? onAddToNotes;
 
   @override
   State<ImageViewer> createState() => _ImageViewerState();
@@ -190,6 +196,7 @@ class _ImageViewerState extends State<ImageViewer>
     ).withChrome(
       context,
       onClose: _close,
+      onAddToNotes: widget.onAddToNotes,
       caption: [
         widget.figure.caption,
         if (widget.figure.sourceTitle != null)
@@ -204,6 +211,7 @@ extension on Widget {
     BuildContext context, {
     required VoidCallback onClose,
     required String caption,
+    Future<void> Function()? onAddToNotes,
   }) {
     final pad = MediaQuery.paddingOf(context);
     return Stack(
@@ -234,6 +242,12 @@ extension on Widget {
             ),
           ),
         ),
+        if (onAddToNotes != null)
+          Positioned(
+            top: pad.top + 8,
+            right: 12,
+            child: _SaveToNotesButton(onSave: onAddToNotes),
+          ),
         if (caption.isNotEmpty)
           Positioned(
             left: 20,
@@ -250,6 +264,76 @@ extension on Widget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// "Add to Notes" pill over the image; turns into "Saved" once done.
+class _SaveToNotesButton extends StatefulWidget {
+  const _SaveToNotesButton({required this.onSave});
+  final Future<void> Function() onSave;
+  @override
+  State<_SaveToNotesButton> createState() => _SaveToNotesButtonState();
+}
+
+class _SaveToNotesButtonState extends State<_SaveToNotesButton> {
+  bool _busy = false;
+  bool _saved = false;
+
+  Future<void> _save() async {
+    if (_busy || _saved) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onSave();
+      if (mounted) setState(() => _saved = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const white = Color(0xFFFFFFFF);
+    final label = _saved ? 'Saved to Notes' : 'Add to Notes';
+    return Pressable(
+      onPressed: _saved ? null : _save,
+      semanticLabel: label,
+      excludeSemantics: true,
+      borderRadius: 22,
+      hoverFill: false,
+      child: DecoratedBox(
+        // Opaque enough to stay readable over a white diagram.
+        decoration: const ShapeDecoration(
+          color: Color(0xB3000000),
+          shape: StadiumBorder(),
+        ),
+        child: SizedBox(
+          height: 40,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _saved
+                      ? CupertinoIcons.checkmark_alt
+                      : CupertinoIcons.square_pencil,
+                  size: 17,
+                  color: white,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: context.text.subheadline.copyWith(
+                    color: white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

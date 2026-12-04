@@ -15,8 +15,12 @@ import '../../design/theme/app_theme.dart';
 import '../../design/tokens/app_metrics.dart';
 import '../../domain/models/blocks.dart';
 import '../../domain/models/content.dart';
+import '../../domain/models/note.dart';
 import '../common/link_actions.dart';
 import '../common/text_utils.dart';
+import '../notes/highlights.dart';
+import '../notes/note_editor.dart';
+import '../notes/notes_screen.dart';
 import 'block_views.dart';
 import 'image_viewer.dart';
 import 'reading_session.dart';
@@ -117,6 +121,7 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
   bool _foreground = true;
   String? _current;
   int _pendingStudySeconds = 0;
+  final _selection = SelectionRegistry();
 
   List<Section> get _sections => widget.topic.sections;
 
@@ -350,6 +355,118 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
     );
   }
 
+  List<String> get _sectionOrder => [for (final s in _sections) s.id];
+
+  /// Saves selected text as a highlight; with [thenEdit] opens the editor
+  /// so the learner can write a note about it straight away.
+  Future<void> _highlight(
+    List<TextAnchor> anchors,
+    String? sectionId, {
+    bool thenEdit = false,
+  }) async {
+    if (anchors.isEmpty) {
+      showToast(context, 'Select some lesson text first');
+      return;
+    }
+    final note = await ref
+        .read(notesRepositoryProvider)
+        .addHighlight(
+          topicId: widget.topic.id,
+          sectionId: sectionId,
+          anchors: anchors,
+        );
+    unawaited(HapticFeedback.selectionClick());
+    if (!mounted) return;
+    if (thenEdit) {
+      await showNoteEditor(context, note: note, focusBody: true);
+    } else {
+      showToast(context, 'Highlighted', icon: CupertinoIcons.pencil_outline);
+    }
+  }
+
+  void _highlightSelection({bool thenEdit = false}) {
+    final sel = _selection.collect(_sectionOrder);
+    unawaited(_highlight(sel.anchors, sel.sectionId, thenEdit: thenEdit));
+  }
+
+  /// Selected-text menu: Highlight and Add Note first (the phone toolbar
+  /// pages its items), then the system items such as Copy.
+  Widget _selectionMenu(BuildContext context, SelectableRegionState state) {
+    final sel = _selection.collect(_sectionOrder);
+    final items = <ContextMenuButtonItem>[];
+    if (sel.anchors.isNotEmpty) {
+      void run(bool edit) {
+        ContextMenuController.removeAny();
+        state.clearSelection();
+        unawaited(_highlight(sel.anchors, sel.sectionId, thenEdit: edit));
+      }
+
+      items.addAll([
+        ContextMenuButtonItem(label: 'Highlight', onPressed: () => run(false)),
+        ContextMenuButtonItem(label: 'Add Note', onPressed: () => run(true)),
+      ]);
+    }
+    items.addAll(state.contextMenuButtonItems);
+    return CupertinoAdaptiveTextSelectionToolbar.buttonItems(
+      anchors: state.contextMenuAnchors,
+      buttonItems: items,
+    );
+  }
+
+  void _openNote(String noteId) {
+    final notes = ref.read(topicNotesProvider(widget.topic.id)).value;
+    final note = notes?.where((n) => n.id == noteId).firstOrNull;
+    if (note == null) return;
+    showNoteEditor(context, note: note);
+  }
+
+  void _openLessonNotes() {
+    showPanel<void>(
+      context,
+      sideSheet: true,
+      title: 'Notes',
+      builder: (ctx) => LessonNotesPanel(
+        topicId: widget.topic.id,
+        onOpen: (n) {
+          Navigator.of(ctx).pop();
+          if (n.sectionId != null) _jumpTo(n.sectionId!);
+          showNoteEditor(context, note: n);
+        },
+        onNew: () async {
+          Navigator.of(ctx).pop();
+          final note = await ref
+              .read(notesRepositoryProvider)
+              .addNote(topicId: widget.topic.id, sectionId: _current);
+          if (!mounted) return;
+          await showNoteEditor(context, note: note, focusBody: true);
+        },
+      ),
+    );
+  }
+
+  /// Copies a lesson figure into Notes.
+  Future<void> _saveFigure(
+    FigureBlock figure,
+    ImageMeta image,
+    String heroTag,
+  ) async {
+    final section = _sections
+        .where((s) => heroTag.startsWith('fig/${s.id}/'))
+        .firstOrNull;
+    final data = await rootBundle.load(image.assetPath);
+    await ref
+        .read(notesRepositoryProvider)
+        .addFigure(
+          topicId: widget.topic.id,
+          sectionId: section?.id,
+          bytes: data.buffer.asUint8List(),
+          extension: image.file.split('.').last,
+          caption: figure.caption ?? figure.alt,
+          aspect: image.aspectRatio,
+        );
+    unawaited(HapticFeedback.selectionClick());
+  }
+
   void _openTextSize() {
     showPanel<void>(
       context,
@@ -363,6 +480,7 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
     final read = ref.watch(readSectionsProvider).value ?? const <String>{};
     final topics = ref.watch(topicsProvider).value ?? const <TopicSummary>[];
     final t = widget.topic;
+    final lessonNotes = ref.watch(topicNotesProvider(t.id)).value ?? const [];
     final idx = topics.indexWhere((x) => x.id == t.id);
     final next = idx >= 0 && idx + 1 < topics.length ? topics[idx + 1] : null;
     final c = context.colors;
@@ -428,72 +546,105 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
 
     return LinkScope(
       onLink: _onLink,
-      onImage: (fig, meta, tag) => openImageViewer(context, fig, meta, tag),
-      child: ImageScope(
-        images: widget.images,
-        child: KeyedSubtree(
-          key: _rootKey,
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.equal, meta: true): () =>
-                  _scale(0.05),
-              const SingleActivator(
-                LogicalKeyboardKey.equal,
-                control: true,
-              ): () =>
-                  _scale(0.05),
-              const SingleActivator(LogicalKeyboardKey.minus, meta: true): () =>
-                  _scale(-0.05),
-              const SingleActivator(
-                LogicalKeyboardKey.minus,
-                control: true,
-              ): () =>
-                  _scale(-0.05),
-            },
-            child: AppPage(
-              title: t.title,
-              largeTitle: false,
-              fadeInTitle: true,
-              controller: _scroll,
-              showBack: widget.embedded ? false : null,
-              maxContentWidth: text.readingMeasure,
-              actions: [
-                AppIconButton(
-                  icon: CupertinoIcons.list_bullet,
-                  label: 'Contents',
-                  onPressed: () => _openContents(read),
-                ),
-                AppIconButton(
-                  icon: CupertinoIcons.textformat_size,
-                  label: 'Text size',
-                  onPressed: _openTextSize,
-                ),
-              ],
-              slivers: [
-                SliverPadding(
-                  padding: pad,
-                  sliver: SuperSliverList.builder(
-                    listController: _list,
-                    itemCount: _sections.length + 2,
-                    itemBuilder: (context, i) {
-                      if (i == 0) return header;
-                      if (i == _sections.length + 1) return footer;
-                      final s = _sections[i - 1];
-                      final isRead = read.contains(s.id);
-                      return KeyedSubtree(
-                        key: _sectionKeys[s.id],
-                        child: SectionView(
-                          section: s,
-                          isRead: isRead,
-                          endKey: _endKeys[s.id]!,
-                          onToggleRead: () => _toggleRead(s, isRead),
-                        ),
-                      );
-                    },
+      onImage: (fig, meta, tag) => openImageViewer(
+        context,
+        fig,
+        meta,
+        tag,
+        onAddToNotes: () => _saveFigure(fig, meta, tag),
+      ),
+      child: HighlightScope(
+        byBlock: highlightsByBlock(lessonNotes),
+        registry: _selection,
+        onTapHighlight: _openNote,
+        child: ImageScope(
+          images: widget.images,
+          child: KeyedSubtree(
+            key: _rootKey,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(
+                  LogicalKeyboardKey.equal,
+                  meta: true,
+                ): () =>
+                    _scale(0.05),
+                const SingleActivator(
+                  LogicalKeyboardKey.equal,
+                  control: true,
+                ): () =>
+                    _scale(0.05),
+                const SingleActivator(
+                  LogicalKeyboardKey.minus,
+                  meta: true,
+                ): () =>
+                    _scale(-0.05),
+                const SingleActivator(
+                  LogicalKeyboardKey.minus,
+                  control: true,
+                ): () =>
+                    _scale(-0.05),
+                const SingleActivator(
+                  LogicalKeyboardKey.keyH,
+                  meta: true,
+                  shift: true,
+                ): _highlightSelection,
+                const SingleActivator(
+                  LogicalKeyboardKey.keyH,
+                  control: true,
+                  shift: true,
+                ): _highlightSelection,
+              },
+              child: AppPage(
+                title: t.title,
+                largeTitle: false,
+                fadeInTitle: true,
+                controller: _scroll,
+                showBack: widget.embedded ? false : null,
+                maxContentWidth: text.readingMeasure,
+                actions: [
+                  AppIconButton(
+                    icon: CupertinoIcons.list_bullet,
+                    label: 'Contents',
+                    onPressed: () => _openContents(read),
                   ),
-                ),
-              ],
-              selectable: true,
+                  AppIconButton(
+                    icon: CupertinoIcons.pencil_outline,
+                    label: 'Notes',
+                    onPressed: _openLessonNotes,
+                  ),
+                  AppIconButton(
+                    icon: CupertinoIcons.textformat_size,
+                    label: 'Text size',
+                    onPressed: _openTextSize,
+                  ),
+                ],
+                slivers: [
+                  SliverPadding(
+                    padding: pad,
+                    sliver: SuperSliverList.builder(
+                      listController: _list,
+                      itemCount: _sections.length + 2,
+                      itemBuilder: (context, i) {
+                        if (i == 0) return header;
+                        if (i == _sections.length + 1) return footer;
+                        final s = _sections[i - 1];
+                        final isRead = read.contains(s.id);
+                        return KeyedSubtree(
+                          key: _sectionKeys[s.id],
+                          child: SectionView(
+                            section: s,
+                            isRead: isRead,
+                            endKey: _endKeys[s.id]!,
+                            onToggleRead: () => _toggleRead(s, isRead),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+                selectable: true,
+                contextMenuBuilder: _selectionMenu,
+              ),
             ),
           ),
         ),

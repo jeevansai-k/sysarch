@@ -1,13 +1,16 @@
-# Sysarch — full project context (as of 2026-11-27, commit f828123)
+# Sysarch — full project context (updated 2026-12-02)
 
 Everything a new session (human or Claude) needs to continue. Mirrors the
 "Full context dump" section on the Notion project page.
 
 ## 1. What Sysarch is
 
-- Offline-first app for learning system design, built from
-  [donnemartin/system-design-primer](https://github.com/donnemartin/system-design-primer)
-  (CC BY 4.0, © 2017 Donne Martin). Not affiliated with the author.
+- Offline-first app for learning system design. **Since 2026-12-02** the
+  curriculum follows four books (DDIA; System Design Interview Vol. 1 + 2;
+  Software Engineering at Google) — see `docs/CURRICULUM.md`. Lessons are
+  original Sysarch writing; books are cited by chapter/page only (hard rule: no
+  copied book text or figures). Until Content v2 lands, the app still ships the
+  System Design Primer content (CC BY 4.0, © 2017 Donne Martin).
 - One Flutter codebase → Android, Windows, macOS, Linux. Apple-style design.
 - Repo: `github.com/jeevansai-k/sysarch` (private, branch `main`).
   Local: `~/sys-des-app`. App ID `dev.sysarch.app`, Dart package `sysarch`.
@@ -56,8 +59,11 @@ Fonts (OFL): Inter 4.1, JetBrains Mono 2.304 (`assets/fonts`, checksums in SOURC
 | 0 | Decisions, spikes, scaffolding, CI | ✅ (`a544894`) |
 | 1 | Content pipeline | ✅ (`6ae232e`) |
 | 2 | Design system, DB/import, Today, Learn, Reader, Settings | ✅ (`bdd285a`) + follow-ups `ec15085`, `6a5f316`, `c4d5971` |
-| 3 | Active learning: SM-2 review, quizzes, Practice exercises | ⏳ **Next** |
-| 4 | FTS search UI, bookmarks, notes, export | — |
+| 2b | Notes: highlights, notes, saved figures, recall mode | ✅ built 2026-12-02 (awaiting approval) |
+| 2c | Course engine (course tab, checks, quizzes, exercises, exams, coverage) | ⏳ **Next** |
+| C1–C8 | Course content: 336 lessons covering every section of the four books | after 2c, one part per phase |
+| 3 | Active learning: SM-2 review, quizzes, Practice exercises | — |
+| 4 | FTS search UI, bookmarks, notes export | — |
 | 5 | Reminders, streaks, insights, onboarding, privacy | — |
 | 6 | Polish, a11y audit, packaging (MSIX, signing, notarization), release | — |
 
@@ -91,7 +97,19 @@ Key folders:
 - `docs/adr/001–005`, `docs/spikes/phase0-spikes.md`.
 
 Layout breakpoints: <600 floating glass tab bar; 600–1023 rail; ≥1024 sidebar +
-Learn split view (list 340 + reader). Tabs now: Today, Learn (+ Settings).
+Learn split view (list 340 + reader). Tabs now: Today, Learn, Notes (+ Settings).
+
+**Notes (Phase 2b).** `lib/features/notes/` (highlights.dart, note_editor.dart,
+note_widgets.dart, notes_screen.dart), `NotesRepository`, `domain/models/note.dart`.
+- Highlights: every text block's `RichRuns` (with a `blockId`) wraps its text in a
+  `SelectionListener` and registers in `SelectionRegistry`; the reader's
+  selection menu (Highlight / Add Note first, then Copy…) collects per-block
+  ranges as `TextAnchor{blockId,start,end,text}`. Rendering re-finds the range
+  by offsets, falling back to the stored text. Desktop: ⌘/Ctrl+Shift+H.
+- Figures: image viewer "Add to Notes", or "Add figure" in the editor; bytes are
+  copied to `<app support>/note_media/` so notes survive content changes.
+- Notes tab: grouped by lesson (course order), search, filters, recall mode
+  (blurred until tapped). DB schema v2 (`onUpgrade` adds the note columns).
 
 ## 6. Content pipeline
 
@@ -145,8 +163,8 @@ Learn split view (list 340 + reader). Tabs now: Today, Learn (+ Settings).
 
 ## 9. Quality status
 
-- 71 Dart tests (domain, repositories, importer on real content, widget flows,
-  accessibility guidelines, goldens) + 30 pipeline tests + 2 integration tests.
+- 90 Dart tests (domain, repositories, notes, importer on real content, widget
+  flows, accessibility guidelines, goldens) + 30 pipeline tests + 2 integration tests.
 - `flutter analyze` clean; `dart format` clean.
 
 ## 10. Installers (`installation files/`, binaries git-ignored)
@@ -173,6 +191,8 @@ Windows from the `sysarch-windows` CI artifact.
 
 ## 12. Next steps
 
+0. **Course** (needs approval): Phase 2c course engine, then C1–C8 content
+   per `docs/CURRICULUM.md` (336 lessons, full coverage of all four books).
 1. **Phase 3** (needs approval to start): SM-2 scheduler + review session UI
    (reveal, Again/Hard/Good/Easy with interval previews, swipe accelerators, undo),
    Review tab, quizzes, Practice tab with guided 4-step exercises, full progress.

@@ -1,12 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/clock.dart';
 import '../data/content_import/content_importer.dart';
 import '../data/db/app_database.dart';
 import '../data/repositories/content_repository.dart';
+import '../data/repositories/notes_repository.dart';
 import '../data/repositories/progress_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../domain/models/content.dart';
+import '../domain/models/note.dart';
 import '../domain/services/progress_calculator.dart';
 
 /// Opened database; overridden in main() and in tests.
@@ -25,6 +29,31 @@ final progressRepositoryProvider = Provider<ProgressRepository>(
     ref.watch(databaseProvider),
     clock: ref.watch(clockProvider),
   ),
+);
+
+/// Folder for images saved into notes; main() points it at app support.
+final noteMediaDirProvider = Provider<Directory>(
+  (ref) => Directory(
+    '${Directory.systemTemp.path}${Platform.pathSeparator}sysarch_note_media',
+  ),
+);
+
+final notesRepositoryProvider = Provider<NotesRepository>(
+  (ref) => NotesRepository(
+    ref.watch(databaseProvider),
+    mediaDir: ref.watch(noteMediaDirProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Every note, newest change first.
+final notesProvider = StreamProvider<List<Note>>(
+  (ref) => ref.watch(notesRepositoryProvider).watchAll(),
+);
+
+/// Notes belonging to one lesson.
+final topicNotesProvider = StreamProvider.family<List<Note>, String>(
+  (ref, topicId) => ref.watch(notesRepositoryProvider).watchForTopic(topicId),
 );
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(

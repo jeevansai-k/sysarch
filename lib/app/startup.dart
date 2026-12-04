@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
@@ -17,6 +19,12 @@ AppDatabase openAppDatabase() {
     ),
   );
   return AppDatabase(executor);
+}
+
+/// Folder for images saved into notes (inside app support, like the DB).
+Future<Directory> noteMediaDirectory() async {
+  final base = await getApplicationSupportDirectory();
+  return Directory('${base.path}${Platform.pathSeparator}note_media');
 }
 
 /// Registers bundled font and content licenses for the licenses page.

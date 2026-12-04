@@ -1,5 +1,12 @@
 # Plan: System Design Primer Learning App (v2, detailed)
 
+> **Update 2026-12-02:** the content source changes from the System Design
+> Primer to a complete course covering every section of four books: 9 parts,
+> 57 modules, 336 lessons, quizzes, exercises and exams. See
+> `docs/CURRICULUM.md` (syllabus, learning design, rollout phases 2c and C1–C8).
+> Phase 2b (Notes: highlights, notes, saved figures, recall mode) is built.
+> Notes moved forward from Phase 4; Phase 4 keeps search, bookmarks and export.
+>
 > v2 of this plan builds on `plan.v1.md` (the original, kept unchanged).
 > Status (2026-11-25): Phase 0 done except device-dependent spike runs
 > (docs/spikes/phase0-spikes.md); Phase 1 done (tool/content_pipeline).
@@ -758,6 +765,11 @@ Size: S < M < L (relative effort). Each phase ends with `flutter analyze` and
 - [ ] Settings: appearance, text size, reduce motion and transparency. About and attribution.
 - **Exit**: every topic readable offline on all four platforms; opening a topic doesn't move progress; goldens pass for light, dark, HC and 2× text.
 
+### Phase 2b–2c and C1–C8: Notes, course engine and course content (docs/CURRICULUM.md §7)
+- [x] 2b Notes: schema v2 (notes.kind, topic/section, anchors, color, image), `NotesRepository` (images copied to app-support `note_media/`), highlight rendering via `SelectionListener` per text block, selection menu (Highlight / Add Note), editor side sheet, Notes tab, recall mode, figure save. Tests: 11 unit + 8 widget.
+- [ ] 2c Course engine: Course tab (parts → modules → lessons), check-yourself blocks, module quizzes and summaries, design-exercise screen, part exams, book-coverage screen, pacing and finish date on Today; pipeline v3 (`content/parts/…`, `coverage.yaml` must cover every book section); Part 0.
+- [ ] C1–C8 content phases, one per course part (24, 25, 56, 45, 53, 55, 71 and 4 lessons), each with a factual review, the no-copy check and the coverage check. The primer is removed when C1 ships.
+
 ### Phase 3: Active learning (L) → Milestone 2
 - [ ] `Sm2Scheduler` and tests (table-driven, edge cases: EF floor, lapses, caps, day rollover, undo).
 - [ ] Card repositories, daily queue (limits), review session UI (reveal, rating bar, interval previews, swipe accelerators, keyboard, undo, summary).
@@ -770,7 +782,8 @@ Size: S < M < L (relative effort). Each phase ends with `flutter analyze` and
 - [ ] FTS index build and triggers, `SearchQueryBuilder` (sanitized, prefix, scopes), result snippets.
 - [ ] Search screen and Cmd/Ctrl+K palette. Recent searches.
 - [ ] Bookmarks (toolbar toggle with a `spring.quick` "pop" and a haptic), Saved tab.
-- [ ] Notes: sheet or inspector, notes from a quoted selection, autosave, swipe-delete with undo, Markdown export.
+- [x] Notes (done early, Phase 2b): highlights from a selection (5 colors), notes on a highlight or lesson, figures saved from the image viewer or attached in the editor, autosave, Notes tab with search, filters and recall mode.
+- [ ] Notes leftovers: Markdown export, swipe-delete with undo, notes in the Cmd/Ctrl+K palette.
 - **Exit**: search finds lessons, cards, captions, glossary terms and notes within 50 ms on the reference Android device; notes and bookmarks survive a content update.
 
 ### Phase 5: Habit (M) → Milestone 4

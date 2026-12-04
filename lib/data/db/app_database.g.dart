@@ -455,6 +455,91 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('note'),
+  );
+  static const VerificationMeta _topicIdMeta = const VerificationMeta(
+    'topicId',
+  );
+  @override
+  late final GeneratedColumn<String> topicId = GeneratedColumn<String>(
+    'topic_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sectionIdMeta = const VerificationMeta(
+    'sectionId',
+  );
+  @override
+  late final GeneratedColumn<String> sectionId = GeneratedColumn<String>(
+    'section_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _anchorsMeta = const VerificationMeta(
+    'anchors',
+  );
+  @override
+  late final GeneratedColumn<String> anchors = GeneratedColumn<String>(
+    'anchors',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<String> color = GeneratedColumn<String>(
+    'color',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _imagePathMeta = const VerificationMeta(
+    'imagePath',
+  );
+  @override
+  late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
+    'image_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _imageCaptionMeta = const VerificationMeta(
+    'imageCaption',
+  );
+  @override
+  late final GeneratedColumn<String> imageCaption = GeneratedColumn<String>(
+    'image_caption',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _imageAspectMeta = const VerificationMeta(
+    'imageAspect',
+  );
+  @override
+  late final GeneratedColumn<double> imageAspect = GeneratedColumn<double>(
+    'image_aspect',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -464,6 +549,14 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     body,
     createdAt,
     updatedAt,
+    kind,
+    topicId,
+    sectionId,
+    anchors,
+    color,
+    imagePath,
+    imageCaption,
+    imageAspect,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -524,6 +617,60 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('topic_id')) {
+      context.handle(
+        _topicIdMeta,
+        topicId.isAcceptableOrUnknown(data['topic_id']!, _topicIdMeta),
+      );
+    }
+    if (data.containsKey('section_id')) {
+      context.handle(
+        _sectionIdMeta,
+        sectionId.isAcceptableOrUnknown(data['section_id']!, _sectionIdMeta),
+      );
+    }
+    if (data.containsKey('anchors')) {
+      context.handle(
+        _anchorsMeta,
+        anchors.isAcceptableOrUnknown(data['anchors']!, _anchorsMeta),
+      );
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+        _colorMeta,
+        color.isAcceptableOrUnknown(data['color']!, _colorMeta),
+      );
+    }
+    if (data.containsKey('image_path')) {
+      context.handle(
+        _imagePathMeta,
+        imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta),
+      );
+    }
+    if (data.containsKey('image_caption')) {
+      context.handle(
+        _imageCaptionMeta,
+        imageCaption.isAcceptableOrUnknown(
+          data['image_caption']!,
+          _imageCaptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('image_aspect')) {
+      context.handle(
+        _imageAspectMeta,
+        imageAspect.isAcceptableOrUnknown(
+          data['image_aspect']!,
+          _imageAspectMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -561,6 +708,38 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      topicId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic_id'],
+      ),
+      sectionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}section_id'],
+      ),
+      anchors: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}anchors'],
+      ),
+      color: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}color'],
+      ),
+      imagePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_path'],
+      ),
+      imageCaption: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_caption'],
+      ),
+      imageAspect: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}image_aspect'],
+      ),
     );
   }
 
@@ -578,6 +757,22 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
   final String body;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// highlight | note | figure
+  final String kind;
+  final String? topicId;
+  final String? sectionId;
+
+  /// JSON list of text anchors: [{"b": blockId, "s": start, "e": end, "t": text}].
+  final String? anchors;
+
+  /// Highlight color name (yellow, green, blue, pink, purple).
+  final String? color;
+
+  /// File name of an image copied into the app's note-media folder.
+  final String? imagePath;
+  final String? imageCaption;
+  final double? imageAspect;
   const NoteRow({
     required this.id,
     this.targetType,
@@ -586,6 +781,14 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     required this.body,
     required this.createdAt,
     required this.updatedAt,
+    required this.kind,
+    this.topicId,
+    this.sectionId,
+    this.anchors,
+    this.color,
+    this.imagePath,
+    this.imageCaption,
+    this.imageAspect,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -603,6 +806,28 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     map['body'] = Variable<String>(body);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || topicId != null) {
+      map['topic_id'] = Variable<String>(topicId);
+    }
+    if (!nullToAbsent || sectionId != null) {
+      map['section_id'] = Variable<String>(sectionId);
+    }
+    if (!nullToAbsent || anchors != null) {
+      map['anchors'] = Variable<String>(anchors);
+    }
+    if (!nullToAbsent || color != null) {
+      map['color'] = Variable<String>(color);
+    }
+    if (!nullToAbsent || imagePath != null) {
+      map['image_path'] = Variable<String>(imagePath);
+    }
+    if (!nullToAbsent || imageCaption != null) {
+      map['image_caption'] = Variable<String>(imageCaption);
+    }
+    if (!nullToAbsent || imageAspect != null) {
+      map['image_aspect'] = Variable<double>(imageAspect);
+    }
     return map;
   }
 
@@ -621,6 +846,28 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       body: Value(body),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      kind: Value(kind),
+      topicId: topicId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(topicId),
+      sectionId: sectionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sectionId),
+      anchors: anchors == null && nullToAbsent
+          ? const Value.absent()
+          : Value(anchors),
+      color: color == null && nullToAbsent
+          ? const Value.absent()
+          : Value(color),
+      imagePath: imagePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imagePath),
+      imageCaption: imageCaption == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imageCaption),
+      imageAspect: imageAspect == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imageAspect),
     );
   }
 
@@ -637,6 +884,14 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       body: serializer.fromJson<String>(json['body']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      kind: serializer.fromJson<String>(json['kind']),
+      topicId: serializer.fromJson<String?>(json['topicId']),
+      sectionId: serializer.fromJson<String?>(json['sectionId']),
+      anchors: serializer.fromJson<String?>(json['anchors']),
+      color: serializer.fromJson<String?>(json['color']),
+      imagePath: serializer.fromJson<String?>(json['imagePath']),
+      imageCaption: serializer.fromJson<String?>(json['imageCaption']),
+      imageAspect: serializer.fromJson<double?>(json['imageAspect']),
     );
   }
   @override
@@ -650,6 +905,14 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       'body': serializer.toJson<String>(body),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'kind': serializer.toJson<String>(kind),
+      'topicId': serializer.toJson<String?>(topicId),
+      'sectionId': serializer.toJson<String?>(sectionId),
+      'anchors': serializer.toJson<String?>(anchors),
+      'color': serializer.toJson<String?>(color),
+      'imagePath': serializer.toJson<String?>(imagePath),
+      'imageCaption': serializer.toJson<String?>(imageCaption),
+      'imageAspect': serializer.toJson<double?>(imageAspect),
     };
   }
 
@@ -661,6 +924,14 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     String? body,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? kind,
+    Value<String?> topicId = const Value.absent(),
+    Value<String?> sectionId = const Value.absent(),
+    Value<String?> anchors = const Value.absent(),
+    Value<String?> color = const Value.absent(),
+    Value<String?> imagePath = const Value.absent(),
+    Value<String?> imageCaption = const Value.absent(),
+    Value<double?> imageAspect = const Value.absent(),
   }) => NoteRow(
     id: id ?? this.id,
     targetType: targetType.present ? targetType.value : this.targetType,
@@ -669,6 +940,14 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     body: body ?? this.body,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    kind: kind ?? this.kind,
+    topicId: topicId.present ? topicId.value : this.topicId,
+    sectionId: sectionId.present ? sectionId.value : this.sectionId,
+    anchors: anchors.present ? anchors.value : this.anchors,
+    color: color.present ? color.value : this.color,
+    imagePath: imagePath.present ? imagePath.value : this.imagePath,
+    imageCaption: imageCaption.present ? imageCaption.value : this.imageCaption,
+    imageAspect: imageAspect.present ? imageAspect.value : this.imageAspect,
   );
   NoteRow copyWithCompanion(NotesCompanion data) {
     return NoteRow(
@@ -681,6 +960,18 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       body: data.body.present ? data.body.value : this.body,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      topicId: data.topicId.present ? data.topicId.value : this.topicId,
+      sectionId: data.sectionId.present ? data.sectionId.value : this.sectionId,
+      anchors: data.anchors.present ? data.anchors.value : this.anchors,
+      color: data.color.present ? data.color.value : this.color,
+      imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
+      imageCaption: data.imageCaption.present
+          ? data.imageCaption.value
+          : this.imageCaption,
+      imageAspect: data.imageAspect.present
+          ? data.imageAspect.value
+          : this.imageAspect,
     );
   }
 
@@ -693,7 +984,15 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
           ..write('quoteText: $quoteText, ')
           ..write('body: $body, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('kind: $kind, ')
+          ..write('topicId: $topicId, ')
+          ..write('sectionId: $sectionId, ')
+          ..write('anchors: $anchors, ')
+          ..write('color: $color, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('imageCaption: $imageCaption, ')
+          ..write('imageAspect: $imageAspect')
           ..write(')'))
         .toString();
   }
@@ -707,6 +1006,14 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     body,
     createdAt,
     updatedAt,
+    kind,
+    topicId,
+    sectionId,
+    anchors,
+    color,
+    imagePath,
+    imageCaption,
+    imageAspect,
   );
   @override
   bool operator ==(Object other) =>
@@ -718,7 +1025,15 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
           other.quoteText == this.quoteText &&
           other.body == this.body &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.kind == this.kind &&
+          other.topicId == this.topicId &&
+          other.sectionId == this.sectionId &&
+          other.anchors == this.anchors &&
+          other.color == this.color &&
+          other.imagePath == this.imagePath &&
+          other.imageCaption == this.imageCaption &&
+          other.imageAspect == this.imageAspect);
 }
 
 class NotesCompanion extends UpdateCompanion<NoteRow> {
@@ -729,6 +1044,14 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
   final Value<String> body;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<String> kind;
+  final Value<String?> topicId;
+  final Value<String?> sectionId;
+  final Value<String?> anchors;
+  final Value<String?> color;
+  final Value<String?> imagePath;
+  final Value<String?> imageCaption;
+  final Value<double?> imageAspect;
   final Value<int> rowid;
   const NotesCompanion({
     this.id = const Value.absent(),
@@ -738,6 +1061,14 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     this.body = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.topicId = const Value.absent(),
+    this.sectionId = const Value.absent(),
+    this.anchors = const Value.absent(),
+    this.color = const Value.absent(),
+    this.imagePath = const Value.absent(),
+    this.imageCaption = const Value.absent(),
+    this.imageAspect = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   NotesCompanion.insert({
@@ -748,6 +1079,14 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     required String body,
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.kind = const Value.absent(),
+    this.topicId = const Value.absent(),
+    this.sectionId = const Value.absent(),
+    this.anchors = const Value.absent(),
+    this.color = const Value.absent(),
+    this.imagePath = const Value.absent(),
+    this.imageCaption = const Value.absent(),
+    this.imageAspect = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        body = Value(body),
@@ -761,6 +1100,14 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     Expression<String>? body,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<String>? kind,
+    Expression<String>? topicId,
+    Expression<String>? sectionId,
+    Expression<String>? anchors,
+    Expression<String>? color,
+    Expression<String>? imagePath,
+    Expression<String>? imageCaption,
+    Expression<double>? imageAspect,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -771,6 +1118,14 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
       if (body != null) 'body': body,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (kind != null) 'kind': kind,
+      if (topicId != null) 'topic_id': topicId,
+      if (sectionId != null) 'section_id': sectionId,
+      if (anchors != null) 'anchors': anchors,
+      if (color != null) 'color': color,
+      if (imagePath != null) 'image_path': imagePath,
+      if (imageCaption != null) 'image_caption': imageCaption,
+      if (imageAspect != null) 'image_aspect': imageAspect,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -783,6 +1138,14 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     Value<String>? body,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<String>? kind,
+    Value<String?>? topicId,
+    Value<String?>? sectionId,
+    Value<String?>? anchors,
+    Value<String?>? color,
+    Value<String?>? imagePath,
+    Value<String?>? imageCaption,
+    Value<double?>? imageAspect,
     Value<int>? rowid,
   }) {
     return NotesCompanion(
@@ -793,6 +1156,14 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
       body: body ?? this.body,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      kind: kind ?? this.kind,
+      topicId: topicId ?? this.topicId,
+      sectionId: sectionId ?? this.sectionId,
+      anchors: anchors ?? this.anchors,
+      color: color ?? this.color,
+      imagePath: imagePath ?? this.imagePath,
+      imageCaption: imageCaption ?? this.imageCaption,
+      imageAspect: imageAspect ?? this.imageAspect,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -821,6 +1192,30 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (topicId.present) {
+      map['topic_id'] = Variable<String>(topicId.value);
+    }
+    if (sectionId.present) {
+      map['section_id'] = Variable<String>(sectionId.value);
+    }
+    if (anchors.present) {
+      map['anchors'] = Variable<String>(anchors.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<String>(color.value);
+    }
+    if (imagePath.present) {
+      map['image_path'] = Variable<String>(imagePath.value);
+    }
+    if (imageCaption.present) {
+      map['image_caption'] = Variable<String>(imageCaption.value);
+    }
+    if (imageAspect.present) {
+      map['image_aspect'] = Variable<double>(imageAspect.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -837,6 +1232,14 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
           ..write('body: $body, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('kind: $kind, ')
+          ..write('topicId: $topicId, ')
+          ..write('sectionId: $sectionId, ')
+          ..write('anchors: $anchors, ')
+          ..write('color: $color, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('imageCaption: $imageCaption, ')
+          ..write('imageAspect: $imageAspect, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9622,6 +10025,14 @@ typedef $$NotesTableCreateCompanionBuilder = NotesCompanion Function({
   required String body,
   required DateTime createdAt,
   required DateTime updatedAt,
+  Value<String> kind,
+  Value<String?> topicId,
+  Value<String?> sectionId,
+  Value<String?> anchors,
+  Value<String?> color,
+  Value<String?> imagePath,
+  Value<String?> imageCaption,
+  Value<double?> imageAspect,
   Value<int> rowid,
 });
 typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
@@ -9632,6 +10043,14 @@ typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
   Value<String> body,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<String> kind,
+  Value<String?> topicId,
+  Value<String?> sectionId,
+  Value<String?> anchors,
+  Value<String?> color,
+  Value<String?> imagePath,
+  Value<String?> imageCaption,
+  Value<double?> imageAspect,
   Value<int> rowid,
 });
 
@@ -9675,6 +10094,46 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topicId => $composableBuilder(
+    column: $table.topicId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sectionId => $composableBuilder(
+    column: $table.sectionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get anchors => $composableBuilder(
+    column: $table.anchors,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imageCaption => $composableBuilder(
+    column: $table.imageCaption,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get imageAspect => $composableBuilder(
+    column: $table.imageAspect,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -9722,6 +10181,46 @@ class $$NotesTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get topicId => $composableBuilder(
+    column: $table.topicId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sectionId => $composableBuilder(
+    column: $table.sectionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get anchors => $composableBuilder(
+    column: $table.anchors,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imageCaption => $composableBuilder(
+    column: $table.imageCaption,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get imageAspect => $composableBuilder(
+    column: $table.imageAspect,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$NotesTableAnnotationComposer
@@ -9755,6 +10254,34 @@ class $$NotesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get topicId =>
+      $composableBuilder(column: $table.topicId, builder: (column) => column);
+
+  GeneratedColumn<String> get sectionId =>
+      $composableBuilder(column: $table.sectionId, builder: (column) => column);
+
+  GeneratedColumn<String> get anchors =>
+      $composableBuilder(column: $table.anchors, builder: (column) => column);
+
+  GeneratedColumn<String> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<String> get imagePath =>
+      $composableBuilder(column: $table.imagePath, builder: (column) => column);
+
+  GeneratedColumn<String> get imageCaption => $composableBuilder(
+    column: $table.imageCaption,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get imageAspect => $composableBuilder(
+    column: $table.imageAspect,
+    builder: (column) => column,
+  );
 }
 
 class $$NotesTableTableManager
@@ -9792,6 +10319,14 @@ class $$NotesTableTableManager
                 Value<String> body = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String?> topicId = const Value.absent(),
+                Value<String?> sectionId = const Value.absent(),
+                Value<String?> anchors = const Value.absent(),
+                Value<String?> color = const Value.absent(),
+                Value<String?> imagePath = const Value.absent(),
+                Value<String?> imageCaption = const Value.absent(),
+                Value<double?> imageAspect = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotesCompanion(
                 id: id,
@@ -9801,6 +10336,14 @@ class $$NotesTableTableManager
                 body: body,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                kind: kind,
+                topicId: topicId,
+                sectionId: sectionId,
+                anchors: anchors,
+                color: color,
+                imagePath: imagePath,
+                imageCaption: imageCaption,
+                imageAspect: imageAspect,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9812,6 +10355,14 @@ class $$NotesTableTableManager
                 required String body,
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<String> kind = const Value.absent(),
+                Value<String?> topicId = const Value.absent(),
+                Value<String?> sectionId = const Value.absent(),
+                Value<String?> anchors = const Value.absent(),
+                Value<String?> color = const Value.absent(),
+                Value<String?> imagePath = const Value.absent(),
+                Value<String?> imageCaption = const Value.absent(),
+                Value<double?> imageAspect = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotesCompanion.insert(
                 id: id,
@@ -9821,6 +10372,14 @@ class $$NotesTableTableManager
                 body: body,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                kind: kind,
+                topicId: topicId,
+                sectionId: sectionId,
+                anchors: anchors,
+                color: color,
+                imagePath: imagePath,
+                imageCaption: imageCaption,
+                imageAspect: imageAspect,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
