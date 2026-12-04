@@ -4,13 +4,1040 @@
  "track": "part-4",
  "module": "rate-limiter",
  "title": "Fixed window, sliding log, sliding counter",
- "summary": "",
+ "summary": "Fixed windows are simple but let double bursts through at window edges. A sliding log of timestamps is exact but memory-hungry. A sliding window counter blends the current and previous window for a cheap, close approximation.",
  "core": true,
  "order": 110,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 872,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "token-bucket-and-leaking-bucket"
+ ],
+ "sections": [
+  {
+   "id": "fixed-window-sliding-log-sliding-counter.overview",
+   "title": "Fixed window, sliding log, sliding counter",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The bucket algorithms think in terms of rates. The next three think in terms of "
+      },
+      {
+       "text": "time windows",
+       "strong": true
+      },
+      {
+       "text": ": \"at most N requests per minute\"."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fixed-window-sliding-log-sliding-counter.fixed-window-counter",
+   "title": "Fixed window counter",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 209,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How it works"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Divide the timeline into "
+         },
+         {
+          "text": "fixed-size windows",
+          "strong": true
+         },
+         {
+          "text": " (say, one minute each) and give each window a "
+         },
+         {
+          "text": "counter",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each request "
+         },
+         {
+          "text": "increments",
+          "strong": true
+         },
+         {
+          "text": " the counter for the current window."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Once the counter reaches the "
+         },
+         {
+          "text": "threshold",
+          "strong": true
+         },
+         {
+          "text": ", further requests are dropped until a "
+         },
+         {
+          "text": "new window",
+          "strong": true
+         },
+         {
+          "text": " starts."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: limit of 3 requests per second. In the second from 1:00:00 to 1:00:01, five requests arrive. The first three pass; the last two are dropped. At 1:00:01 the counter resets to zero."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The edge problem"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fixed windows have a nasty flaw. Suppose the limit is "
+      },
+      {
+       "text": "5 requests per minute",
+       "strong": true
+      },
+      {
+       "text": ", windows start on the minute, and the counter resets at each minute boundary:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "5 requests arrive between "
+         },
+         {
+          "text": "2:00:30 and 2:00:59",
+          "strong": true
+         },
+         {
+          "text": ": all allowed (window 2:00)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "5 more arrive between "
+         },
+         {
+          "text": "2:01:00 and 2:01:30",
+          "strong": true
+         },
+         {
+          "text": ": all allowed (new window 2:01)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the one-minute span from 2:00:30 to 2:01:30, "
+      },
+      {
+       "text": "10 requests",
+       "strong": true
+      },
+      {
+       "text": " went through, "
+      },
+      {
+       "text": "twice",
+       "strong": true
+      },
+      {
+       "text": " the intended limit."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two adjacent one-minute windows. Five requests arrive at the end of the first window and five at the start of the second. Each window sees only five, but the sliding minute spanning the boundary contains ten.",
+     "caption": "Each window is within its limit; the minute across the boundary isn't.",
+     "nodes": [
+      {
+       "id": "w1",
+       "label": "Window 2:00–2:01",
+       "kind": "store",
+       "row": 0,
+       "col": 0,
+       "note": "5 requests in its last 30 s"
+      },
+      {
+       "id": "w2",
+       "label": "Window 2:01–2:02",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "5 requests in its first 30 s"
+      },
+      {
+       "id": "span",
+       "label": "2:00:30–2:01:30",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "10 requests: double the limit"
+      }
+     ],
+     "edges": [
+      {
+       "from": "w1",
+       "to": "w2",
+       "dir": "none"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Pros and cons"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Pros"
+       }
+      ],
+      [
+       {
+        "text": "Cons"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Memory-efficient: one counter per window"
+        }
+       ],
+       [
+        {
+         "text": "A spike at window edges can let through up to "
+        },
+        {
+         "text": "2×",
+         "strong": true
+        },
+        {
+         "text": " the limit"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Easy to understand"
+        }
+       ],
+       []
+      ],
+      [
+       [
+        {
+         "text": "Resetting quota at the start of each unit of time suits some products (\"10 free exports per day\")"
+        }
+       ],
+       []
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fixed-window-sliding-log-sliding-counter.sliding-window-log",
+   "title": "Sliding window log",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 232,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The sliding window log fixes the edge problem."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How it works"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep a "
+         },
+         {
+          "text": "log of request timestamps",
+          "strong": true
+         },
+         {
+          "text": " for each client, typically in a sorted set (Redis sorted sets suit this well)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a request arrives, "
+         },
+         {
+          "text": "remove",
+          "strong": true
+         },
+         {
+          "text": " all timestamps "
+         },
+         {
+          "text": "older than",
+          "strong": true
+         },
+         {
+          "text": " the start of the current window (now − window length)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add",
+          "strong": true
+         },
+         {
+          "text": " the new request's timestamp to the log."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the log's size is "
+         },
+         {
+          "text": "within the limit",
+          "strong": true
+         },
+         {
+          "text": ", accept the request; otherwise reject it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: limit of 2 requests per minute."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Time"
+       }
+      ],
+      [
+       {
+        "text": "Log after cleanup and insert"
+       }
+      ],
+      [
+       {
+        "text": "Size"
+       }
+      ],
+      [
+       {
+        "text": "Result"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1:00:01"
+        }
+       ],
+       [
+        {
+         "text": "[1:00:01]"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "allowed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "1:00:30"
+        }
+       ],
+       [
+        {
+         "text": "[1:00:01, 1:00:30]"
+        }
+       ],
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "allowed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "1:00:50"
+        }
+       ],
+       [
+        {
+         "text": "[1:00:01, 1:00:30, 1:00:50]"
+        }
+       ],
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "rejected",
+         "strong": true
+        },
+        {
+         "text": " (timestamp still kept)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "1:01:40"
+        }
+       ],
+       [
+        {
+         "text": "entries before 1:00:40 removed → [1:00:50, 1:01:40]"
+        }
+       ],
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "allowed"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Note the detail at 1:00:50: the rejected request's timestamp "
+      },
+      {
+       "text": "stays in the log",
+       "strong": true
+      },
+      {
+       "text": ". That's how the classic description works, and it means a client that keeps hammering stays blocked. (Some implementations log only accepted requests; that's a design choice worth stating.)"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Pros and cons"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Pros"
+       }
+      ],
+      [
+       {
+        "text": "Cons"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Very accurate",
+         "strong": true
+        },
+        {
+         "text": ": in any rolling window, requests never exceed the limit"
+        }
+       ],
+       [
+        {
+         "text": "Memory-hungry",
+         "strong": true
+        },
+        {
+         "text": ": stores a timestamp per request, even rejected ones"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the sliding window log avoid the fixed window's edge problem?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It uses bigger windows"
+       }
+      ],
+      [
+       {
+        "text": "It counts requests within the exact rolling window ending now, instead of resetting at fixed boundaries"
+       }
+      ],
+      [
+       {
+        "text": "It drops all requests at boundaries"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The window moves with each request, so there is no boundary to exploit."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fixed-window-sliding-log-sliding-counter.sliding-window-counter",
+   "title": "Sliding window counter",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 330,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A hybrid of the two: nearly as smooth as the log, nearly as cheap as fixed windows."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How it works"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keep counters for the "
+      },
+      {
+       "text": "current",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "previous",
+       "strong": true
+      },
+      {
+       "text": " fixed windows. On each request, approximate how many requests fall inside the one-window-long period ending now:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "estimate = requests_in_current_window\n         + requests_in_previous_window × overlap_fraction"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "where "
+      },
+      {
+       "text": "overlap_fraction",
+       "code": true
+      },
+      {
+       "text": " is how much of the rolling window still falls inside the previous fixed window."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: limit "
+      },
+      {
+       "text": "7 requests per minute",
+       "strong": true
+      },
+      {
+       "text": ". The previous minute had "
+      },
+      {
+       "text": "5",
+       "strong": true
+      },
+      {
+       "text": " requests; the current minute has had "
+      },
+      {
+       "text": "3",
+       "strong": true
+      },
+      {
+       "text": " so far. A new request arrives "
+      },
+      {
+       "text": "30% of the way",
+       "strong": true
+      },
+      {
+       "text": " into the current minute. The rolling one-minute window overlaps the previous minute by 70%:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "estimate = 3 + 5 × 0.7 = 6.5   →   round down to 6"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "6 is under the limit of 7, so the request is "
+      },
+      {
+       "text": "accepted",
+       "strong": true
+      },
+      {
+       "text": ". One more request right after would push the estimate to the limit, and subsequent ones would be rejected."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The rolling one-minute window ends 30 percent into the current minute, so it covers 70 percent of the previous minute (5 requests) and all requests so far in the current minute (3). Estimated count is 3 plus 5 times 0.7, which is 6.5.",
+     "caption": "Weight the previous window by how much of it is still inside.",
+     "nodes": [
+      {
+       "id": "prev",
+       "label": "Previous minute",
+       "kind": "store",
+       "row": 0,
+       "col": 0,
+       "note": "5 requests × 70%"
+      },
+      {
+       "id": "cur",
+       "label": "Current minute",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "3 requests so far"
+      },
+      {
+       "id": "est",
+       "label": "Estimate",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "3 + 3.5 = 6.5 → 6 < 7: allow"
+      }
+     ],
+     "edges": [
+      {
+       "from": "prev",
+       "to": "est"
+      },
+      {
+       "from": "cur",
+       "to": "est"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(Whether to round down or up is a choice; rounding down is slightly more permissive.)"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Pros and cons"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Pros"
+       }
+      ],
+      [
+       {
+        "text": "Cons"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Smooths out spikes: the rate follows the previous window's average"
+        }
+       ],
+       [
+        {
+         "text": "An "
+        },
+        {
+         "text": "approximation",
+         "strong": true
+        },
+        {
+         "text": ": it assumes requests in the previous window were evenly spread"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Memory-efficient: two counters per client"
+        }
+       ],
+       []
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How rough is the approximation? Measurements published by a large CDN provider found only about "
+      },
+      {
+       "text": "0.003%",
+       "strong": true
+      },
+      {
+       "text": " of requests wrongly allowed or rate-limited across hundreds of millions of requests, so in practice it's very good."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Choosing a window algorithm",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fixed window: tiny and simple, but edges allow up to double the limit. Sliding log: exact, but stores every timestamp. Sliding counter: two counters per client and a very close estimate, assuming smooth traffic in the previous window. Most large systems use token buckets or sliding counters."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Limit 10 per minute. Previous minute had 8 requests; current minute has 4 so far; a request arrives 25% into the current minute. What does the sliding window counter estimate, and is the request allowed?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The rolling window overlaps 75% of the previous minute: 4 + 8 × 0.75 = 4 + 6 = 10. At the limit of 10, the request is rejected (the count would exceed the limit by accepting it)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fixed-window-sliding-log-sliding-counter.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fixed window counter: counter per fixed window; cheap and simple, but traffic at window edges can reach twice the limit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sliding window log: store timestamps, drop old ones, count the rest; exact but memory-heavy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sliding window counter: current count plus previous count weighted by overlap; cheap and very close in practice."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pick based on accuracy needs, memory budget and whether bursts are acceptable."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fixed-window-sliding-log-sliding-counter.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 4 · Fixed window counter algorithm; Sliding window log algorithm; Sliding window counter algorithm"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

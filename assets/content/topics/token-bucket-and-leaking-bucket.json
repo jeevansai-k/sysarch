@@ -4,13 +4,1107 @@
  "track": "part-4",
  "module": "rate-limiter",
  "title": "Token bucket and leaking bucket",
- "summary": "",
+ "summary": "Token bucket refills tokens at a fixed rate and lets bursts through while tokens last. Leaking bucket queues requests and drains them at a fixed rate, smoothing output. Both are simple and memory-efficient but need careful tuning.",
  "core": true,
  "order": 109,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 798,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "where-a-rate-limiter-lives"
+ ],
+ "sections": [
+  {
+   "id": "token-bucket-and-leaking-bucket.overview",
+   "title": "Token bucket and leaking bucket",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are five classic rate-limiting algorithms, each with its own strengths:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Token bucket",
+          "strong": true
+         },
+         {
+          "text": " (this lesson)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leaking bucket",
+          "strong": true
+         },
+         {
+          "text": " (this lesson)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fixed window counter",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 4.1.3)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sliding window log",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 4.1.3)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sliding window counter",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 4.1.3)"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Knowing how each works lets you pick the one that fits a product, and explain the trade-off in an interview."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "token-bucket-and-leaking-bucket.token-bucket",
+   "title": "Token bucket",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 366,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The token bucket is the most widely used algorithm; large cloud and payment platforms use it for their public APIs. It's simple and well understood."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How it works"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a bucket that holds "
+      },
+      {
+       "text": "tokens",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The bucket has a fixed "
+         },
+         {
+          "text": "capacity",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "refiller",
+          "strong": true
+         },
+         {
+          "text": " adds tokens at a steady "
+         },
+         {
+          "text": "rate",
+          "strong": true
+         },
+         {
+          "text": ". Once the bucket is full, extra tokens overflow and are lost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each request "
+         },
+         {
+          "text": "consumes one token",
+          "strong": true
+         },
+         {
+          "text": ". If there's a token, the request goes through and the token is removed. If the bucket is "
+         },
+         {
+          "text": "empty",
+          "strong": true
+         },
+         {
+          "text": ", the request is "
+         },
+         {
+          "text": "dropped",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A refiller adds tokens to a bucket at a fixed rate. Each incoming request takes one token and is forwarded. When the bucket is empty, the request is dropped.",
+     "caption": "Requests spend tokens; a refiller tops the bucket up.",
+     "nodes": [
+      {
+       "id": "ref",
+       "label": "Refiller",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "+2 tokens per minute"
+      },
+      {
+       "id": "b",
+       "label": "Bucket",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "capacity 4"
+      },
+      {
+       "id": "rq",
+       "label": "Request",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "ok",
+       "label": "Forward",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "token taken"
+      },
+      {
+       "id": "drop",
+       "label": "Drop",
+       "kind": "note",
+       "row": 2,
+       "col": 1,
+       "note": "bucket empty"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ref",
+       "to": "b"
+      },
+      {
+       "from": "rq",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "ok",
+       "label": "has token"
+      },
+      {
+       "from": "b",
+       "to": "drop",
+       "label": "empty",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A worked timeline with "
+      },
+      {
+       "text": "capacity 4",
+       "strong": true
+      },
+      {
+       "text": " and a refill of "
+      },
+      {
+       "text": "4 tokens per minute",
+       "strong": true
+      },
+      {
+       "text": " (one every 15 seconds):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Time"
+       }
+      ],
+      [
+       {
+        "text": "Event"
+       }
+      ],
+      [
+       {
+        "text": "Tokens after"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1:00:00"
+        }
+       ],
+       [
+        {
+         "text": "Bucket starts full"
+        }
+       ],
+       [
+        {
+         "text": "4"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "1:00:05"
+        }
+       ],
+       [
+        {
+         "text": "3 requests arrive, all allowed"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "1:00:10"
+        }
+       ],
+       [
+        {
+         "text": "2 requests arrive: 1 allowed, 1 dropped"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "1:00:15"
+        }
+       ],
+       [
+        {
+         "text": "Refill adds 1"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "1:01:00"
+        }
+       ],
+       [
+        {
+         "text": "Refills have topped the bucket back up"
+        }
+       ],
+       [
+        {
+         "text": "4"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notice the "
+      },
+      {
+       "text": "burst",
+       "strong": true
+      },
+      {
+       "text": " at 1:00:05: three requests at once were fine because tokens had accumulated. Token buckets allow bursts up to the capacity while enforcing the average rate over time."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Two parameters"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bucket size",
+          "strong": true
+         },
+         {
+          "text": ": how many tokens it can hold, and so the biggest burst it will let through."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Refill rate",
+          "strong": true
+         },
+         {
+          "text": ": tokens added per second (or minute), which is the sustained rate."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How many buckets?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Usually you need "
+      },
+      {
+       "text": "several",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One bucket "
+         },
+         {
+          "text": "per endpoint per user",
+          "strong": true
+         },
+         {
+          "text": ". A user might be allowed 1 post per second, 150 friend requests per day and 5 likes per second: three buckets for that user."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One bucket "
+         },
+         {
+          "text": "per IP address",
+          "strong": true
+         },
+         {
+          "text": ", if you throttle by IP."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "global bucket",
+          "strong": true
+         },
+         {
+          "text": " shared by all requests, if the whole system has a cap (say 10,000 requests per second)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Pros and cons"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Pros"
+       }
+      ],
+      [
+       {
+        "text": "Cons"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Easy to implement"
+        }
+       ],
+       [
+        {
+         "text": "Two parameters to tune, which can be tricky"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Memory-efficient: a counter and a timestamp per bucket"
+        }
+       ],
+       []
+      ],
+      [
+       [
+        {
+         "text": "Allows short bursts as long as tokens remain"
+        }
+       ],
+       []
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A token bucket has capacity 10 and refills 1 token per second. A client is idle for a minute, then sends 15 requests at once. How many go through immediately?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "1"
+       }
+      ],
+      [
+       {
+        "text": "10"
+       }
+      ],
+      [
+       {
+        "text": "15"
+       }
+      ],
+      [
+       {
+        "text": "60"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The bucket can hold at most 10 tokens, so 10 requests pass and 5 are dropped (or wait for refills)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "token-bucket-and-leaking-bucket.leaking-bucket",
+   "title": "Leaking bucket",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 278,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The leaking bucket looks similar but behaves differently: it processes requests at a "
+      },
+      {
+       "text": "fixed rate",
+       "strong": true
+      },
+      {
+       "text": ", like water dripping out of a hole in a bucket. It's usually implemented with a "
+      },
+      {
+       "text": "FIFO queue",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How it works"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a request arrives, check whether the queue is "
+         },
+         {
+          "text": "full",
+          "strong": true
+         },
+         {
+          "text": ". If not, "
+         },
+         {
+          "text": "add",
+          "strong": true
+         },
+         {
+          "text": " the request to the queue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the queue is full, "
+         },
+         {
+          "text": "drop",
+          "strong": true
+         },
+         {
+          "text": " the request."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A worker "
+         },
+         {
+          "text": "pulls requests from the queue",
+          "strong": true
+         },
+         {
+          "text": " and processes them at "
+         },
+         {
+          "text": "regular intervals",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Incoming requests enter a FIFO queue if it has space, otherwise they are dropped. A worker removes requests from the front of the queue at a fixed rate and processes them.",
+     "caption": "A queue that drains at a constant pace.",
+     "nodes": [
+      {
+       "id": "rq",
+       "label": "Requests",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "q",
+       "label": "FIFO queue",
+       "kind": "queue",
+       "row": 0,
+       "col": 1,
+       "note": "bucket size"
+      },
+      {
+       "id": "w",
+       "label": "Processor",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "fixed outflow rate"
+      },
+      {
+       "id": "drop",
+       "label": "Drop",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "queue full"
+      }
+     ],
+     "edges": [
+      {
+       "from": "rq",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "w",
+       "label": "n per second"
+      },
+      {
+       "from": "q",
+       "to": "drop",
+       "label": "full",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Two parameters"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bucket size",
+          "strong": true
+         },
+         {
+          "text": ": the queue length; how many requests can wait."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Outflow rate",
+          "strong": true
+         },
+         {
+          "text": ": how many requests are processed per second."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some e-commerce platforms have used leaking buckets for their admin APIs, where a steady, predictable pace matters more than burst handling."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Pros and cons"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Pros"
+       }
+      ],
+      [
+       {
+        "text": "Cons"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Memory-efficient: the queue has a fixed size"
+        }
+       ],
+       [
+        {
+         "text": "A burst fills the queue with "
+        },
+        {
+         "text": "old",
+         "strong": true
+        },
+        {
+         "text": " requests; if they aren't processed in time, "
+        },
+        {
+         "text": "newer",
+         "strong": true
+        },
+        {
+         "text": " requests are dropped"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Produces a "
+        },
+        {
+         "text": "stable outflow",
+         "strong": true
+        },
+        {
+         "text": ", good when the downstream needs a steady rate"
+        }
+       ],
+       [
+        {
+         "text": "Two parameters to tune"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Token bucket vs leaking bucket",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Token bucket: allows bursts up to the bucket size while enforcing the average rate, and processes allowed requests immediately. Leaking bucket: smooths traffic into a constant output rate by queueing, which protects fragile downstream services but adds waiting and can drop fresh requests behind a burst of old ones."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your service calls a downstream partner whose API breaks if you exceed a steady 50 requests per second, even briefly. Which algorithm fits better, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Leaking bucket. It queues incoming requests and releases them at a fixed outflow rate, so the partner sees a steady stream of at most 50 per second, with no bursts. A token bucket would let bursts through up to its capacity."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "token-bucket-and-leaking-bucket.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 81,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Five algorithms to know: two buckets (token, leaking) and three window schemes (fixed counter, sliding log, sliding counter)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Token bucket: tokens refill at a fixed rate up to a capacity; each request spends one; bursts allowed up to capacity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Usually several buckets: per user per endpoint, per IP, and possibly global."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leaking bucket: a FIFO queue drained at a fixed rate; stable output, but bursts can fill it with stale requests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Both are memory-efficient and have two parameters that need tuning."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "token-bucket-and-leaking-bucket.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 4 · Algorithms for rate limiting; Token bucket algorithm; Leaking bucket algorithm"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

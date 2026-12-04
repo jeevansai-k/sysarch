@@ -1,0 +1,268 @@
+{
+ "id": "rate-limiter-exercise",
+ "kind": "design",
+ "title": "Design a rate limiter",
+ "order": 16,
+ "module": "rate-limiter",
+ "relatedTopics": [
+  "where-a-rate-limiter-lives",
+  "token-bucket-and-leaking-bucket",
+  "fixed-window-sliding-log-sliding-counter",
+  "architecture-rules-headers-and-responses",
+  "distributed-limits-races-sync-performance-monitoring"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a server-side rate limiter for a public API used by millions of clients across several regions. It must support flexible rules (per user, per IP, per endpoint), add very little latency, use little memory, work across many servers, tell clients when they're throttled, and not take the API down if it fails."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "rate-limiter-exercise.step-1",
+   "title": "Clarify requirements",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What would you ask, and which requirements would you agree on?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ask: client- or server-side? Throttle by IP, user ID or other keys? Scale? Distributed? Separate service or in-app? Inform throttled users?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Requirements: accurate limiting; low latency; low memory; distributed across servers; clear exceptions (429 + headers); fault tolerant: a limiter failure mustn't take down the API."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rate-limiter-exercise.step-2",
+   "title": "Place the limiter",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Where should the limiter run, and what drives that choice?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not in clients (untrusted). Either inside the API servers or as middleware, typically an "
+      },
+      {
+       "text": "API gateway",
+       "strong": true
+      },
+      {
+       "text": ". Choose by stack, algorithm flexibility needed, whether a gateway already exists, and engineering capacity. For a large public API, a dedicated middleware layer or gateway centralises the logic."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rate-limiter-exercise.step-3",
+   "title": "Choose an algorithm",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare at least three algorithms and pick one for this API. Justify it."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Token bucket: allows bursts, memory-light, two parameters. Leaking bucket: smooth output, but stale requests can block new ones. Fixed window: simple but edge bursts up to 2×. Sliding log: exact but memory-heavy. Sliding counter: two counters, very close approximation."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For a public API, "
+      },
+      {
+       "text": "token bucket",
+       "strong": true
+      },
+      {
+       "text": " (burst-friendly, cheap) or "
+      },
+      {
+       "text": "sliding window counter",
+       "strong": true
+      },
+      {
+       "text": " (smooth, cheap) are strong choices; state which and why."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rate-limiter-exercise.step-4",
+   "title": "High-level architecture",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sketch the request flow, where counters and rules live, and what a throttled client receives."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Client → limiter middleware → API servers. Counters in "
+      },
+      {
+       "text": "Redis",
+       "strong": true
+      },
+      {
+       "text": " (atomic increments, expiry). Rules in config files, loaded by workers into a "
+      },
+      {
+       "text": "rules cache",
+       "strong": true
+      },
+      {
+       "text": ". Over the limit: "
+      },
+      {
+       "text": "HTTP 429",
+       "strong": true
+      },
+      {
+       "text": " with "
+      },
+      {
+       "text": "X-Ratelimit-Limit",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "-Remaining",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "-Retry-After",
+       "code": true
+      },
+      {
+       "text": "; optionally enqueue the request for later instead of dropping it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rate-limiter-exercise.step-5",
+   "title": "Distributed concerns and wrap-up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you avoid races and keep counts consistent across many limiter instances and regions? What do you monitor, and what if Redis fails?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Races:",
+       "strong": true
+      },
+      {
+       "text": " atomic Lua script or INCR-then-check; sorted-set transactions for sliding logs; avoid locks. "
+      },
+      {
+       "text": "Sync:",
+       "strong": true
+      },
+      {
+       "text": " shared Redis, not sticky sessions. "
+      },
+      {
+       "text": "Performance:",
+       "strong": true
+      },
+      {
+       "text": " limiters at edge locations near users; eventually consistent cross-region counters. "
+      },
+      {
+       "text": "Monitoring:",
+       "strong": true
+      },
+      {
+       "text": " allowed vs throttled per rule, false positives during traffic spikes, limiter latency, store errors; tune rules that are too strict or loose. "
+      },
+      {
+       "text": "Failure:",
+       "strong": true
+      },
+      {
+       "text": " fail open for general APIs (maybe with a local fallback limit), fail closed for sensitive endpoints. Extras: hard vs soft limits, layer 3 limiting, client back-off guidance."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Clarifies scope and lists the six requirements",
+  "Rejects client-side limiting and justifies placement (in-app vs gateway)",
+  "Explains at least three algorithms with trade-offs and picks one with reasons",
+  "Stores counters in an in-memory store with expiry and keeps rules in cached configuration",
+  "Returns 429 with limit, remaining and retry-after headers; considers queueing",
+  "Prevents race conditions with atomic operations rather than locks",
+  "Uses a shared counter store instead of sticky sessions, and discusses multi-region latency",
+  "Covers monitoring and fail-open vs fail-closed behaviour"
+ ]
+}
