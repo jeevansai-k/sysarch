@@ -2335,9 +2335,58 @@
    "title": "Search autocomplete",
    "refs": "SDI-1 ch. 13",
    "order": 22,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 8,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " top 5 most popular queries for a typed prefix; lowercase English; no spell check; 10M DAU; under ~100 ms. A request per keystroke gives ~24k QPS (~48k peak) but only ~0.4 GB of new data a day: a latency problem, not a volume problem."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Trie:",
+       "strong": true
+      },
+      {
+       "text": " strings stored one character per level; a prefix's queries live in its subtree. Naive lookup walks and sorts the subtree. Cap prefix length and cache top k at every node for O(1) lookups, trading memory and update cost."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Services:",
+       "strong": true
+      },
+      {
+       "text": " data gathering in batches (logs → aggregators → aggregated data → workers → trie DB → trie cache); trie stored as snapshots or prefix-keyed key-value pairs. Query path: load balancer → API servers → trie cache; browser caching, async requests, log sampling."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Operations and scale:",
+       "strong": true
+      },
+      {
+       "text": " replace the trie on rebuild; in-place updates touch every ancestor. Filter layer for instant removal, async purge. Shard by prefix ranges sized by real traffic via a shard map manager. Extensions: Unicode, per-country tries, recency-weighted or streaming updates for trends."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-and-estimates-4-7",
     "tries-and-their-optimizations",

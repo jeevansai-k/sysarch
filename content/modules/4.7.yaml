@@ -1,0 +1,83 @@
+summary: |
+  **Scope:** top 5 most popular queries for a typed prefix; lowercase English; no spell check; 10M DAU; under ~100 ms. A request per keystroke gives ~24k QPS (~48k peak) but only ~0.4 GB of new data a day: a latency problem, not a volume problem.
+
+  **Trie:** strings stored one character per level; a prefix's queries live in its subtree. Naive lookup walks and sorts the subtree. Cap prefix length and cache top k at every node for O(1) lookups, trading memory and update cost.
+
+  **Services:** data gathering in batches (logs → aggregators → aggregated data → workers → trie DB → trie cache); trie stored as snapshots or prefix-keyed key-value pairs. Query path: load balancer → API servers → trie cache; browser caching, async requests, log sampling.
+
+  **Operations and scale:** replace the trie on rebuild; in-place updates touch every ancestor. Filter layer for instant removal, async purge. Shard by prefix ranges sized by real traffic via a shard map manager. Extensions: Unicode, per-country tries, recency-weighted or streaming updates for trends.
+quiz:
+  - q: Why does autocomplete generate so many requests per search?
+    options: [Results are paginated, A request is sent on each keystroke, Each suggestion is fetched separately, Clients retry constantly]
+    answer: 1
+    why: Typing a 20-character query can send about 20 requests.
+    lesson: 4.7.1
+  - q: What is the main challenge of autocomplete at this scale?
+    options: [Storing petabytes of queries, Answering tens of thousands of prefix lookups per second within ~100 ms, Encrypting suggestions, Spell checking]
+    answer: 1
+    why: The data is small but the latency requirement is strict.
+    lesson: 4.7.1
+  - q: In a trie, where are all queries starting with a prefix found?
+    options: [At the root, In the subtree under the prefix's node, In leaf nodes only, In a separate index]
+    answer: 1
+    why: Shared prefixes share a path, so matches sit beneath that node.
+    lesson: 4.7.2
+  - q: What makes top-k lookups O(1) in the optimised trie?
+    options: [Sorting at query time, Capping prefix length and caching top-k queries at each node, Using a B-tree, Sharding by first letter]
+    answer: 1
+    why: The node is found in bounded steps and already holds its answer.
+    lesson: 4.7.2
+  - q: Why is the trie rebuilt in batches rather than updated per search?
+    options: [Tries are read-only, Per-search updates would overload reads and rankings change slowly, Batches are more accurate, Logs are encrypted]
+    answer: 1
+    why: Popular queries change slowly, so periodic rebuilds suffice.
+    lesson: 4.7.3
+  - q: In a key-value representation of the trie, what is the key?
+    options: [The query frequency, The prefix, The user ID, The shard number]
+    answer: 1
+    why: Each prefix maps to its node's cached top-k list.
+    lesson: 4.7.3
+  - q: How are harmful suggestions removed immediately?
+    options: [Rebuild the trie at once, A filter layer blocks them before results reach users, Delete the trie DB, Lower their frequency]
+    answer: 1
+    why: The filter acts instantly; physical removal follows asynchronously.
+    lesson: 4.7.4
+  - q: Why shard by data distribution rather than by first letter?
+    options: [Letters are unsorted, Query volume varies greatly by letter, so letter shards are unbalanced, It's required by tries, It reduces memory]
+    answer: 1
+    why: Far more queries start with some letters than others.
+    lesson: 4.7.4
+exercise:
+  title: Design search autocomplete
+  problem: |
+    Design the suggestion box for a search engine: as a user types, show the 5 most popular past queries that start with the typed text. Assume 10 million daily users, lowercase English queries, no spell correction, and a target of about 100 ms per response.
+  steps:
+    - title: Scope and estimates
+      prompt: |
+        Confirm the requirements and estimate request rate and data growth.
+      model: |
+        Prefix match, top 5 by popularity, lowercase English, no autocorrect, 10M DAU; fast, relevant, sorted, scalable, available. 10M × 10 searches × 20 chars / 86,400 ≈ **24k QPS** (~48k peak). New data ≈ **0.4 GB/day** if 20% of queries are new. Latency, not volume, is the challenge; clients debounce and cache.
+    - title: Data structure
+      prompt: |
+        Which data structure would you use, and how do you make lookups fast?
+      model: |
+        A **trie** with frequencies at query nodes. Naive: find node O(p), walk subtree, sort, too slow for short prefixes. Optimise: **cap prefix length** (e.g. 50) and **cache top k at every node**, giving O(1) lookups at the cost of memory and costlier updates.
+    - title: High-level design
+      prompt: |
+        Describe how query data is gathered and how suggestions are served.
+      model: |
+        **Gathering**: analytics logs (append-only) → aggregators (weekly, or more often) → aggregated data → workers rebuild the trie → **trie DB** (serialised snapshot or prefix → top-k key-value pairs) → distributed **trie cache**. **Serving**: load balancer → API servers → trie cache (DB on miss). Browser caching with `Cache-Control: private`, async requests, sampled logging.
+    - title: Operations and scaling
+      prompt: |
+        How do you update and delete suggestions, and how does storage scale?
+      model: |
+        Rebuild and **swap** the trie; in-place updates must touch every ancestor. **Filter layer** removes harmful suggestions instantly; purge from data asynchronously. **Shard** by prefix ranges sized from historical distribution via a **shard map manager**; replicate shards. Extensions: Unicode for other languages, per-country tries served near users, recency-weighted ranking and stream processing for trending queries.
+  rubric:
+    - Clarifies prefix matching, ranking, language and latency, and estimates per-keystroke QPS
+    - Explains the trie and why naive subtree traversal is too slow
+    - Applies prefix-length limits and per-node top-k caching, noting the memory trade-off
+    - Separates batch data gathering from the low-latency query path
+    - Chooses trie storage (snapshot or prefix-keyed key-value) and a distributed cache
+    - Uses client-side techniques such as browser caching and debouncing
+    - Handles deletions with a filter layer and updates by rebuilding
+    - Shards by real data distribution and discusses languages, regions and trends

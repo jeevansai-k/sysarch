@@ -4,13 +4,900 @@
  "track": "part-4",
  "module": "search-autocomplete",
  "title": "Tries and their optimizations",
- "summary": "",
+ "summary": "A trie stores strings character by character so that all queries with a prefix share one subtree. Naively, finding the top k means walking that whole subtree. Capping prefix length and caching the top k queries at every node turn a lookup into two constant-time steps, at the cost of memory.",
  "core": true,
  "order": 138,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 717,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-estimates-4-7"
+ ],
+ "sections": [
+  {
+   "id": "tries-and-their-optimizations.overview",
+   "title": "Tries and their optimizations",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Relational databases are poorly suited to \"find the most popular strings starting with "
+      },
+      {
+       "text": "din",
+       "code": true
+      },
+      {
+       "text": ", fast, 48,000 times a second\". The data structure that is suited to it is the "
+      },
+      {
+       "text": "trie",
+       "strong": true
+      },
+      {
+       "text": " (pronounced \"try\", from re"
+      },
+      {
+       "text": "trie",
+       "em": true
+      },
+      {
+       "text": "val)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tries-and-their-optimizations.what-a-trie-is",
+   "title": "What a trie is",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 130,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A trie is a "
+      },
+      {
+       "text": "tree",
+       "strong": true
+      },
+      {
+       "text": " that stores strings "
+      },
+      {
+       "text": "one character per level",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "root",
+          "strong": true
+         },
+         {
+          "text": " represents the empty string."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Below that, every node holds one "
+         },
+         {
+          "text": "character",
+          "strong": true
+         },
+         {
+          "text": ", with up to "
+         },
+         {
+          "text": "26 children",
+          "strong": true
+         },
+         {
+          "text": ", one per next letter (for our lowercase-only scope; add a child for space if queries contain spaces)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each node represents a "
+         },
+         {
+          "text": "word or a prefix",
+          "strong": true
+         },
+         {
+          "text": ": the path from the root spells it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nodes where a stored query "
+         },
+         {
+          "text": "ends",
+          "strong": true
+         },
+         {
+          "text": " are marked, and for autocomplete they also hold that query's "
+         },
+         {
+          "text": "frequency",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here's a small trie holding six queries with their search counts: "
+      },
+      {
+       "text": "car",
+       "code": true
+      },
+      {
+       "text": " (55), "
+      },
+      {
+       "text": "card",
+       "code": true
+      },
+      {
+       "text": " (20), "
+      },
+      {
+       "text": "cart",
+       "code": true
+      },
+      {
+       "text": " (12), "
+      },
+      {
+       "text": "cat",
+       "code": true
+      },
+      {
+       "text": " (40), "
+      },
+      {
+       "text": "dog",
+       "code": true
+      },
+      {
+       "text": " (60), "
+      },
+      {
+       "text": "door",
+       "code": true
+      },
+      {
+       "text": " (18)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A trie with root at the top. One branch spells c, a, then splits into car and cat; car continues to card and cart. Another branch from the root spells d, o, then splits into dog and door. Each complete query node shows its search count.",
+     "caption": "Queries sharing a prefix share a path from the root.",
+     "nodes": [
+      {
+       "id": "root",
+       "label": "(root)",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "c",
+       "label": "c",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "d",
+       "label": "d",
+       "kind": "note",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "ca",
+       "label": "ca",
+       "kind": "note",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "dd",
+       "label": "do",
+       "kind": "note",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "car",
+       "label": "car: 55 · card: 20 · cart: 12",
+       "kind": "store",
+       "row": 3,
+       "col": 0
+      },
+      {
+       "id": "cat",
+       "label": "cat: 40",
+       "kind": "store",
+       "row": 3,
+       "col": 2
+      },
+      {
+       "id": "dog",
+       "label": "dog: 60 · door: 18",
+       "kind": "store",
+       "row": 3,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "root",
+       "to": "c"
+      },
+      {
+       "from": "root",
+       "to": "d"
+      },
+      {
+       "from": "c",
+       "to": "ca"
+      },
+      {
+       "from": "d",
+       "to": "dd"
+      },
+      {
+       "from": "ca",
+       "to": "car"
+      },
+      {
+       "from": "ca",
+       "to": "cat"
+      },
+      {
+       "from": "dd",
+       "to": "dog"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The key property: "
+      },
+      {
+       "text": "every query that starts with a prefix lives in the subtree under that prefix's node",
+       "strong": true
+      },
+      {
+       "text": ". All queries starting with "
+      },
+      {
+       "text": "ca",
+       "code": true
+      },
+      {
+       "text": " sit below the "
+      },
+      {
+       "text": "ca",
+       "code": true
+      },
+      {
+       "text": " node."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tries-and-their-optimizations.the-naive-algorithm",
+   "title": "The naive algorithm",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 197,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With frequencies stored, getting the top k queries for a prefix is three steps. Some notation: "
+      },
+      {
+       "text": "p",
+       "strong": true
+      },
+      {
+       "text": " is the length of the prefix, "
+      },
+      {
+       "text": "n",
+       "strong": true
+      },
+      {
+       "text": " the total number of nodes in the trie, "
+      },
+      {
+       "text": "c",
+       "strong": true
+      },
+      {
+       "text": " the number of children of a given node."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Find the prefix node.",
+          "strong": true
+         },
+         {
+          "text": " Walk down from the root one character at a time. Time: "
+         },
+         {
+          "text": "O(p)",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Traverse the subtree",
+          "strong": true
+         },
+         {
+          "text": " under the prefix node to collect every valid query. Time: "
+         },
+         {
+          "text": "O(c)",
+          "strong": true
+         },
+         {
+          "text": ", where c here means the size of the subtree."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sort",
+          "strong": true
+         },
+         {
+          "text": " the collected queries by frequency and take the top k. Time: "
+         },
+         {
+          "text": "O(c log c)",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example with k = 2 and prefix "
+      },
+      {
+       "text": "ca",
+       "code": true
+      },
+      {
+       "text": ": walk to "
+      },
+      {
+       "text": "ca",
+       "code": true
+      },
+      {
+       "text": "; collect "
+      },
+      {
+       "text": "car: 55",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "card: 20",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "cart: 12",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "cat: 40",
+       "code": true
+      },
+      {
+       "text": "; sort; return "
+      },
+      {
+       "text": "car",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "cat",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Total time is the sum of the three steps. The problem is step 2: in the worst case, a one-letter prefix such as "
+      },
+      {
+       "text": "a",
+       "code": true
+      },
+      {
+       "text": " means traversing a "
+      },
+      {
+       "text": "huge",
+       "strong": true
+      },
+      {
+       "text": " chunk of the trie on every keystroke. That's far too slow for our latency budget. Two optimisations fix it."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is the naive trie algorithm too slow for short prefixes?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Finding the prefix node takes O(n)"
+       }
+      ],
+      [
+       {
+        "text": "A short prefix's subtree can contain millions of queries, all of which must be collected and sorted on every request"
+       }
+      ],
+      [
+       {
+        "text": "Tries can't store frequencies"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Steps 2 and 3 scale with the subtree size, which is enormous for one- or two-letter prefixes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tries-and-their-optimizations.optimisation-1-limit-the-prefix-length",
+   "title": "Optimisation 1: limit the prefix length",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "People rarely type very long search queries before picking a suggestion. So treat "
+      },
+      {
+       "text": "p as bounded",
+       "strong": true
+      },
+      {
+       "text": ": cap it at, say, "
+      },
+      {
+       "text": "50 characters",
+       "strong": true
+      },
+      {
+       "text": ". If we cap prefixes at 50 characters (longer input just isn't autocompleted, or is truncated), step 1 drops from O(p) to "
+      },
+      {
+       "text": "O(1)",
+       "strong": true
+      },
+      {
+       "text": ": a bounded number of steps regardless of input."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tries-and-their-optimizations.optimisation-2-cache-the-top-queries-at-each-node",
+   "title": "Optimisation 2: cache the top queries at each node",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 208,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Skip the traversal entirely: "
+      },
+      {
+       "text": "precompute and store each node's top k queries on the node itself",
+       "strong": true
+      },
+      {
+       "text": ". Since five to ten suggestions are enough for users, k is small. Each node now carries its own short answer list."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The same trie, but now each node carries a cached list of the top queries beneath it. The root stores dog, car, cat; the c node stores car, cat, card; the ca node stores car, cat, card; the d node stores dog, door.",
+     "caption": "Every node stores its own top-k answer.",
+     "nodes": [
+      {
+       "id": "root",
+       "label": "(root)",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "[dog: 60, car: 55, cat: 40]"
+      },
+      {
+       "id": "c",
+       "label": "c",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "[car: 55, cat: 40, card: 20]"
+      },
+      {
+       "id": "d",
+       "label": "d",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "[dog: 60, door: 18]"
+      },
+      {
+       "id": "ca",
+       "label": "ca",
+       "kind": "cache",
+       "row": 2,
+       "col": 0,
+       "note": "[car: 55, cat: 40, card: 20]"
+      }
+     ],
+     "edges": [
+      {
+       "from": "root",
+       "to": "c"
+      },
+      {
+       "from": "root",
+       "to": "d"
+      },
+      {
+       "from": "c",
+       "to": "ca"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trade-off is "
+      },
+      {
+       "text": "space for time",
+       "strong": true
+      },
+      {
+       "text": ": every node stores k query strings (or references), which multiplies memory use. But fast response time is the critical requirement, and the dataset is small (Lesson 4.7.1), so the trade is worth it."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The optimised algorithm"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Find the prefix node: "
+         },
+         {
+          "text": "O(1)",
+          "strong": true
+         },
+         {
+          "text": " with the length cap."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Return its cached top k list: "
+         },
+         {
+          "text": "O(1)",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With both optimisations, fetching the top k queries is "
+      },
+      {
+       "text": "O(1)",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Precomputing answers in the trie",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Caching top-k lists at every node makes reads constant-time, which is what autocomplete needs. It multiplies memory use and makes every update more expensive, because a change in one query's frequency may alter the cached lists of all its ancestors (Lesson 4.7.4)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "After a query's frequency increases, which cached lists might need updating?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The cached top-k list at every node on the path from the root to that query's node, because each of those prefixes might now rank the query differently. That's why updates are batched rather than applied on every search (Lesson 4.7.4)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tries-and-their-optimizations.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A trie stores strings one character per level; all queries sharing a prefix live in that prefix's subtree."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Naive top-k: find the prefix node O(p), traverse the subtree O(c), sort O(c log c), which is too slow for short prefixes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Capping prefix length (e.g. 50) makes finding the node O(1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Caching the top k queries at each node makes retrieval O(1), trading memory for speed."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tries-and-their-optimizations.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 13 · Trie data structure; Limit the max length of a prefix; Cache top search queries at each node"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

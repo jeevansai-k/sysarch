@@ -4,13 +4,971 @@
  "track": "part-4",
  "module": "search-autocomplete",
  "title": "Data-gathering and query services",
- "summary": "",
+ "summary": "Updating counts on every search doesn't scale and isn't needed. Instead, logs are aggregated in batches, workers rebuild the trie weekly, and it's stored in a trie DB with a distributed trie cache. Queries go through load balancers to API servers that read from the cache, with browser caching and AJAX on the client.",
  "core": true,
  "order": 139,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 781,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "tries-and-their-optimizations"
+ ],
+ "sections": [
+  {
+   "id": "data-gathering-and-query-services.overview",
+   "title": "Data-gathering and query services",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At a high level, the system has two parts:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data gathering service",
+          "strong": true
+         },
+         {
+          "text": ": collects user queries and aggregates them, mostly in batches."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Query service",
+          "strong": true
+         },
+         {
+          "text": ": given a prefix, returns the 5 most frequently searched terms."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-gathering-and-query-services.a-first-naive-version",
+   "title": "A first, naive version",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a "
+      },
+      {
+       "text": "frequency table",
+       "strong": true
+      },
+      {
+       "text": " of "
+      },
+      {
+       "text": "query → count",
+       "code": true
+      },
+      {
+       "text": ". On every search:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the query exists in the table, increment its count; otherwise insert it with count 1."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "To autocomplete, run something like:"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELECT query FROM frequency_table\n WHERE query LIKE 'ca%'\n ORDER BY frequency DESC\n LIMIT 5;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's fine for a small dataset. At our scale, the database becomes the bottleneck: tens of thousands of "
+      },
+      {
+       "text": "LIKE",
+       "code": true
+      },
+      {
+       "text": " scans per second, while also absorbing a write on every search. We need a better design for both halves."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-gathering-and-query-services.data-gathering-redesigned",
+   "title": "Data gathering, redesigned",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 341,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two observations change the approach:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updating counts in real time isn't practical.",
+          "strong": true
+         },
+         {
+          "text": " Billions of increments a day on the structure that also serves reads would slow the query path to a crawl."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Top suggestions don't change much.",
+          "strong": true
+         },
+         {
+          "text": " \"weather\", \"news\" and \"translate\" stay on top for months. Even trending queries take hours to rise. Rebuilding the trie "
+         },
+         {
+          "text": "weekly",
+          "strong": true
+         },
+         {
+          "text": " (or daily for news-heavy products) is usually enough, perhaps with a separate fast path for breaking trends."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the data-gathering service works in "
+      },
+      {
+       "text": "batches",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Analytics logs flow into aggregators, which produce aggregated query counts. Workers read the aggregated data periodically, build a new trie, and store it in the trie database. The trie cache loads tries from the database to serve reads.",
+     "caption": "Logs → aggregators → aggregated data → workers → trie DB → trie cache.",
+     "nodes": [
+      {
+       "id": "logs",
+       "label": "Analytics logs",
+       "kind": "store",
+       "row": 0,
+       "col": 0,
+       "note": "raw, append-only"
+      },
+      {
+       "id": "agg",
+       "label": "Aggregators",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "ad",
+       "label": "Aggregated data",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "query, week, count"
+      },
+      {
+       "id": "w",
+       "label": "Workers",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "build trie weekly"
+      },
+      {
+       "id": "tdb",
+       "label": "Trie DB",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "tc",
+       "label": "Trie cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "logs",
+       "to": "agg"
+      },
+      {
+       "from": "agg",
+       "to": "ad"
+      },
+      {
+       "from": "ad",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "tdb"
+      },
+      {
+       "from": "tdb",
+       "to": "tc",
+       "label": "snapshot"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Analytics logs.",
+          "strong": true
+         },
+         {
+          "text": " Raw search queries, "
+         },
+         {
+          "text": "append-only",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "not indexed",
+          "strong": true
+         },
+         {
+          "text": ": query text plus timestamp."
+         }
+        ]
+       },
+       {
+        "type": "table",
+        "align": [
+         "left",
+         "left"
+        ],
+        "header": [
+         [
+          {
+           "text": "query"
+          }
+         ],
+         [
+          {
+           "text": "time"
+          }
+         ]
+        ],
+        "rows": [
+         [
+          [
+           {
+            "text": "weather"
+           }
+          ],
+          [
+           {
+            "text": "2026-12-04 08:01:13"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "weekend deals"
+           }
+          ],
+          [
+           {
+            "text": "2026-12-04 08:01:15"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "weather"
+           }
+          ],
+          [
+           {
+            "text": "2026-12-04 08:01:22"
+           }
+          ]
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregators.",
+          "strong": true
+         },
+         {
+          "text": " Logs are huge and raw. Aggregators roll them up so workers can process them easily. "
+         },
+         {
+          "text": "How often",
+          "strong": true
+         },
+         {
+          "text": " depends on the product: real-time-ish products such as a social network may aggregate more often, while a general search engine can aggregate weekly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregated data.",
+          "strong": true
+         },
+         {
+          "text": " One row per query per time period, for example "
+         },
+         {
+          "text": "(query, week_start, frequency)",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Workers.",
+          "strong": true
+         },
+         {
+          "text": " Servers that run "
+         },
+         {
+          "text": "asynchronous jobs at regular intervals",
+          "strong": true
+         },
+         {
+          "text": ": build the trie from aggregated data and store it in the trie DB."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trie cache.",
+          "strong": true
+         },
+         {
+          "text": " A "
+         },
+         {
+          "text": "distributed",
+          "strong": true
+         },
+         {
+          "text": " in-memory cache that keeps the trie in memory for fast reads. It takes a "
+         },
+         {
+          "text": "weekly snapshot",
+          "strong": true
+         },
+         {
+          "text": " of the trie DB."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trie DB.",
+          "strong": true
+         },
+         {
+          "text": " Persistent storage for the trie. Two options:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": true,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Document store.",
+             "strong": true
+            },
+            {
+             "text": " A new trie is built weekly, so serialise it periodically and store the snapshot (MongoDB-style document stores handle serialised data well)."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Key-value store.",
+             "strong": true
+            },
+            {
+             "text": " Represent the trie as a hash table: every "
+            },
+            {
+             "text": "prefix",
+             "strong": true
+            },
+            {
+             "text": " is a key, and the "
+            },
+            {
+             "text": "data on each node",
+             "strong": true
+            },
+            {
+             "text": " (its cached top-k list) is the value. Every trie node maps to one key-value pair."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "key     value\n\"c\"     [car: 55, cat: 40, card: 20]\n\"ca\"    [car: 55, cat: 40, card: 20]\n\"car\"   [car: 55, card: 20, cart: 12]\n\"d\"     [dog: 60, door: 18]"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The key-value mapping is neat because, with top-k cached at each node, the query service never actually walks the trie: it just looks up the prefix as a key."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the data-gathering service rebuild the trie in batches instead of updating it on every search?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Tries can't be updated"
+       }
+      ],
+      [
+       {
+        "text": "Per-search updates would overload the read path, and popular suggestions change slowly, so weekly or daily rebuilds are good enough"
+       }
+      ],
+      [
+       {
+        "text": "Batches use less disk"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Decoupling writes from reads keeps lookups fast, and slow-changing rankings don't need real-time updates."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-gathering-and-query-services.the-query-service",
+   "title": "The query service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 248,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "A user's request goes to a load balancer, then to API servers. The API servers read the prefix's top queries from the trie cache. On a cache miss, data is loaded from the trie DB into the cache.",
+     "caption": "Load balancer → API servers → trie cache, falling back to the trie DB.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "tc",
+       "label": "Trie cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "tdb",
+       "label": "Trie DB",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "api",
+       "to": "tc",
+       "dir": "both"
+      },
+      {
+       "from": "tc",
+       "to": "tdb",
+       "label": "on miss",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The prefix the user typed arrives at a "
+         },
+         {
+          "text": "load balancer",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The load balancer routes it to "
+         },
+         {
+          "text": "API servers",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They look the prefix up in the "
+         },
+         {
+          "text": "trie cache",
+          "strong": true
+         },
+         {
+          "text": " and build autocomplete suggestions for the client."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the data isn't in the cache, it's "
+         },
+         {
+          "text": "replenished",
+          "strong": true
+         },
+         {
+          "text": " from the trie DB. All later requests for the same prefix are then served from the cache. Misses are rare: mostly after a cache node restarts or evicts data under memory pressure."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Making the query service fast"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lightning-fast responses matter. Beyond the cache:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "AJAX requests.",
+          "strong": true
+         },
+         {
+          "text": " Web apps fetch suggestions with asynchronous requests, so the page never reloads (today, "
+         },
+         {
+          "text": "fetch",
+          "code": true
+         },
+         {
+          "text": " with request cancellation)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Browser caching.",
+          "strong": true
+         },
+         {
+          "text": " For many products, suggestions don't change much within a short time. Results can be cached in the browser, so repeat requests for the same prefix are answered locally. A search engine can, for example, send "
+         },
+         {
+          "text": "Cache-Control: private, max-age=1800",
+          "code": true
+         },
+         {
+          "text": " with suggestions: "
+         },
+         {
+          "text": "private",
+          "code": true
+         },
+         {
+          "text": " means only the user's browser may cache it (not shared caches), and "
+         },
+         {
+          "text": "max-age",
+          "code": true
+         },
+         {
+          "text": " keeps it valid for half an hour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data sampling.",
+          "strong": true
+         },
+         {
+          "text": " In a large system, logging "
+         },
+         {
+          "text": "every",
+          "strong": true
+         },
+         {
+          "text": " query uses a lot of processing power and storage. Logging only "
+         },
+         {
+          "text": "1 in N",
+          "strong": true
+         },
+         {
+          "text": " requests still gives accurate popularity rankings."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does "
+        },
+        {
+         "text": "Cache-Control: private, max-age=1800",
+         "code": true
+        },
+        {
+         "text": " on an autocomplete response mean?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Only the user's own browser (not shared proxies or CDNs) may cache the suggestions, and they stay valid for 1,800 seconds, so repeated requests for the same prefix within half an hour are served locally without hitting the servers."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-gathering-and-query-services.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two parts: a data-gathering service and a query service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A frequency table queried with LIKE doesn't scale; real-time count updates aren't needed because top suggestions change slowly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Gathering pipeline: analytics logs → aggregators → aggregated data → workers rebuild the trie periodically → trie DB (document snapshots or prefix-keyed key-value store) → trie cache."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Query path: load balancer → API servers → trie cache (trie DB on a miss)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Speed-ups: asynchronous requests, private browser caching, and sampling the logs."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-gathering-and-query-services.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 13 · Step 2 – Propose high-level design; Data gathering service; Query service; Step 3 – Design deep dive"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
