@@ -4,13 +4,803 @@
  "track": "part-3",
  "module": "transactions",
  "title": "Serializable snapshot isolation (SSI)",
- "summary": "",
+ "summary": "Serializable snapshot isolation lets transactions run on snapshots without blocking, then aborts those whose premises became stale. It gives full serializability with performance close to snapshot isolation.",
  "core": false,
  "order": 79,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1053,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "two-phase-locking"
+ ],
+ "sections": [
+  {
+   "id": "serializable-snapshot-isolation.overview",
+   "title": "Serializable snapshot isolation (SSI)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So far serializability seems to force a choice. Two-phase locking is correct but slow. Serial execution is fast but doesn't scale beyond one core per partition. Weak isolation is fast but lets races through."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Serializable snapshot isolation (SSI)",
+       "strong": true
+      },
+      {
+       "text": ", described in 2008, offers a way out: full serializability with only a small performance cost compared with snapshot isolation. It is used in PostgreSQL's "
+      },
+      {
+       "text": "SERIALIZABLE",
+       "code": true
+      },
+      {
+       "text": " level (since 9.1) and in distributed databases such as FoundationDB and CockroachDB. Because it is relatively new, it is still spreading through the industry."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "serializable-snapshot-isolation.pessimistic-vs-optimistic",
+   "title": "Pessimistic vs optimistic",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 146,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two-phase locking is "
+      },
+      {
+       "text": "pessimistic",
+       "strong": true
+      },
+      {
+       "text": ". It assumes anything that "
+      },
+      {
+       "text": "might",
+       "em": true
+      },
+      {
+       "text": " go wrong "
+      },
+      {
+       "text": "will",
+       "em": true
+      },
+      {
+       "text": ", so it makes transactions wait until it's safe. Single-threaded execution is pessimistic in the extreme: every transaction holds an exclusive lock on the whole database."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SSI is "
+      },
+      {
+       "text": "optimistic",
+       "strong": true
+      },
+      {
+       "text": ". Transactions run freely, without blocking, hoping nothing bad happens. At "
+      },
+      {
+       "text": "commit time",
+       "strong": true
+      },
+      {
+       "text": ", the database checks whether anything bad actually happened (whether isolation was violated). If so, the transaction is "
+      },
+      {
+       "text": "aborted",
+       "strong": true
+      },
+      {
+       "text": " and must be retried."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Optimism has a known trade-off:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High contention",
+          "strong": true
+         },
+         {
+          "text": " (many transactions touching the same objects) means many aborts and retries, and if the system is near capacity, the retries make things worse."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low or moderate contention",
+          "strong": true
+         },
+         {
+          "text": " with spare capacity means optimistic schemes tend to "
+         },
+         {
+          "text": "beat",
+          "strong": true
+         },
+         {
+          "text": " pessimistic ones, since nobody waits."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Contention can also be reduced with "
+      },
+      {
+       "text": "commutative atomic operations",
+       "strong": true
+      },
+      {
+       "text": ": if many transactions increment the same counter, the order doesn't matter, so they needn't conflict."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "serializable-snapshot-isolation.how-ssi-works",
+   "title": "How SSI works",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 448,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SSI is built "
+      },
+      {
+       "text": "on top of",
+       "strong": true
+      },
+      {
+       "text": " snapshot isolation (Lesson 3.4.4). Every read comes from a consistent snapshot, exactly as before. On top of that, SSI keeps watch for "
+      },
+      {
+       "text": "conflicts that would break serializability",
+       "strong": true
+      },
+      {
+       "text": ", and picks which transactions must abort to restore it."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The core insight: stale premises"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Revisit write skew (Lesson 3.4.6). Each transaction:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "reads some data (how many people hold the pager?),"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "makes a decision based on what it read (I can leave),"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "writes, and commits."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Under snapshot isolation, the data read in step 1 may already be "
+      },
+      {
+       "text": "outdated",
+       "strong": true
+      },
+      {
+       "text": " by commit time, because another transaction changed it. The decision in step 2 rested on a "
+      },
+      {
+       "text": "premise",
+       "strong": true
+      },
+      {
+       "text": " that's no longer true."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the application's write depends on the earlier read, then when the premise changes, the write may be wrong. The database has no idea what your application code does with a read result. So it plays safe: it treats every write as possibly depending on every earlier read in the same transaction, and steps in whenever a premise may have gone stale."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To detect that, it watches for two situations:"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Situation 1: reading a stale MVCC version"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A transaction reads a row from its snapshot, but some "
+      },
+      {
+       "text": "uncommitted",
+       "strong": true
+      },
+      {
+       "text": " write to that row already exists (it was ignored under MVCC visibility rules). If that other write commits before this transaction does, this transaction's premise is outdated."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the database "
+      },
+      {
+       "text": "tracks",
+       "strong": true
+      },
+      {
+       "text": " when a transaction ignores another's write due to visibility. At "
+      },
+      {
+       "text": "commit",
+       "strong": true
+      },
+      {
+       "text": ", it checks whether any ignored writes have since committed. If so, this transaction is aborted."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why wait until commit instead of aborting immediately? Because the transaction might be "
+      },
+      {
+       "text": "read-only",
+       "strong": true
+      },
+      {
+       "text": " (then no write skew is possible), or the other transaction might "
+      },
+      {
+       "text": "abort",
+       "strong": true
+      },
+      {
+       "text": ", making the read perfectly valid. Waiting avoids needless aborts."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Transaction 43 reads from a snapshot that ignores transaction 42's uncommitted write. Transaction 42 commits first. When 43 tries to commit, the database sees it ignored a now-committed write and aborts 43.",
+     "caption": "You read around a write that later committed, so you're aborted at commit.",
+     "nodes": [
+      {
+       "id": "t42",
+       "label": "Txn 42",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "writes x, commits first"
+      },
+      {
+       "id": "x",
+       "label": "row x",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "old version visible to 43"
+      },
+      {
+       "id": "t43",
+       "label": "Txn 43",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "read old x · tries to commit"
+      },
+      {
+       "id": "abort",
+       "label": "Abort 43",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "premise was outdated"
+      }
+     ],
+     "edges": [
+      {
+       "from": "t42",
+       "to": "x"
+      },
+      {
+       "from": "t43",
+       "to": "x",
+       "label": "ignored 42's write",
+       "style": "dashed"
+      },
+      {
+       "from": "t43",
+       "to": "abort"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Situation 2: writes that affect earlier reads"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The other case: a transaction "
+      },
+      {
+       "text": "writes",
+       "strong": true
+      },
+      {
+       "text": " data that another transaction has "
+      },
+      {
+       "text": "already read",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SSI uses something like index-range locks from Lesson 3.4.8, but these locks "
+      },
+      {
+       "text": "don't block",
+       "strong": true
+      },
+      {
+       "text": ". When a transaction reads rows matching a condition, the database records that fact on the relevant "
+      },
+      {
+       "text": "index entries",
+       "strong": true
+      },
+      {
+       "text": " (or the whole table if there's no index). These markers act as "
+      },
+      {
+       "text": "tripwires",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When another transaction "
+      },
+      {
+       "text": "writes",
+       "strong": true
+      },
+      {
+       "text": " to those index entries, it checks for tripwires: \"transactions X and Y have read this range.\" It doesn't wait. It "
+      },
+      {
+       "text": "notifies",
+       "strong": true
+      },
+      {
+       "text": " those transactions that their reads may now be outdated. Whichever one commits "
+      },
+      {
+       "text": "first",
+       "strong": true
+      },
+      {
+       "text": " succeeds; when the other tries to commit, it learns the conflicting write has committed, and it aborts."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In SSI, what happens when a transaction writes to an index range that another in-flight transaction has read?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The writer waits until the reader commits"
+       }
+      ],
+      [
+       {
+        "text": "The writer proceeds and marks the reader's premise as possibly stale; whichever commits second is aborted"
+       }
+      ],
+      [
+       {
+        "text": "Both are aborted immediately"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "SSI's tripwires don't block; they record conflicts, and the later committer is aborted."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "serializable-snapshot-isolation.performance-in-practice",
+   "title": "Performance in practice",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 292,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Engineering details matter a lot. One trade-off is "
+      },
+      {
+       "text": "granularity of tracking",
+       "strong": true
+      },
+      {
+       "text": ": tracking each transaction's reads and writes very precisely makes bookkeeping expensive; tracking coarsely is cheaper but causes more unnecessary aborts. PostgreSQL uses theory to avoid aborts in some cases where conflicts provably can't cause non-serializable results."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compared with the alternatives:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "vs 2PL:",
+          "strong": true
+         },
+         {
+          "text": " transactions "
+         },
+         {
+          "text": "never wait",
+          "strong": true
+         },
+         {
+          "text": " for each other's locks. As with snapshot isolation, readers and writers don't block each other, so latency is much more "
+         },
+         {
+          "text": "predictable",
+          "strong": true
+         },
+         {
+          "text": ". Read-only queries run on a snapshot with no locks at all, which is very attractive for read-heavy workloads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "vs serial execution:",
+          "strong": true
+         },
+         {
+          "text": " SSI is "
+         },
+         {
+          "text": "not limited to one CPU core",
+          "strong": true
+         },
+         {
+          "text": ". FoundationDB spreads conflict detection across machines, achieving very high throughput. Even when data is partitioned across many machines, transactions can read and write several partitions while still being serializable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The main factor in SSI's performance is the "
+      },
+      {
+       "text": "abort rate",
+       "strong": true
+      },
+      {
+       "text": ". A long transaction that reads and writes a lot is likely to conflict and abort, so SSI needs read-write transactions to be "
+      },
+      {
+       "text": "fairly short",
+       "strong": true
+      },
+      {
+       "text": " (long read-only transactions are fine). That's a milder requirement than serial execution, which suffers from any slow transaction."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "The three paths to serializability",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Serial execution: simplest, very fast for short in-memory transactions, but one core per partition. 2PL: works with any transaction shape, but blocking, deadlocks and unstable latency. SSI: no blocking and scales across cores and machines, but aborts rise with contention and long read-write transactions."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team runs short read-write transactions with low contention and long read-only reports. Which serializable approach fits best, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "SSI. Short transactions with low contention rarely abort, readers and writers don't block each other, and long read-only reports run on snapshots without locks. 2PL would make reports and writers block each other; serial execution would stall on the long reports."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "serializable-snapshot-isolation.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SSI is optimistic: run on snapshots without blocking, check for conflicts at commit, abort if needed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It detects stale premises: reads that ignored writes which later committed, and writes to data others had already read."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tripwire locks on index ranges record reads without blocking."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Performance is close to snapshot isolation; latency is predictable; it scales across cores and machines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High contention and long read-write transactions raise the abort rate."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "serializable-snapshot-isolation.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 7 · Serializable Snapshot Isolation (SSI) · pp. 261–266"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

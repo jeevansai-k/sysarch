@@ -1,0 +1,89 @@
+summary: |
+  **ACID:** atomicity = abortability; consistency = application invariants; isolation = as if alone (ideally serializable); durability = survive faults, within limits. "ACID compliant" alone says little.
+
+  **Single vs multi-object:** storage engines make single-object writes atomic (log) and isolated (lock); increment and CAS help. Multi-object transactions keep related rows, denormalised copies and indexes in step. Retry aborts, but beware duplicate commits, overload, permanent errors and side effects.
+
+  **Weak isolation ladder:** read committed (no dirty reads or writes) → snapshot isolation via MVCC (no read skew; readers and writers don't block). Lost updates: atomic ops, FOR UPDATE, automatic detection, compare-and-set; LWW loses updates by design. Write skew and phantoms slip past row locks.
+
+  **Serializability:** serial execution (single thread, stored procedures, in-memory, partition for scale); two-phase locking (shared/exclusive locks until commit, deadlocks, predicate or index-range locks); SSI (optimistic, detect stale premises at commit, abort).
+quiz:
+  - q: What does the A in ACID really guarantee?
+    options: [Others can't see half-done work, All of a transaction's writes happen or none do, Data survives crashes, Invariants always hold]
+    answer: 1
+    why: Atomicity means abortability; hiding intermediate state is isolation.
+    lesson: 3.4.1
+  - q: Which ACID letter depends mostly on application code?
+    options: [A, C, I, D]
+    answer: 1
+    why: Most invariants are business rules only the application knows.
+    lesson: 3.4.1
+  - q: A client's commit times out and it retries. What can go wrong?
+    options: [Nothing, The first attempt may have committed, so the work runs twice, The database deadlocks, The retry always fails]
+    answer: 1
+    why: The acknowledgement can be lost after a successful commit; use idempotency keys.
+    lesson: 3.4.2
+  - q: Which anomaly does read committed prevent?
+    options: [Read skew, Lost updates, Dirty reads, Write skew]
+    answer: 2
+    why: Readers see only committed data.
+    lesson: 3.4.3
+  - q: How do most databases avoid blocking readers under read committed?
+    options: [They skip locked rows, They return the last committed value while a write is in progress, They read uncommitted data, They queue readers]
+    answer: 1
+    why: The old committed value is kept and served until the writer commits.
+    lesson: 3.4.3
+  - q: Why does a multi-hour backup need snapshot isolation?
+    options: [To make it faster, So all parts of the copy reflect the same moment, To lock out writers, To compress data]
+    answer: 1
+    why: Otherwise restoring the backup makes read skew permanent.
+    lesson: 3.4.4
+  - q: In MVCC, a transaction sees a row version if…
+    options: [It is the newest version, Its creating transaction committed before the reader started and it isn't deleted as of then, It was written by any committed transaction, It is in the index]
+    answer: 1
+    why: Visibility is fixed by what was committed when the reader began.
+    lesson: 3.4.4
+  - q: Which is the simplest fix for two concurrent stock decrements losing one?
+    options: [UPDATE products SET stock = stock - 1 WHERE id = ?, Read stock in the app and write the new value, Use last write wins, Increase the timeout]
+    answer: 0
+    why: An atomic update removes the read-modify-write cycle.
+    lesson: 3.4.5
+  - q: Two engineers both step off a pager rotation at once and nobody is left. What is this anomaly?
+    options: [Dirty write, Lost update, Write skew, Dirty read]
+    answer: 2
+    why: Same premise read, different rows written, cross-row rule broken.
+    lesson: 3.4.6
+  - q: Why can't row locks stop two members booking the same free court slot?
+    options: [Bookings are deleted, The check finds no rows, so there is nothing to lock, Courts are indexed, Locks expire]
+    answer: 1
+    why: The conflicting row is a phantom that doesn't exist yet.
+    lesson: 3.4.6
+  - q: Why do serial-execution databases require stored procedures?
+    options: [For security, So the single thread never waits on network round trips or users, To support SQL, To enable replication only]
+    answer: 1
+    why: Interactive transactions would leave the only thread idle.
+    lesson: 3.4.7
+  - q: What happens to cross-partition transactions in a partitioned serial-execution database?
+    options: [They're free, They need lock-step coordination and are far slower, They're automatically split, They're impossible to express]
+    answer: 1
+    why: All involved partitions must coordinate.
+    lesson: 3.4.7
+  - q: Under 2PL, when are locks released?
+    options: [After each statement, When the transaction commits or aborts, After a timeout, When another transaction asks]
+    answer: 1
+    why: Phase one acquires; phase two releases everything at the end.
+    lesson: 3.4.8
+  - q: Why are index-range locks used instead of predicate locks?
+    options: [They're more precise, They're cheaper to check and still prevent phantoms, They avoid deadlocks, They don't need indexes]
+    answer: 1
+    why: They lock a superset via the index, which is quick to test.
+    lesson: 3.4.8
+  - q: How does SSI differ from 2PL?
+    options: [SSI blocks more, SSI lets transactions run without blocking and aborts at commit if a premise became stale, SSI isn't serializable, SSI requires one thread]
+    answer: 1
+    why: SSI is optimistic; 2PL is pessimistic.
+    lesson: 3.4.9
+  - q: What raises SSI's abort rate the most?
+    options: [Long read-only queries, Long read-write transactions under high contention, Many indexes, Using SSDs]
+    answer: 1
+    why: The more a transaction reads and writes over time, the more likely a conflict.
+    lesson: 3.4.9

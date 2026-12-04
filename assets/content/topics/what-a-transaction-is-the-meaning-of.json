@@ -4,13 +4,618 @@
  "track": "part-3",
  "module": "transactions",
  "title": "What a transaction is; the meaning of ACID",
- "summary": "",
+ "summary": "A transaction groups reads and writes into one unit that either fully happens or doesn't. ACID names the promises, but each letter means less, or something different, than it sounds.",
  "core": true,
  "order": 71,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1035,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "b-trees"
+ ],
+ "sections": [
+  {
+   "id": "what-a-transaction-is-the-meaning-of.overview",
+   "title": "What a transaction is; the meaning of ACID",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 178,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a bank transfer: subtract 100 from Ana's account, add 100 to Ben's. Between those two steps, a lot can go wrong. The database server can crash. The network can drop. The application can throw an exception. Another request can read both balances halfway through and see 100 that has vanished into thin air."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Applications could try to handle every one of those cases themselves, but that is a huge amount of subtle code to get right, over and over. A "
+      },
+      {
+       "text": "transaction",
+       "strong": true
+      },
+      {
+       "text": " moves that burden into the database. You wrap several reads and writes into one unit, and the database promises the unit either "
+      },
+      {
+       "text": "commits",
+       "strong": true
+      },
+      {
+       "text": " (every write takes effect) or "
+      },
+      {
+       "text": "aborts",
+       "strong": true
+      },
+      {
+       "text": " (none of them do, and you can safely retry). Partial failure collapses into two outcomes you can reason about."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nobody discovered transactions; people invented them, in the 1970s, as a way to make programming against a database simpler. Some systems give them up for speed or availability; others keep them and pay for it. To make that trade-off knowingly, you need to know exactly what you're getting."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-transaction-is-the-meaning-of.a-short-history",
+   "title": "A short history",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 100,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nearly every relational database (PostgreSQL, MySQL, Oracle, SQL Server) offers transactions in a form that goes back to IBM's System R. In the late 2000s, many new \"NoSQL\" stores dropped them or weakened them, partly because they were hard to combine with partitioning and replication. That led to a popular but misleading story: "
+      },
+      {
+       "text": "transactions don't scale, serious systems drop them.",
+       "em": true
+      },
+      {
+       "text": " The opposite story, "
+      },
+      {
+       "text": "any serious app needs full transactions",
+       "em": true
+      },
+      {
+       "text": ", is also too simple. The honest answer is that transactions have real costs and real benefits, and the rest of this module is about what each level of guarantee buys you."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-transaction-is-the-meaning-of.acid-letter-by-letter",
+   "title": "ACID, letter by letter",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 682,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The guarantees are usually summarised as "
+      },
+      {
+       "text": "ACID",
+       "strong": true
+      },
+      {
+       "text": ". The acronym is catchy but fuzzy: two databases can both say \"ACID compliant\" and behave quite differently. (Systems that don't meet it are sometimes called "
+      },
+      {
+       "text": "BASE",
+       "strong": true
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "Basically Available, Soft state, Eventual consistency",
+       "em": true
+      },
+      {
+       "text": ", which says even less.)"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "A is for Atomicity (really: abortability)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In multithreaded programming, \"atomic\" means other threads can't see an operation half-done. "
+      },
+      {
+       "text": "That is not what the A means.",
+       "strong": true
+      },
+      {
+       "text": " Visibility to concurrent readers is the job of the I."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here atomicity means: if a fault occurs after some writes in a transaction have been applied, the database "
+      },
+      {
+       "text": "throws away",
+       "strong": true
+      },
+      {
+       "text": " those writes. The transaction is all-or-nothing. If you see an error, you know nothing changed, so you can retry without fear of applying half the work twice."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A better name would have been "
+      },
+      {
+       "text": "abortability",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "C is for Consistency (really: your invariants)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Consistency\" is one of the most overloaded words in computing. Replica consistency (Module 3.1), consistent hashing (Module 3.3) and the C in CAP (Lesson 3.6.5) all mean different things. In ACID, it means that certain "
+      },
+      {
+       "text": "invariants",
+       "strong": true
+      },
+      {
+       "text": " about your data hold: in an accounting system, every credit is matched by a debit and the books balance."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The database can enforce a few invariants itself, such as foreign keys and uniqueness constraints. Most invariants, though, are "
+      },
+      {
+       "text": "business rules",
+       "strong": true
+      },
+      {
+       "text": " only your application knows. If your code writes nonsense in a transaction, the database will happily commit the nonsense. So consistency is mostly a property of the "
+      },
+      {
+       "text": "application",
+       "strong": true
+      },
+      {
+       "text": ", which uses the A and I to preserve it. It arguably doesn't belong in the acronym at all."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which ACID property is mainly the application's responsibility rather than the database's?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Atomicity"
+       }
+      ],
+      [
+       {
+        "text": "Consistency"
+       }
+      ],
+      [
+       {
+        "text": "Isolation"
+       }
+      ],
+      [
+       {
+        "text": "Durability"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The database can't know most business invariants; the application must write transactions that keep them true."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "I is for Isolation (really: as if alone)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When several clients touch the same rows at the same time, they can trip over each other. Two clients each read a counter (42), add one, and write it back: the result is 43, not 44."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two clients both read counter value 42, each add one, and both write 43. One increment is lost because their transactions interleaved.",
+     "caption": "Without isolation, two increments become one.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Client A",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "reads 42 → writes 43"
+      },
+      {
+       "id": "db",
+       "label": "counter",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "42 → 43 (should be 44)"
+      },
+      {
+       "id": "b",
+       "label": "Client B",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "reads 42 → writes 43"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "db",
+       "dir": "both"
+      },
+      {
+       "from": "b",
+       "to": "db",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Isolation promises that concurrent transactions don't interfere. The textbook ideal is "
+      },
+      {
+       "text": "serializability",
+       "strong": true
+      },
+      {
+       "text": ": the result is the same as if the transactions had run "
+      },
+      {
+       "text": "one after another",
+       "strong": true
+      },
+      {
+       "text": ", in some order, even though they actually overlapped."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In practice, full serializability costs performance, so most databases default to "
+      },
+      {
+       "text": "weaker",
+       "strong": true
+      },
+      {
+       "text": " isolation levels that prevent some anomalies but not others. Lessons 3.4.3–3.4.6 tour those levels and the bugs they let through; 3.4.7–3.4.9 cover real serializability."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "D is for Durability (really: we tried hard)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Durability promises that once a transaction commits, its data "
+      },
+      {
+       "text": "won't be forgotten",
+       "strong": true
+      },
+      {
+       "text": ", even if the machine crashes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On a single node, that means it has reached non-volatile storage, usually with a write-ahead log so a half-written file can be repaired (Lesson 2.2.3). In a replicated database, it means it has been copied to some number of other nodes before the commit is acknowledged."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Perfect durability doesn't exist. A few ways data still gets lost:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Disk writes are acknowledged by the drive but sit in a cache that's lost on power failure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An fsync silently fails and the database carries on as if it worked."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SSDs develop bad blocks or corrupt data after being unpowered for a long period; firmware bugs happen."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All replicas sit in one data center that loses power, or a single bug crashes every replica at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asynchronous followers haven't received the last writes when the leader dies (Lesson 3.1.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So durability is about "
+      },
+      {
+       "text": "reducing risk",
+       "strong": true
+      },
+      {
+       "text": ": write to disk, replicate to other machines, keep backups, and keep those in different places. Use several techniques together."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Durability is a dial, not a switch",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Waiting for an fsync, a remote replica or another region each makes commits safer and slower. Systems let you choose: synchronous commit vs async, how many replicas must acknowledge, whether to replicate across regions."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In ACID, what does atomicity actually promise?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "That a transaction is all-or-nothing: if it can't complete, every write it made is discarded, so the client can safely retry. It is not about hiding intermediate states from concurrent readers; that is isolation."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-transaction-is-the-meaning-of.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A transaction groups reads and writes into one unit that commits fully or aborts fully, so applications can retry safely."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomicity = abortability; consistency = application invariants; isolation = transactions behave as if alone; durability = committed data survives faults, within limits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"ACID compliant\" is vague; ask which isolation level and which durability guarantees."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Durability is risk reduction: combine disk, replication and backups."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-transaction-is-the-meaning-of.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 7 · The Slippery Concept of a Transaction; The Meaning of ACID · pp. 221–228"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
