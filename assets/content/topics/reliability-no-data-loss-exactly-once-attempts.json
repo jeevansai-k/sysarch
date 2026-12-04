@@ -4,13 +4,581 @@
  "track": "part-4",
  "module": "notification-system",
  "title": "Reliability: no data loss, exactly-once attempts",
- "summary": "",
+ "summary": "Notifications may be delayed or reordered but must not be lost, so persist each one in a log database and retry from it. Exactly-once delivery is impossible in a distributed system; deduplicate by event ID to make duplicates rare.",
  "core": true,
  "order": 125,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 734,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "high-level-design-and-its-improvements",
+  "distributed-transactions-in-practice"
+ ],
+ "sections": [
+  {
+   "id": "reliability-no-data-loss-exactly-once-attempts.overview",
+   "title": "Reliability: no data loss, exactly-once attempts",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The high-level design works on a good day. The deep dive asks what happens on a bad one. Two questions dominate: "
+      },
+      {
+       "text": "can notifications be lost?",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "can users get the same notification twice?",
+       "strong": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reliability-no-data-loss-exactly-once-attempts.preventing-data-loss",
+   "title": "Preventing data loss",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 201,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The rule to design around: a notification "
+      },
+      {
+       "text": "may arrive late or out of order, but it must arrive",
+       "strong": true
+      },
+      {
+       "text": ". A password-reset email that silently vanishes is worse than one that arrives a minute late."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Where can a notification disappear?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A worker crashes after pulling an event from the queue but before the provider accepts it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The provider returns an error, or times out."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The queue itself loses messages (for example, an in-memory queue restarts)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cure for all three is the same: "
+      },
+      {
+       "text": "write every notification down durably",
+       "strong": true
+      },
+      {
+       "text": " before trying it, and "
+      },
+      {
+       "text": "retry",
+       "strong": true
+      },
+      {
+       "text": " until it goes through. A "
+      },
+      {
+       "text": "notification log",
+       "strong": true
+      },
+      {
+       "text": " database is the anchor:"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Workers take events from the queue, write each one to a notification log database, and then send it to the provider. If sending fails, the event is retried from the log.",
+     "caption": "Log first, then send; retry anything that didn't go through.",
+     "nodes": [
+      {
+       "id": "q",
+       "label": "Queue",
+       "kind": "queue",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "w",
+       "label": "Workers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "log",
+       "label": "Notification log",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "status per notification"
+      },
+      {
+       "id": "p",
+       "label": "Provider",
+       "kind": "external",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "q",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "log",
+       "label": "record + status",
+       "dir": "both"
+      },
+      {
+       "from": "w",
+       "to": "p"
+      },
+      {
+       "from": "log",
+       "to": "w",
+       "label": "retry pending",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each notification gets a row with its "
+      },
+      {
+       "text": "status",
+       "strong": true
+      },
+      {
+       "text": " (pending, sent, failed, delivered if the provider reports it). Workers update the status as they go. A background process re-queues notifications stuck in \"pending\" or \"failed\" beyond a timeout. The queue itself should be durable too (a replicated broker such as Kafka or RabbitMQ with persistence), and workers should "
+      },
+      {
+       "text": "acknowledge",
+       "strong": true
+      },
+      {
+       "text": " a message only after the outcome is recorded."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A worker pulls a push notification, then crashes before calling APNs. How does the design make sure the notification isn't lost?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It doesn't; some loss is expected"
+       }
+      ],
+      [
+       {
+        "text": "The event is recorded in the notification log (and only acknowledged on the queue after processing), so it's retried by another worker"
+       }
+      ],
+      [
+       {
+        "text": "APNs remembers it"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Durable logging plus late acknowledgement means unfinished work is picked up again."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reliability-no-data-loss-exactly-once-attempts.will-recipients-get-a-notification-exactly-once",
+   "title": "Will recipients get a notification exactly once?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 413,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The short answer: "
+      },
+      {
+       "text": "no",
+       "strong": true
+      },
+      {
+       "text": ". Usually each notification arrives once, but in a distributed system "
+      },
+      {
+       "text": "duplicates",
+       "strong": true
+      },
+      {
+       "text": " will occasionally slip through."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why? Recall Lesson 3.5.2: when a worker sends a request to a provider and the response is lost or times out, the worker "
+      },
+      {
+       "text": "can't know",
+       "strong": true
+      },
+      {
+       "text": " whether the provider accepted it. Retrying risks a duplicate; not retrying risks loss. Since loss is the worse outcome, the system retries, and occasionally a user gets the same message twice. True exactly-once delivery to an external system (APNs, an SMS gateway, someone's inbox) isn't achievable; Lesson 3.6.10 showed that even distributed transactions can't extend to services that don't take part."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Reducing duplicates: dedup by event ID"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can make duplicates "
+      },
+      {
+       "text": "rare",
+       "strong": true
+      },
+      {
+       "text": " with a deduplication step and careful handling of each failure case:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a notification event first arrives, check whether it's been "
+         },
+         {
+          "text": "seen before",
+          "strong": true
+         },
+         {
+          "text": " by its "
+         },
+         {
+          "text": "event ID",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If seen, "
+         },
+         {
+          "text": "discard",
+          "strong": true
+         },
+         {
+          "text": " it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Otherwise, "
+         },
+         {
+          "text": "send",
+          "strong": true
+         },
+         {
+          "text": " it, and record the ID."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The event ID must be generated "
+      },
+      {
+       "text": "by the caller",
+       "strong": true
+      },
+      {
+       "text": " (or derived deterministically from the business event, such as "
+      },
+      {
+       "text": "order-5521-shipped",
+       "code": true
+      },
+      {
+       "text": "), so retries of the same logical notification carry the same ID. The \"seen\" set can live in the notification log or a fast store such as Redis with an expiry window."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "on event e:\n    if seen(e.event_id): return            # duplicate: drop it\n    mark_seen(e.event_id, status=\"sending\")\n    send_to_provider(e)\n    mark_status(e.event_id, \"sent\")"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This doesn't eliminate duplicates entirely (the crash-after-send-before-record window remains, and provider-side retries can duplicate too), but it makes them "
+      },
+      {
+       "text": "rare",
+       "strong": true
+      },
+      {
+       "text": ". Some providers also accept an idempotency key, which closes more of the gap."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Ordering"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because work is spread across many workers and retries, two notifications for the same user can arrive in a different order from the one they were sent in. Usually that's harmless. Where order matters (\"order shipped\" must not appear after \"order delivered\"), include a sequence number or timestamp in the payload so the app can drop stale updates, or route all of a user's events through one partition of the queue."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Exactly-once is a promise you can't keep",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Don't claim exactly-once delivery in an interview. Say: at-least-once with durable logging and retries, plus deduplication by event ID to make duplicates rare, and idempotency keys where providers support them."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain why the system chooses \"at least once\" over \"at most once\" for notifications, and how it limits the downside."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Losing a notification (such as a password reset or payment alert) is worse than occasionally sending it twice. So the system retries whenever the outcome is uncertain, which is at-least-once. Duplicates are limited by deduplicating on a caller-supplied event ID, recording send status, and using provider idempotency keys where available."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reliability-no-data-loss-exactly-once-attempts.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Notifications may be delayed or reordered but must not be lost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Persist every notification in a notification log with its status; retry pending and failed ones; use durable queues and acknowledge only after recording the outcome."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly-once delivery to third parties is impossible; uncertain sends are retried, so duplicates can happen."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deduplicate by a caller-supplied event ID (and use provider idempotency keys) to make duplicates rare."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reliability-no-data-loss-exactly-once-attempts.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 21,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 10 · Step 3 – Design deep dive; Reliability; How to prevent data loss?; Will recipients receive a notification exactly once?"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

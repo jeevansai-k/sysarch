@@ -1,0 +1,258 @@
+{
+ "id": "notification-system-exercise",
+ "kind": "design",
+ "title": "Design a notification system",
+ "order": 19,
+ "module": "notification-system",
+ "relatedTopics": [
+  "notification-types-and-contact-gathering",
+  "high-level-design-and-its-improvements",
+  "reliability-no-data-loss-exactly-once-attempts",
+  "settings-rate-limits-retries-security-monitoring-tracking"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a system that sends push notifications (iOS and Android), SMS and email for a large consumer app: about 10 million push, 1 million SMS and 5 million emails a day. Notifications are triggered by other services and scheduled jobs, should arrive quickly (soft real-time), must never be lost, and users can opt out."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "notification-system-exercise.step-1",
+   "title": "Scope and channels",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Confirm requirements and explain how each channel actually reaches a user."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Push, SMS, email; soft real-time; app- and job-triggered; opt-outs; volumes as given. Every channel goes through a provider: "
+      },
+      {
+       "text": "APNs",
+       "strong": true
+      },
+      {
+       "text": " (device token + JSON payload), "
+      },
+      {
+       "text": "FCM",
+       "strong": true
+      },
+      {
+       "text": ", an "
+      },
+      {
+       "text": "SMS gateway",
+       "strong": true
+      },
+      {
+       "text": ", an "
+      },
+      {
+       "text": "email service",
+       "strong": true
+      },
+      {
+       "text": ". Gather contact info at install (device tokens) and signup (email, phone); store users and devices separately (one user, many devices)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notification-system-exercise.step-2",
+   "title": "High-level design",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Propose a first design, critique it, then improve it."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Draft: services → one notification system → providers. Problems: single point of failure, can't scale parts independently, slow provider calls bottleneck it. Improved: stateless "
+      },
+      {
+       "text": "notification servers",
+       "strong": true
+      },
+      {
+       "text": " (internal APIs, validation, data lookup) with separate "
+      },
+      {
+       "text": "cache",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "database",
+       "strong": true
+      },
+      {
+       "text": "; "
+      },
+      {
+       "text": "one queue per channel",
+       "strong": true
+      },
+      {
+       "text": "; "
+      },
+      {
+       "text": "workers",
+       "strong": true
+      },
+      {
+       "text": " pull and call providers. Flow: call API → fetch metadata → enqueue → worker sends → provider delivers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notification-system-exercise.step-3",
+   "title": "Reliability",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you make sure notifications aren't lost, and how do you handle duplicates?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notification log",
+       "strong": true
+      },
+      {
+       "text": " with status per notification; durable queues; acknowledge only after recording outcome; background retry of pending/failed items. Exactly-once isn't possible with external providers, so use "
+      },
+      {
+       "text": "at-least-once",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "dedupe by caller-supplied event ID",
+       "strong": true
+      },
+      {
+       "text": " (plus provider idempotency keys)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notification-system-exercise.step-4",
+   "title": "Supporting components and wrap-up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What else does a production notification system need?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Templates",
+       "strong": true
+      },
+      {
+       "text": " (cached, localised). "
+      },
+      {
+       "text": "Settings",
+       "strong": true
+      },
+      {
+       "text": " checked before sending (channel and category opt-ins; legal for marketing). "
+      },
+      {
+       "text": "Per-user rate limits",
+       "strong": true
+      },
+      {
+       "text": " against fatigue. "
+      },
+      {
+       "text": "Retry queue",
+       "strong": true
+      },
+      {
+       "text": " with exponential backoff, alerts and fallback providers. "
+      },
+      {
+       "text": "Security",
+       "strong": true
+      },
+      {
+       "text": ": internal-only APIs, appKey/appSecret, provider credentials in a secrets manager. "
+      },
+      {
+       "text": "Monitoring",
+       "strong": true
+      },
+      {
+       "text": ": queue depth and age, provider errors, autoscale workers. "
+      },
+      {
+       "text": "Event tracking",
+       "strong": true
+      },
+      {
+       "text": ": sent, delivered, opened, clicked, unsubscribed into analytics."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Clarifies channels, volumes, soft real-time and opt-outs",
+  "Explains provider-based delivery (APNs, FCM, SMS, email) and contact-info gathering",
+  "Critiques the single-server design and proposes servers, cache, database, per-channel queues and workers",
+  "Guarantees no data loss with a notification log, durable queues and retries",
+  "Explains why exactly-once is impossible and dedupes by event ID",
+  "Includes templates, settings checks and per-user rate limiting",
+  "Covers retries with backoff, security of push APIs, monitoring and event tracking"
+ ]
+}

@@ -4,13 +4,890 @@
  "track": "part-4",
  "module": "notification-system",
  "title": "Settings, rate limits, retries, security, monitoring, tracking",
- "summary": "",
+ "summary": "Templates keep formats consistent, settings let users opt out per channel, rate limits stop notification fatigue, retries handle provider failures, app keys secure push APIs, queue depth is monitored, and delivery events are tracked. Together they form the final design.",
  "core": false,
  "order": 126,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 756,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "reliability-no-data-loss-exactly-once-attempts"
+ ],
+ "sections": [
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.overview",
+   "title": "Settings, rate limits, retries, security, monitoring, tracking",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sending a notification is the easy part. A production system needs several supporting components that respect users, protect the system and show you what's happening."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.notification-templates",
+   "title": "Notification templates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A large system sends millions of notifications a day, and many follow the same format. "
+      },
+      {
+       "text": "Templates",
+       "strong": true
+      },
+      {
+       "text": " avoid building each one from scratch. A template is a pre-formatted notification with placeholders for parameters, styling, tracking links and so on:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "Subject: Your {{item_name}} has shipped\nBody:    Hi {{first_name}}, good news! Your {{item_name}} is on its way and should\n         arrive by {{delivery_date}}. Track it here: {{tracking_url}}\nCTA:     Track my parcel"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Benefits: a "
+      },
+      {
+       "text": "consistent format",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "fewer errors",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "faster",
+       "strong": true
+      },
+      {
+       "text": " creation. Templates are cached (Lesson 4.4.2) and can be versioned and localised."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.notification-settings",
+   "title": "Notification settings",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Users get many notifications every day and can easily feel overwhelmed. Most products give users "
+      },
+      {
+       "text": "fine-grained control",
+       "strong": true
+      },
+      {
+       "text": " over their notification settings, stored in a settings table:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Column"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "user_id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "123456"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "channel",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "push / email / sms"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "opt_in",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "true / false"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(Often also a "
+      },
+      {
+       "text": "category",
+       "code": true
+      },
+      {
+       "text": " column, so users can allow order updates but block marketing.) "
+      },
+      {
+       "text": "Before",
+       "strong": true
+      },
+      {
+       "text": " any notification is sent, the system checks whether the user has opted in to that channel and category. Respecting opt-outs isn't just polite: for marketing email and SMS, it's often a "
+      },
+      {
+       "text": "legal requirement",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.rate-limiting",
+   "title": "Rate limiting",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 56,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To avoid overwhelming users, "
+      },
+      {
+       "text": "limit how many notifications a user can receive",
+       "strong": true
+      },
+      {
+       "text": ". This matters because users who feel spammed may "
+      },
+      {
+       "text": "turn off notifications completely",
+       "strong": true
+      },
+      {
+       "text": ", and then even the important ones don't reach them. A rate limiter per user and category (Module 4.1) caps, say, marketing pushes at two a day, while leaving security alerts unlimited."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.retry-mechanism",
+   "title": "Retry mechanism",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If a provider rejects or drops a send, the event moves to a "
+      },
+      {
+       "text": "retry queue",
+       "strong": true
+      },
+      {
+       "text": ". Repeated failure raises an "
+      },
+      {
+       "text": "alert",
+       "strong": true
+      },
+      {
+       "text": " for the on-call engineer. Retries should use "
+      },
+      {
+       "text": "exponential backoff",
+       "strong": true
+      },
+      {
+       "text": " with jitter and a maximum number of attempts, after which the notification is marked failed in the log. For providers that are down for long periods, workers can switch to a "
+      },
+      {
+       "text": "fallback",
+       "strong": true
+      },
+      {
+       "text": " provider (a second SMS gateway, for example)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.security-in-push-notifications",
+   "title": "Security in push notifications",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Push APIs must not be open to anyone. For iOS and Android, an "
+      },
+      {
+       "text": "appKey and appSecret",
+       "strong": true
+      },
+      {
+       "text": " are used to secure the notification APIs: only authenticated or verified clients may send push notifications. More broadly, the notification servers' APIs are internal only, callers are authenticated, and provider credentials (APNs certificates or keys, FCM service accounts) live in a secrets manager and are rotated."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.monitor-queued-notifications",
+   "title": "Monitor queued notifications",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Watch "
+      },
+      {
+       "text": "how many notifications are waiting",
+       "strong": true
+      },
+      {
+       "text": " in each queue. A backlog that keeps growing means the workers are falling behind. To avoid delays, "
+      },
+      {
+       "text": "add more workers",
+       "strong": true
+      },
+      {
+       "text": ". Queue depth per channel, the age of the oldest message, send latency, provider error rates and the retry queue size together give an early warning before users notice."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Queue depth rising for a sustained period triggers an alert, which leads to adding more workers.",
+     "caption": "Rising queue depth means workers can't keep up.",
+     "nodes": [
+      {
+       "id": "q",
+       "label": "Queue depth",
+       "kind": "queue",
+       "row": 0,
+       "col": 0,
+       "note": "rising for 20 min"
+      },
+      {
+       "id": "a",
+       "label": "Alert",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "workers falling behind"
+      },
+      {
+       "id": "s",
+       "label": "Autoscale workers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "q",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "s"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.events-tracking",
+   "title": "Events tracking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Did anyone read it? "
+      },
+      {
+       "text": "Open rates",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "click-through rates",
+       "strong": true
+      },
+      {
+       "text": " and overall "
+      },
+      {
+       "text": "engagement",
+       "strong": true
+      },
+      {
+       "text": " tell the business whether notifications help or annoy. Analytics services usually implement event tracking, so the notification system should integrate with one. Typical events: "
+      },
+      {
+       "text": "start",
+       "code": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "pending",
+       "code": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "sent",
+       "code": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "delivered",
+       "code": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "clicked",
+       "code": true
+      },
+      {
+       "text": ", with "
+      },
+      {
+       "text": "error",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "unsubscribed",
+       "code": true
+      },
+      {
+       "text": " branches. Each status change goes to the analytics pipeline."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A product manager sees open rates falling and many users disabling push entirely. Which components should the team look at first?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Templates and the database schema"
+       }
+      ],
+      [
+       {
+        "text": "Rate limiting and notification settings (fewer, more relevant notifications, finer opt-outs)"
+       }
+      ],
+      [
+       {
+        "text": "The retry queue"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Notification fatigue drives users to switch everything off; per-user rate limits and granular settings address it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.the-updated-design",
+   "title": "The updated design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 161,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Services call notification servers secured by authentication and rate limiting. Servers check settings, render templates from cache, write to the notification log, and enqueue per-channel events. Workers send via providers, use a retry queue on failure, and report events to analytics. Queue depth is monitored.",
+     "caption": "The final design adds checks, templates, logging, retries, monitoring and analytics.",
+     "nodes": [
+      {
+       "id": "svc",
+       "label": "Services",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "ns",
+       "label": "Notification servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "auth · rate limit · settings check"
+      },
+      {
+       "id": "tc",
+       "label": "Cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 1,
+       "note": "users · devices · templates"
+      },
+      {
+       "id": "log",
+       "label": "Notification log",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "q",
+       "label": "Per-channel queues",
+       "kind": "queue",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "w",
+       "label": "Workers",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "rq",
+       "label": "Retry queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "p",
+       "label": "Providers",
+       "kind": "external",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "an",
+       "label": "Analytics",
+       "kind": "store",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "svc",
+       "to": "ns"
+      },
+      {
+       "from": "ns",
+       "to": "tc",
+       "dir": "both"
+      },
+      {
+       "from": "ns",
+       "to": "log"
+      },
+      {
+       "from": "ns",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "p"
+      },
+      {
+       "from": "w",
+       "to": "rq",
+       "style": "dashed"
+      },
+      {
+       "from": "rq",
+       "to": "w",
+       "style": "dashed"
+      },
+      {
+       "from": "w",
+       "to": "an",
+       "label": "events"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compared with Lesson 4.4.2, the final design adds:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Authentication and rate limiting",
+          "strong": true
+         },
+         {
+          "text": " on the notification servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "settings check",
+          "strong": true
+         },
+         {
+          "text": " before anything is queued."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Templates",
+          "strong": true
+         },
+         {
+          "text": " in the cache."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "notification log",
+          "strong": true
+         },
+         {
+          "text": " for durability and deduplication (Lesson 4.4.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "retry queue",
+          "strong": true
+         },
+         {
+          "text": " with backoff and alerts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitoring",
+          "strong": true
+         },
+         {
+          "text": " of queue depth and "
+         },
+         {
+          "text": "event tracking",
+          "strong": true
+         },
+         {
+          "text": " into analytics."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Wrap up a notification-system answer by listing: per-channel queues and workers; at-least-once delivery with a log, retries and dedup by event ID; settings and opt-outs; per-user rate limits; templates; security of push APIs and provider credentials; queue-depth monitoring; event tracking. Mention timezone-aware scheduling and quiet hours if time allows."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name five components that the final notification design adds beyond servers, queues and workers."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Any five of: notification templates, user notification settings checks, per-user rate limiting, a retry queue with backoff and alerting, authentication with appKey/appSecret for push APIs, monitoring of queued notifications, event tracking for analytics, and the notification log for durability and dedup."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 9,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Templates give consistent, fast, error-free notification content."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Check per-user, per-channel (and per-category) settings before sending; respect opt-outs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rate-limit notifications per user to prevent fatigue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Failed sends go to a retry queue with backoff, alerting and fallbacks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Secure push APIs with app keys and keep provider credentials in a secrets manager."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitor queue depth to add workers in time; track delivery and engagement events."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-rate-limits-retries-security-monitoring-tracking.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 10,
+   "words": 30,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 10 · Additional components and considerations; Notification template; Notification setting; Rate limiting; Retry mechanism; Security in push notifications; Monitor queued notifications; Events tracking; Updated design; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
