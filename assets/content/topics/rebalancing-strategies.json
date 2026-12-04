@@ -4,13 +4,744 @@
  "track": "part-3",
  "module": "partitioning",
  "title": "Rebalancing strategies",
- "summary": "",
+ "summary": "As clusters grow or shrink, partitions must move. Never use hash mod N; use many fixed partitions, dynamic splitting, or a number of partitions proportional to the nodes.",
  "core": true,
  "order": 65,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1044,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "secondary-indexes-by-document-vs-by-term"
+ ],
+ "sections": [
+  {
+   "id": "rebalancing-strategies.overview",
+   "title": "Rebalancing strategies",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 99,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A partitioned cluster never stays the same shape for long. Traffic grows and you add CPU. Data grows and you add disks. A machine dies and its work has to land somewhere. Each of these events means shifting data and traffic between machines, and that shifting is called "
+      },
+      {
+       "text": "rebalancing",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whatever scheme you use, a good rebalance should:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "End fair",
+          "strong": true
+         },
+         {
+          "text": ": afterwards, storage and request load are spread evenly across nodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stay online",
+          "strong": true
+         },
+         {
+          "text": ": reads and writes keep working while data is in flight."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Move little",
+          "strong": true
+         },
+         {
+          "text": ": only the data that "
+         },
+         {
+          "text": "has",
+          "em": true
+         },
+         {
+          "text": " to move is copied, so the network and disks aren't flooded."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rebalancing-strategies.the-tempting-mistake-hash-mod-n",
+   "title": "The tempting mistake: hash mod N",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 186,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If keys are hashed anyway, why not just pick the node with "
+      },
+      {
+       "text": "hash(key) mod N",
+       "code": true
+      },
+      {
+       "text": "? It's one line of code. The trouble starts the day N changes. Take a key whose hash is 123,456:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Nodes (N)"
+       }
+      ],
+      [
+       {
+        "text": "123456 mod N",
+        "code": true
+       }
+      ],
+      [
+       {
+        "text": "Node for key k"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "10"
+        }
+       ],
+       [
+        {
+         "text": "6"
+        }
+       ],
+       [
+        {
+         "text": "node 6"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "11"
+        }
+       ],
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "node 3"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "12"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "node 0"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Growing from 10 to 11 machines sends this key from node 6 to node 3, and the same thing happens to almost every other key. You wanted to move roughly a tenth of the data onto the newcomer; instead you reshuffle nearly all of it. That violates rule 3 badly."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A cluster using "
+        },
+        {
+         "text": "hash(key) mod N",
+         "code": true
+        },
+        {
+         "text": " grows from 8 to 9 nodes. Roughly what share of keys must move?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "About 1/9"
+       }
+      ],
+      [
+       {
+        "text": "About half"
+       }
+      ],
+      [
+       {
+        "text": "Most of them"
+       }
+      ],
+      [
+       {
+        "text": "around 8/9"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Changing the divisor changes the remainder for nearly every hash value. Ideally only about 1/9 would need to move to the new node."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cure, in every strategy below, is to "
+      },
+      {
+       "text": "decouple keys from nodes",
+       "strong": true
+      },
+      {
+       "text": " with an extra layer: keys map to partitions, partitions map to nodes, and only the second mapping changes when machines come and go."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rebalancing-strategies.strategy-1-lots-of-small-fixed-partitions",
+   "title": "Strategy 1: lots of small, fixed partitions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 190,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Decide up front on far more partitions than you will ever have machines. Ten machines and a thousand partitions, say, so each machine carries about a hundred."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When an eleventh machine arrives, it takes a handful of partitions from each of the ten until everyone holds roughly ninety. Losing a machine runs the same process in reverse. Crucially, "
+      },
+      {
+       "text": "a key never changes partition",
+       "strong": true
+      },
+      {
+       "text": ". The hash-to-partition mapping is frozen; only the partition-to-machine table is edited. While a partition is being copied, its old owner keeps serving it, and ownership flips once the copy has caught up."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Three nodes hold nine partitions. A new node joins and takes one partition from each existing node; keys never change partition, only partitions change node.",
+     "caption": "Whole partitions move; keys stay in their partitions.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Node A",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "P1 P2 P3 → keeps P1 P2"
+      },
+      {
+       "id": "b",
+       "label": "Node B",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "P4 P5 P6 → keeps P4 P5"
+      },
+      {
+       "id": "c",
+       "label": "Node C",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "P7 P8 P9 → keeps P7 P8"
+      },
+      {
+       "id": "n",
+       "label": "New node",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "receives P3 P6 P9"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "n",
+       "style": "dashed"
+      },
+      {
+       "from": "b",
+       "to": "n",
+       "style": "dashed"
+      },
+      {
+       "from": "c",
+       "to": "n",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A bonus: heterogeneous hardware is easy. Give the beefy machine 150 partitions and the small one 50."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The weak spot is the number itself. You fix it on day one, and every partition is then a fixed "
+      },
+      {
+       "text": "fraction",
+       "em": true
+      },
+      {
+       "text": " of the data. If the dataset grows a thousandfold, each partition grows a thousandfold too. Huge partitions make every move and every recovery slow; tiny partitions waste memory and bookkeeping. Picking a count that is right both for year one and year five is guesswork when growth is unpredictable. Riak, Elasticsearch, Couchbase and Voldemort take this route."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rebalancing-strategies.strategy-2-split-and-merge-as-you-go",
+   "title": "Strategy 2: split and merge as you go",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 275,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Key-range partitioning makes fixed boundaries especially painful: guess the ranges wrong and most data piles into one partition, and redrawing boundaries by hand is miserable. So range-partitioned systems such as HBase and RethinkDB let partitions "
+      },
+      {
+       "text": "resize themselves",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A partition that grows past a size limit (around 10 GB by default in HBase) "
+         },
+         {
+          "text": "splits",
+          "strong": true
+         },
+         {
+          "text": " into two halves."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A partition that shrinks after heavy deletes can "
+         },
+         {
+          "text": "merge",
+          "strong": true
+         },
+         {
+          "text": " with its neighbour."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If that sounds like a B-tree page splitting (Lesson 2.2.3), it is the same idea one level up. After a split, one half can be shipped to a less busy machine."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The nice property is that the partition count "
+      },
+      {
+       "text": "tracks the data",
+       "strong": true
+      },
+      {
+       "text": ": a small database has a few partitions and little overhead, a big one has many, and each stays within a sane size."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The catch is the very beginning. An empty table has nothing to split, so it starts as "
+      },
+      {
+       "text": "one partition on one machine",
+       "strong": true
+      },
+      {
+       "text": ", and every early write queues up there while the rest of the cluster idles. HBase and MongoDB let you "
+      },
+      {
+       "text": "pre-split",
+       "strong": true
+      },
+      {
+       "text": ": declare a set of initial boundaries before loading data. That only works if you can predict roughly how keys will be distributed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Splitting is not limited to key ranges; MongoDB splits hash-partitioned collections dynamically as well."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A new HBase-style table starts empty and receives a burst of writes. Why might one node be overloaded at first, and how can you prevent it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An empty table has a single partition until it grows large enough to split, so every write goes to one node. Pre-splitting the table into several partitions based on the expected key distribution spreads the initial load."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rebalancing-strategies.strategy-3-a-fixed-number-of-partitions-per-machine",
+   "title": "Strategy 3: a fixed number of partitions per machine",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 217,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare the first two. With fixed partitions, partition "
+      },
+      {
+       "text": "size",
+       "em": true
+      },
+      {
+       "text": " follows the data. With dynamic splitting, partition "
+      },
+      {
+       "text": "count",
+       "em": true
+      },
+      {
+       "text": " follows the data. Neither one cares how many machines you have."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cassandra and ScyllaDB tie the count to the "
+      },
+      {
+       "text": "machines",
+       "strong": true
+      },
+      {
+       "text": " instead: every node owns a set number of partitions (historically 256 token ranges per node in Cassandra; newer versions use fewer, placed more carefully)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep the same machines while data grows, and partitions get bigger."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add machines, and partitions get smaller again."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Since more data usually means more machines anyway, partition size stays roughly steady."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A joining node picks that many existing partitions "
+      },
+      {
+       "text": "at random",
+       "strong": true
+      },
+      {
+       "text": ", cuts each in two, and adopts one half. Any single random cut can be lopsided, but averaged over hundreds of cuts the newcomer ends up with about its fair share. Random cut points only make sense when keys are hashed, because you pick points in the hash space. This is the scheme closest to the original idea of consistent hashing, which Module 3.3 builds up from scratch."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Three rebalancing strategies",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fixed partitions: simple, only whole partitions move, but the count must be chosen up front. Dynamic splitting: adapts to data size, but starts with one partition unless pre-split. Per-node partitions: partition size stays stable as data and nodes grow together, but needs hash partitioning and random splits."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rebalancing-strategies.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rebalancing must share load fairly, keep serving during the move, and move as little data as possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Never use hash mod N: changing N moves almost every key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fixed partitions: many more partitions than nodes; whole partitions move."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dynamic partitioning: split and merge by size; pre-split empty databases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partitions proportional to nodes: each node owns a fixed number of partitions; new nodes split random existing ones."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rebalancing-strategies.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 6 · Rebalancing Partitions; Strategies for Rebalancing · pp. 209–214"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

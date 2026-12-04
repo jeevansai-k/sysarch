@@ -4,13 +4,569 @@
  "track": "part-3",
  "module": "partitioning",
  "title": "Partitioning with replication; by key range",
- "summary": "",
+ "summary": "Split a dataset into partitions so no single machine holds or serves everything. Partitions are replicated too. Assigning contiguous key ranges keeps keys sorted but invites hot spots.",
  "core": true,
  "order": 62,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 971,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "quorum-limits-sloppy-quorums-hinted-handoff-concurrent",
+  "sharding-the-database-and-the-full-picture"
+ ],
+ "sections": [
+  {
+   "id": "partitioning-with-replication-by-key-range.overview",
+   "title": "Partitioning with replication; by key range",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replication gives you copies. Copies alone do not help when the data is too big for one machine, or when one machine cannot keep up with the writes, because every replica still holds and processes "
+      },
+      {
+       "text": "everything",
+       "strong": true
+      },
+      {
+       "text": ". The answer is to cut the data into pieces."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-with-replication-by-key-range.vocabulary",
+   "title": "Vocabulary",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The industry never agreed on a word. This course says "
+      },
+      {
+       "text": "partition",
+       "strong": true
+      },
+      {
+       "text": ". You will also meet "
+      },
+      {
+       "text": "shard",
+       "strong": true
+      },
+      {
+       "text": " (MongoDB, Elasticsearch, most blog posts), "
+      },
+      {
+       "text": "region",
+       "em": true
+      },
+      {
+       "text": " (HBase), "
+      },
+      {
+       "text": "tablet",
+       "em": true
+      },
+      {
+       "text": " (Bigtable, Spanner), "
+      },
+      {
+       "text": "vnode",
+       "em": true
+      },
+      {
+       "text": " (Cassandra, Riak) and "
+      },
+      {
+       "text": "vBucket",
+       "em": true
+      },
+      {
+       "text": " (Couchbase). They all mean the same thing: a slice of the data where every row, document or key has a single home. You can think of each slice as a little database in its own right, even if the system can still run some queries that span slices."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The point is "
+      },
+      {
+       "text": "scalability",
+       "strong": true
+      },
+      {
+       "text": ". Different partitions can live on different machines in a shared-nothing cluster, so a large dataset is spread over many disks and query load is spread over many processors. A query that touches one partition is served by one node, and adding nodes adds throughput for such queries. Large, complex queries can sometimes be parallelised across many nodes (Lesson 3.2.6)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-with-replication-by-key-range.partitions-are-replicated-too",
+   "title": "Partitions are replicated too",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Partitioning and replication are usually combined. Each partition has copies on several nodes, so a node stores replicas of "
+      },
+      {
+       "text": "several",
+       "strong": true
+      },
+      {
+       "text": " partitions. Under single-leader replication that means one machine can be in charge of partition 4 while quietly copying partitions 1 and 7 from other machines."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Three nodes each hold several partitions. Each partition has one leader copy and follower copies spread across other nodes, so every node leads some partitions and follows others.",
+     "caption": "Every node leads some partitions and follows others.",
+     "nodes": [
+      {
+       "id": "n1",
+       "label": "Node 1",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "leads P1 · follows P2, P3"
+      },
+      {
+       "id": "n2",
+       "label": "Node 2",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "leads P2 · follows P1, P3"
+      },
+      {
+       "id": "n3",
+       "label": "Node 3",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "leads P3 · follows P1, P2"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n1",
+       "to": "n2",
+       "label": "P1 changes",
+       "style": "dashed"
+      },
+      {
+       "from": "n2",
+       "to": "n3",
+       "label": "P2 changes",
+       "style": "dashed"
+      },
+      {
+       "from": "n3",
+       "to": "n1",
+       "label": "P3 changes",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Everything from Module 3.1 still holds, just per partition. How you slice the data and how you copy each slice are largely separate decisions, so from here on this module talks only about slicing and leaves the copies implicit."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-with-replication-by-key-range.the-goal-spread-data-and-load-evenly",
+   "title": "The goal: spread data and load evenly",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 188,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you decide which records go on which node? The aim is to spread data and query load "
+      },
+      {
+       "text": "evenly",
+       "strong": true
+      },
+      {
+       "text": ". If ten nodes share the work fairly, they can handle ten times the data and ten times the throughput of one."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the split is unfair, some partitions get more data or queries than others; the partitioning is "
+      },
+      {
+       "text": "skewed",
+       "strong": true
+      },
+      {
+       "text": ". Skew makes partitioning much less effective: in the extreme, all the load lands on one partition, so nine of ten nodes sit idle while one is the bottleneck. A partition with disproportionately high load is a "
+      },
+      {
+       "text": "hot spot",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest way to avoid hot spots would be to place records on random nodes. That spreads data well, but then you have no idea where a given record is, so reading it means asking every node in parallel. We can do better with a key-value model, where you always access records by primary key."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ten nodes hold partitions, but one partition receives 70% of all queries. What is that partition called, and what does it do to scalability?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A replica; it doubles throughput"
+       }
+      ],
+      [
+       {
+        "text": "A hot spot; the overloaded node becomes the bottleneck and most other nodes sit underused"
+       }
+      ],
+      [
+       {
+        "text": "A shard key; it balances load"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Skewed load concentrates work on one node, so adding nodes barely helps."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-with-replication-by-key-range.partitioning-by-key-range",
+   "title": "Partitioning by key range",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 421,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One approach is to give each partition a "
+      },
+      {
+       "text": "continuous range of keys",
+       "strong": true
+      },
+      {
+       "text": ", from some minimum to some maximum, like the volumes of a printed encyclopaedia (A–B, C–D, …). If you know the boundaries between ranges, you can tell immediately which partition holds a key, and if you know which node holds which partition, you can ask that node directly."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The ranges are not necessarily equal in width, because data is not evenly distributed. Imagine a store of sensor readings keyed by station name: far more station names start with \"S\" than with \"X\". Equal ranges of letters would give some partitions far more data than others. Instead the "
+      },
+      {
+       "text": "boundaries adapt to the data",
+       "strong": true
+      },
+      {
+       "text": ". They can be chosen manually by an administrator or automatically by the database (Lesson 3.2.4). Bigtable, HBase, RethinkDB, and earlier versions of MongoDB use this strategy."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Within each partition, keys can be kept "
+      },
+      {
+       "text": "in sorted order",
+       "strong": true
+      },
+      {
+       "text": " (as in SSTables and LSM-trees, Lesson 2.2.2). Sorted keys make "
+      },
+      {
+       "text": "range scans",
+       "strong": true
+      },
+      {
+       "text": " cheap. Better still, if you build the key out of several parts, one scan can pull back a whole family of related rows. For a weather network:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "key = station_id + \"/\" + timestamp       e.g.  \"OSL-42/2026-03-01T09:15:00\"\nscan from \"OSL-42/2026-03-01\" to \"OSL-42/2026-03-02\"\n   → all readings for station OSL-42 on 1 March"
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The hot-spot trap of key ranges"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Key-range partitioning has a nasty failure mode: some access patterns produce hot spots. Suppose instead the key were "
+      },
+      {
+       "text": "just the timestamp",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "key = \"2026-03-01T09:15:00.123\""
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Partitions then correspond to ranges of time, say one partition per day. All of "
+      },
+      {
+       "text": "today's",
+       "strong": true
+      },
+      {
+       "text": " writes go to the "
+      },
+      {
+       "text": "same partition",
+       "strong": true
+      },
+      {
+       "text": ", so that one partition is overloaded with writes while the others sit idle."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The fix is to put something "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " the timestamp in the key, as in the station example above: prefix each key with the station ID. Writes from many stations are then spread across many partitions, as long as there are many stations writing at the same time. The price: to fetch the readings of "
+      },
+      {
+       "text": "many stations",
+       "strong": true
+      },
+      {
+       "text": " in a time range, you must run a separate range query for each station."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Key ranges",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sorted key ranges give efficient range scans and let related records sit together. But they put sequential keys (timestamps, increasing IDs) on the same partition, creating write hot spots unless the key is prefixed with something that spreads load."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A logging system partitions by key range and uses the log's timestamp as the key. What goes wrong, and how would you fix it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "All current writes hit the partition covering \"now\", making it a hot spot. Prefix the key with something that varies across writers (such as a source or service ID) so writes spread over partitions."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-with-replication-by-key-range.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partitioning (sharding) splits a dataset so each record lives in one partition; partitions go on different nodes for scalability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partitions are also replicated; a node leads some partitions and follows others."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aim for even spread; skew and hot spots waste the cluster."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Key-range partitioning assigns contiguous, data-adaptive key ranges; sorted keys make range scans easy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sequential keys such as timestamps create write hot spots; prefix keys to spread writes, at the cost of more queries."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioning-with-replication-by-key-range.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 6 · Partitioning and Replication; Partitioning by Key Range · pp. 199–203"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

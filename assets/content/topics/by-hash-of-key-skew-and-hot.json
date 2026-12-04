@@ -4,13 +4,623 @@
  "track": "part-3",
  "module": "partitioning",
  "title": "By hash of key; skew and hot spots",
- "summary": "",
+ "summary": "Hashing keys spreads them evenly across partitions but scatters ranges. Compound keys recover some range queries, and truly hot keys still need application-level tricks.",
  "core": true,
  "order": 63,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 793,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "partitioning-with-replication-by-key-range"
+ ],
+ "sections": [
+  {
+   "id": "by-hash-of-key-skew-and-hot.overview",
+   "title": "By hash of key; skew and hot spots",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because of the skew and hot-spot risks of key ranges, many distributed datastores assign keys to partitions with a "
+      },
+      {
+       "text": "hash function",
+       "strong": true
+      },
+      {
+       "text": " instead."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "by-hash-of-key-skew-and-hot.partitioning-by-hash",
+   "title": "Partitioning by hash",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 374,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A good hash function takes skewed input and makes it look uniformly distributed. Two very similar keys, "
+      },
+      {
+       "text": "user:1000",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "user:1001",
+       "code": true
+      },
+      {
+       "text": ", get completely different hashes. For partitioning, the hash does not need to be cryptographically strong; it needs to spread keys well and, importantly, be "
+      },
+      {
+       "text": "consistent across processes",
+       "strong": true
+      },
+      {
+       "text": ". Some languages' built-in hash functions give different answers in different processes (as a defence against certain attacks), which makes them unusable here. Databases use stable functions such as MurmurHash or a truncated MD5."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each partition is then assigned a "
+      },
+      {
+       "text": "range of hash values",
+       "strong": true
+      },
+      {
+       "text": " rather than a range of keys. Every key whose hash falls in a partition's range is stored there. The boundaries can be evenly spaced or chosen pseudo-randomly."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Keys pass through a hash function; each partition owns a range of hash values, so neighbouring keys such as user 1000 and user 1001 land on different partitions.",
+     "caption": "Neighbouring keys, distant partitions.",
+     "nodes": [
+      {
+       "id": "k1",
+       "label": "user:1000",
+       "kind": "note",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "k2",
+       "label": "user:1001",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "h",
+       "label": "Hash function",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "p1",
+       "label": "Partition A",
+       "kind": "db",
+       "row": 2,
+       "col": 0,
+       "note": "hashes 0–3FFF…"
+      },
+      {
+       "id": "p2",
+       "label": "Partition C",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "hashes 8000–BFFF…"
+      }
+     ],
+     "edges": [
+      {
+       "from": "k1",
+       "to": "h"
+      },
+      {
+       "from": "k2",
+       "to": "h"
+      },
+      {
+       "from": "h",
+       "to": "p1",
+       "label": "0x1A3…"
+      },
+      {
+       "from": "h",
+       "to": "p2",
+       "label": "0x9F2…"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Hashing vs consistent hashing",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Assigning ranges of hash values to partitions is often loosely called \"consistent hashing\". Strictly, consistent hashing is a specific technique for choosing those boundaries so few keys move when nodes join or leave. Module 3.3 covers it properly; in databases the term is often used loosely."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What hashing costs: range queries"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hashing gives up a nice property of key ranges: "
+      },
+      {
+       "text": "efficient range queries",
+       "strong": true
+      },
+      {
+       "text": ". Keys that were adjacent are now scattered over all partitions, so their sort order is lost. Some databases with hash partitioning send any range query to "
+      },
+      {
+       "text": "all",
+       "strong": true
+      },
+      {
+       "text": " partitions; others don't support range queries on the primary key at all."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Compound keys: a middle path"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some wide-column stores offer a compromise. A table can have a "
+      },
+      {
+       "text": "compound primary key",
+       "strong": true
+      },
+      {
+       "text": " made of several columns:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only the "
+         },
+         {
+          "text": "first",
+          "strong": true
+         },
+         {
+          "text": " part of the key is hashed to choose the partition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "other",
+          "strong": true
+         },
+         {
+          "text": " columns act as a concatenated index for sorting rows within that partition."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A range query can't scan across values of the first column, but if you fix the first column you can scan a range of the others efficiently."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example, a social app storing posts:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "PRIMARY KEY ((user_id), posted_at)\n-- user_id is hashed → which partition\n-- posted_at sorts rows within the partition\nSELECT * FROM posts WHERE user_id = 42 AND posted_at > '2026-01-01';\n   → one partition, one sorted range scan"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Different users' posts spread across partitions, but each user's posts are stored together, sorted by time. This "
+      },
+      {
+       "text": "one-to-many",
+       "strong": true
+      },
+      {
+       "text": " pattern, one user and many items ordered by time, fits compound keys very well."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A table uses PRIMARY KEY ((device_id), recorded_at). Which query is efficient?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "All readings from every device between 9:00 and 10:00"
+       }
+      ],
+      [
+       {
+        "text": "All readings from device 7 between 9:00 and 10:00"
+       }
+      ],
+      [
+       {
+        "text": "The device with the highest reading ever"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fixing the hashed column (device_id) selects one partition, where rows are sorted by recorded_at, so the time range is a single scan."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "by-hash-of-key-skew-and-hot.skewed-workloads-and-hot-keys",
+   "title": "Skewed workloads and hot keys",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 314,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hashing evens out "
+      },
+      {
+       "text": "many different",
+       "em": true
+      },
+      {
+       "text": " keys. It does nothing for "
+      },
+      {
+       "text": "one",
+       "em": true
+      },
+      {
+       "text": " key that everybody wants. A hash is deterministic, so "
+      },
+      {
+       "text": "post:9001",
+       "code": true
+      },
+      {
+       "text": " lands on the same partition every single time; if half your traffic is about that post, half your traffic lands on one node."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is not hypothetical. On a social platform, a celebrity with tens of millions of followers can trigger a storm of activity when they post: thousands of writes (comments, likes) to the "
+      },
+      {
+       "text": "same key",
+       "strong": true
+      },
+      {
+       "text": " within seconds, and huge read load on that post."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Few databases notice this situation and fix it for you. In practice the "
+      },
+      {
+       "text": "application",
+       "strong": true
+      },
+      {
+       "text": " has to step in. The classic trick for a key you know will be hot is to "
+      },
+      {
+       "text": "fan it out with a suffix",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Append a random two-digit number to the key ("
+         },
+         {
+          "text": "post:9001:00",
+          "code": true
+         },
+         {
+          "text": " … "
+         },
+         {
+          "text": "post:9001:99",
+          "code": true
+         },
+         {
+          "text": "). Writes to that key are now spread across "
+         },
+         {
+          "text": "100 different keys",
+          "strong": true
+         },
+         {
+          "text": ", which can be in different partitions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The cost: every "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": " of that key must now read all 100 keys and combine the results."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It also needs bookkeeping: you only want to do this for the small number of hot keys, and you need a way to know which keys are split."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Splitting a hot key",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Spreading one key over N sub-keys divides its write load by N, but multiplies read work by N and adds bookkeeping to track which keys are split. Use it only for the few keys that are truly hot."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "The future",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Data systems may one day detect and rebalance hot keys automatically. Until then, choose keys with skew in mind, and handle the known hot keys in the application."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't hash partitioning on its own fix a hot key such as a celebrity's post?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A single key always hashes to the same partition, so every request for it still lands on one node. Spreading it requires splitting the key itself, for example with random suffixes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "by-hash-of-key-skew-and-hot.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hash partitioning spreads keys evenly by assigning partitions ranges of hash values; use a stable hash."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It sacrifices efficient range queries over the primary key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compound keys hash the first column for placement and sort by the rest, giving efficient scans within one partition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One very hot key still lands on one partition; applications can split it with random suffixes at the cost of extra reads."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "by-hash-of-key-skew-and-hot.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 6 · Partitioning by Hash of Key; Skewed Workloads and Relieving Hot Spots · pp. 203–205"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
