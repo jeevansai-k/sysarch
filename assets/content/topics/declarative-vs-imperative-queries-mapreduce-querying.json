@@ -4,13 +4,940 @@
  "track": "part-2",
  "module": "data-models-and-query-languages",
  "title": "Declarative vs imperative queries; MapReduce querying",
- "summary": "",
+ "summary": "Declarative queries say what you want and let the database decide how; imperative code spells out the steps. The same contrast appears in web styling and in MapReduce-style querying.",
  "core": false,
  "order": 31,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 752,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "relational-vs-document-today-schema-flexibility-locality"
+ ],
+ "sections": [
+  {
+   "id": "declarative-vs-imperative-queries-mapreduce-querying.overview",
+   "title": "Declarative vs imperative queries; MapReduce querying",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When the relational model arrived it brought a new way of querying: "
+      },
+      {
+       "text": "SQL",
+       "strong": true
+      },
+      {
+       "text": " is a "
+      },
+      {
+       "text": "declarative",
+       "strong": true
+      },
+      {
+       "text": " language, whereas the hierarchical and network databases were queried with "
+      },
+      {
+       "text": "imperative",
+       "strong": true
+      },
+      {
+       "text": " code. The difference matters far beyond databases."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "declarative-vs-imperative-queries-mapreduce-querying.imperative-vs-declarative",
+   "title": "Imperative vs declarative",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 82,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose you have a list of tracks and want those in the \"jazz\" genre."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An "
+      },
+      {
+       "text": "imperative",
+       "strong": true
+      },
+      {
+       "text": " version tells the computer each step:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "def jazz_tracks(tracks):\n    result = []\n    for t in tracks:\n        if t.genre == \"jazz\":\n            result.append(t)\n    return result",
+     "tokens": [
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "jazz_tracks",
+       "kind": "title"
+      },
+      {
+       "text": "(tracks)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    result = []\n    "
+      },
+      {
+       "text": "for",
+       "kind": "keyword"
+      },
+      {
+       "text": " t "
+      },
+      {
+       "text": "in",
+       "kind": "keyword"
+      },
+      {
+       "text": " tracks:\n        "
+      },
+      {
+       "text": "if",
+       "kind": "keyword"
+      },
+      {
+       "text": " t.genre == "
+      },
+      {
+       "text": "\"jazz\"",
+       "kind": "string"
+      },
+      {
+       "text": ":\n            result.append(t)\n    "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " result"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "declarative",
+       "strong": true
+      },
+      {
+       "text": " version states the pattern of the result and leaves the method to the system:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "sql",
+     "code": "SELECT * FROM tracks WHERE genre = 'jazz';",
+     "tokens": [
+      {
+       "text": "SELECT",
+       "kind": "keyword"
+      },
+      {
+       "text": " * "
+      },
+      {
+       "text": "FROM",
+       "kind": "keyword"
+      },
+      {
+       "text": " tracks "
+      },
+      {
+       "text": "WHERE",
+       "kind": "keyword"
+      },
+      {
+       "text": " genre = "
+      },
+      {
+       "text": "'jazz'",
+       "kind": "string"
+      },
+      {
+       "text": ";"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a declarative language you specify "
+      },
+      {
+       "text": "what",
+       "em": true
+      },
+      {
+       "text": " data you want, its conditions and how it should be transformed (sorted, grouped, aggregated), but not "
+      },
+      {
+       "text": "how",
+       "em": true
+      },
+      {
+       "text": " to get it. Choosing indexes, join methods and the order of operations is the job of the database's "
+      },
+      {
+       "text": "query optimiser",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "declarative-vs-imperative-queries-mapreduce-querying.why-declarative-wins-for-databases",
+   "title": "Why declarative wins for databases",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 162,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concise and easier to work with.",
+          "strong": true
+         },
+         {
+          "text": " A query says what it means; the algorithm is not tangled into it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The database can improve without breaking queries.",
+          "strong": true
+         },
+         {
+          "text": " Because a declarative query does not specify an order or a method, the database is free to reorganise storage (for example compact data on disk, or switch to a new index) and existing queries keep working. Imperative code that walks records in a particular order would break, or depend on details the database never promised."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Parallel execution.",
+          "strong": true
+         },
+         {
+          "text": " CPUs now gain speed by adding cores rather than higher clock rates. Imperative code that specifies instructions in a particular order is very hard to spread across cores and machines. Declarative queries only specify the pattern of the result, so the database can run them in parallel automatically."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can a database reorganise its storage without breaking declarative queries?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Declarative queries are cached forever"
+       }
+      ],
+      [
+       {
+        "text": "They describe the result, not the steps or order, so the engine may choose any method that produces it"
+       }
+      ],
+      [
+       {
+        "text": "Storage never changes in relational databases"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The query fixes what is wanted, not how. The engine is free to change indexes, layout and execution plans underneath."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "declarative-vs-imperative-queries-mapreduce-querying.the-same-idea-on-the-web",
+   "title": "The same idea on the web",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 131,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The advantage is not limited to databases. Imagine a web page listing music genres, where the currently selected genre should be highlighted with a blue background."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "declarative",
+       "strong": true
+      },
+      {
+       "text": " way is a CSS rule:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "css",
+     "code": "li.selected > p { background-color: steelblue; }",
+     "tokens": [
+      {
+       "text": "li",
+       "kind": "selector-tag"
+      },
+      {
+       "text": ".selected",
+       "kind": "selector-class"
+      },
+      {
+       "text": " > "
+      },
+      {
+       "text": "p",
+       "kind": "selector-tag"
+      },
+      {
+       "text": " { "
+      },
+      {
+       "text": "background-color",
+       "kind": "attribute"
+      },
+      {
+       "text": ": steelblue; }"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The selector is a pattern: any "
+      },
+      {
+       "text": "<p>",
+       "code": true
+      },
+      {
+       "text": " directly inside an "
+      },
+      {
+       "text": "<li>",
+       "code": true
+      },
+      {
+       "text": " with class "
+      },
+      {
+       "text": "selected",
+       "code": true
+      },
+      {
+       "text": ". The browser applies the style whenever the pattern matches, including after the selection changes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "imperative",
+       "strong": true
+      },
+      {
+       "text": " way uses JavaScript to walk the document tree, find the selected element and set its style:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "javascript",
+     "code": "// Walk every list item; colour the paragraphs inside the selected one.\nconst items = document.querySelectorAll(\"li\");\nitems.forEach((item) => {\n  if (!item.classList.contains(\"selected\")) return;\n  Array.from(item.children)\n    .filter((el) => el.tagName === \"P\")\n    .forEach((p) => { p.style.backgroundColor = \"steelblue\"; });\n});",
+     "tokens": [
+      {
+       "text": "// Walk every list item; colour the paragraphs inside the selected one.",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "const",
+       "kind": "keyword"
+      },
+      {
+       "text": " items = "
+      },
+      {
+       "text": "document",
+       "kind": "built_in"
+      },
+      {
+       "text": ".querySelectorAll("
+      },
+      {
+       "text": "\"li\"",
+       "kind": "string"
+      },
+      {
+       "text": ");\nitems.forEach("
+      },
+      {
+       "text": "(",
+       "kind": "function"
+      },
+      {
+       "text": "item",
+       "kind": "params"
+      },
+      {
+       "text": ") =>",
+       "kind": "function"
+      },
+      {
+       "text": " {\n  "
+      },
+      {
+       "text": "if",
+       "kind": "keyword"
+      },
+      {
+       "text": " (!item.classList.contains("
+      },
+      {
+       "text": "\"selected\"",
+       "kind": "string"
+      },
+      {
+       "text": ")) "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": ";\n  "
+      },
+      {
+       "text": "Array",
+       "kind": "built_in"
+      },
+      {
+       "text": ".from(item.children)\n    .filter("
+      },
+      {
+       "text": "(",
+       "kind": "function"
+      },
+      {
+       "text": "el",
+       "kind": "params"
+      },
+      {
+       "text": ") =>",
+       "kind": "function"
+      },
+      {
+       "text": " el.tagName === "
+      },
+      {
+       "text": "\"P\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    .forEach("
+      },
+      {
+       "text": "(",
+       "kind": "function"
+      },
+      {
+       "text": "p",
+       "kind": "params"
+      },
+      {
+       "text": ") =>",
+       "kind": "function"
+      },
+      {
+       "text": " { p.style.backgroundColor = "
+      },
+      {
+       "text": "\"steelblue\"",
+       "kind": "string"
+      },
+      {
+       "text": "; });\n});"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is longer, harder to read, and fragile. When the selection moves to another item, the old highlight stays unless more code removes it. And if a faster API appears, this code must be rewritten to benefit, whereas the browser can improve how it applies CSS without any change to the stylesheet."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "declarative-vs-imperative-queries-mapreduce-querying.mapreduce-querying",
+   "title": "MapReduce querying",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 276,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "MapReduce",
+       "strong": true
+      },
+      {
+       "text": " is a programming model, popularised by Google, for processing large amounts of data across many machines (Module 5.1 covers it fully). Some NoSQL stores support a limited form of it for read-only queries over many documents."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "MapReduce sits between declarative and imperative. You do not write the loop, but you do write two snippets of code that the framework calls repeatedly:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "map",
+          "strong": true
+         },
+         {
+          "text": " runs once per document and emits key-value pairs;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "reduce",
+          "strong": true
+         },
+         {
+          "text": " runs once per key and combines all values emitted for it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: count tracks added per month in the \"jazz\" genre."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "javascript",
+     "code": "// map: called for each track document\nfunction map(track) {\n  if (track.genre === \"jazz\") {\n    emit(track.addedAt.slice(0, 7), 1);   // key \"2024-05\", value 1\n  }\n}\n// reduce: called for each month with all its 1s\nfunction reduce(month, ones) {\n  return ones.reduce((a, b) => a + b, 0);\n}",
+     "tokens": [
+      {
+       "text": "// map: called for each track document",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "function",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "map",
+       "kind": "title"
+      },
+      {
+       "text": "(",
+       "kind": "function"
+      },
+      {
+       "text": "track",
+       "kind": "params"
+      },
+      {
+       "text": ") ",
+       "kind": "function"
+      },
+      {
+       "text": "{\n  "
+      },
+      {
+       "text": "if",
+       "kind": "keyword"
+      },
+      {
+       "text": " (track.genre === "
+      },
+      {
+       "text": "\"jazz\"",
+       "kind": "string"
+      },
+      {
+       "text": ") {\n    emit(track.addedAt.slice("
+      },
+      {
+       "text": "0",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "7",
+       "kind": "number"
+      },
+      {
+       "text": "), "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": ");   "
+      },
+      {
+       "text": "// key \"2024-05\", value 1",
+       "kind": "comment"
+      },
+      {
+       "text": "\n  }\n}\n"
+      },
+      {
+       "text": "// reduce: called for each month with all its 1s",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "function",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "reduce",
+       "kind": "title"
+      },
+      {
+       "text": "(",
+       "kind": "function"
+      },
+      {
+       "text": "month, ones",
+       "kind": "params"
+      },
+      {
+       "text": ") ",
+       "kind": "function"
+      },
+      {
+       "text": "{\n  "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " ones.reduce("
+      },
+      {
+       "text": "(",
+       "kind": "function"
+      },
+      {
+       "text": "a, b",
+       "kind": "params"
+      },
+      {
+       "text": ") =>",
+       "kind": "function"
+      },
+      {
+       "text": " a + b, "
+      },
+      {
+       "text": "0",
+       "kind": "number"
+      },
+      {
+       "text": ");\n}"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Map and reduce must be "
+      },
+      {
+       "text": "pure functions",
+       "strong": true
+      },
+      {
+       "text": ": they use only the data passed to them, have no side effects, and cannot run their own database queries. That restriction lets the framework run them anywhere, in any order, and rerun them after failures."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing two carefully coordinated functions is harder than writing one query, and the optimiser has fewer chances to help. So several document databases added declarative alternatives, for example an "
+      },
+      {
+       "text": "aggregation pipeline",
+       "strong": true
+      },
+      {
+       "text": " where you describe filter, group and count stages and the database plans their execution. The trend repeats the lesson of this whole module: systems that started without a declarative language tend to grow one."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Declarative vs imperative",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Declarative queries are concise, let the engine optimise and parallelise, and survive storage changes. Imperative code gives you exact control and can express anything, but every improvement and every parallelisation is your job."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why must map and reduce functions be pure?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "So the framework can run them on any machine, in any order, and safely rerun them after failures; side effects or their own queries would make results depend on where and when they ran."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "declarative-vs-imperative-queries-mapreduce-querying.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Declarative queries specify the result; the optimiser chooses the method."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Benefits: concise, storage can evolve underneath, and automatic parallel execution."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CSS vs DOM-walking JavaScript shows the same contrast on the web."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "MapReduce sits between the two: you supply pure map and reduce functions; many stores added declarative pipelines on top."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "declarative-vs-imperative-queries-mapreduce-querying.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Query Languages for Data; Declarative Queries on the Web; MapReduce Querying · pp. 42–49"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

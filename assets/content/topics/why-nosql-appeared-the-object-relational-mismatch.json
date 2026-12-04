@@ -4,13 +4,853 @@
  "track": "part-2",
  "module": "data-models-and-query-languages",
  "title": "Why NoSQL appeared; the object-relational mismatch",
- "summary": "",
+ "summary": "Why non-relational databases appeared, and the awkward translation layer between application objects and relational tables that document databases try to remove.",
  "core": true,
  "order": 27,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 824,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "choosing-a-database-relational-or-not"
+ ],
+ "sections": [
+  {
+   "id": "why-nosql-appeared-the-object-relational-mismatch.overview",
+   "title": "Why NoSQL appeared; the object-relational mismatch",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 92,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every program is built on layers of "
+      },
+      {
+       "text": "data models",
+       "strong": true
+      },
+      {
+       "text": ". An application developer models the real world as objects and data structures. Those are stored in some general-purpose model such as tables, documents or graphs. The database engine represents that model as bytes in memory and on disk. Each layer hides the complexity of the one below it behind a cleaner model. The data model you choose shapes not only how software is written but how you "
+      },
+      {
+       "text": "think",
+       "em": true
+      },
+      {
+       "text": " about the problem, so it is one of the most important decisions in a system."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-nosql-appeared-the-object-relational-mismatch.relational-dominance-and-the-challengers",
+   "title": "Relational dominance, and the challengers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 227,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "relational model",
+       "strong": true
+      },
+      {
+       "text": " organises data into relations (tables), each an unordered set of tuples (rows). It started as a theoretical proposal in 1970; within about fifteen years relational databases had become the standard way to store business data, from transactions to reporting, and they have stayed dominant ever since. Rival approaches came and went, among them hierarchical and network databases, then object databases, then XML databases. Each was hyped and then faded, while relational databases quietly absorbed the useful ideas."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the late 2000s a new challenger arrived under the catchy label "
+      },
+      {
+       "text": "NoSQL",
+       "strong": true
+      },
+      {
+       "text": ". The name started as a conference hashtag rather than a technical term, and it has since been reinterpreted as \"not only SQL\". Several forces drove it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale:",
+          "strong": true
+         },
+         {
+          "text": " a need for higher write throughput or larger datasets than a single relational server handled comfortably."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Open source:",
+          "strong": true
+         },
+         {
+          "text": " a strong preference for freely available software over commercial database products."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Specialised queries:",
+          "strong": true
+         },
+         {
+          "text": " access patterns the relational model served poorly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flexibility:",
+          "strong": true
+         },
+         {
+          "text": " frustration with rigid schemas and a wish for more dynamic, expressive data models."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Different applications have different needs, so the likely future is "
+      },
+      {
+       "text": "polyglot persistence",
+       "strong": true
+      },
+      {
+       "text": ": relational databases alongside a range of non-relational ones, each used where it fits."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which was NOT one of the main forces behind the NoSQL movement?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Higher write throughput and larger datasets"
+       }
+      ],
+      [
+       {
+        "text": "Preference for open-source software"
+       }
+      ],
+      [
+       {
+        "text": "Desire for more flexible data models"
+       }
+      ],
+      [
+       {
+        "text": "A need to drop SQL because it was too slow to parse"
+       }
+      ]
+     ],
+     "answer": 3,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Scale, open source, specialised query needs and schema flexibility drove NoSQL. SQL parsing speed was never the problem."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-nosql-appeared-the-object-relational-mismatch.the-object-relational-mismatch",
+   "title": "The object-relational mismatch",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 430,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most application code today is written in object-oriented languages. Data in a relational database lives in tables. Translating between the two needs an awkward conversion layer; this disconnect is often called an "
+      },
+      {
+       "text": "impedance mismatch",
+       "strong": true
+      },
+      {
+       "text": " (a term borrowed from electronics). "
+      },
+      {
+       "text": "Object-relational mapping (ORM)",
+       "strong": true
+      },
+      {
+       "text": " libraries generate much of that glue code for you, yet the two worlds still differ underneath, and the differences leak through."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "An example: an artist profile"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a music app that shows an artist's profile page:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "the artist's name and biography;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "several "
+         },
+         {
+          "text": "genres",
+          "strong": true
+         },
+         {
+          "text": " (indie, folk, electronic);"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a "
+         },
+         {
+          "text": "discography",
+          "strong": true
+         },
+         {
+          "text": ": many albums, each with a title, year and track list;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "social links",
+          "strong": true
+         },
+         {
+          "text": " to several platforms."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a relational schema, the artist is one row in an "
+      },
+      {
+       "text": "artists",
+       "code": true
+      },
+      {
+       "text": " table, but each one-to-many relationship needs its own table: "
+      },
+      {
+       "text": "artist_genres",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "albums",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "tracks",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "social_links",
+       "code": true
+      },
+      {
+       "text": ", each with a foreign key pointing back to the artist. Showing one profile page then means either several queries or a multi-way join, followed by code that stitches the rows back into the nested object the page needs."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A relational layout for an artist profile, with an artists table and separate tables for genres, albums, tracks and social links, each referring back by foreign key.",
+     "caption": "One profile, five tables.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "artists",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "id · name · bio"
+      },
+      {
+       "id": "g",
+       "label": "artist_genres",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "artist_id · genre"
+      },
+      {
+       "id": "al",
+       "label": "albums",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "artist_id · title · year"
+      },
+      {
+       "id": "s",
+       "label": "social_links",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "artist_id · url"
+      },
+      {
+       "id": "t",
+       "label": "tracks",
+       "kind": "db",
+       "row": 2,
+       "col": 1,
+       "note": "album_id · title"
+      }
+     ],
+     "edges": [
+      {
+       "from": "g",
+       "to": "a",
+       "label": "artist_id"
+      },
+      {
+       "from": "al",
+       "to": "a",
+       "label": "artist_id"
+      },
+      {
+       "from": "s",
+       "to": "a",
+       "label": "artist_id"
+      },
+      {
+       "from": "t",
+       "to": "al",
+       "label": "album_id"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are other relational options. Many databases let you store "
+      },
+      {
+       "text": "structured data in a column",
+       "strong": true
+      },
+      {
+       "text": ", for example a JSON column holding the social links, with the ability to query and index inside it. Or the application can encode the nested parts as JSON text in a plain column, though then the database cannot query inside it."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The document alternative"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For a self-contained structure like this, a "
+      },
+      {
+       "text": "JSON document",
+       "strong": true
+      },
+      {
+       "text": " is a natural representation:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "json",
+     "code": "{\n  \"artist_id\": 4711,\n  \"name\": \"Lake Orchard\",\n  \"bio\": \"Folk duo from the north coast.\",\n  \"genres\": [\"folk\", \"indie\"],\n  \"albums\": [\n    {\"title\": \"Low Tide\", \"year\": 2019, \"tracks\": [\"Harbour\", \"Saltwater\"]},\n    {\"title\": \"Weather Lines\", \"year\": 2023, \"tracks\": [\"North\", \"Signal Fire\"]}\n  ],\n  \"links\": {\"web\": \"https://example.org/lakeorchard\"}\n}",
+     "tokens": [
+      {
+       "text": "{\n  "
+      },
+      {
+       "text": "\"artist_id\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "4711",
+       "kind": "number"
+      },
+      {
+       "text": ",\n  "
+      },
+      {
+       "text": "\"name\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"Lake Orchard\"",
+       "kind": "string"
+      },
+      {
+       "text": ",\n  "
+      },
+      {
+       "text": "\"bio\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"Folk duo from the north coast.\"",
+       "kind": "string"
+      },
+      {
+       "text": ",\n  "
+      },
+      {
+       "text": "\"genres\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": ["
+      },
+      {
+       "text": "\"folk\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"indie\"",
+       "kind": "string"
+      },
+      {
+       "text": "],\n  "
+      },
+      {
+       "text": "\"albums\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": [\n    {"
+      },
+      {
+       "text": "\"title\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"Low Tide\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"year\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "2019",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"tracks\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": ["
+      },
+      {
+       "text": "\"Harbour\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"Saltwater\"",
+       "kind": "string"
+      },
+      {
+       "text": "]},\n    {"
+      },
+      {
+       "text": "\"title\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"Weather Lines\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"year\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "2023",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"tracks\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": ["
+      },
+      {
+       "text": "\"North\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"Signal Fire\"",
+       "kind": "string"
+      },
+      {
+       "text": "]}\n  ],\n  "
+      },
+      {
+       "text": "\"links\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": {"
+      },
+      {
+       "text": "\"web\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"https://example.org/lakeorchard\"",
+       "kind": "string"
+      },
+      {
+       "text": "}\n}"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Document databases such as MongoDB, Couchbase and RethinkDB store this kind of structure directly. Two advantages stand out:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Less impedance mismatch.",
+          "strong": true
+         },
+         {
+          "text": " The stored shape matches the object the code uses. (Data encoding formats still have problems of their own; see Module 2.3.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Better locality.",
+          "strong": true
+         },
+         {
+          "text": " Everything about the artist sits together, so one query fetches the whole profile. In the relational layout, the database must gather rows from several tables, or the application must make several round trips."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The one-to-many relationships (artist → albums → tracks) form a "
+      },
+      {
+       "text": "tree",
+       "strong": true
+      },
+      {
+       "text": ", and JSON makes that tree structure explicit."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can a document database load an artist profile in one query while a relational layout may need several queries or a join?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The document stores the whole tree (genres, albums, tracks, links) together in one place, so one lookup by ID retrieves it; the relational layout spreads those one-to-many parts across separate tables that must be combined."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Not a free win",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Documents shine for self-contained trees loaded as a whole. They become awkward when parts of the data must be shared across documents or queried from different directions. The next lessons explore exactly where the line falls."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-nosql-appeared-the-object-relational-mismatch.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 57,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data models are layered; the model you choose shapes how you think about a problem."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Relational databases have dominated for decades; NoSQL arose from scale, open-source, specialised-query and flexibility needs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Objects and tables do not match neatly (impedance mismatch); ORMs reduce but don't remove the friction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One-to-many trees fit documents well: less translation code and better locality."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-nosql-appeared-the-object-relational-mismatch.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Relational Model Versus Document Model; The Birth of NoSQL; The Object-Relational Mismatch · pp. 28–33"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

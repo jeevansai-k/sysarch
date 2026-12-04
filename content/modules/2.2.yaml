@@ -1,0 +1,76 @@
+summary: |
+  **OLTP storage engines**
+
+  - **Append-only log** + **hash index** (key → offset): fast writes, keys must fit in RAM, no range queries; segments, compaction, tombstones, checksums.
+  - **SSTables / LSM-trees:** sorted segments → cheap merges, sparse index, compressed blocks, range scans. Memtable + write-ahead log; Bloom filters; size-tiered or leveled compaction.
+  - **B-trees:** fixed-size pages in a shallow tree (branching factor in the hundreds), update in place, splits, write-ahead log, latches.
+  - **Compare:** LSM writes faster, compresses better, lower fragmentation; compaction can hurt tail latency and fall behind. B-trees read predictably; each key lives in one place.
+  - **More indexes:** secondary (non-unique), heap vs clustered vs covering, concatenated (leading columns only), multi-dimensional (space-filling curves, R-trees), full-text and fuzzy, in-memory databases (fast mainly by skipping disk encoding).
+
+  **Analytics**
+
+  - **OLTP vs OLAP**; **data warehouse** fed by **ETL**.
+  - **Star schema:** fact table of events + dimension tables (who, what, where, when, how); snowflake normalises dimensions.
+  - **Column storage:** read only needed columns; bitmap + run-length compression; vectorised processing; sort order for range filters and compression; LSM-style writes.
+  - **Materialised views and data cubes** precompute aggregates; keep raw data for flexibility.
+quiz:
+  - q: An append-only log with an in-memory hash index is best suited to
+    options: [Range scans over billions of keys, Frequent updates to a modest number of keys, Full-text search, Analytic aggregates]
+    answer: 1
+    why: All keys must fit in memory, and many writes per key are where it shines.
+    lesson: 2.2.1
+  - q: Why can an SSTable keep only a sparse in-memory index?
+    options: [It stores fewer keys, Keys are sorted so the location of an unlisted key lies between two indexed keys, It uses a Bloom filter instead, Its values are compressed]
+    answer: 1
+    why: Sorting lets the engine jump near the key and scan a short stretch.
+    lesson: 2.2.2
+  - q: What protects an LSM-tree's memtable against a crash?
+    options: [A Bloom filter, A write-ahead log on disk, Compaction, A sparse index]
+    answer: 1
+    why: Every write is also appended to a log that is replayed after a crash.
+    lesson: 2.2.2
+  - q: Roughly how deep is a B-tree holding a large database with a branching factor of 500?
+    options: [About 40 levels, Three or four levels, Hundreds of levels, One level]
+    answer: 1
+    why: Depth grows logarithmically; four levels of 500-way pages address hundreds of terabytes.
+    lesson: 2.2.3
+  - q: What is write amplification?
+    options: [Copying data to replicas, Bytes written to disk per byte written by the application, Compressing writes, Writing to two indexes]
+    answer: 1
+    why: Engines write data more than once (log, pages, compaction); the ratio limits throughput and wears SSDs.
+    lesson: 2.2.4
+  - q: Which is a known weakness of LSM-trees?
+    options: [Poor write throughput, Unpredictable tail latency when compaction competes for disk bandwidth, No range queries, Large fragmentation]
+    answer: 1
+    why: Background compaction can slow concurrent reads and writes at high percentiles.
+    lesson: 2.2.4
+  - q: A concatenated index on (artist_id, release_year) helps which query?
+    options: [WHERE release_year = 2020, WHERE artist_id = 7, WHERE genre = 'jazz', ORDER BY title]
+    answer: 1
+    why: Concatenated indexes serve their leading column(s), not later columns alone.
+    lesson: 2.2.5
+  - q: What is the main reason in-memory databases are faster?
+    options: [They never write to disk, They avoid encoding data structures into a disk format, They use SQL, They have no indexes]
+    answer: 1
+    why: Disk-based engines often serve reads from the OS cache too; the encoding overhead is the real difference.
+    lesson: 2.2.6
+  - q: Which describes OLAP rather than OLTP?
+    options: [Fetch one order by ID, Insert a new user, Aggregate plays per genre across a year of history, Update a playlist name]
+    answer: 2
+    why: Scanning many records to compute aggregates is the analytic pattern.
+    lesson: 2.2.7
+  - q: In a star schema, what does the fact table hold?
+    options: [Descriptions of products, Events with attributes and foreign keys to dimensions, Calendar holidays, User passwords]
+    answer: 1
+    why: Each fact row is an event; dimensions describe its context.
+    lesson: 2.2.8
+  - q: How is `WHERE country IN (4, 7)` evaluated with bitmap-encoded columns?
+    options: [Bitwise AND of the two bitmaps, Bitwise OR of the two bitmaps, Full row scan, Hash join]
+    answer: 1
+    why: A row matches if it has either value, so OR the value bitmaps.
+    lesson: 2.2.9
+  - q: Why do warehouses keep raw data even when they have data cubes?
+    options: [Cubes are slower, Cubes answer only the dimensions and aggregates they were built for, Raw data is smaller, Cubes cannot be stored]
+    answer: 1
+    why: Precomputed aggregates lose flexibility for new questions.
+    lesson: 2.2.10

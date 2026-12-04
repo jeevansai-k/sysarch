@@ -4,13 +4,570 @@
  "track": "part-2",
  "module": "data-models-and-query-languages",
  "title": "One-to-many, many-to-one, many-to-many",
- "summary": "",
+ "summary": "Using IDs instead of repeated text normalises data. Many-to-one and many-to-many relationships need joins, which document databases handle poorly, and data tends to become more connected over time.",
  "core": true,
  "order": 28,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 706,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "why-nosql-appeared-the-object-relational-mismatch"
+ ],
+ "sections": [
+  {
+   "id": "one-to-many-many-to-one-many.overview",
+   "title": "One-to-many, many-to-one, many-to-many",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 56,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The artist document from the previous lesson stored genres as plain strings: "
+      },
+      {
+       "text": "\"folk\"",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"indie\"",
+       "code": true
+      },
+      {
+       "text": ". A common alternative is to store an "
+      },
+      {
+       "text": "ID",
+       "strong": true
+      },
+      {
+       "text": " that points to a separate list of genres, and to look up the human-readable name when displaying it. The choice seems minor. It is actually one of the most important questions in data modelling."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-to-many-many-to-one-many.why-store-an-id-instead-of-text",
+   "title": "Why store an ID instead of text",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 195,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose genre names, cities and record labels are chosen from standard lists rather than typed freely. Storing an ID such as "
+      },
+      {
+       "text": "genre_id: 17",
+       "code": true
+      },
+      {
+       "text": " instead of the text "
+      },
+      {
+       "text": "\"folk\"",
+       "code": true
+      },
+      {
+       "text": " brings several advantages:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistent style and spelling:",
+          "strong": true
+         },
+         {
+          "text": " every record uses exactly the same value."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No ambiguity:",
+          "strong": true
+         },
+         {
+          "text": " two cities can share a name; their IDs cannot."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Easy updates:",
+          "strong": true
+         },
+         {
+          "text": " the name lives in one place, so renaming it updates every record at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Localisation:",
+          "strong": true
+         },
+         {
+          "text": " the same ID can be displayed in any language."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Better search:",
+          "strong": true
+         },
+         {
+          "text": " the genre list can carry extra structure, for example \"folk rock is a kind of folk\", so a search for folk can include it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An ID has no meaning to humans, so it never needs to change. Anything meaningful to humans might change some day, and if that information is duplicated across many records, every copy must be updated: extra work and a risk of inconsistency. Removing such duplication is the idea behind "
+      },
+      {
+       "text": "normalisation",
+       "strong": true
+      },
+      {
+       "text": " in relational databases."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A record label renames itself. Which design makes the change easiest?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Each album stores the label's name as text"
+       }
+      ],
+      [
+       {
+        "text": "Each album stores a label_id pointing to one labels row holding the name"
+       }
+      ],
+      [
+       {
+        "text": "Each track stores the label name in its title"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With a reference, the name exists in one place. Updating that row updates every album at once; duplicated text would have to be changed everywhere."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-to-many-many-to-one-many.many-to-one-needs-joins",
+   "title": "Many-to-one needs joins",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Normalising data introduces "
+      },
+      {
+       "text": "many-to-one",
+       "strong": true
+      },
+      {
+       "text": " relationships: many albums are released by one label; many artists live in one city. Relational databases handle these naturally: you refer to rows by ID and "
+      },
+      {
+       "text": "join",
+       "strong": true
+      },
+      {
+       "text": " them when querying."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Document databases often have weak join support, because their one-to-many tree structure does not need joins. If the database cannot join, the application must emulate the join with several queries: fetch the album, then fetch its label. The lists involved are often small and slow-changing, so this may be acceptable, but the work of joining moves from the database into application code."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-to-many-many-to-one-many.data-becomes-more-connected-over-time",
+   "title": "Data becomes more connected over time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 304,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even if the first version of an application fits a join-free document model, data usually becomes more interconnected as features are added. Continue the music app example:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Labels as entities.",
+          "strong": true
+         },
+         {
+          "text": " A label starts as a plain string on each album. Later, each label gets its own page with a logo and a history. Now albums must "
+         },
+         {
+          "text": "reference",
+          "em": true
+         },
+         {
+          "text": " a label entity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collaborations.",
+          "strong": true
+         },
+         {
+          "text": " A track features several artists, and each artist page lists the tracks they appear on. That is a "
+         },
+         {
+          "text": "many-to-many",
+          "strong": true
+         },
+         {
+          "text": " relationship: many tracks, each with many artists."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Playlists.",
+          "strong": true
+         },
+         {
+          "text": " Users create playlists containing tracks by many artists; a track appears in many playlists."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "As the app grows, albums reference shared label entities, and tracks connect to many artists and many playlists, forming many-to-many relationships.",
+     "caption": "From a tree to a web of references.",
+     "nodes": [
+      {
+       "id": "label",
+       "label": "Label",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "alb",
+       "label": "Album",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "alb2",
+       "label": "Album",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "tr",
+       "label": "Track",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "ar1",
+       "label": "Artist",
+       "kind": "db",
+       "row": 3,
+       "col": 0
+      },
+      {
+       "id": "ar2",
+       "label": "Artist",
+       "kind": "db",
+       "row": 3,
+       "col": 1
+      },
+      {
+       "id": "pl",
+       "label": "Playlist",
+       "kind": "db",
+       "row": 3,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "alb",
+       "to": "label",
+       "label": "released by"
+      },
+      {
+       "from": "alb2",
+       "to": "label"
+      },
+      {
+       "from": "tr",
+       "to": "alb"
+      },
+      {
+       "from": "tr",
+       "to": "ar1",
+       "label": "features"
+      },
+      {
+       "from": "tr",
+       "to": "ar2",
+       "label": "features"
+      },
+      {
+       "from": "pl",
+       "to": "tr",
+       "label": "contains"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At that point a pure tree no longer fits. The data has turned into a network of entities that refer to each other, and queries need to follow those references in several directions (\"all tracks featuring this artist\", \"all albums from this label\"). Relational joins, or a graph model (Lessons 2.1.6 to 2.1.8), handle this naturally."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Denormalise on purpose",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sometimes you copy a name into a document anyway, for example the label's name on each album, so a page can render without a lookup. That is denormalisation: faster reads, at the cost of keeping the copies updated. Make it a deliberate choice with a plan for updates, not an accident."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Designing for version one only",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A model chosen because \"we never need joins\" often stops fitting a few releases later. Ask how the data is likely to become connected before committing to a join-free design."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Give an example of a many-to-many relationship from the music app and explain why it is hard for a pure document model."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Tracks and artists (a track features many artists; an artist appears on many tracks), or tracks and playlists. Neither side can simply nest the other: querying from both directions requires references and joins, which document databases often handle poorly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-to-many-many-to-one-many.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store IDs for standardised values: consistency, no ambiguity, easy updates, localisation, richer search."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Removing duplication (normalisation) creates many-to-one relationships, which need joins."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Document databases often join poorly, pushing joins into application code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data grows more connected over time: entities, many-to-many relationships, references in all directions."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-to-many-many-to-one-many.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Many-to-One and Many-to-Many Relationships · pp. 33–36"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

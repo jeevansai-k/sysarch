@@ -4,13 +4,536 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "Fuzzy indexes and in-memory databases",
- "summary": "",
+ "summary": "Full-text and fuzzy search need indexes that tolerate misspellings and word forms. In-memory databases are fast mainly because they skip encoding for disk, and they enable data structures disks make awkward.",
  "core": false,
  "order": 40,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 806,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "secondary-clustered-covering-and-multi-column-indexes"
+ ],
+ "sections": [
+  {
+   "id": "fuzzy-indexes-and-in-memory-databases.overview",
+   "title": "Fuzzy indexes and in-memory databases",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 51,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The indexes so far find "
+      },
+      {
+       "text": "exact",
+       "strong": true
+      },
+      {
+       "text": " keys or ranges of keys. They cannot find a misspelled artist name, or match \"running\" when you searched for \"run\". And all of them were designed around the limitations of disks. This lesson covers indexes that tolerate imprecision and databases that keep everything in memory."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fuzzy-indexes-and-in-memory-databases.full-text-search-and-fuzzy-matching",
+   "title": "Full-text search and fuzzy matching",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 264,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Search engines need to answer questions such as \"documents containing these words\", \"these words near each other\", or \"words similar to this one\". Typical full-text features:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Synonyms",
+          "strong": true
+         },
+         {
+          "text": ": a search for \"song\" also finds \"track\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stemming and lemmatisation",
+          "strong": true
+         },
+         {
+          "text": ": \"playing\", \"played\" and \"plays\" all match \"play\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ignoring grammatical variation",
+          "strong": true
+         },
+         {
+          "text": " and stop words."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Proximity",
+          "strong": true
+         },
+         {
+          "text": ": words appearing close to each other rank higher."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Typo tolerance",
+          "strong": true
+         },
+         {
+          "text": ": a search for \"Beatels\" still finds \"Beatles\"."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The core structure is an "
+      },
+      {
+       "text": "inverted index",
+       "strong": true
+      },
+      {
+       "text": ": a map from each term to the list of documents (the "
+      },
+      {
+       "text": "postings list",
+       "em": true
+      },
+      {
+       "text": ") containing it. Search libraries such as Lucene, used by Elasticsearch and OpenSearch, build this term dictionary with an SSTable-like sorted structure."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Tolerating typos"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To match words a few "
+      },
+      {
+       "text": "edits",
+       "strong": true
+      },
+      {
+       "text": " away (an edit inserts, deletes or swaps one character), one technique represents the term dictionary in memory as a "
+      },
+      {
+       "text": "finite-state automaton",
+       "strong": true
+      },
+      {
+       "text": ", a cousin of the trie, built over the letters of every term. That automaton can be turned into one that matches every term within a given edit distance, so the engine can enumerate all near-miss spellings efficiently instead of comparing your query against every word."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user searches for \"Lynyrd Skynrd\" (a letter missing). What index feature lets the engine find the right artist?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A clustered primary-key index"
+       }
+      ],
+      [
+       {
+        "text": "Fuzzy matching within a small edit distance over the term dictionary"
+       }
+      ],
+      [
+       {
+        "text": "A Bloom filter"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Edit-distance matching finds terms that differ by a few insertions, deletions or substitutions."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Other techniques classify documents and use machine-learning models, or represent text as numeric vectors and search by similarity, an approach that has grown with semantic search. These go beyond this lesson, but the principle is the same: build a structure that maps an imprecise query to likely matches quickly."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fuzzy-indexes-and-in-memory-databases.keeping-everything-in-memory",
+   "title": "Keeping everything in memory",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 411,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All the structures above work around a limitation of disks: data must be laid out carefully to make good use of slow random access. Disks are still attractive because they are "
+      },
+      {
+       "text": "durable",
+       "strong": true
+      },
+      {
+       "text": " (contents survive power loss) and cheaper per gigabyte than RAM. But RAM has become cheap, and many datasets are simply not that big. It is now practical to keep the whole dataset in memory, possibly across several machines."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That has given rise to "
+      },
+      {
+       "text": "in-memory databases",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some are intended purely as "
+         },
+         {
+          "text": "caches",
+          "strong": true
+         },
+         {
+          "text": ", such as Memcached: losing data on restart is acceptable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Others aim for "
+         },
+         {
+          "text": "durability",
+          "strong": true
+         },
+         {
+          "text": ". Typical techniques: RAM with battery backup, an on-disk log of every change, regular snapshots, or copying the state to other machines. Even though they write to disk, the disk is used only as an append-only log for durability; "
+         },
+         {
+          "text": "reads are served entirely from memory",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Examples include in-memory relational engines and Redis, which offers optional durability via snapshots or an append-only file."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why in-memory databases are fast"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Counter-intuitively, the main speed-up is "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " that they avoid reading from disk. A disk-based engine with enough memory may never read from disk either, because the operating system caches recently used blocks. The bigger win is skipping the "
+      },
+      {
+       "text": "translation of in-memory structures into an on-disk format",
+       "strong": true
+      },
+      {
+       "text": " altogether."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "New data models"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In-memory storage also makes data models practical that are hard to implement with disk-based indexes. Redis, for example, offers sorted sets, priority queues, hyperloglogs and other structures directly. Because everything is in memory, implementing them is comparatively simple. Module 6.6 uses Redis sorted sets for a real-time leaderboard."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Beyond memory capacity"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An approach sometimes called "
+      },
+      {
+       "text": "anti-caching",
+       "strong": true
+      },
+      {
+       "text": " lets an in-memory database hold more data than fits in RAM: cold records are pushed out to disk and fetched back on demand, much like virtual memory, except that the unit is a single record instead of a page, which wastes less. The indexes still have to fit in memory."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "In-memory databases",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Reads come straight from RAM with no disk-format encoding, and rich data structures become easy. In exchange, RAM costs more per gigabyte than disk, durability needs logs, snapshots or replication, and a restart may take time to reload the data."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An engineer claims an in-memory database is fast \"because it never reads the disk\". Why is that only part of the story?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A disk-based database with enough RAM also serves most reads from the operating system's cache. The bigger gain is avoiding the cost of encoding data structures into an on-disk format."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fuzzy-indexes-and-in-memory-databases.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Full-text search uses inverted indexes (term → documents) plus synonyms, stemming and proximity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Typo tolerance can use automata over the term dictionary to enumerate terms within an edit distance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In-memory databases range from pure caches to durable stores using logs, snapshots or replication."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Their speed comes mainly from avoiding disk encoding overhead; they also enable rich data structures."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Anti-caching evicts cold records to disk so datasets can exceed RAM."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fuzzy-indexes-and-in-memory-databases.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · Other Indexing Structures (fuzzy indexes, in-memory) · pp. 88–90"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

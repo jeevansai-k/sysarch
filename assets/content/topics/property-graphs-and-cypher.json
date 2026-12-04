@@ -4,13 +4,756 @@
  "track": "part-2",
  "module": "data-models-and-query-languages",
  "title": "Property graphs and Cypher",
- "summary": "",
+ "summary": "When many-to-many relationships dominate, model data as a graph of vertices and edges. Property graphs are flexible and evolvable, and Cypher queries them with patterns.",
  "core": false,
  "order": 32,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 783,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "declarative-vs-imperative-queries-mapreduce-querying"
+ ],
+ "sections": [
+  {
+   "id": "property-graphs-and-cypher.overview",
+   "title": "Property graphs and Cypher",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One-to-many relationships form trees, and documents suit them. Some many-to-many relationships are fine in a relational database. But when "
+      },
+      {
+       "text": "almost everything is connected to everything",
+       "strong": true
+      },
+      {
+       "text": ", it becomes more natural to model the data as a "
+      },
+      {
+       "text": "graph",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "property-graphs-and-cypher.vertices-and-edges",
+   "title": "Vertices and edges",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 128,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A graph has two kinds of objects:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "vertices",
+          "strong": true
+         },
+         {
+          "text": " (also called nodes or entities);"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "edges",
+          "strong": true
+         },
+         {
+          "text": " (also called relationships or arcs) connecting pairs of vertices."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many kinds of data are naturally graphs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Social graphs:",
+          "strong": true
+         },
+         {
+          "text": " people are vertices; \"follows\" or \"knows\" relations are edges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The web:",
+          "strong": true
+         },
+         {
+          "text": " pages are vertices; links are edges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Road and rail networks:",
+          "strong": true
+         },
+         {
+          "text": " junctions or stations are vertices; roads or tracks are edges."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Well-known algorithms work on such graphs: route finding between two points, ranking pages by their links, recommending friends of friends."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Vertices need not all be of the same kind. A single graph can hold people, places, events and comments, with edges meaning different things. A social network might use one graph where a person \"lives in\" a city, \"attended\" an event and \"wrote\" a comment."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "property-graphs-and-cypher.the-property-graph-model",
+   "title": "The property graph model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 250,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the "
+      },
+      {
+       "text": "property graph",
+       "strong": true
+      },
+      {
+       "text": " model (used by Neo4j, Memgraph, Amazon Neptune and others):"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "vertex",
+       "strong": true
+      },
+      {
+       "text": " carries its own ID and any number of named "
+      },
+      {
+       "text": "properties",
+       "strong": true
+      },
+      {
+       "text": " (for example "
+      },
+      {
+       "text": "code: \"LHR\"",
+       "code": true
+      },
+      {
+       "text": "), and the database can list the edges arriving at it and leaving it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An "
+      },
+      {
+       "text": "edge",
+       "strong": true
+      },
+      {
+       "text": " carries its own ID, the vertex it leaves from (its "
+      },
+      {
+       "text": "tail",
+       "em": true
+      },
+      {
+       "text": "), the vertex it points to (its "
+      },
+      {
+       "text": "head",
+       "em": true
+      },
+      {
+       "text": "), a "
+      },
+      {
+       "text": "label",
+       "strong": true
+      },
+      {
+       "text": " naming the relationship, and properties of its own (for example "
+      },
+      {
+       "text": "duration: \"7h\"",
+       "code": true
+      },
+      {
+       "text": ")."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture it as a vertex table plus an edge table, where each edge records the two vertices it joins, and both endpoints are indexed so traversal works forwards and backwards."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A small airline graph. Airports are vertices with properties; flights and located-in relationships are labelled edges.",
+     "caption": "A property graph of airports, cities and countries.",
+     "nodes": [
+      {
+       "id": "lhr",
+       "label": "Airport LHR",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "jfk",
+       "label": "Airport JFK",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "lon",
+       "label": "City London",
+       "kind": "store",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "nyc",
+       "label": "City New York",
+       "kind": "store",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "uk",
+       "label": "Country UK",
+       "kind": "store",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "us",
+       "label": "Country USA",
+       "kind": "store",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "lhr",
+       "to": "jfk",
+       "label": "FLIGHT · 7h",
+       "dir": "both"
+      },
+      {
+       "from": "lhr",
+       "to": "lon",
+       "label": "SERVES"
+      },
+      {
+       "from": "jfk",
+       "to": "nyc",
+       "label": "SERVES"
+      },
+      {
+       "from": "lon",
+       "to": "uk",
+       "label": "WITHIN"
+      },
+      {
+       "from": "nyc",
+       "to": "us",
+       "label": "WITHIN"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why it is flexible"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Any vertex can connect to any other.",
+          "strong": true
+         },
+         {
+          "text": " No schema restricts which kinds of things can be associated."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Traversal is natural.",
+          "strong": true
+         },
+         {
+          "text": " Given a vertex, you can efficiently find its incoming and outgoing edges and walk the graph forwards and backwards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Labels let one graph store many kinds of information",
+          "strong": true
+         },
+         {
+          "text": " while keeping a clean model."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That makes graphs good for "
+      },
+      {
+       "text": "evolvability",
+       "strong": true
+      },
+      {
+       "text": ": as features are added, the graph can be extended to accommodate new kinds of data. It also handles things that are awkward in fixed schemas, such as regions that are nested differently from country to country (states, provinces, counties, regions), or the varying granularity of data (one record knows the exact city, another only the country)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which feature of property graphs most helps evolvability?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Every edge must connect two vertices of the same type"
+       }
+      ],
+      [
+       {
+        "text": "Any vertex may connect to any other, and labels let new relationship kinds be added freely"
+       }
+      ],
+      [
+       {
+        "text": "Vertices cannot have properties"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "No fixed schema restricts connections, and new edge labels add new relationship kinds without restructuring existing data."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "property-graphs-and-cypher.the-cypher-query-language",
+   "title": "The Cypher query language",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 217,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cypher",
+       "strong": true
+      },
+      {
+       "text": " began life inside Neo4j and has spread to other graph engines; it is declarative and built around drawing patterns. Its syntax draws graphs with ASCII art: "
+      },
+      {
+       "text": "(a)-[:LABEL]->(b)",
+       "code": true
+      },
+      {
+       "text": " means an edge labelled "
+      },
+      {
+       "text": "LABEL",
+       "code": true
+      },
+      {
+       "text": " from vertex "
+      },
+      {
+       "text": "a",
+       "code": true
+      },
+      {
+       "text": " to vertex "
+      },
+      {
+       "text": "b",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Creating part of the graph above:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "CREATE\n  (uk:Country {name: 'United Kingdom'}),\n  (lon:City {name: 'London'}),\n  (lhr:Airport {code: 'LHR'}),\n  (lon)-[:WITHIN]->(uk),\n  (lhr)-[:SERVES]->(lon)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A query: "
+      },
+      {
+       "text": "find airports in the UK that have a direct flight to an airport in the USA.",
+       "em": true
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "MATCH\n  (a:Airport)-[:SERVES]->(:City)-[:WITHIN*1..]->(:Country {name: 'United Kingdom'}),\n  (a)-[:FLIGHT]-(b:Airport)-[:SERVES]->(:City)-[:WITHIN*1..]->(:Country {name: 'USA'})\nRETURN a.code, b.code"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "[:WITHIN*1..]",
+       "code": true
+      },
+      {
+       "text": " means \"follow one or more "
+      },
+      {
+       "text": "WITHIN",
+       "code": true
+      },
+      {
+       "text": " edges\". So the city could be within a county, within a region, within the country; the query does not care how many levels lie in between."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As with any declarative language, you do not say how to execute this. The engine might start from every airport and walk outwards, or start from the two country vertices and walk inwards. The query optimiser chooses."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Graph databases",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Graph databases make deep, variable-length traversals and highly connected data easy to query and evolve. They are less suited to bulk aggregations over huge tables and to workloads that are mostly simple key lookups, where relational or key-value stores are simpler and faster."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does "
+        },
+        {
+         "text": "[:WITHIN*1..]",
+         "code": true
+        },
+        {
+         "text": " mean in a Cypher pattern?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Follow one or more WITHIN edges, so the pattern matches regardless of how many levels of nesting (city in county in region in country) lie between the two vertices."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "property-graphs-and-cypher.graph-algorithms-you-will-meet",
+   "title": "Graph algorithms you will meet",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Graph stores often ship with built-in algorithms beyond pattern matching. "
+      },
+      {
+       "text": "Shortest path",
+       "strong": true
+      },
+      {
+       "text": " finds routes (fewest hops or least total weight, such as flight time). "
+      },
+      {
+       "text": "Connected components",
+       "strong": true
+      },
+      {
+       "text": " groups vertices that can reach each other, useful for fraud rings or duplicate accounts. "
+      },
+      {
+       "text": "Centrality",
+       "strong": true
+      },
+      {
+       "text": " measures, including link-based ranking, find the most influential vertices. "
+      },
+      {
+       "text": "Community detection",
+       "strong": true
+      },
+      {
+       "text": " finds tightly knit clusters. These run over the whole graph and are closer to batch analytics (Module 5.1) than to quick lookups."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "property-graphs-and-cypher.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use a graph when many-to-many relationships are the norm: social networks, links, transport networks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Property graphs: vertices and edges, each with IDs and properties; edges have labels and directions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Any vertex can link to any other; traversal works in both directions; labels mix many kinds of data in one graph."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cypher is declarative and pattern-based; variable-length edges like "
+         },
+         {
+          "text": "*1..",
+          "code": true
+         },
+         {
+          "text": " handle unknown depth."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "property-graphs-and-cypher.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Graph-Like Data Models; Property Graphs; The Cypher Query Language · pp. 49–55"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

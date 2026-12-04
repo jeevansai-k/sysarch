@@ -4,13 +4,790 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "Secondary, clustered, covering and multi-column indexes",
- "summary": "",
+ "summary": "Beyond the primary key, databases offer secondary indexes, choices about where row data lives (heap, clustered, covering), and indexes over several columns or dimensions.",
  "core": false,
  "order": 39,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 775,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "b-trees-vs-lsm-trees-write-amplification"
+ ],
+ "sections": [
+  {
+   "id": "secondary-clustered-covering-and-multi-column-indexes.overview",
+   "title": "Secondary, clustered, covering and multi-column indexes",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So far we have looked at "
+      },
+      {
+       "text": "primary key",
+       "strong": true
+      },
+      {
+       "text": " indexes, which identify exactly one row or document. Real databases need more: queries filter on other columns, need results in a particular order, or combine conditions on several columns."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "secondary-clustered-covering-and-multi-column-indexes.secondary-indexes",
+   "title": "Secondary indexes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 117,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "secondary index",
+       "strong": true
+      },
+      {
+       "text": " is an index on a column other than the primary key. In a relational database you create one with "
+      },
+      {
+       "text": "CREATE INDEX",
+       "code": true
+      },
+      {
+       "text": ", and they are often essential for joins: a "
+      },
+      {
+       "text": "plays",
+       "code": true
+      },
+      {
+       "text": " table indexed on "
+      },
+      {
+       "text": "user_id",
+       "code": true
+      },
+      {
+       "text": " lets you find all plays for a user quickly."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A secondary index is built from the same structures as a primary one, B-trees or LSM-trees, with one difference: its keys are "
+      },
+      {
+       "text": "not unique",
+       "strong": true
+      },
+      {
+       "text": ". Many plays share the same "
+      },
+      {
+       "text": "user_id",
+       "code": true
+      },
+      {
+       "text": ". Two common solutions:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "make each index entry hold a "
+         },
+         {
+          "text": "list of matching row IDs",
+          "strong": true
+         },
+         {
+          "text": " (like a posting list in a search index), or"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "make each key unique by "
+         },
+         {
+          "text": "appending the row ID",
+          "strong": true
+         },
+         {
+          "text": " to it ("
+         },
+         {
+          "text": "user_id 42, row 9001",
+          "code": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "secondary-clustered-covering-and-multi-column-indexes.where-does-the-row-data-live",
+   "title": "Where does the row data live?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 301,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An index key is what queries search for. The "
+      },
+      {
+       "text": "value",
+       "strong": true
+      },
+      {
+       "text": " of an index entry can be one of two things: the actual row, or a "
+      },
+      {
+       "text": "reference",
+       "strong": true
+      },
+      {
+       "text": " to where the row is stored."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Heap files"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With a reference, rows live in an unordered "
+      },
+      {
+       "text": "heap file",
+       "strong": true
+      },
+      {
+       "text": ", and every index (primary and secondary) points into it. This avoids duplicating data when there are several indexes: each just refers to a location."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Updating a row without changing its key is efficient if the new value fits in the old space: overwrite it in place. If the new value is larger, the row may have to move, and then either every index pointing to it is updated, or a forwarding pointer is left at the old location."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Clustered indexes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The extra hop from index to heap file can cost too much for reads. A "
+      },
+      {
+       "text": "clustered index",
+       "strong": true
+      },
+      {
+       "text": " stores the row "
+      },
+      {
+       "text": "inside",
+       "strong": true
+      },
+      {
+       "text": " the index itself. In many relational databases, the primary key index is clustered, and secondary indexes refer to rows by their primary key rather than by heap location."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Covering indexes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A compromise is a "
+      },
+      {
+       "text": "covering index",
+       "strong": true
+      },
+      {
+       "text": " (an index with included columns): it stores "
+      },
+      {
+       "text": "some",
+       "em": true
+      },
+      {
+       "text": " of the table's columns inside the index. Queries that need only those columns can be answered from the index alone, without fetching the row. The index is then said to "
+      },
+      {
+       "text": "cover",
+       "em": true
+      },
+      {
+       "text": " the query."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "sql",
+     "code": "-- Answer \"which songs did user 42 play, and when?\" from the index alone\nCREATE INDEX plays_by_user ON plays (user_id) INCLUDE (song_id, played_at);",
+     "tokens": [
+      {
+       "text": "-- Answer \"which songs did user 42 play, and when?\" from the index alone",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "CREATE",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "INDEX",
+       "kind": "keyword"
+      },
+      {
+       "text": " plays_by_user "
+      },
+      {
+       "text": "ON",
+       "kind": "keyword"
+      },
+      {
+       "text": " plays (user_id) "
+      },
+      {
+       "text": "INCLUDE",
+       "kind": "keyword"
+      },
+      {
+       "text": " (song_id, played_at);"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Duplicating data in indexes",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Clustered and covering indexes speed up reads by avoiding a second lookup, but they need extra storage, slow down writes, and make it the database's job to keep the duplicated copies consistent, which matters for transactions."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A query reads only "
+        },
+        {
+         "text": "user_id",
+         "code": true
+        },
+        {
+         "text": ", "
+        },
+        {
+         "text": "song_id",
+         "code": true
+        },
+        {
+         "text": " and "
+        },
+        {
+         "text": "played_at",
+         "code": true
+        },
+        {
+         "text": " from a large "
+        },
+        {
+         "text": "plays",
+         "code": true
+        },
+        {
+         "text": " table. Which index lets it skip reading the table rows?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A heap file"
+       }
+      ],
+      [
+       {
+        "text": "A covering index on user_id that includes song_id and played_at"
+       }
+      ],
+      [
+       {
+        "text": "A secondary index on song_id only"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A covering index stores the needed columns inside the index, so the query never fetches the full rows."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "secondary-clustered-covering-and-multi-column-indexes.indexes-over-several-columns",
+   "title": "Indexes over several columns",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 238,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Concatenated indexes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most common multi-column index is a "
+      },
+      {
+       "text": "concatenated index",
+       "strong": true
+      },
+      {
+       "text": ": it joins several columns into one key in a fixed order, like a phone book sorted by (last name, first name). It serves queries on the leading column, or on both together, but "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " queries on the second column alone. A phone book is no help for finding everyone named \"Sam\"."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "sql",
+     "code": "CREATE INDEX plays_user_time ON plays (user_id, played_at);\n-- Good:  WHERE user_id = 42\n-- Good:  WHERE user_id = 42 AND played_at > '2025-01-01'\n-- Bad:   WHERE played_at > '2025-01-01'   (leading column missing)",
+     "tokens": [
+      {
+       "text": "CREATE",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "INDEX",
+       "kind": "keyword"
+      },
+      {
+       "text": " plays_user_time "
+      },
+      {
+       "text": "ON",
+       "kind": "keyword"
+      },
+      {
+       "text": " plays (user_id, played_at);\n"
+      },
+      {
+       "text": "-- Good:  WHERE user_id = 42",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "-- Good:  WHERE user_id = 42 AND played_at > '2025-01-01'",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "-- Bad:   WHERE played_at > '2025-01-01'   (leading column missing)",
+       "kind": "comment"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Multi-dimensional indexes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some queries filter on "
+      },
+      {
+       "text": "several ranges at once",
+       "strong": true
+      },
+      {
+       "text": ". The classic example is geographic: find all cafés within a box on a map."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "sql",
+     "code": "SELECT * FROM cafes\nWHERE latitude  BETWEEN 51.49 AND 51.52\n  AND longitude BETWEEN -0.15 AND -0.10;",
+     "tokens": [
+      {
+       "text": "SELECT",
+       "kind": "keyword"
+      },
+      {
+       "text": " * "
+      },
+      {
+       "text": "FROM",
+       "kind": "keyword"
+      },
+      {
+       "text": " cafes\n"
+      },
+      {
+       "text": "WHERE",
+       "kind": "keyword"
+      },
+      {
+       "text": " latitude  "
+      },
+      {
+       "text": "BETWEEN",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "51.49",
+       "kind": "number"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "AND",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "51.52",
+       "kind": "number"
+      },
+      {
+       "text": "\n  "
+      },
+      {
+       "text": "AND",
+       "kind": "keyword"
+      },
+      {
+       "text": " longitude "
+      },
+      {
+       "text": "BETWEEN",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "-0.15",
+       "kind": "number"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "AND",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "-0.10",
+       "kind": "number"
+      },
+      {
+       "text": ";"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A B-tree on latitude can find everything in the latitude range, or everything in the longitude range, but not both efficiently: one range would be applied after scanning a big strip of the other. Options:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Map the two dimensions onto a "
+         },
+         {
+          "text": "single number",
+          "strong": true
+         },
+         {
+          "text": " with a space-filling curve (for example a geohash, Module 6.1), then use an ordinary B-tree."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use a specialised spatial index such as an "
+         },
+         {
+          "text": "R-tree",
+          "strong": true
+         },
+         {
+          "text": ", which groups nearby points into nested bounding boxes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Multi-dimensional indexes are not only for maps. An online shop could search products by ranges of (red, green, blue) colour values, and a weather archive could search for (date, temperature) ranges."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't a concatenated index on (latitude, longitude) answer a bounding-box query efficiently?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It is sorted by latitude first, so it can narrow the latitude range but must then scan every entry in that strip to check longitude; it cannot restrict both ranges at once."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "secondary-clustered-covering-and-multi-column-indexes.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Secondary indexes have non-unique keys: store lists of row IDs, or append the row ID to the key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rows can live in a heap file (indexes hold references), inside a clustered index, or partly in a covering index."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clustered and covering indexes speed reads at the cost of storage and write work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concatenated indexes serve queries on their leading columns only."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-dimensional range queries need space-filling curves or spatial indexes such as R-trees."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "secondary-clustered-covering-and-multi-column-indexes.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · Other Indexing Structures · pp. 85–88"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

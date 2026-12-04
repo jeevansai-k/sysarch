@@ -1,0 +1,408 @@
+{
+ "topic": "storage-and-retrieval",
+ "questions": [
+  {
+   "id": "quiz-storage-and-retrieval-1",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An append-only log with an in-memory hash index is best suited to"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Range scans over billions of keys",
+    "Frequent updates to a modest number of keys",
+    "Full-text search",
+    "Analytic aggregates"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All keys must fit in memory, and many writes per key are where it shines."
+      }
+     ]
+    }
+   ],
+   "lesson": "the-simplest-database-an-append-only-log"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-2",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why can an SSTable keep only a sparse in-memory index?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "It stores fewer keys",
+    "Keys are sorted so the location of an unlisted key lies between two indexed keys",
+    "It uses a Bloom filter instead",
+    "Its values are compressed"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sorting lets the engine jump near the key and scan a short stretch."
+      }
+     ]
+    }
+   ],
+   "lesson": "sstables-and-lsm-trees"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-3",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What protects an LSM-tree's memtable against a crash?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "A Bloom filter",
+    "A write-ahead log on disk",
+    "Compaction",
+    "A sparse index"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every write is also appended to a log that is replayed after a crash."
+      }
+     ]
+    }
+   ],
+   "lesson": "sstables-and-lsm-trees"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-4",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Roughly how deep is a B-tree holding a large database with a branching factor of 500?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "About 40 levels",
+    "Three or four levels",
+    "Hundreds of levels",
+    "One level"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Depth grows logarithmically; four levels of 500-way pages address hundreds of terabytes."
+      }
+     ]
+    }
+   ],
+   "lesson": "b-trees"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-5",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is write amplification?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Copying data to replicas",
+    "Bytes written to disk per byte written by the application",
+    "Compressing writes",
+    "Writing to two indexes"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Engines write data more than once (log, pages, compaction); the ratio limits throughput and wears SSDs."
+      }
+     ]
+    }
+   ],
+   "lesson": "b-trees-vs-lsm-trees-write-amplification"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-6",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which is a known weakness of LSM-trees?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Poor write throughput",
+    "Unpredictable tail latency when compaction competes for disk bandwidth",
+    "No range queries",
+    "Large fragmentation"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Background compaction can slow concurrent reads and writes at high percentiles."
+      }
+     ]
+    }
+   ],
+   "lesson": "b-trees-vs-lsm-trees-write-amplification"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-7",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A concatenated index on (artist_id, release_year) helps which query?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "WHERE release_year = 2020",
+    "WHERE artist_id = 7",
+    "WHERE genre = 'jazz'",
+    "ORDER BY title"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Concatenated indexes serve their leading column(s), not later columns alone."
+      }
+     ]
+    }
+   ],
+   "lesson": "secondary-clustered-covering-and-multi-column-indexes"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-8",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the main reason in-memory databases are faster?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "They never write to disk",
+    "They avoid encoding data structures into a disk format",
+    "They use SQL",
+    "They have no indexes"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Disk-based engines often serve reads from the OS cache too; the encoding overhead is the real difference."
+      }
+     ]
+    }
+   ],
+   "lesson": "fuzzy-indexes-and-in-memory-databases"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-9",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which describes OLAP rather than OLTP?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Fetch one order by ID",
+    "Insert a new user",
+    "Aggregate plays per genre across a year of history",
+    "Update a playlist name"
+   ],
+   "answer": 2,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scanning many records to compute aggregates is the analytic pattern."
+      }
+     ]
+    }
+   ],
+   "lesson": "oltp-vs-olap-data-warehouses-and-etl"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-10",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a star schema, what does the fact table hold?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Descriptions of products",
+    "Events with attributes and foreign keys to dimensions",
+    "Calendar holidays",
+    "User passwords"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each fact row is an event; dimensions describe its context."
+      }
+     ]
+    }
+   ],
+   "lesson": "star-and-snowflake-schemas"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-11",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How is "
+      },
+      {
+       "text": "WHERE country IN (4, 7)",
+       "code": true
+      },
+      {
+       "text": " evaluated with bitmap-encoded columns?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Bitwise AND of the two bitmaps",
+    "Bitwise OR of the two bitmaps",
+    "Full row scan",
+    "Hash join"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A row matches if it has either value, so OR the value bitmaps."
+      }
+     ]
+    }
+   ],
+   "lesson": "column-oriented-storage-compression-sort-order"
+  },
+  {
+   "id": "quiz-storage-and-retrieval-12",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why do warehouses keep raw data even when they have data cubes?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Cubes are slower",
+    "Cubes answer only the dimensions and aggregates they were built for",
+    "Raw data is smaller",
+    "Cubes cannot be stored"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Precomputed aggregates lose flexibility for new questions."
+      }
+     ]
+    }
+   ],
+   "lesson": "writing-to-column-stores-data-cubes-and"
+  }
+ ]
+}

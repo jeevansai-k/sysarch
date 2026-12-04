@@ -686,8 +686,169 @@
    "refs": "DDIA ch. 2, pp. 27–67",
    "order": 5,
    "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Why NoSQL:",
+          "strong": true
+         },
+         {
+          "text": " scale, open source, specialised queries, flexible schemas → polyglot persistence."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Impedance mismatch:",
+          "strong": true
+         },
+         {
+          "text": " objects vs tables; ORMs help but don't hide it. Documents fit "
+         },
+         {
+          "text": "one-to-many trees",
+          "strong": true
+         },
+         {
+          "text": " loaded whole: less translation, better locality."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "IDs over text",
+          "strong": true
+         },
+         {
+          "text": " for shared values (normalisation) create "
+         },
+         {
+          "text": "many-to-one",
+          "strong": true
+         },
+         {
+          "text": " links that need joins; data grows more connected over time ("
+         },
+         {
+          "text": "many-to-many",
+          "strong": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "History:",
+          "strong": true
+         },
+         {
+          "text": " hierarchical (trees, no many-to-many) and network (hand-coded access paths) models lost to relational's "
+         },
+         {
+          "text": "query optimiser",
+          "strong": true
+         },
+         {
+          "text": ". Documents nest one-to-many like the hierarchy but use references like foreign keys."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Today:",
+          "strong": true
+         },
+         {
+          "text": " documents → simpler code for trees, schema-on-read (like dynamic typing), locality for whole-document reads; relations → joins, many-to-many, schema-on-write. The two are converging."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Declarative queries",
+          "strong": true
+         },
+         {
+          "text": " (SQL, CSS) describe results and let engines optimise and parallelise; MapReduce sits in between with pure map/reduce functions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Graphs:",
+          "strong": true
+         },
+         {
+          "text": " property graphs (vertices, labelled edges, properties) queried with "
+         },
+         {
+          "text": "Cypher",
+          "strong": true
+         },
+         {
+          "text": "; recursive "
+         },
+         {
+          "text": "SQL CTEs",
+          "strong": true
+         },
+         {
+          "text": " can traverse but are clumsy; "
+         },
+         {
+          "text": "triple-stores/RDF + SPARQL",
+          "strong": true
+         },
+         {
+          "text": "; "
+         },
+         {
+          "text": "Datalog",
+          "strong": true
+         },
+         {
+          "text": " builds queries from reusable rules."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ],
    "lessons": [
     "why-nosql-appeared-the-object-relational-mismatch",
     "one-to-many-many-to-one-many",
@@ -707,8 +868,186 @@
    "refs": "DDIA ch. 3, pp. 69–109",
    "order": 6,
    "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "quizSize": 12,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "OLTP storage engines",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Append-only log",
+          "strong": true
+         },
+         {
+          "text": " + "
+         },
+         {
+          "text": "hash index",
+          "strong": true
+         },
+         {
+          "text": " (key → offset): fast writes, keys must fit in RAM, no range queries; segments, compaction, tombstones, checksums."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SSTables / LSM-trees:",
+          "strong": true
+         },
+         {
+          "text": " sorted segments → cheap merges, sparse index, compressed blocks, range scans. Memtable + write-ahead log; Bloom filters; size-tiered or leveled compaction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "B-trees:",
+          "strong": true
+         },
+         {
+          "text": " fixed-size pages in a shallow tree (branching factor in the hundreds), update in place, splits, write-ahead log, latches."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compare:",
+          "strong": true
+         },
+         {
+          "text": " LSM writes faster, compresses better, lower fragmentation; compaction can hurt tail latency and fall behind. B-trees read predictably; each key lives in one place."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "More indexes:",
+          "strong": true
+         },
+         {
+          "text": " secondary (non-unique), heap vs clustered vs covering, concatenated (leading columns only), multi-dimensional (space-filling curves, R-trees), full-text and fuzzy, in-memory databases (fast mainly by skipping disk encoding)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Analytics",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "OLTP vs OLAP",
+          "strong": true
+         },
+         {
+          "text": "; "
+         },
+         {
+          "text": "data warehouse",
+          "strong": true
+         },
+         {
+          "text": " fed by "
+         },
+         {
+          "text": "ETL",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Star schema:",
+          "strong": true
+         },
+         {
+          "text": " fact table of events + dimension tables (who, what, where, when, how); snowflake normalises dimensions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Column storage:",
+          "strong": true
+         },
+         {
+          "text": " read only needed columns; bitmap + run-length compression; vectorised processing; sort order for range filters and compression; LSM-style writes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Materialised views and data cubes",
+          "strong": true
+         },
+         {
+          "text": " precompute aggregates; keep raw data for flexibility."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ],
    "lessons": [
     "the-simplest-database-an-append-only-log",
     "sstables-and-lsm-trees",

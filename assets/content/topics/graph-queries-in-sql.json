@@ -4,13 +4,882 @@
  "track": "part-2",
  "module": "data-models-and-query-languages",
  "title": "Graph queries in SQL (recursive CTEs)",
- "summary": "",
+ "summary": "Graph data can live in relational tables, and recursive queries can traverse it, but variable-length paths make SQL far clumsier than a graph query language.",
  "core": false,
  "order": 33,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 700,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "property-graphs-and-cypher"
+ ],
+ "sections": [
+  {
+   "id": "graph-queries-in-sql.overview",
+   "title": "Graph queries in SQL (recursive CTEs)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 39,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The previous lesson suggested picturing a property graph as a pair of tables. So can you just put a graph in a relational database and query it with SQL? Yes, but with some difficulty, and the difficulty is instructive."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graph-queries-in-sql.a-graph-as-relational-tables",
+   "title": "A graph as relational tables",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A minimal schema:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "sql",
+     "code": "CREATE TABLE nodes (\n  node_id  bigint PRIMARY KEY,\n  kind     text,            -- 'Airport', 'City', 'Country', …\n  attrs    jsonb            -- the node's properties\n);\n\nCREATE TABLE links (\n  link_id    bigint PRIMARY KEY,\n  from_node  bigint NOT NULL REFERENCES nodes (node_id),\n  to_node    bigint NOT NULL REFERENCES nodes (node_id),\n  kind       text,          -- 'WITHIN', 'SERVES', 'FLIGHT'\n  attrs      jsonb\n);\n\nCREATE INDEX links_by_from ON links (from_node);\nCREATE INDEX links_by_to   ON links (to_node);",
+     "tokens": [
+      {
+       "text": "CREATE",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "TABLE",
+       "kind": "keyword"
+      },
+      {
+       "text": " nodes (\n  node_id  "
+      },
+      {
+       "text": "bigint",
+       "kind": "built_in"
+      },
+      {
+       "text": " PRIMARY "
+      },
+      {
+       "text": "KEY",
+       "kind": "keyword"
+      },
+      {
+       "text": ",\n  kind     "
+      },
+      {
+       "text": "text",
+       "kind": "built_in"
+      },
+      {
+       "text": ",            "
+      },
+      {
+       "text": "-- 'Airport', 'City', 'Country', …",
+       "kind": "comment"
+      },
+      {
+       "text": "\n  attrs    jsonb            "
+      },
+      {
+       "text": "-- the node's properties",
+       "kind": "comment"
+      },
+      {
+       "text": "\n);\n\n"
+      },
+      {
+       "text": "CREATE",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "TABLE",
+       "kind": "keyword"
+      },
+      {
+       "text": " links (\n  link_id    "
+      },
+      {
+       "text": "bigint",
+       "kind": "built_in"
+      },
+      {
+       "text": " PRIMARY "
+      },
+      {
+       "text": "KEY",
+       "kind": "keyword"
+      },
+      {
+       "text": ",\n  from_node  "
+      },
+      {
+       "text": "bigint",
+       "kind": "built_in"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "NOT",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "NULL",
+       "kind": "literal"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "REFERENCES",
+       "kind": "keyword"
+      },
+      {
+       "text": " nodes (node_id),\n  to_node    "
+      },
+      {
+       "text": "bigint",
+       "kind": "built_in"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "NOT",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "NULL",
+       "kind": "literal"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "REFERENCES",
+       "kind": "keyword"
+      },
+      {
+       "text": " nodes (node_id),\n  kind       "
+      },
+      {
+       "text": "text",
+       "kind": "built_in"
+      },
+      {
+       "text": ",          "
+      },
+      {
+       "text": "-- 'WITHIN', 'SERVES', 'FLIGHT'",
+       "kind": "comment"
+      },
+      {
+       "text": "\n  attrs      jsonb\n);\n\n"
+      },
+      {
+       "text": "CREATE",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "INDEX",
+       "kind": "keyword"
+      },
+      {
+       "text": " links_by_from "
+      },
+      {
+       "text": "ON",
+       "kind": "keyword"
+      },
+      {
+       "text": " links (from_node);\n"
+      },
+      {
+       "text": "CREATE",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "INDEX",
+       "kind": "keyword"
+      },
+      {
+       "text": " links_by_to   "
+      },
+      {
+       "text": "ON",
+       "kind": "keyword"
+      },
+      {
+       "text": " links (to_node);"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The two indexes make it cheap to list the links leaving a node and the links arriving at it. Storage is not the problem."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graph-queries-in-sql.the-problem-unknown-path-lengths",
+   "title": "The problem: unknown path lengths",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 108,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a typical relational query you know in advance which joins you need: \"orders join customers join addresses\". Graph questions often require hopping across "
+      },
+      {
+       "text": "an unpredictable number of edges",
+       "strong": true
+      },
+      {
+       "text": " to reach the answer."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the airline example, a city might be "
+      },
+      {
+       "text": "WITHIN",
+       "code": true
+      },
+      {
+       "text": " a region, which is "
+      },
+      {
+       "text": "WITHIN",
+       "code": true
+      },
+      {
+       "text": " a country; or directly "
+      },
+      {
+       "text": "WITHIN",
+       "code": true
+      },
+      {
+       "text": " a country; or "
+      },
+      {
+       "text": "WITHIN",
+       "code": true
+      },
+      {
+       "text": " a district, "
+      },
+      {
+       "text": "WITHIN",
+       "code": true
+      },
+      {
+       "text": " a region, "
+      },
+      {
+       "text": "WITHIN",
+       "code": true
+      },
+      {
+       "text": " a country. Cypher expressed \"one or more\" with "
+      },
+      {
+       "text": "*1..",
+       "code": true
+      },
+      {
+       "text": ". So the SQL cannot simply list a fixed chain of joins."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Since SQL:1999, standard SQL can express this with "
+      },
+      {
+       "text": "recursive common table expressions",
+       "strong": true
+      },
+      {
+       "text": " ("
+      },
+      {
+       "text": "WITH RECURSIVE",
+       "code": true
+      },
+      {
+       "text": "), supported by PostgreSQL, MySQL 8, SQLite, SQL Server, Oracle and others."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graph-queries-in-sql.a-recursive-query",
+   "title": "A recursive query",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 183,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Find all places located (directly or indirectly) within the United Kingdom:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "sql",
+     "code": "WITH RECURSIVE inside_uk(node_id) AS (\n    -- Anchor: start from the United Kingdom node\n    SELECT node_id FROM nodes\n    WHERE kind = 'Country' AND attrs->>'name' = 'United Kingdom'\n  UNION\n    -- Recursive step: add every node with a WITHIN link into the set\n    SELECT l.from_node\n    FROM links l\n    JOIN inside_uk u ON l.to_node = u.node_id\n    WHERE l.kind = 'WITHIN'\n)\nSELECT n.attrs->>'name'\nFROM nodes n JOIN inside_uk USING (node_id);",
+     "tokens": [
+      {
+       "text": "WITH",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "RECURSIVE",
+       "kind": "keyword"
+      },
+      {
+       "text": " inside_uk(node_id) "
+      },
+      {
+       "text": "AS",
+       "kind": "keyword"
+      },
+      {
+       "text": " (\n    "
+      },
+      {
+       "text": "-- Anchor: start from the United Kingdom node",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "SELECT",
+       "kind": "keyword"
+      },
+      {
+       "text": " node_id "
+      },
+      {
+       "text": "FROM",
+       "kind": "keyword"
+      },
+      {
+       "text": " nodes\n    "
+      },
+      {
+       "text": "WHERE",
+       "kind": "keyword"
+      },
+      {
+       "text": " kind = "
+      },
+      {
+       "text": "'Country'",
+       "kind": "string"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "AND",
+       "kind": "keyword"
+      },
+      {
+       "text": " attrs->>"
+      },
+      {
+       "text": "'name'",
+       "kind": "string"
+      },
+      {
+       "text": " = "
+      },
+      {
+       "text": "'United Kingdom'",
+       "kind": "string"
+      },
+      {
+       "text": "\n  "
+      },
+      {
+       "text": "UNION",
+       "kind": "keyword"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "-- Recursive step: add every node with a WITHIN link into the set",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "SELECT",
+       "kind": "keyword"
+      },
+      {
+       "text": " l.from_node\n    "
+      },
+      {
+       "text": "FROM",
+       "kind": "keyword"
+      },
+      {
+       "text": " links l\n    "
+      },
+      {
+       "text": "JOIN",
+       "kind": "keyword"
+      },
+      {
+       "text": " inside_uk u "
+      },
+      {
+       "text": "ON",
+       "kind": "keyword"
+      },
+      {
+       "text": " l.to_node = u.node_id\n    "
+      },
+      {
+       "text": "WHERE",
+       "kind": "keyword"
+      },
+      {
+       "text": " l.kind = "
+      },
+      {
+       "text": "'WITHIN'",
+       "kind": "string"
+      },
+      {
+       "text": "\n)\n"
+      },
+      {
+       "text": "SELECT",
+       "kind": "keyword"
+      },
+      {
+       "text": " n.attrs->>"
+      },
+      {
+       "text": "'name'",
+       "kind": "string"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "FROM",
+       "kind": "keyword"
+      },
+      {
+       "text": " nodes n "
+      },
+      {
+       "text": "JOIN",
+       "kind": "keyword"
+      },
+      {
+       "text": " inside_uk "
+      },
+      {
+       "text": "USING",
+       "kind": "keyword"
+      },
+      {
+       "text": " (node_id);"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How it runs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "anchor",
+          "strong": true
+         },
+         {
+          "text": " part selects the starting set: the UK vertex."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "recursive",
+          "strong": true
+         },
+         {
+          "text": " part keeps adding nodes that have a "
+         },
+         {
+          "text": "WITHIN",
+          "code": true
+         },
+         {
+          "text": " link into the set collected so far."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recursion stops when an iteration adds nothing new."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To answer the full question from Lesson 2.1.6 (UK airports with direct flights to US airports) you would write a second recursive expression for the USA, then join airports, "
+      },
+      {
+       "text": "SERVES",
+       "code": true
+      },
+      {
+       "text": " edges, "
+      },
+      {
+       "text": "FLIGHT",
+       "code": true
+      },
+      {
+       "text": " edges and both sets. The same query that took a few lines of Cypher becomes several dozen lines of SQL."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What are the two parts of a recursive common table expression?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A SELECT and a DELETE"
+       }
+      ],
+      [
+       {
+        "text": "An anchor query that produces the starting rows, and a recursive query that adds rows based on those already found"
+       }
+      ],
+      [
+       {
+        "text": "Two separate tables"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The anchor seeds the result; the recursive part repeatedly extends it until nothing new is added."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Same data, different fit",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A relational database can store and traverse graph data, and if most of your workload is relational, recursive queries for occasional traversals may be fine. When traversals of unknown depth are central to the application, a graph query language expresses them far more concisely and the engine is built to execute them well."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graph-queries-in-sql.why-the-comparison-matters",
+   "title": "Why the comparison matters",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The underlying data and the capabilities may be equivalent, but "
+      },
+      {
+       "text": "different data models suit different use cases",
+       "strong": true
+      },
+      {
+       "text": ". Choosing a model that fits the application keeps queries short, readable and efficient. A recursive SQL query that takes many lines to express a two-line graph pattern is a signal that the data model and the workload do not match."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Cycles",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Graphs can contain cycles (A within B within A is a data error, but flight routes legitimately loop). Recursive queries over cyclic data must avoid infinite loops: using "
+        },
+        {
+         "text": "UNION",
+         "code": true
+        },
+        {
+         "text": " (which removes duplicates) rather than "
+        },
+        {
+         "text": "UNION ALL",
+         "code": true
+        },
+        {
+         "text": ", tracking visited vertices, or limiting depth."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do graph traversals need recursive SQL rather than a fixed series of joins?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The number of edges to follow is not known in advance (a city may be one, two or more WITHIN steps from its country), so the query must keep joining until no new vertices are found."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graph-queries-in-sql.how-fast-are-recursive-queries",
+   "title": "How fast are recursive queries?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 131,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each iteration of a recursive query is essentially one more join between the newly found rows and the edges table, so performance depends on the indexes on edge endpoints and on how many rows each step adds. A traversal that touches a few hundred vertices is quick. One that fans out across millions, such as \"everyone within six hops of this person\", is expensive in any engine, relational or graph. Dedicated graph databases help mainly by storing each vertex's edges physically close together, so following an edge is a cheap local hop rather than an index lookup, and by having optimisers built for traversals. For heavy traversal workloads that difference adds up; for the occasional hierarchy query, a recursive CTE in the database you already run is often the pragmatic choice."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graph-queries-in-sql.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A property graph fits in two relational tables, nodes and links, with indexes on both ends of each link."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Variable-length traversals need recursive common table expressions ("
+         },
+         {
+          "text": "WITH RECURSIVE",
+          "code": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The same query is far longer in SQL than in a graph language: a sign of a model mismatch."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Guard against cycles in recursive queries."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "graph-queries-in-sql.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Graph Queries in SQL · pp. 55–56"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

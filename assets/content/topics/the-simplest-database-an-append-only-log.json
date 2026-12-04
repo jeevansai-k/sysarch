@@ -4,13 +4,1031 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "The simplest database: an append-only log and hash indexes",
- "summary": "",
+ "summary": "Build the simplest possible database, an append-only log, add an in-memory hash index, and learn segments, compaction and why appending is such a good idea.",
  "core": true,
  "order": 35,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1007,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "triple-stores-sparql-and-datalog"
+ ],
+ "sections": [
+  {
+   "id": "the-simplest-database-an-append-only-log.overview",
+   "title": "The simplest database: an append-only log and hash indexes",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A database does two things: when you give it data, it keeps it; when you ask for it later, it gives it back. Module 2.1 looked at the data models applications see. This module looks underneath, at how a storage engine actually lays data out so it can be found again. You will rarely write a storage engine, but choosing and tuning one requires knowing roughly how they work, and the same ideas appear throughout distributed systems."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.a-database-in-two-functions",
+   "title": "A database in two functions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 117,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here is a complete, working key-value store:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "def put(key, value):\n    with open(\"store.log\", \"a\") as f:          # append, never overwrite\n        f.write(f\"{key}\\t{value}\\n\")\n\ndef get(key):\n    result = None\n    with open(\"store.log\") as f:\n        for line in f:                         # scan everything\n            k, v = line.rstrip(\"\\n\").split(\"\\t\", 1)\n            if k == key:\n                result = v                     # keep the latest\n    return result",
+     "tokens": [
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "put",
+       "kind": "title"
+      },
+      {
+       "text": "(key, value)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "with",
+       "kind": "keyword"
+      },
+      {
+       "text": " open("
+      },
+      {
+       "text": "\"store.log\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"a\"",
+       "kind": "string"
+      },
+      {
+       "text": ") "
+      },
+      {
+       "text": "as",
+       "kind": "keyword"
+      },
+      {
+       "text": " f:          "
+      },
+      {
+       "text": "# append, never overwrite",
+       "kind": "comment"
+      },
+      {
+       "text": "\n        f.write("
+      },
+      {
+       "text": "f\"",
+       "kind": "string"
+      },
+      {
+       "text": "{key}",
+       "kind": "subst"
+      },
+      {
+       "text": "\\t",
+       "kind": "string"
+      },
+      {
+       "text": "{value}",
+       "kind": "subst"
+      },
+      {
+       "text": "\\n\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "get",
+       "kind": "title"
+      },
+      {
+       "text": "(key)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    result = "
+      },
+      {
+       "text": "None",
+       "kind": "literal"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "with",
+       "kind": "keyword"
+      },
+      {
+       "text": " open("
+      },
+      {
+       "text": "\"store.log\"",
+       "kind": "string"
+      },
+      {
+       "text": ") "
+      },
+      {
+       "text": "as",
+       "kind": "keyword"
+      },
+      {
+       "text": " f:\n        "
+      },
+      {
+       "text": "for",
+       "kind": "keyword"
+      },
+      {
+       "text": " line "
+      },
+      {
+       "text": "in",
+       "kind": "keyword"
+      },
+      {
+       "text": " f:                         "
+      },
+      {
+       "text": "# scan everything",
+       "kind": "comment"
+      },
+      {
+       "text": "\n            k, v = line.rstrip("
+      },
+      {
+       "text": "\"\\n\"",
+       "kind": "string"
+      },
+      {
+       "text": ").split("
+      },
+      {
+       "text": "\"\\t\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": ")\n            "
+      },
+      {
+       "text": "if",
+       "kind": "keyword"
+      },
+      {
+       "text": " k == key:\n                result = v                     "
+      },
+      {
+       "text": "# keep the latest",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " result"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine it stores play counts for songs: "
+      },
+      {
+       "text": "put(\"song:881\", \"12\")",
+       "code": true
+      },
+      {
+       "text": ", later "
+      },
+      {
+       "text": "put(\"song:881\", \"13\")",
+       "code": true
+      },
+      {
+       "text": ". Each "
+      },
+      {
+       "text": "put",
+       "code": true
+      },
+      {
+       "text": " adds a line to the end of the file; old lines are never touched. "
+      },
+      {
+       "text": "get",
+       "code": true
+      },
+      {
+       "text": " returns the "
+      },
+      {
+       "text": "last",
+       "strong": true
+      },
+      {
+       "text": " value written for the key."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing is about as fast as it can be: appending to a file is a sequential write, which disks and SSDs handle very well. Many real databases internally use exactly this, an append-only file called a "
+      },
+      {
+       "text": "log",
+       "strong": true
+      },
+      {
+       "text": ". (Here \"log\" means an append-only sequence of records, not human-readable application messages.)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reading, though, is terrible: "
+      },
+      {
+       "text": "get",
+       "code": true
+      },
+      {
+       "text": " scans the whole file, so lookups cost O(n). Double the data, double the time."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.indexes",
+   "title": "Indexes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To find data efficiently we need an "
+      },
+      {
+       "text": "index",
+       "strong": true
+      },
+      {
+       "text": ": an additional structure, derived from the primary data, that acts like a signpost. Indexes come with a fundamental trade-off:"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "The index trade-off",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Well-chosen indexes make reads faster, but every index slows writes, because each write must also update the index. That is why databases do not index everything by default; you choose indexes from your query patterns."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.a-hash-index",
+   "title": "A hash index",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 140,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest index: keep an "
+      },
+      {
+       "text": "in-memory hash map",
+       "strong": true
+      },
+      {
+       "text": " from each key to the "
+      },
+      {
+       "text": "byte offset",
+       "strong": true
+      },
+      {
+       "text": " in the log file where its latest value starts."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On "
+         },
+         {
+          "text": "put",
+          "code": true
+         },
+         {
+          "text": ", append to the file and record the new offset in the map."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On "
+         },
+         {
+          "text": "get",
+          "code": true
+         },
+         {
+          "text": ", look up the offset, seek to it in the file, and read one record."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "An in-memory hash map maps each key to a byte offset; the offset points at the key's latest record in the append-only log file on disk.",
+     "caption": "Hash map in memory, log on disk.",
+     "nodes": [
+      {
+       "id": "map",
+       "label": "Hash map in RAM",
+       "kind": "cache",
+       "row": 0,
+       "col": 0,
+       "note": "song:881 → 72"
+      },
+      {
+       "id": "log",
+       "label": "Log file on disk",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "append-only"
+      },
+      {
+       "id": "rec",
+       "label": "Record at byte 72",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "song:881 = 13"
+      }
+     ],
+     "edges": [
+      {
+       "from": "map",
+       "to": "log",
+       "label": "offset"
+      },
+      {
+       "from": "log",
+       "to": "rec",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is essentially how some real storage engines work. It suits workloads where each key's value is "
+      },
+      {
+       "text": "updated very often",
+       "strong": true
+      },
+      {
+       "text": " but the "
+      },
+      {
+       "text": "number of distinct keys is modest",
+       "strong": true
+      },
+      {
+       "text": " enough that the whole map fits in memory, for example a counter per song or per video."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A store keeps a hash map of key → byte offset in memory. Which workload fits it best?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Billions of distinct keys that each get written once"
+       }
+      ],
+      [
+       {
+        "text": "A few million keys whose values change thousands of times a day"
+       }
+      ],
+      [
+       {
+        "text": "Frequent queries for all keys between two values"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The map must hold every key in memory, and the design shines when the same keys are written repeatedly. Range queries are a weakness."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.running-out-of-disk-segments-and-compaction",
+   "title": "Running out of disk: segments and compaction",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 146,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If we only ever append, the file grows forever. The fix:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Break the log into "
+         },
+         {
+          "text": "segments",
+          "strong": true
+         },
+         {
+          "text": ". When a segment reaches a certain size, close it and start writing to a new one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run "
+         },
+         {
+          "text": "compaction",
+          "strong": true
+         },
+         {
+          "text": " on closed segments: throw away duplicate keys, keeping only the most recent value for each."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Also "
+         },
+         {
+          "text": "merge",
+          "strong": true
+         },
+         {
+          "text": " several small compacted segments into one. Segments are never modified after they are written, so merging writes a "
+         },
+         {
+          "text": "new",
+          "em": true
+         },
+         {
+          "text": " segment file."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Merging and compaction run in a background thread. Meanwhile reads and writes continue against the old segments. When the merge finishes, reads switch to the new segment and the old files are deleted."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each segment has its own in-memory hash map. A lookup checks the most recent segment's map first, then the next older, and so on. Because merging keeps segments few, a read rarely has to consult more than a handful of maps."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.the-details-that-make-it-real",
+   "title": "The details that make it real",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 176,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "File format.",
+          "strong": true
+         },
+         {
+          "text": " A binary format that records the length of each value, then the raw bytes, is faster and simpler than text."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deleting.",
+          "strong": true
+         },
+         {
+          "text": " You cannot remove a record from an append-only file, so you append a special deletion marker, a "
+         },
+         {
+          "text": "tombstone",
+          "strong": true
+         },
+         {
+          "text": ". During merging, the tombstone tells the process to drop all earlier values for that key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Crash recovery.",
+          "strong": true
+         },
+         {
+          "text": " After a restart the in-memory maps are lost. Rebuilding them by reading every segment works but is slow for large segments, so engines also save a "
+         },
+         {
+          "text": "snapshot",
+          "strong": true
+         },
+         {
+          "text": " of each segment's map to disk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partially written records.",
+          "strong": true
+         },
+         {
+          "text": " A crash can leave half a record at the end of the log. "
+         },
+         {
+          "text": "Checksums",
+          "strong": true
+         },
+         {
+          "text": " on each record let the engine detect and ignore corrupted tails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concurrency.",
+          "strong": true
+         },
+         {
+          "text": " Writes go in strict order, so a common design has "
+         },
+         {
+          "text": "one writer thread",
+          "strong": true
+         },
+         {
+          "text": ". Segments are append-only or immutable, so many threads can read them at once."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Tombstone",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A special record meaning \"this key was deleted\". Because append-only files cannot be edited in place, deletion is itself an appended write; compaction later removes the key and the tombstone."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.why-append-instead-of-overwriting-in-place",
+   "title": "Why append instead of overwriting in place?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It might seem wasteful to append new values instead of updating the old ones. Appending wins for several reasons:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sequential writes are much faster",
+          "strong": true
+         },
+         {
+          "text": " than scattered random writes, especially on spinning disks, and still faster on SSDs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concurrency and crash recovery are simpler.",
+          "strong": true
+         },
+         {
+          "text": " You never have to worry about a crash in the middle of overwriting a value, leaving a mix of old and new bytes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Merging old segments avoids fragmentation",
+          "strong": true
+         },
+         {
+          "text": " of data files over time."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.the-limits-of-a-hash-index",
+   "title": "The limits of a hash index",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 119,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The hash map must fit in memory.",
+          "strong": true
+         },
+         {
+          "text": " With very many keys, you are out of luck. Hash maps on disk perform poorly: lots of random I/O, expensive growth, and fiddly collision handling."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Range queries are inefficient.",
+          "strong": true
+         },
+         {
+          "text": " You cannot easily scan all keys between "
+         },
+         {
+          "text": "song:100000",
+          "code": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "song:199999",
+          "code": true
+         },
+         {
+          "text": "; you must look up each key individually."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The next lesson removes both limits with a small but powerful change: keeping segments sorted by key."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does an append-only design make crash recovery simpler than overwriting values in place?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A crash can never leave a value half-overwritten with a mix of old and new bytes; at worst the last appended record is incomplete, which a checksum detects and the engine discards."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 79,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An append-only log makes writes fast; reading it naively is a full scan."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Indexes speed reads but slow writes, so you choose them from your queries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A hash index maps each key to its latest offset; it fits many updates over a modest number of keys."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Segments plus background compaction and merging keep disk use bounded."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tombstones delete, snapshots speed recovery, checksums catch torn writes, one writer keeps order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Limits: keys must fit in memory; no efficient range queries."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-simplest-database-an-append-only-log.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · Data Structures That Power Your Database; Hash Indexes · pp. 70–76"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
