@@ -1,0 +1,257 @@
+{
+ "id": "video-platform-exercise",
+ "kind": "design",
+ "title": "Design a video sharing platform",
+ "order": 23,
+ "module": "video-platform",
+ "relatedTopics": [
+  "scope-estimates-cdn-cost",
+  "upload-and-streaming-flows",
+  "transcoding-and-dag-pipelines",
+  "transcoding-architecture",
+  "optimizations-speed-safety-cost",
+  "error-handling"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a platform where users upload videos (up to 1 GB) and anyone can watch them on phones, browsers and smart TVs. Assume 8 million daily users watching 6 videos each, 5% uploading one video a day, many international users, and the freedom to use cloud services. Keep costs under control."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "video-platform-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Confirm requirements and estimate storage growth and delivery cost."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Upload + watch, multiple clients, most resolutions, encryption, 1 GB cap; fast uploads, smooth adaptive streaming, low cost, high availability. 400k uploads × 250 MB = "
+      },
+      {
+       "text": "100 TB/day",
+       "strong": true
+      },
+      {
+       "text": " of originals (more after transcoding and replication). 48M views × 150 MB = "
+      },
+      {
+       "text": "7.2 PB/day",
+       "strong": true
+      },
+      {
+       "text": "; at $0.02/GB ≈ "
+      },
+      {
+       "text": "$144k/day",
+       "strong": true
+      },
+      {
+       "text": ". CDN dominates; use blob storage and managed CDN."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "video-platform-exercise.step-2",
+   "title": "Upload and streaming flows",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Describe the upload path (file and metadata) and the streaming path."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "File",
+       "strong": true
+      },
+      {
+       "text": ": pre-signed URL → original blob storage → transcoding servers → transcoded storage → CDN; completion events → completion queue → handler updates metadata DB/cache; client notified. "
+      },
+      {
+       "text": "Metadata",
+       "strong": true
+      },
+      {
+       "text": ": in parallel via LB → API servers → sharded, replicated metadata DB + cache. "
+      },
+      {
+       "text": "Streaming",
+       "strong": true
+      },
+      {
+       "text": ": player fetches manifest and segments from nearest CDN edge via HLS/DASH, switching bitrate adaptively."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "video-platform-exercise.step-3",
+   "title": "Transcoding deep dive",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why transcode, and how would you build a flexible, parallel transcoding system?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Raw video is huge; devices need specific containers/codecs; multiple bitrates for varied bandwidth. Pipeline as a "
+      },
+      {
+       "text": "DAG",
+       "strong": true
+      },
+      {
+       "text": " (inspect, encode resolutions/codecs, thumbnail, watermark, audio, assemble). Architecture: "
+      },
+      {
+       "text": "preprocessor",
+       "strong": true
+      },
+      {
+       "text": " (GOP split, DAG from config, cache segments), "
+      },
+      {
+       "text": "DAG scheduler",
+       "strong": true
+      },
+      {
+       "text": " (stages → task queue), "
+      },
+      {
+       "text": "resource manager",
+       "strong": true
+      },
+      {
+       "text": " (task/worker/running queues, priority scheduling), "
+      },
+      {
+       "text": "task workers",
+       "strong": true
+      },
+      {
+       "text": " by type, "
+      },
+      {
+       "text": "temporary storage",
+       "strong": true
+      },
+      {
+       "text": " (metadata in memory, media in blob storage)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "video-platform-exercise.step-4",
+   "title": "Optimisations",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you make it faster, safer and cheaper?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Speed",
+       "strong": true
+      },
+      {
+       "text": ": chunked, parallel, resumable uploads; regional upload centres; queues between all stages. "
+      },
+      {
+       "text": "Safety",
+       "strong": true
+      },
+      {
+       "text": ": pre-signed URLs; DRM (FairPlay, Widevine, PlayReady), AES encryption, watermarks. "
+      },
+      {
+       "text": "Cost",
+       "strong": true
+      },
+      {
+       "text": ": long tail—CDN only for popular and regionally popular videos, own video servers for the rest, fewer encodings or on-demand encoding for rarely watched videos; at huge scale, own CDN and ISP partnerships."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "video-platform-exercise.step-5",
+   "title": "Errors and wrap-up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does the system handle failures, and what would you discuss next?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Recoverable errors: retry with backoff, caps, idempotent tasks, dead-letter queue. Non-recoverable (malformed file): stop and report. Playbook: resumable uploads, server-side splitting for old clients, regenerate DAGs, reschedule tasks, replica queues, new workers, stateless API servers, replicated caches, DB failover. Next: scale API tier and DB, live streaming constraints, takedowns."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Scopes features and clients, and estimates storage and CDN cost",
+  "Identifies CDN delivery as the dominant cost",
+  "Separates file upload from metadata updates and describes completion handling",
+  "Explains adaptive streaming from a CDN",
+  "Explains why transcoding is needed and models it as a DAG",
+  "Describes preprocessor, scheduler, resource manager, workers and temporary storage",
+  "Covers chunked uploads, pre-signed URLs, content protection and long-tail cost savings",
+  "Distinguishes recoverable and non-recoverable errors with component-level handling"
+ ]
+}

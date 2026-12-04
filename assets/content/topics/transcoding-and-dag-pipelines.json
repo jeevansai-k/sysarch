@@ -4,13 +4,824 @@
  "track": "part-4",
  "module": "video-platform",
  "title": "Transcoding and DAG pipelines",
- "summary": "",
+ "summary": "Raw videos are huge and in many formats, so they're transcoded into compressed versions at several bitrates and resolutions. A container holds encoded streams; a codec compresses them. Because each creator's needs differ, the work is expressed as a directed acyclic graph of tasks that can run in parallel.",
  "core": true,
  "order": 143,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 722,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "upload-and-streaming-flows"
+ ],
+ "sections": [
+  {
+   "id": "transcoding-and-dag-pipelines.overview",
+   "title": "Transcoding and DAG pipelines",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The high-level design treated transcoding as a single box. This lesson opens it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "transcoding-and-dag-pipelines.why-transcode-at-all",
+   "title": "Why transcode at all?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 147,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A phone or camera saves video in "
+      },
+      {
+       "text": "whatever format suits that device",
+       "strong": true
+      },
+      {
+       "text": ". Other devices may not play it well, so the platform must "
+      },
+      {
+       "text": "re-encode",
+       "strong": true
+      },
+      {
+       "text": " it into formats and bitrates that every target device handles."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Bitrate",
+       "strong": true
+      },
+      {
+       "text": " is how many bits per second a stream uses. More bits per second usually looks better, but demands more bandwidth and more decoding effort from the viewer's device."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Transcoding matters for four reasons:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Raw video is enormous.",
+          "strong": true
+         },
+         {
+          "text": " Uncompressed, a single hour of HD footage runs to "
+         },
+         {
+          "text": "hundreds of gigabytes",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Devices and browsers support only certain formats.",
+          "strong": true
+         },
+         {
+          "text": " For compatibility, encode each video into several formats."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Quality should match bandwidth.",
+          "strong": true
+         },
+         {
+          "text": " To deliver higher-resolution video to users with good bandwidth and still play smoothly for others, deliver "
+         },
+         {
+          "text": "multiple resolutions",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Network conditions change",
+          "strong": true
+         },
+         {
+          "text": ", especially on mobile. Switching quality automatically or manually as conditions change is essential for a smooth experience (adaptive streaming, Lesson 4.8.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "transcoding-and-dag-pipelines.containers-and-codecs",
+   "title": "Containers and codecs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 124,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many encoding formats exist, but most have two parts:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Container",
+          "strong": true
+         },
+         {
+          "text": ": the wrapper that bundles video, audio and metadata into one file. The file extension usually names it: "
+         },
+         {
+          "text": ".mp4",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": ".mov",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": ".mkv",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": ".webm",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Codec",
+          "strong": true
+         },
+         {
+          "text": ": the compression and decompression algorithm that shrinks video while preserving quality. Common video codecs: "
+         },
+         {
+          "text": "H.264",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "H.265 (HEVC)",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "VP9",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "AV1",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A container file such as MP4 holds a video stream compressed with a codec such as H.264, an audio stream compressed with a codec such as AAC, and metadata.",
+     "caption": "The container is the box; codecs compress what's inside.",
+     "nodes": [
+      {
+       "id": "cont",
+       "label": "Container (.mp4)",
+       "kind": "store",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "v",
+       "label": "Video stream",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "codec: H.264 / AV1"
+      },
+      {
+       "id": "a",
+       "label": "Audio stream",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "codec: AAC / Opus"
+      },
+      {
+       "id": "m",
+       "label": "Metadata",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "duration, title, captions"
+      }
+     ],
+     "edges": [
+      {
+       "from": "cont",
+       "to": "v",
+       "dir": "none"
+      },
+      {
+       "from": "cont",
+       "to": "a",
+       "dir": "none"
+      },
+      {
+       "from": "cont",
+       "to": "m",
+       "dir": "none"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Newer codecs (H.265, AV1) compress better, so the same quality costs fewer bytes, which directly cuts the CDN bill from Lesson 4.8.1. The catch: they're "
+      },
+      {
+       "text": "slower to encode",
+       "strong": true
+      },
+      {
+       "text": " and not every device can decode them, so platforms typically encode popular videos in several codecs."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A viewer's old smart TV can't play AV1. How does the platform still serve them?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It can't"
+       }
+      ],
+      [
+       {
+        "text": "It keeps transcoded versions in more widely supported codecs (such as H.264) and the player picks one its device can decode"
+       }
+      ],
+      [
+       {
+        "text": "It sends the original upload"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Encoding into several formats is exactly for device compatibility."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "transcoding-and-dag-pipelines.the-dag-model",
+   "title": "The DAG model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 348,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Transcoding burns a lot of "
+      },
+      {
+       "text": "CPU time",
+       "strong": true
+      },
+      {
+       "text": ", and a long video can take a while. And different creators have "
+      },
+      {
+       "text": "different processing needs",
+       "strong": true
+      },
+      {
+       "text": ": some want a watermark on their videos; some upload their own thumbnail, others want one generated; some upload high-definition footage, others don't."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To support different pipelines while keeping "
+      },
+      {
+       "text": "high parallelism",
+       "strong": true
+      },
+      {
+       "text": ", add a level of abstraction: let developers "
+      },
+      {
+       "text": "define what to execute",
+       "strong": true
+      },
+      {
+       "text": " as tasks, and let the system run them. Large platforms have described using a "
+      },
+      {
+       "text": "directed acyclic graph (DAG)",
+       "strong": true
+      },
+      {
+       "text": " programming model for exactly this, with tasks executed sequentially or in parallel as the graph allows."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The uploaded file is separated into its video track, audio track and metadata. The video branch goes through inspection, then several video encodings, plus thumbnail generation and watermarking in parallel. The audio branch is encoded separately. All outputs are assembled at the end.",
+     "caption": "A DAG of tasks: split, process branches in parallel, assemble.\n",
+     "nodes": [
+      {
+       "id": "orig",
+       "label": "Original video",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "v",
+       "label": "Video",
+       "kind": "note",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "a",
+       "label": "Audio",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "m",
+       "label": "Metadata",
+       "kind": "note",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "insp",
+       "label": "Inspection",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "enc",
+       "label": "Video encodings",
+       "kind": "service",
+       "row": 0,
+       "col": 3,
+       "note": "360p … 1080p, H.264 · AV1"
+      },
+      {
+       "id": "th",
+       "label": "Thumbnail",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "wm",
+       "label": "Watermark",
+       "kind": "service",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "ae",
+       "label": "Audio encoding",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "asm",
+       "label": "Assemble",
+       "kind": "store",
+       "row": 1,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "orig",
+       "to": "v"
+      },
+      {
+       "from": "orig",
+       "to": "a"
+      },
+      {
+       "from": "orig",
+       "to": "m"
+      },
+      {
+       "from": "v",
+       "to": "insp"
+      },
+      {
+       "from": "insp",
+       "to": "enc"
+      },
+      {
+       "from": "insp",
+       "to": "th"
+      },
+      {
+       "from": "insp",
+       "to": "wm"
+      },
+      {
+       "from": "a",
+       "to": "ae"
+      },
+      {
+       "from": "enc",
+       "to": "asm"
+      },
+      {
+       "from": "th",
+       "to": "asm"
+      },
+      {
+       "from": "wm",
+       "to": "asm"
+      },
+      {
+       "from": "ae",
+       "to": "asm"
+      },
+      {
+       "from": "m",
+       "to": "asm"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "First the upload is separated into its "
+      },
+      {
+       "text": "video track",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "audio track",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "metadata",
+       "strong": true
+      },
+      {
+       "text": ". Tasks that can run on the video stream:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inspection",
+          "strong": true
+         },
+         {
+          "text": ": make sure the video has good quality and isn't malformed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Video encodings",
+          "strong": true
+         },
+         {
+          "text": ": convert to different resolutions, codecs and bitrates. For one input, the encoder might produce 360p, 480p, 720p and 1080p, each in two codecs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Thumbnail",
+          "strong": true
+         },
+         {
+          "text": ": generated from the video, or uploaded by the user."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Watermark",
+          "strong": true
+         },
+         {
+          "text": ": an image overlay with identifying information about the creator or channel."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because the graph has "
+      },
+      {
+       "text": "no cycles",
+       "strong": true
+      },
+      {
+       "text": ", it can be scheduled safely: any task whose inputs are ready can run, so independent branches (audio encoding, thumbnail, each resolution) proceed "
+      },
+      {
+       "text": "in parallel",
+       "strong": true
+      },
+      {
+       "text": " on different machines."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Directed acyclic graph (DAG)",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A graph whose edges have a direction and which contains no cycles. In a pipeline, nodes are tasks and edges mean \"must finish before\". No cycles means there's always a valid order, and tasks without dependencies between them can run at the same time."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Configurable pipelines",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A DAG lets each upload get exactly the processing it needs, and runs independent work in parallel. The price is a scheduler and resource manager that understand dependencies, plus more moving parts to monitor and debug (Lesson 4.8.4)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why model transcoding as a DAG instead of one long script?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Different uploads need different steps (watermarks, custom thumbnails, extra resolutions), and many steps don't depend on each other. A DAG lets developers declare tasks and dependencies, so the system can customise the pipeline per video and run independent tasks in parallel, cutting processing time."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "transcoding-and-dag-pipelines.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transcoding converts raw video into compressed formats at several bitrates and resolutions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reasons: raw video is huge, devices support different formats, quality must match bandwidth, and networks change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Encoded files have a container (.mp4, .mov, .webm) and codecs (H.264, H.265, VP9, AV1); newer codecs save bandwidth but encode slower and aren't universally supported."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pipelines are expressed as DAGs: split into video, audio and metadata; run inspection, encodings, thumbnails and watermarks in parallel; assemble."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "transcoding-and-dag-pipelines.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 14 · Step 3 – Design deep dive; Video transcoding; Directed acyclic graph (DAG) model"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

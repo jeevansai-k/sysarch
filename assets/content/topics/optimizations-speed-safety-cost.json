@@ -4,13 +4,986 @@
  "track": "part-4",
  "module": "video-platform",
  "title": "Optimizations: speed, safety, cost",
- "summary": "",
+ "summary": "Speed up uploads by chunking and resuming them, place upload endpoints near users, and pipeline every stage with queues. Secure uploads with pre-signed URLs and protect content with DRM, encryption or watermarks. Cut CDN costs by serving only popular videos from the CDN and encoding the long tail on demand.",
  "core": true,
  "order": 145,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 856,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "transcoding-architecture"
+ ],
+ "sections": [
+  {
+   "id": "optimizations-speed-safety-cost.overview",
+   "title": "Optimizations: speed, safety, cost",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design so far works. Now improve it in three directions: "
+      },
+      {
+       "text": "speed",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "safety",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "cost",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "optimizations-speed-safety-cost.speed",
+   "title": "Speed",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 228,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Parallelise uploads"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Uploading a video as one whole unit is inefficient: if the connection drops at 90%, the user starts over. Instead, the "
+      },
+      {
+       "text": "client splits the video into chunks",
+       "strong": true
+      },
+      {
+       "text": " (for example, by GOP alignment or simply fixed 8 MB pieces) and uploads them independently and in parallel."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Chunks upload "
+         },
+         {
+          "text": "in parallel",
+          "strong": true
+         },
+         {
+          "text": ", using more of the user's bandwidth."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A failed chunk is "
+         },
+         {
+          "text": "retried alone",
+          "strong": true
+         },
+         {
+          "text": ", and an interrupted upload can "
+         },
+         {
+          "text": "resume",
+          "strong": true
+         },
+         {
+          "text": " from the last confirmed chunk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The server reassembles chunks (or the transcoder works on them directly)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A video file on the client is split into numbered chunks, which upload in parallel to storage. A failed chunk is retried on its own, and the server reassembles the chunks.",
+     "caption": "Split on the client, upload chunks in parallel, retry only failures.",
+     "nodes": [
+      {
+       "id": "f",
+       "label": "Video file",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "c1",
+       "label": "Chunk 1",
+       "kind": "note",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "c2",
+       "label": "Chunk 2",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "retry"
+      },
+      {
+       "id": "c3",
+       "label": "Chunk 3",
+       "kind": "note",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "s",
+       "label": "Original storage",
+       "kind": "store",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "f",
+       "to": "c1"
+      },
+      {
+       "from": "f",
+       "to": "c2"
+      },
+      {
+       "from": "f",
+       "to": "c3"
+      },
+      {
+       "from": "c1",
+       "to": "s"
+      },
+      {
+       "from": "c2",
+       "to": "s",
+       "style": "dashed"
+      },
+      {
+       "from": "c3",
+       "to": "s"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most cloud blob stores support this directly as "
+      },
+      {
+       "text": "multipart",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "resumable",
+       "strong": true
+      },
+      {
+       "text": " uploads."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Place upload centres close to users"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Set up "
+      },
+      {
+       "text": "multiple upload centres",
+       "strong": true
+      },
+      {
+       "text": " across the globe. A user in Brazil uploads to an endpoint in São Paulo, not one in Virginia. CDN providers can also act as upload ingestion points."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Parallelism everywhere"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Low latency needs serious effort. Look at the pipeline from original storage to CDN: in the basic design, each step "
+      },
+      {
+       "text": "depends on the previous one",
+       "strong": true
+      },
+      {
+       "text": " finishing, so the whole flow is sequential. To parallelise, make the system "
+      },
+      {
+       "text": "loosely coupled",
+       "strong": true
+      },
+      {
+       "text": " by adding "
+      },
+      {
+       "text": "message queues",
+       "strong": true
+      },
+      {
+       "text": " between stages."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Without queues",
+          "strong": true
+         },
+         {
+          "text": ", the encoding module must wait for the download module's output."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With a queue",
+          "strong": true
+         },
+         {
+          "text": ", the encoding module "
+         },
+         {
+          "text": "doesn't wait",
+          "strong": true
+         },
+         {
+          "text": ": whenever there are events in the queue, it processes them. The download module and the encoding module can work on different videos at the same time."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Original storage feeds a download module, which puts events on a queue. The preprocessor consumes them and puts events on another queue for the DAG scheduler, and so on through encoding to the CDN. Each stage works independently as long as its input queue has events.",
+     "caption": "Queues between stages let each stage run independently.",
+     "nodes": [
+      {
+       "id": "os",
+       "label": "Original storage",
+       "kind": "store",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "dl",
+       "label": "Download module",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "q1",
+       "label": "Queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "pre",
+       "label": "Preprocessor",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "q2",
+       "label": "Queue",
+       "kind": "queue",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "enc",
+       "label": "Encoding",
+       "kind": "service",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "cdn",
+       "label": "CDN",
+       "kind": "cdn",
+       "row": 1,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "os",
+       "to": "dl"
+      },
+      {
+       "from": "dl",
+       "to": "q1"
+      },
+      {
+       "from": "q1",
+       "to": "pre"
+      },
+      {
+       "from": "pre",
+       "to": "q2"
+      },
+      {
+       "from": "q2",
+       "to": "enc"
+      },
+      {
+       "from": "enc",
+       "to": "cdn"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "optimizations-speed-safety-cost.safety",
+   "title": "Safety",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 236,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Pre-signed upload URLs"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Only "
+      },
+      {
+       "text": "authorised",
+       "strong": true
+      },
+      {
+       "text": " users should be able to upload, and to the "
+      },
+      {
+       "text": "right place",
+       "strong": true
+      },
+      {
+       "text": ". Use "
+      },
+      {
+       "text": "pre-signed URLs",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client asks the "
+         },
+         {
+          "text": "API servers",
+          "strong": true
+         },
+         {
+          "text": " for an upload URL (with an HTTP request)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API servers check the user's permissions and respond with a "
+         },
+         {
+          "text": "pre-signed URL",
+          "strong": true
+         },
+         {
+          "text": ": a URL to object storage, signed with the platform's credentials, that grants "
+         },
+         {
+          "text": "permission to upload one object",
+          "strong": true
+         },
+         {
+          "text": " to one location "
+         },
+         {
+          "text": "for a limited time",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client uploads the video "
+         },
+         {
+          "text": "directly",
+          "strong": true
+         },
+         {
+          "text": " to object storage using that URL."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The video bytes never pass through the API servers (saving their bandwidth), yet nobody can upload without permission. Different clouds use different names: Amazon S3 calls them pre-signed URLs; Azure Blob Storage uses "
+      },
+      {
+       "text": "shared access signatures",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What two benefits does a pre-signed upload URL give?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Faster transcoding and lower CDN cost"
+       }
+      ],
+      [
+       {
+        "text": "Only authorised users can upload, to a specific location for a limited time, and the file goes straight to storage without loading the API servers"
+       }
+      ],
+      [
+       {
+        "text": "Automatic watermarking"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The URL carries the permission, and the client talks directly to object storage."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Protect your videos"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many creators don't want their videos stolen. To protect copyrighted content:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Digital rights management (DRM).",
+          "strong": true
+         },
+         {
+          "text": " Three major systems: "
+         },
+         {
+          "text": "Apple FairPlay",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "Google Widevine",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "Microsoft PlayReady",
+          "strong": true
+         },
+         {
+          "text": ". The player obtains a licence key to decrypt the stream, and the platform enforces rules."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "AES encryption.",
+          "strong": true
+         },
+         {
+          "text": " Encrypt the video and configure an "
+         },
+         {
+          "text": "authorisation policy",
+          "strong": true
+         },
+         {
+          "text": "; the encrypted video is decrypted only on playback, and only authorised users can watch."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Visual watermarking.",
+          "strong": true
+         },
+         {
+          "text": " An image overlay on top of the video with identifying information: a logo, a company name, even (for screeners) the viewer's account ID, so leaks can be traced."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "optimizations-speed-safety-cost.cost",
+   "title": "Cost",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 275,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CDN delivery is the biggest cost (Lesson 4.8.1). Fortunately, video popularity follows a "
+      },
+      {
+       "text": "long-tail distribution",
+       "strong": true
+      },
+      {
+       "text": ": a few popular videos are watched very often, while many others get few or no viewers. Optimisations based on that:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serve only the most popular videos from the CDN",
+          "strong": true
+         },
+         {
+          "text": ", and other videos from high-capacity storage "
+         },
+         {
+          "text": "video servers",
+          "strong": true
+         },
+         {
+          "text": " in your own data centres."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For less popular content, "
+         },
+         {
+          "text": "don't store many encoded versions",
+          "strong": true
+         },
+         {
+          "text": ". For short clips, it can be cheaper to "
+         },
+         {
+          "text": "transcode at request time",
+          "strong": true
+         },
+         {
+          "text": " when somebody finally asks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some videos are only popular in certain regions",
+          "strong": true
+         },
+         {
+          "text": ": there's no need to distribute them to every region's CDN."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Build your own CDN",
+          "strong": true
+         },
+         {
+          "text": " like the largest platforms do, and "
+         },
+         {
+          "text": "partner with internet service providers (ISPs)",
+          "strong": true
+         },
+         {
+          "text": ", placing caching servers inside ISP networks. This is a giant project, but it can make sense at very large scale: it improves viewing experience and reduces bandwidth charges."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These optimisations depend on "
+      },
+      {
+       "text": "content popularity",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "user access patterns",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "video sizes",
+       "strong": true
+      },
+      {
+       "text": ". Analyse historical viewing patterns before deciding."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A viewer's request goes to the CDN for popular videos. Requests for long-tail videos go to the platform's own video servers, which may transcode them on demand.",
+     "caption": "Popular videos from the CDN; the long tail from your own servers.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "Viewer",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "cdn",
+       "label": "CDN",
+       "kind": "cdn",
+       "row": 0,
+       "col": 1,
+       "note": "popular videos"
+      },
+      {
+       "id": "vs",
+       "label": "Video servers",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "long tail, on-demand encode"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "cdn",
+       "label": "popular"
+      },
+      {
+       "from": "u",
+       "to": "vs",
+       "label": "rarely watched",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "CDN for everything vs the long tail",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Serving everything from a CDN is simplest and gives everyone low latency, but you pay CDN rates for millions of videos nobody watches. Serving the long tail from your own storage cuts cost sharply, at the price of slower starts for rare videos and the complexity of tracking popularity and moving videos between tiers."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Analytics show 2% of videos get 90% of views. How would you use that to cut costs?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Push only the popular 2% (and per-region favourites) to the CDN and serve the rest from cheaper origin video servers. Keep fewer pre-encoded versions of rarely viewed videos, encoding short ones on demand, and revisit the split as popularity changes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "optimizations-speed-safety-cost.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 74,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Speed: chunked, parallel, resumable uploads; upload centres near users; message queues between pipeline stages so each runs independently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Safety: pre-signed URLs authorise direct uploads to object storage; protect content with DRM (FairPlay, Widevine, PlayReady), AES encryption, or visual watermarks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cost: exploit the long tail: CDN only for popular (and regional) videos, own servers for the rest, fewer encodings and on-demand encoding for rarely watched videos; very large platforms build CDNs and partner with ISPs."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "optimizations-speed-safety-cost.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 14 · System optimizations; Speed optimization: parallelize video uploading; place upload centers close to users; parallelism everywhere; Safety optimization: pre-signed upload URL; protect your videos; Cost-saving optimization"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

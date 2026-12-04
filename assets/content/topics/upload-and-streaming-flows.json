@@ -4,13 +4,1046 @@
  "track": "part-4",
  "module": "video-platform",
  "title": "Upload and streaming flows",
- "summary": "",
+ "summary": "Uploading runs two flows in parallel, the video file going to original storage and through transcoding to a CDN, and its metadata going to API servers and a database. Streaming pulls small chunks from the nearest CDN edge using adaptive protocols such as HLS or DASH.",
  "core": true,
  "order": 142,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 795,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-estimates-cdn-cost"
+ ],
+ "sections": [
+  {
+   "id": "upload-and-streaming-flows.overview",
+   "title": "Upload and streaming flows",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At the highest level, the system has three parts:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client",
+          "strong": true
+         },
+         {
+          "text": ": a phone, browser or TV app."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CDN",
+          "strong": true
+         },
+         {
+          "text": ": stores and streams video to viewers from edge locations nearby."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API servers",
+          "strong": true
+         },
+         {
+          "text": ": everything else: feed recommendations, generating upload URLs, updating metadata, user signup and so on."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Clients stream video from the CDN and send all other requests to the API servers.",
+     "caption": "Video bytes come from the CDN; everything else goes through API servers.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 1,
+       "note": "phone · web · TV"
+      },
+      {
+       "id": "cdn",
+       "label": "CDN",
+       "kind": "cdn",
+       "row": 1,
+       "col": 0,
+       "note": "streaming"
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "everything else"
+      }
+     ],
+     "edges": [
+      {
+       "from": "cdn",
+       "to": "c",
+       "label": "video"
+      },
+      {
+       "from": "c",
+       "to": "api",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The interviewer is interested in two flows: "
+      },
+      {
+       "text": "uploading",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "streaming",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-and-streaming-flows.the-upload-flow",
+   "title": "The upload flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 361,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "A client uploads the video file to original storage and, in parallel, sends metadata through a load balancer to API servers, which write metadata to a database and cache. Transcoding servers fetch the original, transcode it, and write results to transcoded storage, which is distributed to the CDN. A completion queue feeds a completion handler, which updates the metadata database and cache, and API servers notify the client.",
+     "caption": "File and metadata travel on separate paths and meet at completion.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "User",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "os",
+       "label": "Original storage",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "blob store"
+      },
+      {
+       "id": "ts",
+       "label": "Transcoding servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "tst",
+       "label": "Transcoded storage",
+       "kind": "store",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "cdn",
+       "label": "CDN",
+       "kind": "cdn",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "cq",
+       "label": "Completion queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "ch",
+       "label": "Completion handler",
+       "kind": "service",
+       "row": 1,
+       "col": 4
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "md",
+       "label": "Metadata DB + cache",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "os",
+       "label": "a1. upload file"
+      },
+      {
+       "from": "os",
+       "to": "ts",
+       "label": "a2"
+      },
+      {
+       "from": "ts",
+       "to": "tst",
+       "label": "a3"
+      },
+      {
+       "from": "tst",
+       "to": "cdn",
+       "label": "a3a"
+      },
+      {
+       "from": "ts",
+       "to": "cq",
+       "label": "a3b"
+      },
+      {
+       "from": "cq",
+       "to": "ch"
+      },
+      {
+       "from": "ch",
+       "to": "md",
+       "label": "update"
+      },
+      {
+       "from": "c",
+       "to": "lb",
+       "label": "b. metadata"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "api",
+       "to": "md"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The components:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "User",
+          "strong": true
+         },
+         {
+          "text": ": watches videos on a phone, browser or TV."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancer",
+          "strong": true
+         },
+         {
+          "text": ": spreads requests across API servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API servers",
+          "strong": true
+         },
+         {
+          "text": ": all user requests except streaming go through them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata DB",
+          "strong": true
+         },
+         {
+          "text": ": video metadata (title, owner, size, format, resolutions available). It's "
+         },
+         {
+          "text": "sharded and replicated",
+          "strong": true
+         },
+         {
+          "text": " to meet performance and availability needs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata cache",
+          "strong": true
+         },
+         {
+          "text": ": video metadata and user objects are cached for performance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Original storage",
+          "strong": true
+         },
+         {
+          "text": ": a "
+         },
+         {
+          "text": "blob storage",
+          "strong": true
+         },
+         {
+          "text": " system holding the original uploaded videos. ("
+         },
+         {
+          "text": "Blob",
+          "em": true
+         },
+         {
+          "text": " stands for binary large object: an opaque chunk of bytes stored and fetched as a single item.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transcoding servers",
+          "strong": true
+         },
+         {
+          "text": ": convert a video from one format to others, producing the best streams for different devices and bandwidths (Lesson 4.8.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transcoded storage",
+          "strong": true
+         },
+         {
+          "text": ": blob storage for transcoded video files."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CDN",
+          "strong": true
+         },
+         {
+          "text": ": videos are cached and streamed from here; when a user presses play, the stream comes from the CDN."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Completion queue",
+          "strong": true
+         },
+         {
+          "text": ": a message queue holding events about finished transcoding."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Completion handler",
+          "strong": true
+         },
+         {
+          "text": ": workers that pull events from the completion queue and update the metadata cache and database."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The upload is broken into "
+      },
+      {
+       "text": "two processes running in parallel",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Flow a: upload the actual video"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The video is uploaded to "
+         },
+         {
+          "text": "original storage",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transcoding servers",
+          "strong": true
+         },
+         {
+          "text": " fetch it and start transcoding."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Once transcoding completes, two steps run in parallel:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "3a.",
+             "strong": true
+            },
+            {
+             "text": " Transcoded videos go to "
+            },
+            {
+             "text": "transcoded storage",
+             "strong": true
+            },
+            {
+             "text": ", then are distributed to the "
+            },
+            {
+             "text": "CDN",
+             "strong": true
+            },
+            {
+             "text": "."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "3b.",
+             "strong": true
+            },
+            {
+             "text": " Transcoding-completion events go to the "
+            },
+            {
+             "text": "completion queue",
+             "strong": true
+            },
+            {
+             "text": "; the "
+            },
+            {
+             "text": "completion handler",
+             "strong": true
+            },
+            {
+             "text": " picks them up and updates the "
+            },
+            {
+             "text": "metadata database and cache",
+             "strong": true
+            },
+            {
+             "text": "."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client is told the video is ready to watch."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Flow b: update the metadata"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At the same time",
+       "strong": true
+      },
+      {
+       "text": " as the file upload, the client sends the video's details: file name, size, format, title, description. The API servers write them to the metadata database and cache."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why separate? The file is huge and slow; metadata is tiny and quick. Separating them lets the video record exist (and the user edit its title) immediately, while the file and transcoding finish in the background. Status fields such as "
+      },
+      {
+       "text": "uploading → processing → ready",
+       "code": true
+      },
+      {
+       "text": " let the UI show progress."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the upload design, which component tells the metadata database that transcoding has finished?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The CDN"
+       }
+      ],
+      [
+       {
+        "text": "The completion handler reading the completion queue"
+       }
+      ],
+      [
+       {
+        "text": "The client"
+       }
+      ],
+      [
+       {
+        "text": "The load balancer"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Transcoding servers publish completion events; the completion handler applies them to the metadata database and cache."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-and-streaming-flows.the-streaming-flow",
+   "title": "The streaming flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 279,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When you watch a video, playback starts almost immediately: you "
+      },
+      {
+       "text": "don't wait for the whole file",
+       "strong": true
+      },
+      {
+       "text": " to download. "
+      },
+      {
+       "text": "Streaming",
+       "strong": true
+      },
+      {
+       "text": " means the device continuously receives small pieces of the video from a remote source and plays them as they arrive."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Video is delivered using "
+      },
+      {
+       "text": "streaming protocols",
+       "strong": true
+      },
+      {
+       "text": ", standardised ways of controlling data transfer. Popular ones:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "HLS",
+          "strong": true
+         },
+         {
+          "text": " (HTTP Live Streaming), from Apple and supported almost everywhere."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "MPEG-DASH",
+          "strong": true
+         },
+         {
+          "text": " (Dynamic Adaptive Streaming over HTTP), an open standard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Older vendor formats such as Microsoft's Smooth Streaming and Adobe's HDS, now rarely chosen for new systems."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You don't need to know their internals for an interview. What matters: different protocols support different "
+      },
+      {
+       "text": "video encodings",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "players",
+       "strong": true
+      },
+      {
+       "text": ", so when designing a streaming service, choose protocols that match your target devices (HLS for Apple devices, DASH widely elsewhere)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How adaptive streaming works"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A transcoded video is cut into short "
+      },
+      {
+       "text": "segments",
+       "strong": true
+      },
+      {
+       "text": " (a few seconds each) at several "
+      },
+      {
+       "text": "bitrates",
+       "strong": true
+      },
+      {
+       "text": ". A "
+      },
+      {
+       "text": "manifest",
+       "strong": true
+      },
+      {
+       "text": " file lists them. The player downloads the manifest, starts with a modest bitrate, measures how fast segments arrive, and "
+      },
+      {
+       "text": "switches bitrate segment by segment",
+       "strong": true
+      },
+      {
+       "text": ": a stronger connection gets HD, a weaker one drops to a lower resolution instead of buffering. That's the \"ability to change video quality\" requirement, done automatically."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The player fetches a manifest from the nearest CDN edge, then requests short video segments, choosing a higher or lower bitrate for each segment depending on measured bandwidth.",
+     "caption": "Manifest first, then segments at whatever bitrate the network allows.",
+     "nodes": [
+      {
+       "id": "p",
+       "label": "Player",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "edge",
+       "label": "Nearest CDN edge",
+       "kind": "cdn",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "m",
+       "label": "Manifest",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "segments × bitrates"
+      },
+      {
+       "id": "seg",
+       "label": "Segments",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "360p · 720p · 1080p"
+      }
+     ],
+     "edges": [
+      {
+       "from": "p",
+       "to": "edge",
+       "label": "1. manifest",
+       "dir": "both"
+      },
+      {
+       "from": "p",
+       "to": "seg",
+       "label": "2. segment by segment",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Videos stream "
+      },
+      {
+       "text": "directly from the CDN",
+       "strong": true
+      },
+      {
+       "text": ": the edge server closest to the viewer delivers it, so latency is very low."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain how adaptive bitrate streaming avoids buffering on a slow connection."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The video is split into short segments encoded at several bitrates, listed in a manifest. The player measures download speed and picks the bitrate for each next segment; when bandwidth drops it switches to a lower-resolution segment instead of stalling, and switches back up when the connection improves."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-and-streaming-flows.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Three parts: clients, a CDN for video bytes, and API servers for everything else."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upload flow a: original storage → transcoding servers → transcoded storage → CDN, with completion events updating metadata via a queue and handler."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upload flow b: metadata goes in parallel through API servers to a sharded, replicated metadata DB and cache."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Streaming uses protocols such as MPEG-DASH and HLS; adaptive bitrate switching picks segment quality to match bandwidth."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Video streams directly from the nearest CDN edge."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload-and-streaming-flows.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 14 · Step 2 – Propose high-level design; Video uploading flow; Flow a: upload the actual video; Flow b: update the metadata; Video streaming flow"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
