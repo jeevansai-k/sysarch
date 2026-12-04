@@ -1,0 +1,270 @@
+{
+ "topic": "search-autocomplete",
+ "questions": [
+  {
+   "id": "quiz-search-autocomplete-1",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why does autocomplete generate so many requests per search?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Results are paginated",
+    "A request is sent on each keystroke",
+    "Each suggestion is fetched separately",
+    "Clients retry constantly"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Typing a 20-character query can send about 20 requests."
+      }
+     ]
+    }
+   ],
+   "lesson": "scope-and-estimates-4-7"
+  },
+  {
+   "id": "quiz-search-autocomplete-2",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the main challenge of autocomplete at this scale?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Storing petabytes of queries",
+    "Answering tens of thousands of prefix lookups per second within ~100 ms",
+    "Encrypting suggestions",
+    "Spell checking"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The data is small but the latency requirement is strict."
+      }
+     ]
+    }
+   ],
+   "lesson": "scope-and-estimates-4-7"
+  },
+  {
+   "id": "quiz-search-autocomplete-3",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a trie, where are all queries starting with a prefix found?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "At the root",
+    "In the subtree under the prefix's node",
+    "In leaf nodes only",
+    "In a separate index"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Shared prefixes share a path, so matches sit beneath that node."
+      }
+     ]
+    }
+   ],
+   "lesson": "tries-and-their-optimizations"
+  },
+  {
+   "id": "quiz-search-autocomplete-4",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What makes top-k lookups O(1) in the optimised trie?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Sorting at query time",
+    "Capping prefix length and caching top-k queries at each node",
+    "Using a B-tree",
+    "Sharding by first letter"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The node is found in bounded steps and already holds its answer."
+      }
+     ]
+    }
+   ],
+   "lesson": "tries-and-their-optimizations"
+  },
+  {
+   "id": "quiz-search-autocomplete-5",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why is the trie rebuilt in batches rather than updated per search?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Tries are read-only",
+    "Per-search updates would overload reads and rankings change slowly",
+    "Batches are more accurate",
+    "Logs are encrypted"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Popular queries change slowly, so periodic rebuilds suffice."
+      }
+     ]
+    }
+   ],
+   "lesson": "data-gathering-and-query-services"
+  },
+  {
+   "id": "quiz-search-autocomplete-6",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a key-value representation of the trie, what is the key?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "The query frequency",
+    "The prefix",
+    "The user ID",
+    "The shard number"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each prefix maps to its node's cached top-k list."
+      }
+     ]
+    }
+   ],
+   "lesson": "data-gathering-and-query-services"
+  },
+  {
+   "id": "quiz-search-autocomplete-7",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are harmful suggestions removed immediately?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Rebuild the trie at once",
+    "A filter layer blocks them before results reach users",
+    "Delete the trie DB",
+    "Lower their frequency"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The filter acts instantly; physical removal follows asynchronously."
+      }
+     ]
+    }
+   ],
+   "lesson": "updating-the-trie-scaling-the-storage"
+  },
+  {
+   "id": "quiz-search-autocomplete-8",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why shard by data distribution rather than by first letter?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Letters are unsorted",
+    "Query volume varies greatly by letter",
+    "so letter shards are unbalanced",
+    "It's required by tries",
+    "It reduces memory"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Far more queries start with some letters than others."
+      }
+     ]
+    }
+   ],
+   "lesson": "updating-the-trie-scaling-the-storage"
+  }
+ ]
+}

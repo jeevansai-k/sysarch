@@ -4,13 +4,817 @@
  "track": "part-4",
  "module": "search-autocomplete",
  "title": "Scope and estimates",
- "summary": "",
+ "summary": "Autocomplete suggests the most popular queries that start with what the user has typed. Agree on prefix matching, five suggestions ranked by popularity, lowercase English, 10 million daily users and a 100 ms budget, then estimate tens of thousands of queries per second.",
  "core": true,
  "order": 137,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 702,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "online-presence"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-estimates-4-7.overview",
+   "title": "Scope and estimates",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Start typing into a search box and a short list of suggestions drops down before you finish: type "
+      },
+      {
+       "text": "din",
+       "code": true
+      },
+      {
+       "text": " and you see \"dinner ideas\", \"dinosaur\", \"dinner near me\". This feature goes by many names: "
+      },
+      {
+       "text": "autocomplete",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "typeahead",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "search-as-you-type",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "incremental search",
+       "strong": true
+      },
+      {
+       "text": ". It saves typing, fixes spelling and nudges people towards queries that work."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The interview version: "
+      },
+      {
+       "text": "design a system that returns the top k most searched queries that start with a given prefix",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-4-7.step-1-scope",
+   "title": "Step 1: scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 327,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every word in that sentence hides a decision. Questions to ask, with the answers this module assumes:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Assumed answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Does the match have to be at the "
+        },
+        {
+         "text": "start",
+         "strong": true
+        },
+        {
+         "text": " of a query, or anywhere?"
+        }
+       ],
+       [
+        {
+         "text": "Only the beginning",
+         "strong": true
+        },
+        {
+         "text": " (prefix match)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How many suggestions?"
+        }
+       ],
+       [
+        {
+         "text": "5",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How are the five chosen?"
+        }
+       ],
+       [
+        {
+         "text": "By "
+        },
+        {
+         "text": "popularity",
+         "strong": true
+        },
+        {
+         "text": ": historical query frequency"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Spell check or autocorrect?"
+        }
+       ],
+       [
+        {
+         "text": "No",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Language?"
+        }
+       ],
+       [
+        {
+         "text": "English",
+         "strong": true
+        },
+        {
+         "text": "; multi-language is a nice extension"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Capitals and special characters?"
+        }
+       ],
+       [
+        {
+         "text": "No",
+         "strong": true
+        },
+        {
+         "text": ": all queries are "
+        },
+        {
+         "text": "lowercase letters",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Users?"
+        }
+       ],
+       [
+        {
+         "text": "10 million",
+         "strong": true
+        },
+        {
+         "text": " daily active users (DAU)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Requirements"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast response time.",
+          "strong": true
+         },
+         {
+          "text": " Suggestions must appear while the user types. A common target is "
+         },
+         {
+          "text": "under 100 milliseconds",
+          "strong": true
+         },
+         {
+          "text": " end to end; any slower and the list stutters behind the keyboard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Relevant.",
+          "strong": true
+         },
+         {
+          "text": " Suggestions must relate to the prefix typed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sorted.",
+          "strong": true
+         },
+         {
+          "text": " Results are ordered by popularity (or another ranking model)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalable.",
+          "strong": true
+         },
+         {
+          "text": " Handle high traffic volume."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Highly available.",
+          "strong": true
+         },
+         {
+          "text": " Keep working when parts of the system are offline, slow or hit unexpected network errors."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is the latency budget for autocomplete so much tighter than for a normal search results page?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Autocomplete results are larger"
+       }
+      ],
+      [
+       {
+        "text": "A request fires on almost every keystroke, and suggestions are useless if they arrive after the user has typed the next letters"
+       }
+      ],
+      [
+       {
+        "text": "Search engines don't cache results pages"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Suggestions must keep pace with typing, so each request has well under the time between keystrokes."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What \"popular\" means"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Most searched\" needs a time window. All-time counts would keep last decade's hits on top forever; last-hour counts would be noisy. A common choice is counts over the "
+      },
+      {
+       "text": "last few weeks",
+       "strong": true
+      },
+      {
+       "text": ", possibly with "
+      },
+      {
+       "text": "decay",
+       "strong": true
+      },
+      {
+       "text": " so older searches weigh less. Agree on this early, because it determines how the data-gathering pipeline aggregates logs (Lesson 4.7.3)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Also note what autocomplete must "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " do: suggest offensive or dangerous phrases just because many people typed them. A filtering step is part of the design from the start (Lesson 4.7.4)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Personalisation?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real products blend global popularity with the user's own history and location. Leave it out of the core design for now, since it adds per-user storage and lookups on every keystroke, but mention that a personalisation layer could re-rank the five global suggestions per user without changing the backbone."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-4-7.back-of-the-envelope-estimation",
+   "title": "Back-of-the-envelope estimation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 209,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assumptions, then arithmetic:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "10 million DAU."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each user performs "
+         },
+         {
+          "text": "10 searches",
+          "strong": true
+         },
+         {
+          "text": " a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each query string averages "
+         },
+         {
+          "text": "20 bytes",
+          "strong": true
+         },
+         {
+          "text": ": about 4 words of 5 characters, at one byte per ASCII character."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each character typed sends a request to the backend. So a 20-character query sends about "
+         },
+         {
+          "text": "20 requests",
+          "strong": true
+         },
+         {
+          "text": ". Typing "
+         },
+         {
+          "text": "dinner",
+          "code": true
+         },
+         {
+          "text": " sends six: "
+         },
+         {
+          "text": "d",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "di",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "din",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "dinn",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "dinne",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "dinner",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "queries per second   10 million users × 10 searches × 20 characters / 86,400 s\n                     ≈ 24,000 QPS\npeak QPS             ≈ 2 × average ≈ 48,000\nnew query data/day   if 20% of daily queries are new:\n                     10 million × 10 × 20 bytes × 20% = 0.4 GB per day"
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Quantity"
+       }
+      ],
+      [
+       {
+        "text": "Estimate"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Average QPS"
+        }
+       ],
+       [
+        {
+         "text": "~24,000"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Peak QPS"
+        }
+       ],
+       [
+        {
+         "text": "~48,000"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "New query data per day"
+        }
+       ],
+       [
+        {
+         "text": "~0.4 GB"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two takeaways. First, the read rate is "
+      },
+      {
+       "text": "high",
+       "strong": true
+      },
+      {
+       "text": " and every request is "
+      },
+      {
+       "text": "latency-critical",
+       "strong": true
+      },
+      {
+       "text": ", so lookups must come from memory. Second, the "
+      },
+      {
+       "text": "data is small",
+       "strong": true
+      },
+      {
+       "text": ": a few hundred megabytes of new strings a day. The challenge isn't storage volume; it's answering tens of thousands of prefix lookups per second in milliseconds."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Cut requests on the client",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Real clients don't send a request for every single keystroke. They "
+        },
+        {
+         "text": "debounce",
+         "strong": true
+        },
+        {
+         "text": " (wait 50–150 ms after the last keypress), "
+        },
+        {
+         "text": "cancel",
+         "strong": true
+        },
+        {
+         "text": " stale in-flight requests, and "
+        },
+        {
+         "text": "cache",
+         "strong": true
+        },
+        {
+         "text": " recent prefixes locally. Mention these: they can cut backend traffic by more than half, but the design should still handle the per-keystroke estimate."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Recalculate the average QPS if users search 5 times a day instead of 10."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "10 million × 5 × 20 / 86,400 ≈ 11,600 requests per second, half the original estimate, with peaks around 23,000."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-4-7.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Autocomplete returns the top k most popular queries that start with the typed prefix."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Assumed scope: prefix matching, 5 suggestions by popularity, no spell check, lowercase English, 10 million DAU."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requirements: under ~100 ms, relevant, sorted, scalable, highly available."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Estimates: ~24,000 QPS average, ~48,000 peak, only ~0.4 GB of new query data a day: the problem is latency, not volume."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients reduce load by debouncing, cancelling stale requests and caching."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-4-7.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 13 · Design a search autocomplete system; Step 1 – Understand the problem and establish design scope; Back of the envelope estimation"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

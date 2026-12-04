@@ -4,13 +4,1076 @@
  "track": "part-4",
  "module": "search-autocomplete",
  "title": "Updating the trie, scaling the storage",
- "summary": "",
+ "summary": "Tries are created weekly from aggregated data and usually replaced wholesale rather than updated in place. Unwanted suggestions are removed by a filter layer and later purged. When one trie no longer fits a server, shard it by prefix, balancing shards by real data distribution rather than by first letter.",
  "core": false,
  "order": 140,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 824,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "data-gathering-and-query-services",
+  "partitioning-with-replication-by-key-range"
+ ],
+ "sections": [
+  {
+   "id": "updating-the-trie-scaling-the-storage.overview",
+   "title": "Updating the trie, scaling the storage",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trie is the core data structure of the system. Three operations act on it: "
+      },
+      {
+       "text": "create",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "update",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "delete",
+       "strong": true
+      },
+      {
+       "text": ". Then there's the question of what to do when it outgrows one machine."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "updating-the-trie-scaling-the-storage.create",
+   "title": "Create",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trie is "
+      },
+      {
+       "text": "created by workers",
+       "strong": true
+      },
+      {
+       "text": " from "
+      },
+      {
+       "text": "aggregated data",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 4.7.3). The source of the data is the analytics logs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "updating-the-trie-scaling-the-storage.update",
+   "title": "Update",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 142,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two approaches:"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 1: rebuild weekly and replace.",
+       "strong": true
+      },
+      {
+       "text": " Once a new trie is created, it "
+      },
+      {
+       "text": "replaces the old one",
+       "strong": true
+      },
+      {
+       "text": " in the trie cache and trie DB. This is simple, safe (the new trie can be validated before it goes live, and the old one kept for rollback) and the usual choice."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 2: update individual nodes in place.",
+       "strong": true
+      },
+      {
+       "text": " Possible, but avoided when the trie is large, because it's slow: updating one node means "
+      },
+      {
+       "text": "updating all its ancestors",
+       "strong": true
+      },
+      {
+       "text": ", since each ancestor stores the top queries of its children (Lesson 4.7.2)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The query \"cart\" rises from 12 to 70 searches. Its own node changes, and so does every ancestor's cached top-query list: car, ca and c all update, and cart now enters the top lists of ca and c.",
+     "caption": "One frequency change ripples up through every ancestor.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "c",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "[cart: 70, car: 55, cat: 40]"
+      },
+      {
+       "id": "ca",
+       "label": "ca",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "[cart: 70, car: 55, cat: 40]"
+      },
+      {
+       "id": "car",
+       "label": "car",
+       "kind": "note",
+       "row": 2,
+       "col": 0,
+       "note": "[cart: 70, car: 55, card: 20]"
+      },
+      {
+       "id": "cart",
+       "label": "cart",
+       "kind": "store",
+       "row": 3,
+       "col": 0,
+       "note": "12 → 70"
+      }
+     ],
+     "edges": [
+      {
+       "from": "cart",
+       "to": "car",
+       "label": "update",
+       "style": "dashed"
+      },
+      {
+       "from": "car",
+       "to": "ca",
+       "style": "dashed"
+      },
+      {
+       "from": "ca",
+       "to": "c",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For example, if \"cart\" jumps from 12 to 70 searches during a holiday sale, its node changes, and so do the cached lists at "
+      },
+      {
+       "text": "car",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "ca",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "c",
+       "code": true
+      },
+      {
+       "text": ", where it now outranks \"car\" and \"cat\". At billions of queries, doing this continuously would be expensive and make reads contend with writes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "updating-the-trie-scaling-the-storage.delete",
+   "title": "Delete",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some suggestions must never appear: hateful, violent, sexually explicit or dangerous ones. Rebuilding the trie takes too long to wait for in an emergency, so add a "
+      },
+      {
+       "text": "filter layer",
+       "strong": true
+      },
+      {
+       "text": " in front of the trie cache:"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "API servers send results from the trie cache through a filter layer, which removes unwanted suggestions before they reach the user.",
+     "caption": "A filter between the cache and the user removes bad suggestions immediately.",
+     "nodes": [
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "f",
+       "label": "Filter layer",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "blocklist rules"
+      },
+      {
+       "id": "tc",
+       "label": "Trie cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "u",
+       "label": "User",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "api",
+       "to": "tc",
+       "dir": "both"
+      },
+      {
+       "from": "api",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "u"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The filter applies rules that remove unwanted suggestions "
+      },
+      {
+       "text": "immediately",
+       "strong": true
+      },
+      {
+       "text": ", without touching the trie. Unwanted suggestions are then "
+      },
+      {
+       "text": "removed physically",
+       "strong": true
+      },
+      {
+       "text": " from the database "
+      },
+      {
+       "text": "asynchronously",
+       "strong": true
+      },
+      {
+       "text": ", so the correct data set is used to build the next trie."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A harmful suggestion is reported. What happens first, and what happens later?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The trie is rebuilt immediately; nothing else"
+       }
+      ],
+      [
+       {
+        "text": "The filter layer blocks it right away; later it's removed from the stored data so the next trie build excludes it"
+       }
+      ],
+      [
+       {
+        "text": "It stays until the weekly rebuild"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The filter gives an instant fix; asynchronous deletion makes it permanent."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "updating-the-trie-scaling-the-storage.scale-the-storage",
+   "title": "Scale the storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 229,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trie works on one server only while it "
+      },
+      {
+       "text": "fits",
+       "strong": true
+      },
+      {
+       "text": " on one server. As the data grows, it must be "
+      },
+      {
+       "text": "sharded",
+       "strong": true
+      },
+      {
+       "text": " (Module 3.2)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Naive sharding by first character"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Since autocomplete queries are mostly English, a natural first idea is to "
+      },
+      {
+       "text": "shard by the first character",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two servers",
+          "strong": true
+         },
+         {
+          "text": ": queries starting with "
+         },
+         {
+          "text": "a",
+          "code": true
+         },
+         {
+          "text": "–"
+         },
+         {
+          "text": "m",
+          "code": true
+         },
+         {
+          "text": " on the first, "
+         },
+         {
+          "text": "n",
+          "code": true
+         },
+         {
+          "text": "–"
+         },
+         {
+          "text": "z",
+          "code": true
+         },
+         {
+          "text": " on the second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Three servers",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "a",
+          "code": true
+         },
+         {
+          "text": "–"
+         },
+         {
+          "text": "i",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "j",
+          "code": true
+         },
+         {
+          "text": "–"
+         },
+         {
+          "text": "r",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "s",
+          "code": true
+         },
+         {
+          "text": "–"
+         },
+         {
+          "text": "z",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Up to 26 servers",
+          "strong": true
+         },
+         {
+          "text": ", one per letter."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Beyond 26, shard at the "
+      },
+      {
+       "text": "second",
+       "strong": true
+      },
+      {
+       "text": " level, then the third, and so on: queries starting with "
+      },
+      {
+       "text": "a",
+       "code": true
+      },
+      {
+       "text": " might be split into "
+      },
+      {
+       "text": "aa",
+       "code": true
+      },
+      {
+       "text": "–"
+      },
+      {
+       "text": "ag",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "ah",
+       "code": true
+      },
+      {
+       "text": "–"
+      },
+      {
+       "text": "an",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "ao",
+       "code": true
+      },
+      {
+       "text": "–"
+      },
+      {
+       "text": "au",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "av",
+       "code": true
+      },
+      {
+       "text": "–"
+      },
+      {
+       "text": "az",
+       "code": true
+      },
+      {
+       "text": " on four servers."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The skew problem"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At first glance that looks fine, but there are "
+      },
+      {
+       "text": "many more words starting with ",
+       "strong": true
+      },
+      {
+       "text": "c",
+       "strong": true,
+       "code": true
+      },
+      {
+       "text": " than with ",
+       "strong": true
+      },
+      {
+       "text": "x",
+       "strong": true,
+       "code": true
+      },
+      {
+       "text": ". Letter-based shards are badly "
+      },
+      {
+       "text": "unbalanced",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.2.1's skew)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The fix: analyse the "
+      },
+      {
+       "text": "historical data distribution",
+       "strong": true
+      },
+      {
+       "text": " and apply "
+      },
+      {
+       "text": "smarter sharding logic",
+       "strong": true
+      },
+      {
+       "text": ". A "
+      },
+      {
+       "text": "shard map manager",
+       "strong": true
+      },
+      {
+       "text": " keeps a lookup table that says which shard serves which prefix range. For example, if queries starting with "
+      },
+      {
+       "text": "c",
+       "code": true
+      },
+      {
+       "text": " alone are as numerous as those starting with "
+      },
+      {
+       "text": "q",
+       "code": true
+      },
+      {
+       "text": " through "
+      },
+      {
+       "text": "z",
+       "code": true
+      },
+      {
+       "text": " combined, a balanced layout gives "
+      },
+      {
+       "text": "c",
+       "code": true
+      },
+      {
+       "text": " its own shard and puts "
+      },
+      {
+       "text": "q",
+       "code": true
+      },
+      {
+       "text": "–"
+      },
+      {
+       "text": "z",
+       "code": true
+      },
+      {
+       "text": " together on another."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A web server asks the shard map manager which shard holds a prefix. The manager's lookup table maps prefix ranges, sized by real query volume, to shards. The web server then reads from the right shard.",
+     "caption": "A shard map, sized by real traffic, routes each prefix to its shard.",
+     "nodes": [
+      {
+       "id": "web",
+       "label": "Web server",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "smm",
+       "label": "Shard map manager",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "prefix range → shard"
+      },
+      {
+       "id": "s1",
+       "label": "Shard 1: c",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "s2",
+       "label": "Shard 2: q–z",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "s3",
+       "label": "Shard 3: a–b",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "web",
+       "to": "smm",
+       "label": "1. where is 'cab'?",
+       "dir": "both"
+      },
+      {
+       "from": "web",
+       "to": "s1",
+       "label": "2. lookup"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Shards should also be "
+      },
+      {
+       "text": "replicated",
+       "strong": true
+      },
+      {
+       "text": " for availability, and the map updated (with data moved) when traffic patterns shift, using the rebalancing ideas from Lesson 3.2.4."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "updating-the-trie-scaling-the-storage.wrap-up-questions-you-might-get",
+   "title": "Wrap-up: questions you might get",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 223,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple languages?",
+          "strong": true
+         },
+         {
+          "text": " Store "
+         },
+         {
+          "text": "Unicode",
+          "strong": true
+         },
+         {
+          "text": " characters in trie nodes instead of only a–z."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Different countries with different top queries?",
+          "strong": true
+         },
+         {
+          "text": " Build "
+         },
+         {
+          "text": "different tries per country",
+          "strong": true
+         },
+         {
+          "text": ", and store them in CDNs close to users to improve response time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trending (real-time) queries?",
+          "strong": true
+         },
+         {
+          "text": " A news event can make a new query hot within minutes; a weekly trie can't keep up. Ideas:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Reduce the working dataset by sharding",
+             "strong": true
+            },
+            {
+             "text": ", so rebuilds are smaller and faster."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Change the ranking model",
+             "strong": true
+            },
+            {
+             "text": " to give "
+            },
+            {
+             "text": "recent",
+             "strong": true
+            },
+            {
+             "text": " searches more weight."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Data may arrive as "
+            },
+            {
+             "text": "streams",
+             "strong": true
+            },
+            {
+             "text": ", which calls for stream-processing systems (Kafka, Flink, Spark Streaming, Module 5.2) rather than weekly batch jobs."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A complete autocomplete answer: tight latency and per-keystroke QPS estimates, trie with capped prefix length and cached top-k per node (O(1) lookup), batch data gathering (logs → aggregators → workers → trie DB → trie cache), query path with browser caching and sampling, filter layer for deletions, shard map based on real distribution, and extensions for languages, countries and trending queries."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is sharding the trie by first letter a poor choice, and what's better?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Query volume is very uneven across letters (far more queries start with \"c\" or \"s\" than \"x\"), so letter shards are skewed and some servers would be overloaded. Better to size prefix ranges by historical query distribution, recorded in a shard map manager that routes each prefix to its shard."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "updating-the-trie-scaling-the-storage.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create: workers build tries from aggregated data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Update: usually replace the whole trie weekly; in-place updates must change every ancestor's cached list."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delete: a filter layer blocks bad suggestions instantly; physical removal happens asynchronously."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale: shard by prefix, but size shards by real data distribution via a shard map manager, not by letter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Extensions: Unicode for languages, per-country tries on CDNs, and recency-weighted or streaming updates for trends."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "updating-the-trie-scaling-the-storage.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 13 · Trie operations; Create; Update; Delete; Scale the storage; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

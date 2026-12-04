@@ -1,0 +1,227 @@
+{
+ "id": "search-autocomplete-exercise",
+ "kind": "design",
+ "title": "Design search autocomplete",
+ "order": 22,
+ "module": "search-autocomplete",
+ "relatedTopics": [
+  "scope-and-estimates-4-7",
+  "tries-and-their-optimizations",
+  "data-gathering-and-query-services",
+  "updating-the-trie-scaling-the-storage"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design the suggestion box for a search engine: as a user types, show the 5 most popular past queries that start with the typed text. Assume 10 million daily users, lowercase English queries, no spell correction, and a target of about 100 ms per response."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "search-autocomplete-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Confirm the requirements and estimate request rate and data growth."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Prefix match, top 5 by popularity, lowercase English, no autocorrect, 10M DAU; fast, relevant, sorted, scalable, available. 10M × 10 searches × 20 chars / 86,400 ≈ "
+      },
+      {
+       "text": "24k QPS",
+       "strong": true
+      },
+      {
+       "text": " (~48k peak). New data ≈ "
+      },
+      {
+       "text": "0.4 GB/day",
+       "strong": true
+      },
+      {
+       "text": " if 20% of queries are new. Latency, not volume, is the challenge; clients debounce and cache."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-autocomplete-exercise.step-2",
+   "title": "Data structure",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which data structure would you use, and how do you make lookups fast?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "trie",
+       "strong": true
+      },
+      {
+       "text": " with frequencies at query nodes. Naive: find node O(p), walk subtree, sort, too slow for short prefixes. Optimise: "
+      },
+      {
+       "text": "cap prefix length",
+       "strong": true
+      },
+      {
+       "text": " (e.g. 50) and "
+      },
+      {
+       "text": "cache top k at every node",
+       "strong": true
+      },
+      {
+       "text": ", giving O(1) lookups at the cost of memory and costlier updates."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-autocomplete-exercise.step-3",
+   "title": "High-level design",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Describe how query data is gathered and how suggestions are served."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Gathering",
+       "strong": true
+      },
+      {
+       "text": ": analytics logs (append-only) → aggregators (weekly, or more often) → aggregated data → workers rebuild the trie → "
+      },
+      {
+       "text": "trie DB",
+       "strong": true
+      },
+      {
+       "text": " (serialised snapshot or prefix → top-k key-value pairs) → distributed "
+      },
+      {
+       "text": "trie cache",
+       "strong": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "Serving",
+       "strong": true
+      },
+      {
+       "text": ": load balancer → API servers → trie cache (DB on miss). Browser caching with "
+      },
+      {
+       "text": "Cache-Control: private",
+       "code": true
+      },
+      {
+       "text": ", async requests, sampled logging."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-autocomplete-exercise.step-4",
+   "title": "Operations and scaling",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you update and delete suggestions, and how does storage scale?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rebuild and "
+      },
+      {
+       "text": "swap",
+       "strong": true
+      },
+      {
+       "text": " the trie; in-place updates must touch every ancestor. "
+      },
+      {
+       "text": "Filter layer",
+       "strong": true
+      },
+      {
+       "text": " removes harmful suggestions instantly; purge from data asynchronously. "
+      },
+      {
+       "text": "Shard",
+       "strong": true
+      },
+      {
+       "text": " by prefix ranges sized from historical distribution via a "
+      },
+      {
+       "text": "shard map manager",
+       "strong": true
+      },
+      {
+       "text": "; replicate shards. Extensions: Unicode for other languages, per-country tries served near users, recency-weighted ranking and stream processing for trending queries."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Clarifies prefix matching, ranking, language and latency, and estimates per-keystroke QPS",
+  "Explains the trie and why naive subtree traversal is too slow",
+  "Applies prefix-length limits and per-node top-k caching, noting the memory trade-off",
+  "Separates batch data gathering from the low-latency query path",
+  "Chooses trie storage (snapshot or prefix-keyed key-value) and a distributed cache",
+  "Uses client-side techniques such as browser caching and debouncing",
+  "Handles deletions with a filter layer and updates by rebuilding",
+  "Shards by real data distribution and discusses languages, regions and trends"
+ ]
+}
