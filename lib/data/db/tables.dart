@@ -21,6 +21,26 @@ class Tracks extends Table {
   TextColumn get tint => text()();
   BoolColumn get isCore => boolean()();
   IntColumn get orderIndex => integer()();
+  // v3 (course): part number and one-line summary.
+  TextColumn get code => text().withDefault(const Constant(''))();
+  TextColumn get summary => text().withDefault(const Constant(''))();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A course module: a group of lessons with a quiz and maybe an exercise.
+@DataClassName('ModuleRow')
+class Modules extends Table {
+  TextColumn get id => text()();
+  TextColumn get code => text()();
+  TextColumn get trackId => text()();
+  TextColumn get title => text()();
+  TextColumn get refs => text().nullable()();
+  IntColumn get orderIndex => integer()();
+  BoolColumn get hasExercise => boolean()();
+  IntColumn get quizSize => integer()();
+  TextColumn get summaryJson => text()();
+  TextColumn get lessonIdsJson => text()();
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -36,6 +56,11 @@ class Topics extends Table {
   IntColumn get words => integer()();
   IntColumn get estMinutes => integer()();
   TextColumn get sourceUrl => text()();
+  // v3 (course): lessons belong to modules and may not be written yet.
+  TextColumn get moduleId => text().withDefault(const Constant(''))();
+  TextColumn get code => text().withDefault(const Constant(''))();
+  BoolColumn get available => boolean().withDefault(const Constant(true))();
+  TextColumn get prereqJson => text().withDefault(const Constant('[]'))();
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -94,6 +119,9 @@ class QuizQuestions extends Table {
   IntColumn get answer => integer()();
   TextColumn get sourceSectionId => text().nullable()();
   IntColumn get orderIndex => integer()();
+  // v3: why the answer is right, and the lesson that teaches it.
+  TextColumn get explanationJson => text().withDefault(const Constant('[]'))();
+  TextColumn get lessonId => text().nullable()();
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -109,6 +137,9 @@ class Exercises extends Table {
   TextColumn get sourceUrl => text()();
   TextColumn get problemJson => text()();
   TextColumn get stepsJson => text()();
+  // v3: owning module and self-assessment rubric.
+  TextColumn get moduleId => text().nullable()();
+  TextColumn get rubricJson => text().withDefault(const Constant('[]'))();
   @override
   Set<Column> get primaryKey => {id};
 }

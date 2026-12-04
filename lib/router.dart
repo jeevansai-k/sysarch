@@ -8,6 +8,10 @@ import 'design/layout/app_page.dart';
 import 'design/tokens/app_metrics.dart';
 import 'features/learn/learn_screen.dart';
 import 'features/notes/notes_screen.dart';
+import 'features/practice/coverage_screen.dart';
+import 'features/practice/exercise_screen.dart';
+import 'features/practice/quiz_screen.dart';
+import 'features/review/review_screens.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/today/today_screen.dart';
@@ -33,6 +37,50 @@ GoRouter buildRouter({String initialLocation = '/today'}) => GoRouter(
               builder: (_, _) => const LearnScreen(),
               routes: [
                 GoRoute(
+                  path: 'module/:moduleId',
+                  pageBuilder: (context, state) {
+                    final child = LearnScreen(
+                      selectedModuleId: state.pathParameters['moduleId'],
+                    );
+                    if (LayoutSize.fromContext(context) ==
+                        LayoutSize.expanded) {
+                      return NoTransitionPage<void>(
+                        key: state.pageKey,
+                        child: child,
+                      );
+                    }
+                    return MaterialPage<void>(key: state.pageKey, child: child);
+                  },
+                  routes: [
+                    GoRoute(
+                      path: 'quiz',
+                      parentNavigatorKey: rootNavigatorKey,
+                      builder: (_, state) => QuizScreen(
+                        scope: ModuleQuiz(state.pathParameters['moduleId']!),
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'exercise',
+                      parentNavigatorKey: rootNavigatorKey,
+                      builder: (_, state) => ExerciseScreen(
+                        moduleId: state.pathParameters['moduleId']!,
+                      ),
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'exam/:partId',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (_, state) => QuizScreen(
+                    scope: PartExam(state.pathParameters['partId']!),
+                  ),
+                ),
+                GoRoute(
+                  path: 'coverage',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (_, _) => const CoverageScreen(),
+                ),
+                GoRoute(
                   path: 'topic/:topicId',
                   pageBuilder: (context, state) {
                     final child = LearnScreen(
@@ -49,6 +97,23 @@ GoRouter buildRouter({String initialLocation = '/today'}) => GoRouter(
                     }
                     return MaterialPage<void>(key: state.pageKey, child: child);
                   },
+                ),
+              ],
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/review',
+              builder: (_, _) => const ReviewHubScreen(),
+              routes: [
+                GoRoute(
+                  path: 'session',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (_, state) => ReviewSessionScreen(
+                    deck: state.uri.queryParameters['deck'],
+                  ),
                 ),
               ],
             ),

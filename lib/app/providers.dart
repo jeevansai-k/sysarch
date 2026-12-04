@@ -7,10 +7,13 @@ import '../data/content_import/content_importer.dart';
 import '../data/db/app_database.dart';
 import '../data/repositories/content_repository.dart';
 import '../data/repositories/notes_repository.dart';
+import '../data/repositories/practice_repository.dart';
 import '../data/repositories/progress_repository.dart';
+import '../data/repositories/review_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../domain/models/content.dart';
 import '../domain/models/note.dart';
+import '../domain/services/course_progress.dart';
 import '../domain/services/progress_calculator.dart';
 
 /// Opened database; overridden in main() and in tests.
@@ -169,4 +172,86 @@ final progressOverviewProvider = FutureProvider<ProgressOverview>((ref) async {
     byTopic: byTopic,
     readCount: read.length,
   );
+});
+
+// ---------------------------------------------------------------------------
+// Course (parts → modules → lessons) and practice.
+// ---------------------------------------------------------------------------
+
+final practiceRepositoryProvider = Provider<PracticeRepository>(
+  (ref) => PracticeRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+final modulesProvider = FutureProvider<List<CourseModule>>((ref) async {
+  await ref.watch(contentReadyProvider.future);
+  return ref.watch(contentRepositoryProvider).modules();
+});
+
+final quizBestProvider = StreamProvider<Map<String, double>>(
+  (ref) => ref.watch(practiceRepositoryProvider).watchBestScores(),
+);
+
+final exerciseStatusProvider = StreamProvider<Map<String, String>>(
+  (ref) => ref.watch(practiceRepositoryProvider).watchExerciseStatuses(),
+);
+
+/// The course with the learner's progress.
+final courseProvider = FutureProvider<CourseOverview>((ref) async {
+  final parts = await ref.watch(tracksProvider.future);
+  final modules = await ref.watch(modulesProvider.future);
+  final lessons = await ref.watch(topicsProvider.future);
+  final sections = await ref.watch(progressSectionsProvider.future);
+  final read = await ref.watch(readSectionsProvider.future);
+  final quiz = await ref.watch(quizBestProvider.future);
+  final exercises = await ref.watch(exerciseStatusProvider.future);
+  return CourseOverview(
+    parts: parts,
+    modules: modules,
+    lessons: lessons,
+    lessonSections: sections,
+    readSections: read,
+    quizBest: quiz,
+    exerciseStatus: exercises,
+  );
+});
+
+final moduleQuizProvider = FutureProvider.family<List<QuizQuestion>, String>((
+  ref,
+  moduleId,
+) async {
+  await ref.watch(contentReadyProvider.future);
+  return ref.watch(contentRepositoryProvider).quizQuestions([moduleId]);
+});
+
+final exerciseProvider = FutureProvider.family<DesignExercise?, String>((
+  ref,
+  moduleId,
+) async {
+  await ref.watch(contentReadyProvider.future);
+  return ref.watch(contentRepositoryProvider).exercise(moduleId);
+});
+
+/// Daily study activity, newest day first.
+final activityProvider = StreamProvider<List<DailyActivityRow>>(
+  (ref) => ref.watch(progressRepositoryProvider).watchActivity(),
+);
+
+final reviewRepositoryProvider = Provider<ReviewRepository>(
+  (ref) => ReviewRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Due/new counts and forecast; refreshes when cards or reading change.
+final reviewSummaryProvider = StreamProvider<ReviewSummary>((ref) async* {
+  await ref.watch(contentReadyProvider.future);
+  final repo = ref.watch(reviewRepositoryProvider);
+  final perDay = ref.watch(settingsProvider.select((s) => s.newCardsPerDay));
+  await for (final _ in repo.watchChanges()) {
+    yield await repo.summary(newPerDay: perDay);
+  }
 });

@@ -1518,6 +1518,28 @@ class $TracksTable extends Tracks with TableInfo<$TracksTable, TrackRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _summaryMeta = const VerificationMeta(
+    'summary',
+  );
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1526,6 +1548,8 @@ class $TracksTable extends Tracks with TableInfo<$TracksTable, TrackRow> {
     tint,
     isCore,
     orderIndex,
+    code,
+    summary,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1584,6 +1608,18 @@ class $TracksTable extends Tracks with TableInfo<$TracksTable, TrackRow> {
     } else if (isInserting) {
       context.missing(_orderIndexMeta);
     }
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    }
+    if (data.containsKey('summary')) {
+      context.handle(
+        _summaryMeta,
+        summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
+      );
+    }
     return context;
   }
 
@@ -1617,6 +1653,14 @@ class $TracksTable extends Tracks with TableInfo<$TracksTable, TrackRow> {
         DriftSqlType.int,
         data['${effectivePrefix}order_index'],
       )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      )!,
     );
   }
 
@@ -1633,6 +1677,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
   final String tint;
   final bool isCore;
   final int orderIndex;
+  final String code;
+  final String summary;
   const TrackRow({
     required this.id,
     required this.title,
@@ -1640,6 +1686,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
     required this.tint,
     required this.isCore,
     required this.orderIndex,
+    required this.code,
+    required this.summary,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1650,6 +1698,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
     map['tint'] = Variable<String>(tint);
     map['is_core'] = Variable<bool>(isCore);
     map['order_index'] = Variable<int>(orderIndex);
+    map['code'] = Variable<String>(code);
+    map['summary'] = Variable<String>(summary);
     return map;
   }
 
@@ -1661,6 +1711,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
       tint: Value(tint),
       isCore: Value(isCore),
       orderIndex: Value(orderIndex),
+      code: Value(code),
+      summary: Value(summary),
     );
   }
 
@@ -1676,6 +1728,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
       tint: serializer.fromJson<String>(json['tint']),
       isCore: serializer.fromJson<bool>(json['isCore']),
       orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      code: serializer.fromJson<String>(json['code']),
+      summary: serializer.fromJson<String>(json['summary']),
     );
   }
   @override
@@ -1688,6 +1742,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
       'tint': serializer.toJson<String>(tint),
       'isCore': serializer.toJson<bool>(isCore),
       'orderIndex': serializer.toJson<int>(orderIndex),
+      'code': serializer.toJson<String>(code),
+      'summary': serializer.toJson<String>(summary),
     };
   }
 
@@ -1698,6 +1754,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
     String? tint,
     bool? isCore,
     int? orderIndex,
+    String? code,
+    String? summary,
   }) => TrackRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -1705,6 +1763,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
     tint: tint ?? this.tint,
     isCore: isCore ?? this.isCore,
     orderIndex: orderIndex ?? this.orderIndex,
+    code: code ?? this.code,
+    summary: summary ?? this.summary,
   );
   TrackRow copyWithCompanion(TracksCompanion data) {
     return TrackRow(
@@ -1716,6 +1776,8 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
       orderIndex: data.orderIndex.present
           ? data.orderIndex.value
           : this.orderIndex,
+      code: data.code.present ? data.code.value : this.code,
+      summary: data.summary.present ? data.summary.value : this.summary,
     );
   }
 
@@ -1727,13 +1789,16 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
           ..write('icon: $icon, ')
           ..write('tint: $tint, ')
           ..write('isCore: $isCore, ')
-          ..write('orderIndex: $orderIndex')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('code: $code, ')
+          ..write('summary: $summary')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, title, icon, tint, isCore, orderIndex);
+  int get hashCode =>
+      Object.hash(id, title, icon, tint, isCore, orderIndex, code, summary);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1743,7 +1808,9 @@ class TrackRow extends DataClass implements Insertable<TrackRow> {
           other.icon == this.icon &&
           other.tint == this.tint &&
           other.isCore == this.isCore &&
-          other.orderIndex == this.orderIndex);
+          other.orderIndex == this.orderIndex &&
+          other.code == this.code &&
+          other.summary == this.summary);
 }
 
 class TracksCompanion extends UpdateCompanion<TrackRow> {
@@ -1753,6 +1820,8 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
   final Value<String> tint;
   final Value<bool> isCore;
   final Value<int> orderIndex;
+  final Value<String> code;
+  final Value<String> summary;
   final Value<int> rowid;
   const TracksCompanion({
     this.id = const Value.absent(),
@@ -1761,6 +1830,8 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
     this.tint = const Value.absent(),
     this.isCore = const Value.absent(),
     this.orderIndex = const Value.absent(),
+    this.code = const Value.absent(),
+    this.summary = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TracksCompanion.insert({
@@ -1770,6 +1841,8 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
     required String tint,
     required bool isCore,
     required int orderIndex,
+    this.code = const Value.absent(),
+    this.summary = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -1784,6 +1857,8 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
     Expression<String>? tint,
     Expression<bool>? isCore,
     Expression<int>? orderIndex,
+    Expression<String>? code,
+    Expression<String>? summary,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1793,6 +1868,8 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
       if (tint != null) 'tint': tint,
       if (isCore != null) 'is_core': isCore,
       if (orderIndex != null) 'order_index': orderIndex,
+      if (code != null) 'code': code,
+      if (summary != null) 'summary': summary,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1804,6 +1881,8 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
     Value<String>? tint,
     Value<bool>? isCore,
     Value<int>? orderIndex,
+    Value<String>? code,
+    Value<String>? summary,
     Value<int>? rowid,
   }) {
     return TracksCompanion(
@@ -1813,6 +1892,8 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
       tint: tint ?? this.tint,
       isCore: isCore ?? this.isCore,
       orderIndex: orderIndex ?? this.orderIndex,
+      code: code ?? this.code,
+      summary: summary ?? this.summary,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1838,6 +1919,12 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
     if (orderIndex.present) {
       map['order_index'] = Variable<int>(orderIndex.value);
     }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1853,6 +1940,628 @@ class TracksCompanion extends UpdateCompanion<TrackRow> {
           ..write('tint: $tint, ')
           ..write('isCore: $isCore, ')
           ..write('orderIndex: $orderIndex, ')
+          ..write('code: $code, ')
+          ..write('summary: $summary, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ModulesTable extends Modules with TableInfo<$ModulesTable, ModuleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ModulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _trackIdMeta = const VerificationMeta(
+    'trackId',
+  );
+  @override
+  late final GeneratedColumn<String> trackId = GeneratedColumn<String>(
+    'track_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _refsMeta = const VerificationMeta('refs');
+  @override
+  late final GeneratedColumn<String> refs = GeneratedColumn<String>(
+    'refs',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _orderIndexMeta = const VerificationMeta(
+    'orderIndex',
+  );
+  @override
+  late final GeneratedColumn<int> orderIndex = GeneratedColumn<int>(
+    'order_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hasExerciseMeta = const VerificationMeta(
+    'hasExercise',
+  );
+  @override
+  late final GeneratedColumn<bool> hasExercise = GeneratedColumn<bool>(
+    'has_exercise',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("has_exercise" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _quizSizeMeta = const VerificationMeta(
+    'quizSize',
+  );
+  @override
+  late final GeneratedColumn<int> quizSize = GeneratedColumn<int>(
+    'quiz_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _summaryJsonMeta = const VerificationMeta(
+    'summaryJson',
+  );
+  @override
+  late final GeneratedColumn<String> summaryJson = GeneratedColumn<String>(
+    'summary_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lessonIdsJsonMeta = const VerificationMeta(
+    'lessonIdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> lessonIdsJson = GeneratedColumn<String>(
+    'lesson_ids_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    code,
+    trackId,
+    title,
+    refs,
+    orderIndex,
+    hasExercise,
+    quizSize,
+    summaryJson,
+    lessonIdsJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'modules';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ModuleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_codeMeta);
+    }
+    if (data.containsKey('track_id')) {
+      context.handle(
+        _trackIdMeta,
+        trackId.isAcceptableOrUnknown(data['track_id']!, _trackIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('refs')) {
+      context.handle(
+        _refsMeta,
+        refs.isAcceptableOrUnknown(data['refs']!, _refsMeta),
+      );
+    }
+    if (data.containsKey('order_index')) {
+      context.handle(
+        _orderIndexMeta,
+        orderIndex.isAcceptableOrUnknown(data['order_index']!, _orderIndexMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_orderIndexMeta);
+    }
+    if (data.containsKey('has_exercise')) {
+      context.handle(
+        _hasExerciseMeta,
+        hasExercise.isAcceptableOrUnknown(
+          data['has_exercise']!,
+          _hasExerciseMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_hasExerciseMeta);
+    }
+    if (data.containsKey('quiz_size')) {
+      context.handle(
+        _quizSizeMeta,
+        quizSize.isAcceptableOrUnknown(data['quiz_size']!, _quizSizeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_quizSizeMeta);
+    }
+    if (data.containsKey('summary_json')) {
+      context.handle(
+        _summaryJsonMeta,
+        summaryJson.isAcceptableOrUnknown(
+          data['summary_json']!,
+          _summaryJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_summaryJsonMeta);
+    }
+    if (data.containsKey('lesson_ids_json')) {
+      context.handle(
+        _lessonIdsJsonMeta,
+        lessonIdsJson.isAcceptableOrUnknown(
+          data['lesson_ids_json']!,
+          _lessonIdsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lessonIdsJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ModuleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ModuleRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      trackId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}track_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      refs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}refs'],
+      ),
+      orderIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}order_index'],
+      )!,
+      hasExercise: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}has_exercise'],
+      )!,
+      quizSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quiz_size'],
+      )!,
+      summaryJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary_json'],
+      )!,
+      lessonIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lesson_ids_json'],
+      )!,
+    );
+  }
+
+  @override
+  $ModulesTable createAlias(String alias) {
+    return $ModulesTable(attachedDatabase, alias);
+  }
+}
+
+class ModuleRow extends DataClass implements Insertable<ModuleRow> {
+  final String id;
+  final String code;
+  final String trackId;
+  final String title;
+  final String? refs;
+  final int orderIndex;
+  final bool hasExercise;
+  final int quizSize;
+  final String summaryJson;
+  final String lessonIdsJson;
+  const ModuleRow({
+    required this.id,
+    required this.code,
+    required this.trackId,
+    required this.title,
+    this.refs,
+    required this.orderIndex,
+    required this.hasExercise,
+    required this.quizSize,
+    required this.summaryJson,
+    required this.lessonIdsJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['code'] = Variable<String>(code);
+    map['track_id'] = Variable<String>(trackId);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || refs != null) {
+      map['refs'] = Variable<String>(refs);
+    }
+    map['order_index'] = Variable<int>(orderIndex);
+    map['has_exercise'] = Variable<bool>(hasExercise);
+    map['quiz_size'] = Variable<int>(quizSize);
+    map['summary_json'] = Variable<String>(summaryJson);
+    map['lesson_ids_json'] = Variable<String>(lessonIdsJson);
+    return map;
+  }
+
+  ModulesCompanion toCompanion(bool nullToAbsent) {
+    return ModulesCompanion(
+      id: Value(id),
+      code: Value(code),
+      trackId: Value(trackId),
+      title: Value(title),
+      refs: refs == null && nullToAbsent ? const Value.absent() : Value(refs),
+      orderIndex: Value(orderIndex),
+      hasExercise: Value(hasExercise),
+      quizSize: Value(quizSize),
+      summaryJson: Value(summaryJson),
+      lessonIdsJson: Value(lessonIdsJson),
+    );
+  }
+
+  factory ModuleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ModuleRow(
+      id: serializer.fromJson<String>(json['id']),
+      code: serializer.fromJson<String>(json['code']),
+      trackId: serializer.fromJson<String>(json['trackId']),
+      title: serializer.fromJson<String>(json['title']),
+      refs: serializer.fromJson<String?>(json['refs']),
+      orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      hasExercise: serializer.fromJson<bool>(json['hasExercise']),
+      quizSize: serializer.fromJson<int>(json['quizSize']),
+      summaryJson: serializer.fromJson<String>(json['summaryJson']),
+      lessonIdsJson: serializer.fromJson<String>(json['lessonIdsJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'code': serializer.toJson<String>(code),
+      'trackId': serializer.toJson<String>(trackId),
+      'title': serializer.toJson<String>(title),
+      'refs': serializer.toJson<String?>(refs),
+      'orderIndex': serializer.toJson<int>(orderIndex),
+      'hasExercise': serializer.toJson<bool>(hasExercise),
+      'quizSize': serializer.toJson<int>(quizSize),
+      'summaryJson': serializer.toJson<String>(summaryJson),
+      'lessonIdsJson': serializer.toJson<String>(lessonIdsJson),
+    };
+  }
+
+  ModuleRow copyWith({
+    String? id,
+    String? code,
+    String? trackId,
+    String? title,
+    Value<String?> refs = const Value.absent(),
+    int? orderIndex,
+    bool? hasExercise,
+    int? quizSize,
+    String? summaryJson,
+    String? lessonIdsJson,
+  }) => ModuleRow(
+    id: id ?? this.id,
+    code: code ?? this.code,
+    trackId: trackId ?? this.trackId,
+    title: title ?? this.title,
+    refs: refs.present ? refs.value : this.refs,
+    orderIndex: orderIndex ?? this.orderIndex,
+    hasExercise: hasExercise ?? this.hasExercise,
+    quizSize: quizSize ?? this.quizSize,
+    summaryJson: summaryJson ?? this.summaryJson,
+    lessonIdsJson: lessonIdsJson ?? this.lessonIdsJson,
+  );
+  ModuleRow copyWithCompanion(ModulesCompanion data) {
+    return ModuleRow(
+      id: data.id.present ? data.id.value : this.id,
+      code: data.code.present ? data.code.value : this.code,
+      trackId: data.trackId.present ? data.trackId.value : this.trackId,
+      title: data.title.present ? data.title.value : this.title,
+      refs: data.refs.present ? data.refs.value : this.refs,
+      orderIndex: data.orderIndex.present
+          ? data.orderIndex.value
+          : this.orderIndex,
+      hasExercise: data.hasExercise.present
+          ? data.hasExercise.value
+          : this.hasExercise,
+      quizSize: data.quizSize.present ? data.quizSize.value : this.quizSize,
+      summaryJson: data.summaryJson.present
+          ? data.summaryJson.value
+          : this.summaryJson,
+      lessonIdsJson: data.lessonIdsJson.present
+          ? data.lessonIdsJson.value
+          : this.lessonIdsJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ModuleRow(')
+          ..write('id: $id, ')
+          ..write('code: $code, ')
+          ..write('trackId: $trackId, ')
+          ..write('title: $title, ')
+          ..write('refs: $refs, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('hasExercise: $hasExercise, ')
+          ..write('quizSize: $quizSize, ')
+          ..write('summaryJson: $summaryJson, ')
+          ..write('lessonIdsJson: $lessonIdsJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    code,
+    trackId,
+    title,
+    refs,
+    orderIndex,
+    hasExercise,
+    quizSize,
+    summaryJson,
+    lessonIdsJson,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ModuleRow &&
+          other.id == this.id &&
+          other.code == this.code &&
+          other.trackId == this.trackId &&
+          other.title == this.title &&
+          other.refs == this.refs &&
+          other.orderIndex == this.orderIndex &&
+          other.hasExercise == this.hasExercise &&
+          other.quizSize == this.quizSize &&
+          other.summaryJson == this.summaryJson &&
+          other.lessonIdsJson == this.lessonIdsJson);
+}
+
+class ModulesCompanion extends UpdateCompanion<ModuleRow> {
+  final Value<String> id;
+  final Value<String> code;
+  final Value<String> trackId;
+  final Value<String> title;
+  final Value<String?> refs;
+  final Value<int> orderIndex;
+  final Value<bool> hasExercise;
+  final Value<int> quizSize;
+  final Value<String> summaryJson;
+  final Value<String> lessonIdsJson;
+  final Value<int> rowid;
+  const ModulesCompanion({
+    this.id = const Value.absent(),
+    this.code = const Value.absent(),
+    this.trackId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.refs = const Value.absent(),
+    this.orderIndex = const Value.absent(),
+    this.hasExercise = const Value.absent(),
+    this.quizSize = const Value.absent(),
+    this.summaryJson = const Value.absent(),
+    this.lessonIdsJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ModulesCompanion.insert({
+    required String id,
+    required String code,
+    required String trackId,
+    required String title,
+    this.refs = const Value.absent(),
+    required int orderIndex,
+    required bool hasExercise,
+    required int quizSize,
+    required String summaryJson,
+    required String lessonIdsJson,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       code = Value(code),
+       trackId = Value(trackId),
+       title = Value(title),
+       orderIndex = Value(orderIndex),
+       hasExercise = Value(hasExercise),
+       quizSize = Value(quizSize),
+       summaryJson = Value(summaryJson),
+       lessonIdsJson = Value(lessonIdsJson);
+  static Insertable<ModuleRow> custom({
+    Expression<String>? id,
+    Expression<String>? code,
+    Expression<String>? trackId,
+    Expression<String>? title,
+    Expression<String>? refs,
+    Expression<int>? orderIndex,
+    Expression<bool>? hasExercise,
+    Expression<int>? quizSize,
+    Expression<String>? summaryJson,
+    Expression<String>? lessonIdsJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (code != null) 'code': code,
+      if (trackId != null) 'track_id': trackId,
+      if (title != null) 'title': title,
+      if (refs != null) 'refs': refs,
+      if (orderIndex != null) 'order_index': orderIndex,
+      if (hasExercise != null) 'has_exercise': hasExercise,
+      if (quizSize != null) 'quiz_size': quizSize,
+      if (summaryJson != null) 'summary_json': summaryJson,
+      if (lessonIdsJson != null) 'lesson_ids_json': lessonIdsJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ModulesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? code,
+    Value<String>? trackId,
+    Value<String>? title,
+    Value<String?>? refs,
+    Value<int>? orderIndex,
+    Value<bool>? hasExercise,
+    Value<int>? quizSize,
+    Value<String>? summaryJson,
+    Value<String>? lessonIdsJson,
+    Value<int>? rowid,
+  }) {
+    return ModulesCompanion(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      trackId: trackId ?? this.trackId,
+      title: title ?? this.title,
+      refs: refs ?? this.refs,
+      orderIndex: orderIndex ?? this.orderIndex,
+      hasExercise: hasExercise ?? this.hasExercise,
+      quizSize: quizSize ?? this.quizSize,
+      summaryJson: summaryJson ?? this.summaryJson,
+      lessonIdsJson: lessonIdsJson ?? this.lessonIdsJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (trackId.present) {
+      map['track_id'] = Variable<String>(trackId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (refs.present) {
+      map['refs'] = Variable<String>(refs.value);
+    }
+    if (orderIndex.present) {
+      map['order_index'] = Variable<int>(orderIndex.value);
+    }
+    if (hasExercise.present) {
+      map['has_exercise'] = Variable<bool>(hasExercise.value);
+    }
+    if (quizSize.present) {
+      map['quiz_size'] = Variable<int>(quizSize.value);
+    }
+    if (summaryJson.present) {
+      map['summary_json'] = Variable<String>(summaryJson.value);
+    }
+    if (lessonIdsJson.present) {
+      map['lesson_ids_json'] = Variable<String>(lessonIdsJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ModulesCompanion(')
+          ..write('id: $id, ')
+          ..write('code: $code, ')
+          ..write('trackId: $trackId, ')
+          ..write('title: $title, ')
+          ..write('refs: $refs, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('hasExercise: $hasExercise, ')
+          ..write('quizSize: $quizSize, ')
+          ..write('summaryJson: $summaryJson, ')
+          ..write('lessonIdsJson: $lessonIdsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1958,6 +2667,55 @@ class $TopicsTable extends Topics with TableInfo<$TopicsTable, TopicRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _moduleIdMeta = const VerificationMeta(
+    'moduleId',
+  );
+  @override
+  late final GeneratedColumn<String> moduleId = GeneratedColumn<String>(
+    'module_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _availableMeta = const VerificationMeta(
+    'available',
+  );
+  @override
+  late final GeneratedColumn<bool> available = GeneratedColumn<bool>(
+    'available',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("available" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _prereqJsonMeta = const VerificationMeta(
+    'prereqJson',
+  );
+  @override
+  late final GeneratedColumn<String> prereqJson = GeneratedColumn<String>(
+    'prereq_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1969,6 +2727,10 @@ class $TopicsTable extends Topics with TableInfo<$TopicsTable, TopicRow> {
     words,
     estMinutes,
     sourceUrl,
+    moduleId,
+    code,
+    available,
+    prereqJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2051,6 +2813,30 @@ class $TopicsTable extends Topics with TableInfo<$TopicsTable, TopicRow> {
     } else if (isInserting) {
       context.missing(_sourceUrlMeta);
     }
+    if (data.containsKey('module_id')) {
+      context.handle(
+        _moduleIdMeta,
+        moduleId.isAcceptableOrUnknown(data['module_id']!, _moduleIdMeta),
+      );
+    }
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    }
+    if (data.containsKey('available')) {
+      context.handle(
+        _availableMeta,
+        available.isAcceptableOrUnknown(data['available']!, _availableMeta),
+      );
+    }
+    if (data.containsKey('prereq_json')) {
+      context.handle(
+        _prereqJsonMeta,
+        prereqJson.isAcceptableOrUnknown(data['prereq_json']!, _prereqJsonMeta),
+      );
+    }
     return context;
   }
 
@@ -2096,6 +2882,22 @@ class $TopicsTable extends Topics with TableInfo<$TopicsTable, TopicRow> {
         DriftSqlType.string,
         data['${effectivePrefix}source_url'],
       )!,
+      moduleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}module_id'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      available: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}available'],
+      )!,
+      prereqJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}prereq_json'],
+      )!,
     );
   }
 
@@ -2115,6 +2917,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
   final int words;
   final int estMinutes;
   final String sourceUrl;
+  final String moduleId;
+  final String code;
+  final bool available;
+  final String prereqJson;
   const TopicRow({
     required this.id,
     required this.trackId,
@@ -2125,6 +2931,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
     required this.words,
     required this.estMinutes,
     required this.sourceUrl,
+    required this.moduleId,
+    required this.code,
+    required this.available,
+    required this.prereqJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2138,6 +2948,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
     map['words'] = Variable<int>(words);
     map['est_minutes'] = Variable<int>(estMinutes);
     map['source_url'] = Variable<String>(sourceUrl);
+    map['module_id'] = Variable<String>(moduleId);
+    map['code'] = Variable<String>(code);
+    map['available'] = Variable<bool>(available);
+    map['prereq_json'] = Variable<String>(prereqJson);
     return map;
   }
 
@@ -2152,6 +2966,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
       words: Value(words),
       estMinutes: Value(estMinutes),
       sourceUrl: Value(sourceUrl),
+      moduleId: Value(moduleId),
+      code: Value(code),
+      available: Value(available),
+      prereqJson: Value(prereqJson),
     );
   }
 
@@ -2170,6 +2988,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
       words: serializer.fromJson<int>(json['words']),
       estMinutes: serializer.fromJson<int>(json['estMinutes']),
       sourceUrl: serializer.fromJson<String>(json['sourceUrl']),
+      moduleId: serializer.fromJson<String>(json['moduleId']),
+      code: serializer.fromJson<String>(json['code']),
+      available: serializer.fromJson<bool>(json['available']),
+      prereqJson: serializer.fromJson<String>(json['prereqJson']),
     );
   }
   @override
@@ -2185,6 +3007,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
       'words': serializer.toJson<int>(words),
       'estMinutes': serializer.toJson<int>(estMinutes),
       'sourceUrl': serializer.toJson<String>(sourceUrl),
+      'moduleId': serializer.toJson<String>(moduleId),
+      'code': serializer.toJson<String>(code),
+      'available': serializer.toJson<bool>(available),
+      'prereqJson': serializer.toJson<String>(prereqJson),
     };
   }
 
@@ -2198,6 +3024,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
     int? words,
     int? estMinutes,
     String? sourceUrl,
+    String? moduleId,
+    String? code,
+    bool? available,
+    String? prereqJson,
   }) => TopicRow(
     id: id ?? this.id,
     trackId: trackId ?? this.trackId,
@@ -2208,6 +3038,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
     words: words ?? this.words,
     estMinutes: estMinutes ?? this.estMinutes,
     sourceUrl: sourceUrl ?? this.sourceUrl,
+    moduleId: moduleId ?? this.moduleId,
+    code: code ?? this.code,
+    available: available ?? this.available,
+    prereqJson: prereqJson ?? this.prereqJson,
   );
   TopicRow copyWithCompanion(TopicsCompanion data) {
     return TopicRow(
@@ -2224,6 +3058,12 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
           ? data.estMinutes.value
           : this.estMinutes,
       sourceUrl: data.sourceUrl.present ? data.sourceUrl.value : this.sourceUrl,
+      moduleId: data.moduleId.present ? data.moduleId.value : this.moduleId,
+      code: data.code.present ? data.code.value : this.code,
+      available: data.available.present ? data.available.value : this.available,
+      prereqJson: data.prereqJson.present
+          ? data.prereqJson.value
+          : this.prereqJson,
     );
   }
 
@@ -2238,7 +3078,11 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
           ..write('orderIndex: $orderIndex, ')
           ..write('words: $words, ')
           ..write('estMinutes: $estMinutes, ')
-          ..write('sourceUrl: $sourceUrl')
+          ..write('sourceUrl: $sourceUrl, ')
+          ..write('moduleId: $moduleId, ')
+          ..write('code: $code, ')
+          ..write('available: $available, ')
+          ..write('prereqJson: $prereqJson')
           ..write(')'))
         .toString();
   }
@@ -2254,6 +3098,10 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
     words,
     estMinutes,
     sourceUrl,
+    moduleId,
+    code,
+    available,
+    prereqJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -2267,7 +3115,11 @@ class TopicRow extends DataClass implements Insertable<TopicRow> {
           other.orderIndex == this.orderIndex &&
           other.words == this.words &&
           other.estMinutes == this.estMinutes &&
-          other.sourceUrl == this.sourceUrl);
+          other.sourceUrl == this.sourceUrl &&
+          other.moduleId == this.moduleId &&
+          other.code == this.code &&
+          other.available == this.available &&
+          other.prereqJson == this.prereqJson);
 }
 
 class TopicsCompanion extends UpdateCompanion<TopicRow> {
@@ -2280,6 +3132,10 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
   final Value<int> words;
   final Value<int> estMinutes;
   final Value<String> sourceUrl;
+  final Value<String> moduleId;
+  final Value<String> code;
+  final Value<bool> available;
+  final Value<String> prereqJson;
   final Value<int> rowid;
   const TopicsCompanion({
     this.id = const Value.absent(),
@@ -2291,6 +3147,10 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
     this.words = const Value.absent(),
     this.estMinutes = const Value.absent(),
     this.sourceUrl = const Value.absent(),
+    this.moduleId = const Value.absent(),
+    this.code = const Value.absent(),
+    this.available = const Value.absent(),
+    this.prereqJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TopicsCompanion.insert({
@@ -2303,6 +3163,10 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
     required int words,
     required int estMinutes,
     required String sourceUrl,
+    this.moduleId = const Value.absent(),
+    this.code = const Value.absent(),
+    this.available = const Value.absent(),
+    this.prereqJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        trackId = Value(trackId),
@@ -2323,6 +3187,10 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
     Expression<int>? words,
     Expression<int>? estMinutes,
     Expression<String>? sourceUrl,
+    Expression<String>? moduleId,
+    Expression<String>? code,
+    Expression<bool>? available,
+    Expression<String>? prereqJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2335,6 +3203,10 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
       if (words != null) 'words': words,
       if (estMinutes != null) 'est_minutes': estMinutes,
       if (sourceUrl != null) 'source_url': sourceUrl,
+      if (moduleId != null) 'module_id': moduleId,
+      if (code != null) 'code': code,
+      if (available != null) 'available': available,
+      if (prereqJson != null) 'prereq_json': prereqJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2349,6 +3221,10 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
     Value<int>? words,
     Value<int>? estMinutes,
     Value<String>? sourceUrl,
+    Value<String>? moduleId,
+    Value<String>? code,
+    Value<bool>? available,
+    Value<String>? prereqJson,
     Value<int>? rowid,
   }) {
     return TopicsCompanion(
@@ -2361,6 +3237,10 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
       words: words ?? this.words,
       estMinutes: estMinutes ?? this.estMinutes,
       sourceUrl: sourceUrl ?? this.sourceUrl,
+      moduleId: moduleId ?? this.moduleId,
+      code: code ?? this.code,
+      available: available ?? this.available,
+      prereqJson: prereqJson ?? this.prereqJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2395,6 +3275,18 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
     if (sourceUrl.present) {
       map['source_url'] = Variable<String>(sourceUrl.value);
     }
+    if (moduleId.present) {
+      map['module_id'] = Variable<String>(moduleId.value);
+    }
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (available.present) {
+      map['available'] = Variable<bool>(available.value);
+    }
+    if (prereqJson.present) {
+      map['prereq_json'] = Variable<String>(prereqJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2413,6 +3305,10 @@ class TopicsCompanion extends UpdateCompanion<TopicRow> {
           ..write('words: $words, ')
           ..write('estMinutes: $estMinutes, ')
           ..write('sourceUrl: $sourceUrl, ')
+          ..write('moduleId: $moduleId, ')
+          ..write('code: $code, ')
+          ..write('available: $available, ')
+          ..write('prereqJson: $prereqJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4126,6 +5022,29 @@ class $QuizQuestionsTable extends QuizQuestions
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _explanationJsonMeta = const VerificationMeta(
+    'explanationJson',
+  );
+  @override
+  late final GeneratedColumn<String> explanationJson = GeneratedColumn<String>(
+    'explanation_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _lessonIdMeta = const VerificationMeta(
+    'lessonId',
+  );
+  @override
+  late final GeneratedColumn<String> lessonId = GeneratedColumn<String>(
+    'lesson_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4136,6 +5055,8 @@ class $QuizQuestionsTable extends QuizQuestions
     answer,
     sourceSectionId,
     orderIndex,
+    explanationJson,
+    lessonId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4214,6 +5135,21 @@ class $QuizQuestionsTable extends QuizQuestions
     } else if (isInserting) {
       context.missing(_orderIndexMeta);
     }
+    if (data.containsKey('explanation_json')) {
+      context.handle(
+        _explanationJsonMeta,
+        explanationJson.isAcceptableOrUnknown(
+          data['explanation_json']!,
+          _explanationJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('lesson_id')) {
+      context.handle(
+        _lessonIdMeta,
+        lessonId.isAcceptableOrUnknown(data['lesson_id']!, _lessonIdMeta),
+      );
+    }
     return context;
   }
 
@@ -4255,6 +5191,14 @@ class $QuizQuestionsTable extends QuizQuestions
         DriftSqlType.int,
         data['${effectivePrefix}order_index'],
       )!,
+      explanationJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}explanation_json'],
+      )!,
+      lessonId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lesson_id'],
+      ),
     );
   }
 
@@ -4273,6 +5217,8 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
   final int answer;
   final String? sourceSectionId;
   final int orderIndex;
+  final String explanationJson;
+  final String? lessonId;
   const QuizQuestionRow({
     required this.id,
     required this.topicId,
@@ -4282,6 +5228,8 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
     required this.answer,
     this.sourceSectionId,
     required this.orderIndex,
+    required this.explanationJson,
+    this.lessonId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4296,6 +5244,10 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
       map['source_section_id'] = Variable<String>(sourceSectionId);
     }
     map['order_index'] = Variable<int>(orderIndex);
+    map['explanation_json'] = Variable<String>(explanationJson);
+    if (!nullToAbsent || lessonId != null) {
+      map['lesson_id'] = Variable<String>(lessonId);
+    }
     return map;
   }
 
@@ -4311,6 +5263,10 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
           ? const Value.absent()
           : Value(sourceSectionId),
       orderIndex: Value(orderIndex),
+      explanationJson: Value(explanationJson),
+      lessonId: lessonId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lessonId),
     );
   }
 
@@ -4328,6 +5284,8 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
       answer: serializer.fromJson<int>(json['answer']),
       sourceSectionId: serializer.fromJson<String?>(json['sourceSectionId']),
       orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      explanationJson: serializer.fromJson<String>(json['explanationJson']),
+      lessonId: serializer.fromJson<String?>(json['lessonId']),
     );
   }
   @override
@@ -4342,6 +5300,8 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
       'answer': serializer.toJson<int>(answer),
       'sourceSectionId': serializer.toJson<String?>(sourceSectionId),
       'orderIndex': serializer.toJson<int>(orderIndex),
+      'explanationJson': serializer.toJson<String>(explanationJson),
+      'lessonId': serializer.toJson<String?>(lessonId),
     };
   }
 
@@ -4354,6 +5314,8 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
     int? answer,
     Value<String?> sourceSectionId = const Value.absent(),
     int? orderIndex,
+    String? explanationJson,
+    Value<String?> lessonId = const Value.absent(),
   }) => QuizQuestionRow(
     id: id ?? this.id,
     topicId: topicId ?? this.topicId,
@@ -4365,6 +5327,8 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
         ? sourceSectionId.value
         : this.sourceSectionId,
     orderIndex: orderIndex ?? this.orderIndex,
+    explanationJson: explanationJson ?? this.explanationJson,
+    lessonId: lessonId.present ? lessonId.value : this.lessonId,
   );
   QuizQuestionRow copyWithCompanion(QuizQuestionsCompanion data) {
     return QuizQuestionRow(
@@ -4384,6 +5348,10 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
       orderIndex: data.orderIndex.present
           ? data.orderIndex.value
           : this.orderIndex,
+      explanationJson: data.explanationJson.present
+          ? data.explanationJson.value
+          : this.explanationJson,
+      lessonId: data.lessonId.present ? data.lessonId.value : this.lessonId,
     );
   }
 
@@ -4397,7 +5365,9 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
           ..write('optionsJson: $optionsJson, ')
           ..write('answer: $answer, ')
           ..write('sourceSectionId: $sourceSectionId, ')
-          ..write('orderIndex: $orderIndex')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('explanationJson: $explanationJson, ')
+          ..write('lessonId: $lessonId')
           ..write(')'))
         .toString();
   }
@@ -4412,6 +5382,8 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
     answer,
     sourceSectionId,
     orderIndex,
+    explanationJson,
+    lessonId,
   );
   @override
   bool operator ==(Object other) =>
@@ -4424,7 +5396,9 @@ class QuizQuestionRow extends DataClass implements Insertable<QuizQuestionRow> {
           other.optionsJson == this.optionsJson &&
           other.answer == this.answer &&
           other.sourceSectionId == this.sourceSectionId &&
-          other.orderIndex == this.orderIndex);
+          other.orderIndex == this.orderIndex &&
+          other.explanationJson == this.explanationJson &&
+          other.lessonId == this.lessonId);
 }
 
 class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
@@ -4436,6 +5410,8 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
   final Value<int> answer;
   final Value<String?> sourceSectionId;
   final Value<int> orderIndex;
+  final Value<String> explanationJson;
+  final Value<String?> lessonId;
   final Value<int> rowid;
   const QuizQuestionsCompanion({
     this.id = const Value.absent(),
@@ -4446,6 +5422,8 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
     this.answer = const Value.absent(),
     this.sourceSectionId = const Value.absent(),
     this.orderIndex = const Value.absent(),
+    this.explanationJson = const Value.absent(),
+    this.lessonId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   QuizQuestionsCompanion.insert({
@@ -4457,6 +5435,8 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
     required int answer,
     this.sourceSectionId = const Value.absent(),
     required int orderIndex,
+    this.explanationJson = const Value.absent(),
+    this.lessonId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        topicId = Value(topicId),
@@ -4474,6 +5454,8 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
     Expression<int>? answer,
     Expression<String>? sourceSectionId,
     Expression<int>? orderIndex,
+    Expression<String>? explanationJson,
+    Expression<String>? lessonId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4485,6 +5467,8 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
       if (answer != null) 'answer': answer,
       if (sourceSectionId != null) 'source_section_id': sourceSectionId,
       if (orderIndex != null) 'order_index': orderIndex,
+      if (explanationJson != null) 'explanation_json': explanationJson,
+      if (lessonId != null) 'lesson_id': lessonId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4498,6 +5482,8 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
     Value<int>? answer,
     Value<String?>? sourceSectionId,
     Value<int>? orderIndex,
+    Value<String>? explanationJson,
+    Value<String?>? lessonId,
     Value<int>? rowid,
   }) {
     return QuizQuestionsCompanion(
@@ -4509,6 +5495,8 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
       answer: answer ?? this.answer,
       sourceSectionId: sourceSectionId ?? this.sourceSectionId,
       orderIndex: orderIndex ?? this.orderIndex,
+      explanationJson: explanationJson ?? this.explanationJson,
+      lessonId: lessonId ?? this.lessonId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4540,6 +5528,12 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
     if (orderIndex.present) {
       map['order_index'] = Variable<int>(orderIndex.value);
     }
+    if (explanationJson.present) {
+      map['explanation_json'] = Variable<String>(explanationJson.value);
+    }
+    if (lessonId.present) {
+      map['lesson_id'] = Variable<String>(lessonId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4557,6 +5551,8 @@ class QuizQuestionsCompanion extends UpdateCompanion<QuizQuestionRow> {
           ..write('answer: $answer, ')
           ..write('sourceSectionId: $sourceSectionId, ')
           ..write('orderIndex: $orderIndex, ')
+          ..write('explanationJson: $explanationJson, ')
+          ..write('lessonId: $lessonId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4663,6 +5659,29 @@ class $ExercisesTable extends Exercises
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _moduleIdMeta = const VerificationMeta(
+    'moduleId',
+  );
+  @override
+  late final GeneratedColumn<String> moduleId = GeneratedColumn<String>(
+    'module_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rubricJsonMeta = const VerificationMeta(
+    'rubricJson',
+  );
+  @override
+  late final GeneratedColumn<String> rubricJson = GeneratedColumn<String>(
+    'rubric_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4674,6 +5693,8 @@ class $ExercisesTable extends Exercises
     sourceUrl,
     problemJson,
     stepsJson,
+    moduleId,
+    rubricJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4760,6 +5781,18 @@ class $ExercisesTable extends Exercises
     } else if (isInserting) {
       context.missing(_stepsJsonMeta);
     }
+    if (data.containsKey('module_id')) {
+      context.handle(
+        _moduleIdMeta,
+        moduleId.isAcceptableOrUnknown(data['module_id']!, _moduleIdMeta),
+      );
+    }
+    if (data.containsKey('rubric_json')) {
+      context.handle(
+        _rubricJsonMeta,
+        rubricJson.isAcceptableOrUnknown(data['rubric_json']!, _rubricJsonMeta),
+      );
+    }
     return context;
   }
 
@@ -4805,6 +5838,14 @@ class $ExercisesTable extends Exercises
         DriftSqlType.string,
         data['${effectivePrefix}steps_json'],
       )!,
+      moduleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}module_id'],
+      ),
+      rubricJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rubric_json'],
+      )!,
     );
   }
 
@@ -4824,6 +5865,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
   final String sourceUrl;
   final String problemJson;
   final String stepsJson;
+  final String? moduleId;
+  final String rubricJson;
   const ExerciseRow({
     required this.id,
     required this.kind,
@@ -4834,6 +5877,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
     required this.sourceUrl,
     required this.problemJson,
     required this.stepsJson,
+    this.moduleId,
+    required this.rubricJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4849,6 +5894,10 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
     map['source_url'] = Variable<String>(sourceUrl);
     map['problem_json'] = Variable<String>(problemJson);
     map['steps_json'] = Variable<String>(stepsJson);
+    if (!nullToAbsent || moduleId != null) {
+      map['module_id'] = Variable<String>(moduleId);
+    }
+    map['rubric_json'] = Variable<String>(rubricJson);
     return map;
   }
 
@@ -4865,6 +5914,10 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
       sourceUrl: Value(sourceUrl),
       problemJson: Value(problemJson),
       stepsJson: Value(stepsJson),
+      moduleId: moduleId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(moduleId),
+      rubricJson: Value(rubricJson),
     );
   }
 
@@ -4883,6 +5936,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
       sourceUrl: serializer.fromJson<String>(json['sourceUrl']),
       problemJson: serializer.fromJson<String>(json['problemJson']),
       stepsJson: serializer.fromJson<String>(json['stepsJson']),
+      moduleId: serializer.fromJson<String?>(json['moduleId']),
+      rubricJson: serializer.fromJson<String>(json['rubricJson']),
     );
   }
   @override
@@ -4898,6 +5953,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
       'sourceUrl': serializer.toJson<String>(sourceUrl),
       'problemJson': serializer.toJson<String>(problemJson),
       'stepsJson': serializer.toJson<String>(stepsJson),
+      'moduleId': serializer.toJson<String?>(moduleId),
+      'rubricJson': serializer.toJson<String>(rubricJson),
     };
   }
 
@@ -4911,6 +5968,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
     String? sourceUrl,
     String? problemJson,
     String? stepsJson,
+    Value<String?> moduleId = const Value.absent(),
+    String? rubricJson,
   }) => ExerciseRow(
     id: id ?? this.id,
     kind: kind ?? this.kind,
@@ -4921,6 +5980,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
     sourceUrl: sourceUrl ?? this.sourceUrl,
     problemJson: problemJson ?? this.problemJson,
     stepsJson: stepsJson ?? this.stepsJson,
+    moduleId: moduleId.present ? moduleId.value : this.moduleId,
+    rubricJson: rubricJson ?? this.rubricJson,
   );
   ExerciseRow copyWithCompanion(ExercisesCompanion data) {
     return ExerciseRow(
@@ -4941,6 +6002,10 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
           ? data.problemJson.value
           : this.problemJson,
       stepsJson: data.stepsJson.present ? data.stepsJson.value : this.stepsJson,
+      moduleId: data.moduleId.present ? data.moduleId.value : this.moduleId,
+      rubricJson: data.rubricJson.present
+          ? data.rubricJson.value
+          : this.rubricJson,
     );
   }
 
@@ -4955,7 +6020,9 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
           ..write('relatedTopicsJson: $relatedTopicsJson, ')
           ..write('sourceUrl: $sourceUrl, ')
           ..write('problemJson: $problemJson, ')
-          ..write('stepsJson: $stepsJson')
+          ..write('stepsJson: $stepsJson, ')
+          ..write('moduleId: $moduleId, ')
+          ..write('rubricJson: $rubricJson')
           ..write(')'))
         .toString();
   }
@@ -4971,6 +6038,8 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
     sourceUrl,
     problemJson,
     stepsJson,
+    moduleId,
+    rubricJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -4984,7 +6053,9 @@ class ExerciseRow extends DataClass implements Insertable<ExerciseRow> {
           other.relatedTopicsJson == this.relatedTopicsJson &&
           other.sourceUrl == this.sourceUrl &&
           other.problemJson == this.problemJson &&
-          other.stepsJson == this.stepsJson);
+          other.stepsJson == this.stepsJson &&
+          other.moduleId == this.moduleId &&
+          other.rubricJson == this.rubricJson);
 }
 
 class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
@@ -4997,6 +6068,8 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
   final Value<String> sourceUrl;
   final Value<String> problemJson;
   final Value<String> stepsJson;
+  final Value<String?> moduleId;
+  final Value<String> rubricJson;
   final Value<int> rowid;
   const ExercisesCompanion({
     this.id = const Value.absent(),
@@ -5008,6 +6081,8 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
     this.sourceUrl = const Value.absent(),
     this.problemJson = const Value.absent(),
     this.stepsJson = const Value.absent(),
+    this.moduleId = const Value.absent(),
+    this.rubricJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExercisesCompanion.insert({
@@ -5020,6 +6095,8 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
     required String sourceUrl,
     required String problemJson,
     required String stepsJson,
+    this.moduleId = const Value.absent(),
+    this.rubricJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        kind = Value(kind),
@@ -5039,6 +6116,8 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
     Expression<String>? sourceUrl,
     Expression<String>? problemJson,
     Expression<String>? stepsJson,
+    Expression<String>? moduleId,
+    Expression<String>? rubricJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5051,6 +6130,8 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
       if (sourceUrl != null) 'source_url': sourceUrl,
       if (problemJson != null) 'problem_json': problemJson,
       if (stepsJson != null) 'steps_json': stepsJson,
+      if (moduleId != null) 'module_id': moduleId,
+      if (rubricJson != null) 'rubric_json': rubricJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5065,6 +6146,8 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
     Value<String>? sourceUrl,
     Value<String>? problemJson,
     Value<String>? stepsJson,
+    Value<String?>? moduleId,
+    Value<String>? rubricJson,
     Value<int>? rowid,
   }) {
     return ExercisesCompanion(
@@ -5077,6 +6160,8 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
       sourceUrl: sourceUrl ?? this.sourceUrl,
       problemJson: problemJson ?? this.problemJson,
       stepsJson: stepsJson ?? this.stepsJson,
+      moduleId: moduleId ?? this.moduleId,
+      rubricJson: rubricJson ?? this.rubricJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5111,6 +6196,12 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
     if (stepsJson.present) {
       map['steps_json'] = Variable<String>(stepsJson.value);
     }
+    if (moduleId.present) {
+      map['module_id'] = Variable<String>(moduleId.value);
+    }
+    if (rubricJson.present) {
+      map['rubric_json'] = Variable<String>(rubricJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5129,6 +6220,8 @@ class ExercisesCompanion extends UpdateCompanion<ExerciseRow> {
           ..write('sourceUrl: $sourceUrl, ')
           ..write('problemJson: $problemJson, ')
           ..write('stepsJson: $stepsJson, ')
+          ..write('moduleId: $moduleId, ')
+          ..write('rubricJson: $rubricJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9729,6 +10822,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $ContentMetaTable contentMeta = $ContentMetaTable(this);
   late final $TracksTable tracks = $TracksTable(this);
+  late final $ModulesTable modules = $ModulesTable(this);
   late final $TopicsTable topics = $TopicsTable(this);
   late final $SectionsTable sections = $SectionsTable(this);
   late final $ContentImagesTable contentImages = $ContentImagesTable(this);
@@ -9761,6 +10855,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     notesAd,
     contentMeta,
     tracks,
+    modules,
     topics,
     sections,
     contentImages,
@@ -10567,6 +11662,8 @@ typedef $$TracksTableCreateCompanionBuilder = TracksCompanion Function({
   required String tint,
   required bool isCore,
   required int orderIndex,
+  Value<String> code,
+  Value<String> summary,
   Value<int> rowid,
 });
 typedef $$TracksTableUpdateCompanionBuilder = TracksCompanion Function({
@@ -10576,6 +11673,8 @@ typedef $$TracksTableUpdateCompanionBuilder = TracksCompanion Function({
   Value<String> tint,
   Value<bool> isCore,
   Value<int> orderIndex,
+  Value<String> code,
+  Value<String> summary,
   Value<int> rowid,
 });
 
@@ -10615,6 +11714,16 @@ class $$TracksTableFilterComposer
 
   ColumnFilters<int> get orderIndex => $composableBuilder(
     column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summary => $composableBuilder(
+    column: $table.summary,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -10657,6 +11766,16 @@ class $$TracksTableOrderingComposer
     column: $table.orderIndex,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TracksTableAnnotationComposer
@@ -10687,6 +11806,12 @@ class $$TracksTableAnnotationComposer
     column: $table.orderIndex,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
 }
 
 class $$TracksTableTableManager
@@ -10723,6 +11848,8 @@ class $$TracksTableTableManager
                 Value<String> tint = const Value.absent(),
                 Value<bool> isCore = const Value.absent(),
                 Value<int> orderIndex = const Value.absent(),
+                Value<String> code = const Value.absent(),
+                Value<String> summary = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TracksCompanion(
                 id: id,
@@ -10731,6 +11858,8 @@ class $$TracksTableTableManager
                 tint: tint,
                 isCore: isCore,
                 orderIndex: orderIndex,
+                code: code,
+                summary: summary,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10741,6 +11870,8 @@ class $$TracksTableTableManager
                 required String tint,
                 required bool isCore,
                 required int orderIndex,
+                Value<String> code = const Value.absent(),
+                Value<String> summary = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TracksCompanion.insert(
                 id: id,
@@ -10749,6 +11880,8 @@ class $$TracksTableTableManager
                 tint: tint,
                 isCore: isCore,
                 orderIndex: orderIndex,
+                code: code,
+                summary: summary,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -10782,6 +11915,310 @@ typedef $$TracksTableProcessedTableManager =
       TrackRow,
       PrefetchHooks Function()
     >;
+typedef $$ModulesTableCreateCompanionBuilder = ModulesCompanion Function({
+  required String id,
+  required String code,
+  required String trackId,
+  required String title,
+  Value<String?> refs,
+  required int orderIndex,
+  required bool hasExercise,
+  required int quizSize,
+  required String summaryJson,
+  required String lessonIdsJson,
+  Value<int> rowid,
+});
+typedef $$ModulesTableUpdateCompanionBuilder = ModulesCompanion Function({
+  Value<String> id,
+  Value<String> code,
+  Value<String> trackId,
+  Value<String> title,
+  Value<String?> refs,
+  Value<int> orderIndex,
+  Value<bool> hasExercise,
+  Value<int> quizSize,
+  Value<String> summaryJson,
+  Value<String> lessonIdsJson,
+  Value<int> rowid,
+});
+
+class $$ModulesTableFilterComposer
+    extends Composer<_$AppDatabase, $ModulesTable> {
+  $$ModulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get trackId => $composableBuilder(
+    column: $table.trackId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get refs => $composableBuilder(
+    column: $table.refs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hasExercise => $composableBuilder(
+    column: $table.hasExercise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quizSize => $composableBuilder(
+    column: $table.quizSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summaryJson => $composableBuilder(
+    column: $table.summaryJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lessonIdsJson => $composableBuilder(
+    column: $table.lessonIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ModulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ModulesTable> {
+  $$ModulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get trackId => $composableBuilder(
+    column: $table.trackId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get refs => $composableBuilder(
+    column: $table.refs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hasExercise => $composableBuilder(
+    column: $table.hasExercise,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quizSize => $composableBuilder(
+    column: $table.quizSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summaryJson => $composableBuilder(
+    column: $table.summaryJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lessonIdsJson => $composableBuilder(
+    column: $table.lessonIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ModulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ModulesTable> {
+  $$ModulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<String> get trackId =>
+      $composableBuilder(column: $table.trackId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get refs =>
+      $composableBuilder(column: $table.refs, builder: (column) => column);
+
+  GeneratedColumn<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get hasExercise => $composableBuilder(
+    column: $table.hasExercise,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get quizSize =>
+      $composableBuilder(column: $table.quizSize, builder: (column) => column);
+
+  GeneratedColumn<String> get summaryJson => $composableBuilder(
+    column: $table.summaryJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lessonIdsJson => $composableBuilder(
+    column: $table.lessonIdsJson,
+    builder: (column) => column,
+  );
+}
+
+class $$ModulesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ModulesTable,
+          ModuleRow,
+          $$ModulesTableFilterComposer,
+          $$ModulesTableOrderingComposer,
+          $$ModulesTableAnnotationComposer,
+          $$ModulesTableCreateCompanionBuilder,
+          $$ModulesTableUpdateCompanionBuilder,
+          (ModuleRow, BaseReferences<_$AppDatabase, $ModulesTable, ModuleRow>),
+          ModuleRow,
+          PrefetchHooks Function()
+        > {
+  $$ModulesTableTableManager(_$AppDatabase db, $ModulesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ModulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ModulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ModulesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> code = const Value.absent(),
+                Value<String> trackId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> refs = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
+                Value<bool> hasExercise = const Value.absent(),
+                Value<int> quizSize = const Value.absent(),
+                Value<String> summaryJson = const Value.absent(),
+                Value<String> lessonIdsJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ModulesCompanion(
+                id: id,
+                code: code,
+                trackId: trackId,
+                title: title,
+                refs: refs,
+                orderIndex: orderIndex,
+                hasExercise: hasExercise,
+                quizSize: quizSize,
+                summaryJson: summaryJson,
+                lessonIdsJson: lessonIdsJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String code,
+                required String trackId,
+                required String title,
+                Value<String?> refs = const Value.absent(),
+                required int orderIndex,
+                required bool hasExercise,
+                required int quizSize,
+                required String summaryJson,
+                required String lessonIdsJson,
+                Value<int> rowid = const Value.absent(),
+              }) => ModulesCompanion.insert(
+                id: id,
+                code: code,
+                trackId: trackId,
+                title: title,
+                refs: refs,
+                orderIndex: orderIndex,
+                hasExercise: hasExercise,
+                quizSize: quizSize,
+                summaryJson: summaryJson,
+                lessonIdsJson: lessonIdsJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ModulesTable, ModuleRow>(table),
+                  BaseReferences<_$AppDatabase, $ModulesTable, ModuleRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ModulesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ModulesTable,
+      ModuleRow,
+      $$ModulesTableFilterComposer,
+      $$ModulesTableOrderingComposer,
+      $$ModulesTableAnnotationComposer,
+      $$ModulesTableCreateCompanionBuilder,
+      $$ModulesTableUpdateCompanionBuilder,
+      (ModuleRow, BaseReferences<_$AppDatabase, $ModulesTable, ModuleRow>),
+      ModuleRow,
+      PrefetchHooks Function()
+    >;
 typedef $$TopicsTableCreateCompanionBuilder = TopicsCompanion Function({
   required String id,
   required String trackId,
@@ -10792,6 +12229,10 @@ typedef $$TopicsTableCreateCompanionBuilder = TopicsCompanion Function({
   required int words,
   required int estMinutes,
   required String sourceUrl,
+  Value<String> moduleId,
+  Value<String> code,
+  Value<bool> available,
+  Value<String> prereqJson,
   Value<int> rowid,
 });
 typedef $$TopicsTableUpdateCompanionBuilder = TopicsCompanion Function({
@@ -10804,6 +12245,10 @@ typedef $$TopicsTableUpdateCompanionBuilder = TopicsCompanion Function({
   Value<int> words,
   Value<int> estMinutes,
   Value<String> sourceUrl,
+  Value<String> moduleId,
+  Value<String> code,
+  Value<bool> available,
+  Value<String> prereqJson,
   Value<int> rowid,
 });
 
@@ -10858,6 +12303,26 @@ class $$TopicsTableFilterComposer
 
   ColumnFilters<String> get sourceUrl => $composableBuilder(
     column: $table.sourceUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get moduleId => $composableBuilder(
+    column: $table.moduleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get available => $composableBuilder(
+    column: $table.available,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get prereqJson => $composableBuilder(
+    column: $table.prereqJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -10915,6 +12380,26 @@ class $$TopicsTableOrderingComposer
     column: $table.sourceUrl,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get moduleId => $composableBuilder(
+    column: $table.moduleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get available => $composableBuilder(
+    column: $table.available,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get prereqJson => $composableBuilder(
+    column: $table.prereqJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TopicsTableAnnotationComposer
@@ -10956,6 +12441,20 @@ class $$TopicsTableAnnotationComposer
 
   GeneratedColumn<String> get sourceUrl =>
       $composableBuilder(column: $table.sourceUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get moduleId =>
+      $composableBuilder(column: $table.moduleId, builder: (column) => column);
+
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<bool> get available =>
+      $composableBuilder(column: $table.available, builder: (column) => column);
+
+  GeneratedColumn<String> get prereqJson => $composableBuilder(
+    column: $table.prereqJson,
+    builder: (column) => column,
+  );
 }
 
 class $$TopicsTableTableManager
@@ -10995,6 +12494,10 @@ class $$TopicsTableTableManager
                 Value<int> words = const Value.absent(),
                 Value<int> estMinutes = const Value.absent(),
                 Value<String> sourceUrl = const Value.absent(),
+                Value<String> moduleId = const Value.absent(),
+                Value<String> code = const Value.absent(),
+                Value<bool> available = const Value.absent(),
+                Value<String> prereqJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TopicsCompanion(
                 id: id,
@@ -11006,6 +12509,10 @@ class $$TopicsTableTableManager
                 words: words,
                 estMinutes: estMinutes,
                 sourceUrl: sourceUrl,
+                moduleId: moduleId,
+                code: code,
+                available: available,
+                prereqJson: prereqJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -11019,6 +12526,10 @@ class $$TopicsTableTableManager
                 required int words,
                 required int estMinutes,
                 required String sourceUrl,
+                Value<String> moduleId = const Value.absent(),
+                Value<String> code = const Value.absent(),
+                Value<bool> available = const Value.absent(),
+                Value<String> prereqJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TopicsCompanion.insert(
                 id: id,
@@ -11030,6 +12541,10 @@ class $$TopicsTableTableManager
                 words: words,
                 estMinutes: estMinutes,
                 sourceUrl: sourceUrl,
+                moduleId: moduleId,
+                code: code,
+                available: available,
+                prereqJson: prereqJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -11905,6 +13420,8 @@ typedef $$QuizQuestionsTableCreateCompanionBuilder =
       required int answer,
       Value<String?> sourceSectionId,
       required int orderIndex,
+      Value<String> explanationJson,
+      Value<String?> lessonId,
       Value<int> rowid,
     });
 typedef $$QuizQuestionsTableUpdateCompanionBuilder =
@@ -11917,6 +13434,8 @@ typedef $$QuizQuestionsTableUpdateCompanionBuilder =
       Value<int> answer,
       Value<String?> sourceSectionId,
       Value<int> orderIndex,
+      Value<String> explanationJson,
+      Value<String?> lessonId,
       Value<int> rowid,
     });
 
@@ -11966,6 +13485,16 @@ class $$QuizQuestionsTableFilterComposer
 
   ColumnFilters<int> get orderIndex => $composableBuilder(
     column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get explanationJson => $composableBuilder(
+    column: $table.explanationJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lessonId => $composableBuilder(
+    column: $table.lessonId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -12018,6 +13547,16 @@ class $$QuizQuestionsTableOrderingComposer
     column: $table.orderIndex,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get explanationJson => $composableBuilder(
+    column: $table.explanationJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lessonId => $composableBuilder(
+    column: $table.lessonId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$QuizQuestionsTableAnnotationComposer
@@ -12060,6 +13599,14 @@ class $$QuizQuestionsTableAnnotationComposer
     column: $table.orderIndex,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get explanationJson => $composableBuilder(
+    column: $table.explanationJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lessonId =>
+      $composableBuilder(column: $table.lessonId, builder: (column) => column);
 }
 
 class $$QuizQuestionsTableTableManager
@@ -12101,6 +13648,8 @@ class $$QuizQuestionsTableTableManager
                 Value<int> answer = const Value.absent(),
                 Value<String?> sourceSectionId = const Value.absent(),
                 Value<int> orderIndex = const Value.absent(),
+                Value<String> explanationJson = const Value.absent(),
+                Value<String?> lessonId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => QuizQuestionsCompanion(
                 id: id,
@@ -12111,6 +13660,8 @@ class $$QuizQuestionsTableTableManager
                 answer: answer,
                 sourceSectionId: sourceSectionId,
                 orderIndex: orderIndex,
+                explanationJson: explanationJson,
+                lessonId: lessonId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -12123,6 +13674,8 @@ class $$QuizQuestionsTableTableManager
                 required int answer,
                 Value<String?> sourceSectionId = const Value.absent(),
                 required int orderIndex,
+                Value<String> explanationJson = const Value.absent(),
+                Value<String?> lessonId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => QuizQuestionsCompanion.insert(
                 id: id,
@@ -12133,6 +13686,8 @@ class $$QuizQuestionsTableTableManager
                 answer: answer,
                 sourceSectionId: sourceSectionId,
                 orderIndex: orderIndex,
+                explanationJson: explanationJson,
+                lessonId: lessonId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -12179,6 +13734,8 @@ typedef $$ExercisesTableCreateCompanionBuilder = ExercisesCompanion Function({
   required String sourceUrl,
   required String problemJson,
   required String stepsJson,
+  Value<String?> moduleId,
+  Value<String> rubricJson,
   Value<int> rowid,
 });
 typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
@@ -12191,6 +13748,8 @@ typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
   Value<String> sourceUrl,
   Value<String> problemJson,
   Value<String> stepsJson,
+  Value<String?> moduleId,
+  Value<String> rubricJson,
   Value<int> rowid,
 });
 
@@ -12245,6 +13804,16 @@ class $$ExercisesTableFilterComposer
 
   ColumnFilters<String> get stepsJson => $composableBuilder(
     column: $table.stepsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get moduleId => $composableBuilder(
+    column: $table.moduleId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rubricJson => $composableBuilder(
+    column: $table.rubricJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -12302,6 +13871,16 @@ class $$ExercisesTableOrderingComposer
     column: $table.stepsJson,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get moduleId => $composableBuilder(
+    column: $table.moduleId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rubricJson => $composableBuilder(
+    column: $table.rubricJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExercisesTableAnnotationComposer
@@ -12347,6 +13926,14 @@ class $$ExercisesTableAnnotationComposer
 
   GeneratedColumn<String> get stepsJson =>
       $composableBuilder(column: $table.stepsJson, builder: (column) => column);
+
+  GeneratedColumn<String> get moduleId =>
+      $composableBuilder(column: $table.moduleId, builder: (column) => column);
+
+  GeneratedColumn<String> get rubricJson => $composableBuilder(
+    column: $table.rubricJson,
+    builder: (column) => column,
+  );
 }
 
 class $$ExercisesTableTableManager
@@ -12389,6 +13976,8 @@ class $$ExercisesTableTableManager
                 Value<String> sourceUrl = const Value.absent(),
                 Value<String> problemJson = const Value.absent(),
                 Value<String> stepsJson = const Value.absent(),
+                Value<String?> moduleId = const Value.absent(),
+                Value<String> rubricJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisesCompanion(
                 id: id,
@@ -12400,6 +13989,8 @@ class $$ExercisesTableTableManager
                 sourceUrl: sourceUrl,
                 problemJson: problemJson,
                 stepsJson: stepsJson,
+                moduleId: moduleId,
+                rubricJson: rubricJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -12413,6 +14004,8 @@ class $$ExercisesTableTableManager
                 required String sourceUrl,
                 required String problemJson,
                 required String stepsJson,
+                Value<String?> moduleId = const Value.absent(),
+                Value<String> rubricJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisesCompanion.insert(
                 id: id,
@@ -12424,6 +14017,8 @@ class $$ExercisesTableTableManager
                 sourceUrl: sourceUrl,
                 problemJson: problemJson,
                 stepsJson: stepsJson,
+                moduleId: moduleId,
+                rubricJson: rubricJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -15082,6 +16677,8 @@ class $AppDatabaseManager {
       $$ContentMetaTableTableManager(_db, _db.contentMeta);
   $$TracksTableTableManager get tracks =>
       $$TracksTableTableManager(_db, _db.tracks);
+  $$ModulesTableTableManager get modules =>
+      $$ModulesTableTableManager(_db, _db.modules);
   $$TopicsTableTableManager get topics =>
       $$TopicsTableTableManager(_db, _db.topics);
   $$SectionsTableTableManager get sections =>

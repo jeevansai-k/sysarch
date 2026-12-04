@@ -161,6 +161,24 @@ sealed class ContentBlock {
         return QuoteBlock(listFromJson(j['blocks']));
       case 'rule':
         return const RuleBlock();
+      case 'check':
+        return CheckBlock(
+          choice: j['style'] == 'choice',
+          prompt: listFromJson(j['prompt']),
+          options: [
+            for (final o in (j['options'] as List? ?? const [])) _runs(o),
+          ],
+          answer: j['answer'] as int?,
+          explanation: listFromJson(j['explanation']),
+        );
+      case 'callout':
+        return CalloutBlock(
+          kind: CalloutKind.parse(j['kind'] as String?),
+          title: j['title'] as String?,
+          blocks: listFromJson(j['blocks']),
+        );
+      case 'diagram':
+        return DiagramBlock.fromJson(j);
     }
     return null;
   }
@@ -256,4 +274,182 @@ class RuleBlock extends ContentBlock {
   const RuleBlock();
   @override
   String get plainText => '';
+}
+
+/// "Check yourself": a question answered before reading on.
+class CheckBlock extends ContentBlock {
+  const CheckBlock({
+    required this.choice,
+    required this.prompt,
+    required this.explanation,
+    this.options = const [],
+    this.answer,
+  });
+
+  /// Multiple choice; otherwise think, then reveal.
+  final bool choice;
+  final List<ContentBlock> prompt;
+  final List<List<TextRun>> options;
+  final int? answer;
+  final List<ContentBlock> explanation;
+  @override
+  String get plainText =>
+      [...prompt.map((b) => b.plainText), ...options.map(runsText)].join('\n');
+}
+
+enum CalloutKind {
+  note,
+  tip,
+  pitfall,
+  numbers,
+  tradeoff,
+  example,
+  definition,
+  interview;
+
+  static CalloutKind parse(String? s) =>
+      values.firstWhere((k) => k.name == s, orElse: () => CalloutKind.note);
+
+  String get label => switch (this) {
+    note => 'Note',
+    tip => 'Tip',
+    pitfall => 'Pitfall',
+    numbers => 'Numbers to know',
+    tradeoff => 'Trade-off',
+    example => 'Example',
+    definition => 'Definition',
+    interview => 'Interview angle',
+  };
+}
+
+class CalloutBlock extends ContentBlock {
+  const CalloutBlock({required this.kind, required this.blocks, this.title});
+  final CalloutKind kind;
+  final String? title;
+  final List<ContentBlock> blocks;
+  @override
+  String get plainText =>
+      [?title, ...blocks.map((b) => b.plainText)].join('\n');
+}
+
+enum DiagramNodeKind {
+  client,
+  service,
+  db,
+  cache,
+  queue,
+  store,
+  lb,
+  cdn,
+  external,
+  note;
+
+  static DiagramNodeKind parse(String? s) => values.firstWhere(
+    (k) => k.name == s,
+    orElse: () => DiagramNodeKind.service,
+  );
+}
+
+@immutable
+class DiagramNode {
+  const DiagramNode({
+    required this.id,
+    required this.label,
+    required this.kind,
+    required this.row,
+    required this.col,
+    this.note,
+  });
+  final String id;
+  final String label;
+  final DiagramNodeKind kind;
+  final int row;
+  final int col;
+  final String? note;
+}
+
+@immutable
+class DiagramEdge {
+  const DiagramEdge({
+    required this.from,
+    required this.to,
+    this.label,
+    this.dashed = false,
+    this.both = false,
+    this.arrow = true,
+  });
+  final String from;
+  final String to;
+  final String? label;
+  final bool dashed;
+
+  /// Arrowheads at both ends.
+  final bool both;
+
+  /// False for a plain line.
+  final bool arrow;
+}
+
+@immutable
+class DiagramGroup {
+  const DiagramGroup({required this.label, required this.nodeIds});
+  final String label;
+  final List<String> nodeIds;
+}
+
+/// An original architecture diagram, drawn natively (theme-aware).
+class DiagramBlock extends ContentBlock {
+  const DiagramBlock({
+    required this.nodes,
+    required this.edges,
+    required this.alt,
+    this.groups = const [],
+    this.caption,
+  });
+
+  factory DiagramBlock.fromJson(JsonMap j) => DiagramBlock(
+    alt: j['alt'] as String? ?? 'Diagram',
+    caption: j['caption'] as String?,
+    nodes: [
+      for (final n in (j['nodes'] as List? ?? const []).cast<Map>())
+        DiagramNode(
+          id: n['id'] as String,
+          label: n['label'] as String? ?? n['id'] as String,
+          kind: DiagramNodeKind.parse(n['kind'] as String?),
+          row: n['row'] as int? ?? 0,
+          col: n['col'] as int? ?? 0,
+          note: n['note'] as String?,
+        ),
+    ],
+    edges: [
+      for (final e in (j['edges'] as List? ?? const []).cast<Map>())
+        DiagramEdge(
+          from: e['from'] as String,
+          to: e['to'] as String,
+          label: e['label'] as String?,
+          dashed: e['style'] == 'dashed',
+          both: e['dir'] == 'both',
+          arrow: e['dir'] != 'none',
+        ),
+    ],
+    groups: [
+      for (final g in (j['groups'] as List? ?? const []).cast<Map>())
+        DiagramGroup(
+          label: g['label'] as String? ?? '',
+          nodeIds: [for (final n in g['nodes'] as List) n as String],
+        ),
+    ],
+  );
+
+  final List<DiagramNode> nodes;
+  final List<DiagramEdge> edges;
+  final List<DiagramGroup> groups;
+  final String alt;
+  final String? caption;
+
+  int get rows => nodes.fold(0, (m, n) => n.row + 1 > m ? n.row + 1 : m);
+  int get cols => nodes.fold(0, (m, n) => n.col + 1 > m ? n.col + 1 : m);
+
+  @override
+  String get plainText => [alt, ?caption].join('\n');
 }

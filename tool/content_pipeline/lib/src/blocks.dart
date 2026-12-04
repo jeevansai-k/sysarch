@@ -328,6 +328,11 @@ Iterable<Block> walkBlocks(Iterable<Block> blocks) sync* {
         }
       case QuoteBlock(:final blocks):
         yield* walkBlocks(blocks);
+      case CalloutBlock(:final blocks):
+        yield* walkBlocks(blocks);
+      case CheckBlock(:final prompt, :final explanation):
+        yield* walkBlocks(prompt);
+        yield* walkBlocks(explanation);
       default:
         break;
     }
@@ -379,3 +384,113 @@ int wordCount(String s) => RegExp(
   r"[\p{L}\p{N}][\p{L}\p{N}'’\-]*",
   unicode: true,
 ).allMatches(s).length;
+
+/// A "Check yourself" question placed between teaching sections.
+/// [style] is `recall` (think, then reveal) or `choice` (pick one option).
+class CheckBlock extends Block {
+  const CheckBlock({
+    required this.style,
+    required this.prompt,
+    required this.explanation,
+    this.options = const [],
+    this.answer,
+  });
+  final String style;
+  final List<Block> prompt;
+  final List<List<Span>> options;
+  final int? answer;
+  final List<Block> explanation;
+
+  @override
+  String get type => 'check';
+  @override
+  String get text => [
+    for (final b in prompt) b.text,
+    for (final o in options) plainText(o),
+    for (final b in explanation) b.text,
+  ].join(' ');
+  @override
+  Json toJson() => {
+    'type': type,
+    'style': style,
+    'prompt': [for (final b in prompt) b.toJson()],
+    if (options.isNotEmpty)
+      'options': [
+        for (final o in options) [for (final s in o) s.toJson()],
+      ],
+    'answer': ?answer,
+    'explanation': [for (final b in explanation) b.toJson()],
+  };
+}
+
+/// A highlighted box: note, tip, pitfall, numbers, tradeoff, example,
+/// definition or interview.
+class CalloutBlock extends Block {
+  const CalloutBlock({required this.kind, required this.blocks, this.title});
+  static const kinds = {
+    'note',
+    'tip',
+    'pitfall',
+    'numbers',
+    'tradeoff',
+    'example',
+    'definition',
+    'interview',
+  };
+  final String kind;
+  final String? title;
+  final List<Block> blocks;
+  @override
+  String get type => 'callout';
+  @override
+  String get text => [?title, for (final b in blocks) b.text].join(' ');
+  @override
+  Json toJson() => {
+    'type': type,
+    'kind': kind,
+    'title': ?title,
+    'blocks': [for (final b in blocks) b.toJson()],
+  };
+}
+
+/// An original architecture diagram drawn natively by the app: nodes on a
+/// grid (row, col) joined by labelled arrows, optionally boxed in groups.
+class DiagramBlock extends Block {
+  const DiagramBlock({
+    required this.nodes,
+    required this.edges,
+    required this.alt,
+    this.groups = const [],
+    this.caption,
+  });
+  static const nodeKinds = {
+    'client',
+    'service',
+    'db',
+    'cache',
+    'queue',
+    'store',
+    'lb',
+    'cdn',
+    'external',
+    'note',
+  };
+  final List<Json> nodes;
+  final List<Json> edges;
+  final List<Json> groups;
+  final String alt;
+  final String? caption;
+  @override
+  String get type => 'diagram';
+  @override
+  String get text => [alt, ?caption].join(' ');
+  @override
+  Json toJson() => {
+    'type': type,
+    'alt': alt,
+    'caption': ?caption,
+    'nodes': nodes,
+    'edges': edges,
+    if (groups.isNotEmpty) 'groups': groups,
+  };
+}

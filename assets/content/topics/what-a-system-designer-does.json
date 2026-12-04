@@ -1,0 +1,684 @@
+{
+ "id": "what-a-system-designer-does",
+ "code": "0.1.2",
+ "track": "part-0",
+ "module": "how-to-use-this-course",
+ "title": "What a system designer actually does",
+ "summary": "What \"designing a system\" means in practice, the questions a designer keeps asking, and the vocabulary used throughout the course.",
+ "core": true,
+ "order": 1,
+ "available": true,
+ "words": 860,
+ "estMinutes": 6,
+ "sourceUrl": "",
+ "prereq": [
+  "how-to-study-system-design"
+ ],
+ "sections": [
+  {
+   "id": "what-a-system-designer-does.overview",
+   "title": "What a system designer actually does",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When engineers say they are \"designing a system\", they rarely mean drawing boxes for the sake of it. They mean deciding how software and data should be arranged across machines so that it keeps doing its job as the number of users, the amount of data and the number of engineers grow, and as parts of it fail. This lesson describes that job, so the rest of the course has a clear target."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-system-designer-does.the-job-in-one-sentence",
+   "title": "The job in one sentence",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 133,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A system designer turns "
+      },
+      {
+       "text": "requirements",
+       "strong": true
+      },
+      {
+       "text": " into an "
+      },
+      {
+       "text": "architecture",
+       "strong": true
+      },
+      {
+       "text": " whose "
+      },
+      {
+       "text": "trade-offs",
+       "strong": true
+      },
+      {
+       "text": " are understood and acceptable."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requirements",
+          "em": true
+         },
+         {
+          "text": " say what the system must do (features) and how well (speed, availability, cost, correctness)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Architecture",
+          "em": true
+         },
+         {
+          "text": " is the set of components, the data each one owns, and how requests and data flow between them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trade-offs",
+          "em": true
+         },
+         {
+          "text": " are what you give up for what you gain. There is no design without them. A cache makes reads fast and introduces stale data; replication improves availability and makes consistency harder; a message queue smooths load spikes and adds delay."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Functional vs non-functional requirements",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Functional requirements describe behaviour (\"users can post a photo\", \"a link redirects to its long URL\"). Non-functional requirements describe qualities (\"99.9% of requests succeed\", \"p99 latency under 200 ms\", \"no message is ever lost\"). Most design decisions are driven by the non-functional ones."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-system-designer-does.the-questions-a-designer-keeps-asking",
+   "title": "The questions a designer keeps asking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 271,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Experienced designers carry a short list of questions into every problem. You will meet each of them many times in this course."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What does the workload look like?",
+          "strong": true
+         },
+         {
+          "text": " How many requests per second, how many reads per write, how big are the items, how much data accumulates per year? Numbers decide whether one database is plenty or forty shards are needed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What happens when something fails?",
+          "strong": true
+         },
+         {
+          "text": " Machines crash, disks fill up, networks drop packets, whole data centers go dark. Which failures must the system survive, and what should users see when they happen?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How fresh must the data be?",
+          "strong": true
+         },
+         {
+          "text": " Can a user see a value that is a few seconds old? Must every reader see a write the instant it is acknowledged? The answer decides between simple caching and expensive coordination."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Where does the data live, and who owns it?",
+          "strong": true
+         },
+         {
+          "text": " Every piece of data should have one clear owner (one service, one table, one partition). Many design problems are really about choosing that owner and keeping copies in sync."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What is the bottleneck?",
+          "strong": true
+         },
+         {
+          "text": " At any scale there is one resource that runs out first: CPU on the web tier, write throughput on the database, network bandwidth to clients. Find it before optimising anything else."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How will this change?",
+          "strong": true
+         },
+         {
+          "text": " Systems outlive their first design. Can you add a field, a feature, a region, without rewriting everything?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team wants to add a cache in front of their product database. Which question should they answer first?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Which cache product is the fastest"
+       }
+      ],
+      [
+       {
+        "text": "How stale a product page may be before it causes problems"
+       }
+      ],
+      [
+       {
+        "text": "How many engineers are on the team"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Caching trades freshness for speed. Until you know how much staleness is acceptable you cannot choose expiry times or decide whether a cache is safe at all."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-system-designer-does.the-building-blocks-you-will-meet",
+   "title": "The building blocks you will meet",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Almost every large system is assembled from a small set of parts. The course treats each in depth later; here is a first map."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A typical web system. Clients reach a load balancer through a CDN; the load balancer spreads requests over stateless application servers, which read from a cache and a database and hand slow work to a queue processed by workers.",
+     "caption": "The usual suspects. Later modules take each box apart.",
+     "nodes": [
+      {
+       "id": "client",
+       "label": "Clients",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "cdn",
+       "label": "CDN",
+       "kind": "cdn",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "app",
+       "label": "App servers",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "cache",
+       "label": "Cache",
+       "kind": "cache",
+       "row": 3,
+       "col": 0
+      },
+      {
+       "id": "db",
+       "label": "Database",
+       "kind": "db",
+       "row": 3,
+       "col": 1
+      },
+      {
+       "id": "q",
+       "label": "Queue",
+       "kind": "queue",
+       "row": 3,
+       "col": 2
+      },
+      {
+       "id": "w",
+       "label": "Workers",
+       "kind": "service",
+       "row": 4,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "client",
+       "to": "cdn",
+       "label": "static files"
+      },
+      {
+       "from": "client",
+       "to": "lb",
+       "label": "API calls"
+      },
+      {
+       "from": "lb",
+       "to": "app"
+      },
+      {
+       "from": "app",
+       "to": "cache"
+      },
+      {
+       "from": "app",
+       "to": "db"
+      },
+      {
+       "from": "app",
+       "to": "q",
+       "label": "slow jobs"
+      },
+      {
+       "from": "q",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "db",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancers",
+          "strong": true
+         },
+         {
+          "text": " spread requests across many identical servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Caches",
+          "strong": true
+         },
+         {
+          "text": " keep hot data in memory close to where it is used."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Databases",
+          "strong": true
+         },
+         {
+          "text": " store the durable truth; replication and partitioning let them grow."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queues and logs",
+          "strong": true
+         },
+         {
+          "text": " decouple producers from consumers and absorb bursts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CDNs",
+          "strong": true
+         },
+         {
+          "text": " serve static and cacheable content from locations near users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batch and stream processors",
+          "strong": true
+         },
+         {
+          "text": " derive new datasets from existing ones."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-system-designer-does.three-qualities-you-are-always-balancing",
+   "title": "Three qualities you are always balancing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 175,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The first module defines these properly; you will use the words constantly."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability",
+          "strong": true
+         },
+         {
+          "text": ": the system keeps working correctly when things go wrong."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalability",
+          "strong": true
+         },
+         {
+          "text": ": there are reasonable ways to handle growth in load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Maintainability",
+          "strong": true
+         },
+         {
+          "text": ": people can operate, understand and change the system over time."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A design that is fast but falls over when one disk dies is not reliable. A design that works for ten thousand users but needs a rewrite at a million is not scalable. A design nobody can safely change is not maintainable."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a design interview you are judged less on reaching \"the right answer\" than on how you get there: asking about requirements, estimating the load, proposing a simple design first, then improving it where the numbers say it will break, and naming the trade-offs as you go. Module 1.4 teaches a four-step method for exactly this."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the three qualities this course uses to judge any design."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Reliability (keeps working correctly when things fail), scalability (reasonable ways to handle growth), and maintainability (people can operate, understand and change it)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-system-designer-does.how-this-course-is-organised",
+   "title": "How this course is organised",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 82,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Parts 1 to 3 build the theory: what good systems are, how data is stored on one machine, and what changes when data is spread across many. Part 4 applies it to classic designs such as a rate limiter, a URL shortener and a chat system. Part 5 covers data pipelines and infrastructure. Part 6 tackles advanced designs where money, maps or markets make correctness hard. Part 7 covers how large organisations build software. Part 8 brings everything together in capstone projects."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-a-system-designer-does.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 41,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Designing a system means turning requirements into an architecture whose trade-offs are understood."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Non-functional requirements (speed, availability, correctness, cost) drive most decisions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep asking: workload, failures, freshness, data ownership, bottleneck, change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every component is a trade-off; name what you give up."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
