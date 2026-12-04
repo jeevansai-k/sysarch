@@ -1,0 +1,359 @@
+{
+ "id": "unique-ids-at-scale-exercise",
+ "kind": "design",
+ "title": "Design a distributed unique ID generator",
+ "order": 15,
+ "module": "unique-ids-at-scale",
+ "relatedTopics": [
+  "multi-master-counters-uuids-and-ticket-servers",
+  "snowflake-style-ids-bit-layout-clocks-limits"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a service that generates unique IDs for a large, multi-data-center system. IDs must be numeric, fit in 64 bits, increase with time, and the system must produce at least 10,000 IDs per second with no single point of failure. Work through the steps, then compare with the model answers."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "unique-ids-at-scale-exercise.step-1",
+   "title": "Clarify requirements",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What would you ask the interviewer before designing? List the requirements you'd agree on."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ask: must IDs be unique? Sortable by time? Strictly +1 or just increasing? Numeric only? Maximum length? Expected rate?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Agreed requirements: "
+      },
+      {
+       "text": "unique",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "numeric",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "64 bits",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "ordered by date",
+       "strong": true
+      },
+      {
+       "text": " (later IDs larger, not necessarily +1), "
+      },
+      {
+       "text": "10,000+ IDs per second",
+       "strong": true
+      },
+      {
+       "text": ", and highly available."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unique-ids-at-scale-exercise.step-2",
+   "title": "Evaluate the classic options",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare multi-master stepped counters, UUIDs and a ticket server against the requirements. Which requirement does each miss?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stepped counters",
+       "strong": true
+      },
+      {
+       "text": " (each of k servers increments by k): unique, but not time-ordered across servers, hard to span data centers, and changing k breaks the scheme."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "UUIDs",
+       "strong": true
+      },
+      {
+       "text": ": coordination-free and scalable, but "
+      },
+      {
+       "text": "128 bits",
+       "strong": true
+      },
+      {
+       "text": ", not time-ordered, often non-numeric."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ticket server",
+       "strong": true
+      },
+      {
+       "text": ": numeric and simple, but a "
+      },
+      {
+       "text": "single point of failure",
+       "strong": true
+      },
+      {
+       "text": "; adding more brings back synchronisation problems, and every ID costs a round trip."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unique-ids-at-scale-exercise.step-3",
+   "title": "Propose the bit layout",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Design a 64-bit layout that gives uniqueness and time ordering without coordination. Explain each section and why the result is unique and sortable."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Snowflake-style: "
+      },
+      {
+       "text": "1 bit sign",
+       "strong": true
+      },
+      {
+       "text": " (0) | "
+      },
+      {
+       "text": "41 bits timestamp",
+       "strong": true
+      },
+      {
+       "text": " (ms since a custom epoch) | "
+      },
+      {
+       "text": "5 bits data center",
+       "strong": true
+      },
+      {
+       "text": " | "
+      },
+      {
+       "text": "5 bits machine",
+       "strong": true
+      },
+      {
+       "text": " | "
+      },
+      {
+       "text": "12 bits sequence",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Unique because data-center + machine IDs are unique per generator, and each generator never repeats a sequence within a millisecond. Sortable because the timestamp sits in the most significant bits."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unique-ids-at-scale-exercise.step-4",
+   "title": "Size the sections",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How long will the timestamp last, how many IDs per second can one machine produce, and how many generators can exist? Would you change any lengths?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "41 bits of milliseconds ≈ "
+      },
+      {
+       "text": "69 years",
+       "strong": true
+      },
+      {
+       "text": " from a custom epoch chosen near launch. 12-bit sequence = "
+      },
+      {
+       "text": "4,096 IDs per ms per machine",
+       "strong": true
+      },
+      {
+       "text": " (about 4 million per second), far above 10,000/s. 5 + 5 bits = "
+      },
+      {
+       "text": "32 data centers × 32 machines",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tuning: low-concurrency, long-lived systems can shift bits from sequence to timestamp; huge fleets can take bits for more machine IDs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unique-ids-at-scale-exercise.step-5",
+   "title": "Discuss risks and wrap up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What can go wrong in production, and how would you handle it?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clock skew:",
+       "strong": true
+      },
+      {
+       "text": " IDs from different machines are only roughly time-ordered; acceptable if documented."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Backwards clock jumps:",
+       "strong": true
+      },
+      {
+       "text": " remember the last timestamp; if the clock goes back, wait or return an error and alert, never reuse a timestamp."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Machine ID assignment:",
+       "strong": true
+      },
+      {
+       "text": " assign at startup from config or a coordination service; duplicates would cause collisions."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Availability:",
+       "strong": true
+      },
+      {
+       "text": " several generators behind a load balancer, or an embedded library per service; monitor issuance rate and clock offset."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mention modern relatives: Sonyflake, ULID, UUIDv7."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Asks about uniqueness, ordering, numeric format, length and rate before designing",
+  "Explains why stepped counters, UUIDs and a ticket server each fall short",
+  "Proposes a sectioned 64-bit layout with timestamp in the high bits",
+  "Explains why the layout is unique without per-ID coordination",
+  "Computes timestamp lifetime (~69 years) and per-machine throughput (4,096 per ms)",
+  "Uses a custom epoch and explains why",
+  "Addresses clock skew and backwards clock jumps explicitly",
+  "Covers machine ID assignment and generator availability"
+ ]
+}

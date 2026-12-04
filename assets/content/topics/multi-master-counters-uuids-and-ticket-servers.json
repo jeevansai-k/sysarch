@@ -4,13 +4,945 @@
  "track": "part-3",
  "module": "unique-ids-at-scale",
  "title": "Multi-master counters, UUIDs and ticket servers",
- "summary": "",
+ "summary": "Auto-increment IDs don't work across many database servers. Three classic fixes each have a catch. Stepped counters break when servers change, UUIDs are big and unsortable, and a ticket server is a single point of failure.",
  "core": true,
  "order": 106,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 775,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "architecture-write-path-and-read-path",
+  "sequence-numbers-and-lamport-timestamps"
+ ],
+ "sections": [
+  {
+   "id": "multi-master-counters-uuids-and-ticket-servers.overview",
+   "title": "Multi-master counters, UUIDs and ticket servers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Almost every system needs IDs: for orders, messages, photos, users. On one database you'd just use an "
+      },
+      {
+       "text": "AUTO_INCREMENT",
+       "code": true
+      },
+      {
+       "text": " primary key and move on. With data spread over many servers (Module 3.2), that breaks. Two servers each counting from 1 will both hand out ID 1. And a single shared counter is a bottleneck and a single point of failure."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This module designs a "
+      },
+      {
+       "text": "distributed unique ID generator",
+       "strong": true
+      },
+      {
+       "text": ", a short, popular interview question that pulls together ideas from Modules 3.5 and 3.6 (clocks and ordering)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-master-counters-uuids-and-ticket-servers.step-1-clarify-the-requirements",
+   "title": "Step 1: clarify the requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 122,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Questions worth asking, and the answers we'll assume:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "What properties must IDs have?"
+        }
+       ],
+       [
+        {
+         "text": "Unique",
+         "strong": true
+        },
+        {
+         "text": ", and "
+        },
+        {
+         "text": "sortable by time",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Must they increase by exactly 1?"
+        }
+       ],
+       [
+        {
+         "text": "No; they must "
+        },
+        {
+         "text": "grow over time",
+         "strong": true
+        },
+        {
+         "text": ", so an ID created later in the evening is larger than one from the morning"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Only numbers?"
+        }
+       ],
+       [
+        {
+         "text": "Yes, "
+        },
+        {
+         "text": "numeric",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How long?"
+        }
+       ],
+       [
+        {
+         "text": "Must fit in "
+        },
+        {
+         "text": "64 bits",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How many per second?"
+        }
+       ],
+       [
+        {
+         "text": "At least "
+        },
+        {
+         "text": "10,000 IDs per second",
+         "strong": true
+        },
+        {
+         "text": " overall"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From those answers, the requirements:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "IDs are "
+         },
+         {
+          "text": "unique",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "IDs are "
+         },
+         {
+          "text": "numeric",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "IDs fit in "
+         },
+         {
+          "text": "64 bits",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "IDs are "
+         },
+         {
+          "text": "ordered by date",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Throughput: "
+         },
+         {
+          "text": "10,000+ IDs per second",
+          "strong": true
+         },
+         {
+          "text": " across the system."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does \"fits in 64 bits\" rule out some common ID schemes?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "64-bit numbers can't be sorted"
+       }
+      ],
+      [
+       {
+        "text": "Some schemes, such as standard UUIDs, produce 128-bit values"
+       }
+      ],
+      [
+       {
+        "text": "Databases can't index 64-bit numbers"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A standard UUID is 128 bits, twice the allowed size."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-master-counters-uuids-and-ticket-servers.step-2-candidate-designs",
+   "title": "Step 2: candidate designs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 482,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before the design that works (Lesson 3.8.2), look at the three classic alternatives and why each falls short."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 1: multi-master replication with stepped counters"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keep the database's auto-increment, but give each of the k servers a different starting value and make every server "
+      },
+      {
+       "text": "jump by k",
+       "strong": true
+      },
+      {
+       "text": " each time. Server 1 hands out 1, 4, 7, 10, …; server 2 gives 2, 5, 8, …; server 3 gives 3, 6, 9, …"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Three database servers each auto-increment with a step equal to the number of servers. Server 1 produces 1, 4, 7; server 2 produces 2, 5, 8; server 3 produces 3, 6, 9. Their sequences never collide.",
+     "caption": "Each server counts in steps of k, from a different starting point.",
+     "nodes": [
+      {
+       "id": "d1",
+       "label": "DB server 1",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "1, 4, 7, 10…"
+      },
+      {
+       "id": "d2",
+       "label": "DB server 2",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "2, 5, 8, 11…"
+      },
+      {
+       "id": "d3",
+       "label": "DB server 3",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "3, 6, 9, 12…"
+      }
+     ],
+     "edges": []
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That spreads the load and keeps IDs unique. But:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard to scale across data centers.",
+          "strong": true
+         },
+         {
+          "text": " Coordinating the step and offsets across sites is awkward."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "IDs don't rise with time across servers.",
+          "strong": true
+         },
+         {
+          "text": " Server 1 might be at 9,001 while server 2 is at 302 (the same problem as odd/even counters in Lesson 3.6.7). Sorting by ID no longer sorts by creation time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adding or removing servers breaks the scheme.",
+          "strong": true
+         },
+         {
+          "text": " The step k is baked into every server; changing the number of servers means reconfiguring all of them without creating collisions."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 2: UUIDs"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "UUID",
+       "strong": true
+      },
+      {
+       "text": " (universally unique identifier) is a 128-bit number generated independently by each server, with such a tiny collision probability that it's treated as unique. For example: "
+      },
+      {
+       "text": "3f2b8a1e-6c4d-4f7a-9b0e-2d5c8e1f4a7b",
+       "code": true
+      },
+      {
+       "text": ". A common illustration: you'd need to generate on the order of a billion UUIDs per second for about a century before a single collision became likely."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each web server runs its own generator; no coordination needed."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Several web servers each contain their own UUID generator and create IDs independently, with no shared component.",
+     "caption": "Every server generates its own IDs, no coordination.",
+     "nodes": [
+      {
+       "id": "w1",
+       "label": "Web server 1",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "own UUID generator"
+      },
+      {
+       "id": "w2",
+       "label": "Web server 2",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "own UUID generator"
+      },
+      {
+       "id": "w3",
+       "label": "Web server 3",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "own UUID generator"
+      }
+     ],
+     "edges": []
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pros:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple",
+          "strong": true
+         },
+         {
+          "text": ": no coordination, so no synchronisation issues."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Easy to scale",
+          "strong": true
+         },
+         {
+          "text": ": each server generates its own IDs, so throughput grows with servers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cons:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "128 bits long",
+          "strong": true
+         },
+         {
+          "text": ", but we need 64."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Don't go up with time",
+          "strong": true
+         },
+         {
+          "text": " (random UUIDs, version 4, are random by design; time-based variants exist but are still 128 bits)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "May be non-numeric",
+          "strong": true
+         },
+         {
+          "text": " in their usual text form."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 3: a ticket server"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Run "
+      },
+      {
+       "text": "one",
+       "strong": true
+      },
+      {
+       "text": " dedicated database with an auto-increment column, the "
+      },
+      {
+       "text": "ticket server",
+       "strong": true
+      },
+      {
+       "text": ". Every web server asks it for the next ID. Flickr popularised this approach."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Several web servers each request the next ID from a single ticket server, a database with an auto-increment counter.",
+     "caption": "One central counter hands out every ID.",
+     "nodes": [
+      {
+       "id": "w1",
+       "label": "Web server 1",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "w2",
+       "label": "Web server 2",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "w3",
+       "label": "Web server 3",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "t",
+       "label": "Ticket server",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "auto_increment"
+      }
+     ],
+     "edges": [
+      {
+       "from": "w1",
+       "to": "t"
+      },
+      {
+       "from": "w2",
+       "to": "t"
+      },
+      {
+       "from": "w3",
+       "to": "t"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pros:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Numeric",
+          "strong": true
+         },
+         {
+          "text": " IDs, easy to implement."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Works well for "
+         },
+         {
+          "text": "small to medium",
+          "strong": true
+         },
+         {
+          "text": " applications."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cons:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Single point of failure.",
+          "strong": true
+         },
+         {
+          "text": " If the ticket server goes down, nothing that needs an ID can work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adding more ticket servers to avoid that brings back the "
+         },
+         {
+          "text": "synchronisation",
+          "strong": true
+         },
+         {
+          "text": " problem (they need stepped counters, as in option 1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every ID costs a "
+         },
+         {
+          "text": "network round trip",
+          "strong": true
+         },
+         {
+          "text": " to the ticket server."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "The three classic options",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stepped counters: unique and spread out, but not time-ordered and brittle when servers change. UUIDs: zero coordination and easy scaling, but 128 bits and not time-ordered. Ticket server: simple numeric IDs, but a single point of failure and an extra round trip."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which requirement does each classic option violate? Stepped multi-master counters, UUIDs, and a single ticket server."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stepped counters: IDs aren't ordered by time across servers, and changing the number of servers is hard. UUIDs: they're 128 bits (not 64) and not time-ordered (and often non-numeric). Ticket server: it's a single point of failure (and adding more reintroduces synchronisation problems)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-master-counters-uuids-and-ticket-servers.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Auto-increment on one database doesn't work across many servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requirements: unique, numeric, 64-bit, ordered by time, over 10,000 per second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-master stepped counters: no collisions, but not time-ordered and hard to change server count."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "UUIDs: coordination-free and scalable, but 128-bit, not time-ordered, often non-numeric."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ticket server: simple, numeric, but a single point of failure and a network hop per ID."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "multi-master-counters-uuids-and-ticket-servers.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 7 · Step 1 – Understand the problem and establish design scope; Step 2 – Propose high-level design; Multi-master replication; UUID; Ticket Server"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

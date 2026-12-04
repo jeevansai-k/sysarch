@@ -4,13 +4,918 @@
  "track": "part-3",
  "module": "unique-ids-at-scale",
  "title": "Snowflake-style IDs: bit layout, clocks, limits",
- "summary": "",
+ "summary": "Split a 64-bit ID into a timestamp, a data-center ID, a machine ID and a per-millisecond sequence. Each machine generates IDs alone, they sort by time, and the layout gives about 69 years and 4,096 IDs per millisecond per machine. Clock behaviour is the main risk.",
  "core": true,
  "order": 107,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 976,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "multi-master-counters-uuids-and-ticket-servers",
+  "time-of-day-vs-monotonic-clocks-clock"
+ ],
+ "sections": [
+  {
+   "id": "snowflake-style-ids-bit-layout-clocks-limits.overview",
+   "title": "Snowflake-style IDs: bit layout, clocks, limits",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 47,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design that meets every requirement from Lesson 3.8.1 is the one Twitter published as "
+      },
+      {
+       "text": "Snowflake",
+       "strong": true
+      },
+      {
+       "text": ". Its trick is "
+      },
+      {
+       "text": "divide and conquer",
+       "strong": true
+      },
+      {
+       "text": ": instead of generating a whole ID in one place, split the 64 bits into "
+      },
+      {
+       "text": "sections",
+       "strong": true
+      },
+      {
+       "text": ", each filled from a source that's already unique."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "snowflake-style-ids-bit-layout-clocks-limits.the-bit-layout",
+   "title": "The bit layout",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 163,
+   "blocks": [
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "| 1 bit | 41 bits    | 5 bits        | 5 bits     | 12 bits         |\n| sign  | timestamp  | data center ID| machine ID | sequence number |"
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Section"
+       }
+      ],
+      [
+       {
+        "text": "Bits"
+       }
+      ],
+      [
+       {
+        "text": "Meaning"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Sign",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "Always 0. Reserved for future use (and keeps the ID positive in signed 64-bit types)."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Timestamp",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "41"
+        }
+       ],
+       [
+        {
+         "text": "Milliseconds since a chosen "
+        },
+        {
+         "text": "custom epoch",
+         "strong": true
+        },
+        {
+         "text": " (start date)."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Data center ID",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "5"
+        }
+       ],
+       [
+        {
+         "text": "Up to 2⁵ = "
+        },
+        {
+         "text": "32",
+         "strong": true
+        },
+        {
+         "text": " data centers."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Machine ID",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "5"
+        }
+       ],
+       [
+        {
+         "text": "Up to "
+        },
+        {
+         "text": "32",
+         "strong": true
+        },
+        {
+         "text": " machines per data center."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Sequence number",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "12"
+        }
+       ],
+       [
+        {
+         "text": "Counter for IDs generated on this machine "
+        },
+        {
+         "text": "within the same millisecond",
+         "strong": true
+        },
+        {
+         "text": "; resets to 0 every millisecond."
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A 64-bit ID divided into five sections from left to right: a 1-bit sign, a 41-bit timestamp, a 5-bit data center ID, a 5-bit machine ID and a 12-bit sequence number.",
+     "caption": "Five sections, each from a source that is already unique.",
+     "nodes": [
+      {
+       "id": "s",
+       "label": "Sign",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "1 bit"
+      },
+      {
+       "id": "t",
+       "label": "Timestamp",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "41 bits"
+      },
+      {
+       "id": "d",
+       "label": "Data center",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "5 bits"
+      },
+      {
+       "id": "m",
+       "label": "Machine",
+       "kind": "store",
+       "row": 0,
+       "col": 3,
+       "note": "5 bits"
+      },
+      {
+       "id": "q",
+       "label": "Sequence",
+       "kind": "cache",
+       "row": 0,
+       "col": 4,
+       "note": "12 bits"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "t",
+       "dir": "none"
+      },
+      {
+       "from": "t",
+       "to": "d",
+       "dir": "none"
+      },
+      {
+       "from": "d",
+       "to": "m",
+       "dir": "none"
+      },
+      {
+       "from": "m",
+       "to": "q",
+       "dir": "none"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why it's unique:",
+       "strong": true
+      },
+      {
+       "text": " two IDs can only collide if they share timestamp, data center, machine "
+      },
+      {
+       "text": "and",
+       "strong": true
+      },
+      {
+       "text": " sequence. Data-center and machine IDs are assigned once at startup and are unique per machine. A single machine never repeats a sequence number within the same millisecond. So no collisions, with "
+      },
+      {
+       "text": "no coordination",
+       "strong": true
+      },
+      {
+       "text": " between machines at request time."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why it sorts by time:",
+       "strong": true
+      },
+      {
+       "text": " the timestamp occupies the "
+      },
+      {
+       "text": "most significant",
+       "strong": true
+      },
+      {
+       "text": " bits (after the sign). Comparing two IDs as numbers compares their timestamps first, so later IDs are larger. Within one machine and one millisecond, the sequence number breaks ties."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "snowflake-style-ids-bit-layout-clocks-limits.deep-dive-the-timestamp",
+   "title": "Deep dive: the timestamp",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 168,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The timestamp is the biggest section and the reason IDs sort by time."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Converting"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To build an ID, take the current time in milliseconds, "
+      },
+      {
+       "text": "subtract the custom epoch",
+       "strong": true
+      },
+      {
+       "text": ", and shift the result into the top bits. To read an ID's creation time, reverse it: shift down, add the epoch."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "id   = ((now_ms - EPOCH_MS) << 22) | (dc_id << 17) | (machine_id << 12) | sequence\ntime = (id >> 22) + EPOCH_MS"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(The shift of 22 is 5 + 5 + 12, the bits to the right of the timestamp.)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Twitter's default epoch is "
+      },
+      {
+       "text": "1288834974657",
+       "code": true
+      },
+      {
+       "text": ", which is 4 November 2010, 01:42:54 UTC. You'd choose your own, typically just before the system launches."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How long does it last?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "41 bits hold up to 2⁴¹ − 1 = 2,199,023,255,551 milliseconds."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "2,199,023,255,551 ms ÷ (1000 × 60 × 60 × 24 × 365) ≈ 69.7 years"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the generator works for about "
+      },
+      {
+       "text": "69 years",
+       "strong": true
+      },
+      {
+       "text": " after its custom epoch. Choosing an epoch close to today, instead of 1970, is what buys those decades; afterwards you'd need a new epoch or a migration."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why use a custom epoch instead of the Unix epoch (1970)?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Unix time can't be stored in 41 bits at all"
+       }
+      ],
+      [
+       {
+        "text": "A recent epoch makes the timestamp small today, so the 41-bit range lasts about 69 years from launch rather than running out sooner"
+       }
+      ],
+      [
+       {
+        "text": "It makes IDs random"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "41 bits cover about 69 years; starting the count at launch maximises the useful lifetime."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "snowflake-style-ids-bit-layout-clocks-limits.deep-dive-the-sequence-number",
+   "title": "Deep dive: the sequence number",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 125,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "12 bits give 2¹² = "
+      },
+      {
+       "text": "4,096",
+       "strong": true
+      },
+      {
+       "text": " values. The sequence counts IDs generated "
+      },
+      {
+       "text": "on one machine in one millisecond",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each new millisecond, the sequence "
+         },
+         {
+          "text": "resets to 0",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each ID in that millisecond increments it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If a machine needs more than 4,096 IDs in one millisecond, it "
+         },
+         {
+          "text": "waits",
+          "strong": true
+         },
+         {
+          "text": " until the next millisecond."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In theory, one machine can produce "
+      },
+      {
+       "text": "4,096 IDs per millisecond",
+       "strong": true
+      },
+      {
+       "text": ", about 4 million per second. The requirement was 10,000 per second for the whole system, so a single machine has huge headroom; multiple machines provide availability."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data-center and machine IDs are "
+      },
+      {
+       "text": "chosen at startup",
+       "strong": true
+      },
+      {
+       "text": " and generally fixed. Changing them by accident could create duplicates, so it needs care (some deployments assign them from a coordination service like ZooKeeper, Lesson 3.6.12)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "snowflake-style-ids-bit-layout-clocks-limits.wrap-up-what-can-go-wrong",
+   "title": "Wrap-up: what can go wrong",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 373,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design has no single point of failure and no coordination per ID. Its weak spot is "
+      },
+      {
+       "text": "time",
+       "strong": true
+      },
+      {
+       "text": ". Points worth raising:"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Clock synchronisation"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design assumes ID-generation servers have roughly the same clock. Across machines, clocks drift and NTP corrections apply (Lesson 3.5.4). That doesn't break "
+      },
+      {
+       "text": "uniqueness",
+       "strong": true
+      },
+      {
+       "text": " (machine IDs differ), but it weakens "
+      },
+      {
+       "text": "ordering",
+       "strong": true
+      },
+      {
+       "text": ": an ID created a moment later on a machine whose clock is slightly behind can be "
+      },
+      {
+       "text": "smaller",
+       "strong": true
+      },
+      {
+       "text": ". So IDs are only "
+      },
+      {
+       "text": "roughly",
+       "strong": true
+      },
+      {
+       "text": " time-ordered across machines, k-sorted within the clock skew."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Worse is a clock that "
+      },
+      {
+       "text": "jumps backwards",
+       "strong": true
+      },
+      {
+       "text": " on one machine (NTP reset, VM migration). If the generator naively uses the new, earlier time, it could reissue timestamps it has already used and, with an unlucky sequence, "
+      },
+      {
+       "text": "duplicate",
+       "strong": true
+      },
+      {
+       "text": " IDs. Practical generators:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Remember the "
+         },
+         {
+          "text": "last timestamp",
+          "strong": true
+         },
+         {
+          "text": " they used."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the clock reports an earlier time, "
+         },
+         {
+          "text": "refuse",
+          "strong": true
+         },
+         {
+          "text": " to generate IDs (return an error) or "
+         },
+         {
+          "text": "wait",
+          "strong": true
+         },
+         {
+          "text": " until the clock catches up."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alert operators if the jump is large."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Tuning section lengths"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The bit split isn't sacred. A system with low concurrency but a long expected lifetime could give "
+      },
+      {
+       "text": "fewer bits to the sequence",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "more to the timestamp",
+       "strong": true
+      },
+      {
+       "text": ". A huge fleet might steal bits from the timestamp for more machine IDs."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "High availability"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "ID generation is on the critical path for creating anything. Run several generators (each with its own machine ID), put them behind a load balancer or embed the generator as a library in each service, and monitor them."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "End the ID-generator question by naming the risks yourself: clock skew makes order approximate across machines; a backwards clock jump must block or error, never reuse a timestamp; machine IDs must never be duplicated; bit lengths can be tuned to the workload; and generators must be highly available. Mention that libraries such as Sonyflake and newer formats (ULID, UUIDv7) apply the same time-first idea."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A server's clock jumps back 50 ms after an NTP correction. What should a Snowflake-style generator do, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It should notice the current time is earlier than the last timestamp it used, and either wait until the clock passes that timestamp or refuse to issue IDs (with an alert). Otherwise it could reuse timestamps it already used and, with matching sequence numbers, generate duplicate IDs."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "snowflake-style-ids-bit-layout-clocks-limits.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 82,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Snowflake splits 64 bits into sign (1), timestamp (41), data center (5), machine (5) and sequence (12)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Uniqueness comes from unique data-center/machine IDs plus a per-millisecond sequence; no coordination per ID."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Timestamp in the high bits makes IDs sortable by time; a custom epoch gives about 69 years."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sequence allows 4,096 IDs per millisecond per machine; it resets every millisecond."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Risks: clock skew (approximate ordering), backwards clock jumps (must wait or error), duplicate machine IDs, and availability of the generators."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "snowflake-style-ids-bit-layout-clocks-limits.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 7 · Twitter snowflake approach; Step 3 – Design deep dive; Timestamp; Sequence number; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

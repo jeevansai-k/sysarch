@@ -1,0 +1,101 @@
+summary: |
+  **Requirements:** unique, numeric, 64-bit, ordered by time, 10,000+ per second.
+
+  **Classic options:** stepped multi-master counters (not time-ordered, brittle when servers change); UUIDs (no coordination, but 128-bit and unordered); ticket server (simple, but a single point of failure).
+
+  **Snowflake:** 1 sign bit + 41-bit millisecond timestamp from a custom epoch (~69 years) + 5-bit data center + 5-bit machine + 12-bit sequence (4,096 per ms per machine). Unique without coordination; sortable because time is in the high bits.
+
+  **Risks:** clock skew makes ordering approximate across machines; backwards clock jumps must block or error; machine IDs must never collide; tune bit lengths to the workload; run generators highly available.
+quiz:
+  - q: Why can't plain auto-increment work across many database servers?
+    options: [It's too slow, Each server would hand out the same IDs, It can't store 64-bit numbers, It needs UUIDs]
+    answer: 1
+    why: Independent counters starting from 1 collide.
+    lesson: 3.8.1
+  - q: Which requirement do UUIDs violate?
+    options: [Uniqueness, Fitting in 64 bits, Generating without coordination, Scalability]
+    answer: 1
+    why: Standard UUIDs are 128 bits.
+    lesson: 3.8.1
+  - q: What is the main weakness of a single ticket server?
+    options: [IDs aren't numeric, It's a single point of failure, IDs collide, It needs vector clocks]
+    answer: 1
+    why: If it goes down, nothing can get an ID.
+    lesson: 3.8.1
+  - q: In a Snowflake ID, which section makes IDs sortable by time?
+    options: [Sequence number, Machine ID, Timestamp in the high bits, Sign bit]
+    answer: 2
+    why: Numeric comparison compares the most significant bits first.
+    lesson: 3.8.2
+  - q: How many IDs can one machine create per millisecond with a 12-bit sequence?
+    options: ["1,024", "4,096", "65,536", "1,000,000"]
+    answer: 1
+    why: 2^12 = 4,096.
+    lesson: 3.8.2
+  - q: About how long does a 41-bit millisecond timestamp last from its epoch?
+    options: [About 7 years, About 69 years, About 136 years, Forever]
+    answer: 1
+    why: 2^41 ms is roughly 69.7 years.
+    lesson: 3.8.2
+  - q: What should a generator do if its clock jumps backwards?
+    options: [Use the new time, Wait or refuse until the clock passes the last used timestamp, Reset the sequence and continue, Switch to UUIDs]
+    answer: 1
+    why: Reusing an old timestamp risks duplicate IDs.
+    lesson: 3.8.2
+exercise:
+  title: Design a distributed unique ID generator
+  problem: |
+    Design a service that generates unique IDs for a large, multi-data-center system. IDs must be numeric, fit in 64 bits, increase with time, and the system must produce at least 10,000 IDs per second with no single point of failure. Work through the steps, then compare with the model answers.
+  steps:
+    - title: Clarify requirements
+      prompt: |
+        What would you ask the interviewer before designing? List the requirements you'd agree on.
+      model: |
+        Ask: must IDs be unique? Sortable by time? Strictly +1 or just increasing? Numeric only? Maximum length? Expected rate?
+
+        Agreed requirements: **unique**, **numeric**, **64 bits**, **ordered by date** (later IDs larger, not necessarily +1), **10,000+ IDs per second**, and highly available.
+    - title: Evaluate the classic options
+      prompt: |
+        Compare multi-master stepped counters, UUIDs and a ticket server against the requirements. Which requirement does each miss?
+      model: |
+        **Stepped counters** (each of k servers increments by k): unique, but not time-ordered across servers, hard to span data centers, and changing k breaks the scheme.
+
+        **UUIDs**: coordination-free and scalable, but **128 bits**, not time-ordered, often non-numeric.
+
+        **Ticket server**: numeric and simple, but a **single point of failure**; adding more brings back synchronisation problems, and every ID costs a round trip.
+    - title: Propose the bit layout
+      prompt: |
+        Design a 64-bit layout that gives uniqueness and time ordering without coordination. Explain each section and why the result is unique and sortable.
+      model: |
+        Snowflake-style: **1 bit sign** (0) | **41 bits timestamp** (ms since a custom epoch) | **5 bits data center** | **5 bits machine** | **12 bits sequence**.
+
+        Unique because data-center + machine IDs are unique per generator, and each generator never repeats a sequence within a millisecond. Sortable because the timestamp sits in the most significant bits.
+    - title: Size the sections
+      prompt: |
+        How long will the timestamp last, how many IDs per second can one machine produce, and how many generators can exist? Would you change any lengths?
+      model: |
+        41 bits of milliseconds ≈ **69 years** from a custom epoch chosen near launch. 12-bit sequence = **4,096 IDs per ms per machine** (about 4 million per second), far above 10,000/s. 5 + 5 bits = **32 data centers × 32 machines**.
+
+        Tuning: low-concurrency, long-lived systems can shift bits from sequence to timestamp; huge fleets can take bits for more machine IDs.
+    - title: Discuss risks and wrap up
+      prompt: |
+        What can go wrong in production, and how would you handle it?
+      model: |
+        **Clock skew:** IDs from different machines are only roughly time-ordered; acceptable if documented.
+
+        **Backwards clock jumps:** remember the last timestamp; if the clock goes back, wait or return an error and alert, never reuse a timestamp.
+
+        **Machine ID assignment:** assign at startup from config or a coordination service; duplicates would cause collisions.
+
+        **Availability:** several generators behind a load balancer, or an embedded library per service; monitor issuance rate and clock offset.
+
+        Mention modern relatives: Sonyflake, ULID, UUIDv7.
+  rubric:
+    - Asks about uniqueness, ordering, numeric format, length and rate before designing
+    - Explains why stepped counters, UUIDs and a ticket server each fall short
+    - Proposes a sectioned 64-bit layout with timestamp in the high bits
+    - Explains why the layout is unique without per-ID coordination
+    - Computes timestamp lifetime (~69 years) and per-machine throughput (4,096 per ms)
+    - Uses a custom epoch and explains why
+    - Addresses clock skew and backwards clock jumps explicitly
+    - Covers machine ID assignment and generator availability
