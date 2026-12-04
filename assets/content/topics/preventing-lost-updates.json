@@ -4,13 +4,718 @@
  "track": "part-3",
  "module": "transactions",
  "title": "Preventing lost updates",
- "summary": "",
+ "summary": "Two read-modify-write cycles can overwrite each other. Prevent lost updates with atomic operations, explicit locks, automatic detection, or compare-and-set, and remember replication changes the options.",
  "core": true,
  "order": 75,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 819,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "snapshot-isolation-and-mvcc"
+ ],
+ "sections": [
+  {
+   "id": "preventing-lost-updates.overview",
+   "title": "Preventing lost updates",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read committed and snapshot isolation are about what a "
+      },
+      {
+       "text": "reader",
+       "strong": true
+      },
+      {
+       "text": " sees while others write. A different problem arises when "
+      },
+      {
+       "text": "two writers",
+       "strong": true
+      },
+      {
+       "text": " run concurrently: the "
+      },
+      {
+       "text": "lost update",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preventing-lost-updates.the-pattern",
+   "title": "The pattern",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A lost update happens whenever an application does a "
+      },
+      {
+       "text": "read-modify-write cycle",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "read a value,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "compute a new value from it in application code,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "write the new value back."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If two transactions do this at the same time, the second write is based on stale input and "
+      },
+      {
+       "text": "clobbers",
+       "strong": true
+      },
+      {
+       "text": " the first. Familiar examples:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Incrementing a counter or adjusting a balance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adding an item to a list stored inside a JSON document (read the document, parse, append, write back)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two people editing the same wiki page, each saving their whole version over the other's."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two transactions both read a stock level of 5, each subtract one sold item, and both write 4. The stock should be 3; one sale is lost.",
+     "caption": "Both read 5, both write 4, and one sale disappears.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Sale A",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "read 5 → write 4"
+      },
+      {
+       "id": "s",
+       "label": "stock",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "5 → 4 (should be 3)"
+      },
+      {
+       "id": "b",
+       "label": "Sale B",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "read 5 → write 4"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "s",
+       "dir": "both"
+      },
+      {
+       "from": "b",
+       "to": "s",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are several standard defences."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preventing-lost-updates.defence-1-atomic-write-operations",
+   "title": "Defence 1: atomic write operations",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 115,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cleanest fix is to not read-modify-write at all, and instead let the database do the modification in one step:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "UPDATE products SET stock = stock - 1 WHERE id = 42;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The database does the read and write together under an exclusive lock on that row (or by running all such operations on a single thread). Document stores offer similar in-place operations (increment a field, push to an array), and Redis has atomic operations on its data structures."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When your change can be expressed this way, use it. It is the simplest and fastest choice. The danger is "
+      },
+      {
+       "text": "ORMs",
+       "strong": true
+      },
+      {
+       "text": ": they make it very easy to write code that loads an object, changes a field, and saves the whole object, which is a read-modify-write cycle in disguise."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preventing-lost-updates.defence-2-explicit-locking",
+   "title": "Defence 2: explicit locking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the logic is too complex for one atomic statement, the application can "
+      },
+      {
+       "text": "lock the rows it's about to change",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "BEGIN;\nSELECT * FROM seats WHERE flight = 'LX318' AND row_no = 14 FOR UPDATE;\n-- application checks fare class, family seating rules, etc.\nUPDATE seats SET passenger_id = 5521 WHERE flight = 'LX318' AND seat = '14C';\nCOMMIT;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "FOR UPDATE",
+       "code": true
+      },
+      {
+       "text": " tells the database to take a lock on every row the query returns. A concurrent transaction that tries the same thing waits until the first one commits. This works, but you have to "
+      },
+      {
+       "text": "remember",
+       "strong": true
+      },
+      {
+       "text": " to lock everywhere; forget one code path and the race is back."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preventing-lost-updates.defence-3-automatic-lost-update-detection",
+   "title": "Defence 3: automatic lost-update detection",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Instead of forcing transactions to wait, the database can let them run in parallel and "
+      },
+      {
+       "text": "detect",
+       "strong": true
+      },
+      {
+       "text": " the conflict. If the transaction manager notices that a transaction's read-modify-write lost a race, it "
+      },
+      {
+       "text": "aborts",
+       "strong": true
+      },
+      {
+       "text": " that transaction and asks it to retry."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This fits naturally with snapshot isolation: PostgreSQL's repeatable read, Oracle's serializable and SQL Server's snapshot isolation all detect lost updates. MySQL/InnoDB's repeatable read historically "
+      },
+      {
+       "text": "did not",
+       "strong": true
+      },
+      {
+       "text": ", which is one reason people argue about whether it counts as true snapshot isolation."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The big win: the protection applies to "
+      },
+      {
+       "text": "all code",
+       "strong": true
+      },
+      {
+       "text": ", including code where someone forgot to lock."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preventing-lost-updates.defence-4-compare-and-set",
+   "title": "Defence 4: compare-and-set",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 141,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In stores without transactions, compare-and-set (Lesson 3.4.2) does the job: write only if the value hasn't changed since you read it."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "UPDATE wiki_pages SET content = 'new text'\n WHERE id = 1234 AND content = 'old text';\n-- 0 rows updated? someone else got there first: re-read and retry"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common variant uses a "
+      },
+      {
+       "text": "version number",
+       "strong": true
+      },
+      {
+       "text": " column instead of comparing whole contents: "
+      },
+      {
+       "text": "... WHERE id = 1234 AND version = 17",
+       "code": true
+      },
+      {
+       "text": ", incrementing the version on each write. This is often called "
+      },
+      {
+       "text": "optimistic locking",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Caution: if the database lets the "
+      },
+      {
+       "text": "WHERE",
+       "code": true
+      },
+      {
+       "text": " clause read from an old snapshot, the check might pass even though another write happened. Know how your database evaluates it."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An ORM loads a User, sets user.loginCount += 1, and saves the object. Two logins happen at once. What can go wrong and what's the simplest fix?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It's a read-modify-write cycle, so one increment can be lost. The simplest fix is an atomic update in the database, such as UPDATE users SET login_count = login_count + 1 WHERE id = ?."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preventing-lost-updates.replication-changes-the-picture",
+   "title": "Replication changes the picture",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 200,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Locks and compare-and-set assume "
+      },
+      {
+       "text": "one up-to-date copy",
+       "strong": true
+      },
+      {
+       "text": " of the data. With multi-leader or leaderless replication (Lessons 3.1.6–3.1.9), several writes can happen concurrently on different replicas and be replicated asynchronously, so there is no single place to lock or compare."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Those systems typically let concurrent writes create "
+      },
+      {
+       "text": "several versions (siblings)",
+       "strong": true
+      },
+      {
+       "text": " and resolve them later, in application code or with special data types (Lesson 3.1.7)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commutative atomic operations",
+          "strong": true
+         },
+         {
+          "text": " replicate well: increments applied in any order give the same total. CRDT-based counters and sets use this idea."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Last write wins (LWW)",
+          "strong": true
+         },
+         {
+          "text": ", unfortunately the default in many replicated stores, "
+         },
+         {
+          "text": "is",
+          "strong": true
+         },
+         {
+          "text": " a lost update by design: it keeps one write and silently discards the rest."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Choosing a defence",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Atomic operations: simplest and fastest, when the change fits in one statement. Explicit locks: flexible but easy to forget. Automatic detection: protects all code at the cost of retries. Compare-and-set: works without transactions but needs care with snapshots. In replicated stores, prefer commutative operations or sibling merging over LWW."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which approach to lost updates protects even code paths where developers forgot to add protection?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Explicit FOR UPDATE locks"
+       }
+      ],
+      [
+       {
+        "text": "Automatic lost-update detection by the database"
+       }
+      ],
+      [
+       {
+        "text": "Compare-and-set in application code"
+       }
+      ],
+      [
+       {
+        "text": "Atomic increments"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Detection is done by the transaction manager for every transaction, so no developer action is needed per code path."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preventing-lost-updates.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A lost update comes from two concurrent read-modify-write cycles; the later write clobbers the earlier one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer atomic operations; watch out for ORM save-the-whole-object patterns."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Explicit locks ("
+         },
+         {
+          "text": "SELECT … FOR UPDATE",
+          "code": true
+         },
+         {
+          "text": ") work but must be used everywhere."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Snapshot-isolation databases can detect lost updates and abort; MySQL's repeatable read historically couldn't."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compare-and-set or version checks work without transactions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In replicated systems, use commutative operations or sibling merging; LWW loses updates."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preventing-lost-updates.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 7 · Preventing Lost Updates · pp. 242–246"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

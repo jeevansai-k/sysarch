@@ -4,13 +4,631 @@
  "track": "part-3",
  "module": "transactions",
  "title": "Read committed",
- "summary": "",
+ "summary": "Read committed is the most common baseline isolation level. It forbids dirty reads and dirty writes, using row locks for writers and remembered old values for readers, but plenty of anomalies remain.",
  "core": true,
  "order": 73,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 832,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "single-object-vs-multi-object-operations"
+ ],
+ "sections": [
+  {
+   "id": "read-committed.overview",
+   "title": "Read committed",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Concurrency bugs only appear when two transactions touch the same data at the same moment. That makes them rare in testing and miserable to reproduce in production. Databases try to hide them with "
+      },
+      {
+       "text": "isolation",
+       "strong": true
+      },
+      {
+       "text": ", and the strongest form, serializability, would hide them all. But serializability has a performance cost, so many databases default to "
+      },
+      {
+       "text": "weaker isolation levels",
+       "strong": true
+      },
+      {
+       "text": " that block some race conditions and allow others."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These aren't academic. Weak isolation has caused real money to vanish, data audits to fail and customer records to be corrupted. \"Just use an ACID database\" doesn't protect you if its default level allows the race you're exposed to. This lesson and the next three walk up the ladder of weak levels, so you can recognise which bugs each one leaves in."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "read-committed.read-committed-the-baseline",
+   "title": "Read committed: the baseline",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 267,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most basic level that most systems treat as usable is "
+      },
+      {
+       "text": "read committed",
+       "strong": true
+      },
+      {
+       "text": ". It makes two promises."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Promise 1: no dirty reads"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "dirty read",
+       "strong": true
+      },
+      {
+       "text": " happens when a transaction sees another transaction's writes "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " that other transaction commits."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Under read committed, a write becomes visible to others "
+      },
+      {
+       "text": "only when it commits",
+       "strong": true
+      },
+      {
+       "text": ", and then all of the transaction's writes become visible together."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why this matters:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Half-done work.",
+          "strong": true
+         },
+         {
+          "text": " The email-and-counter transaction from Lesson 3.4.2 would show the new email with the old count. Seeing partial updates makes users and code draw wrong conclusions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writes that will be undone.",
+          "strong": true
+         },
+         {
+          "text": " If a transaction aborts, its writes are rolled back. A dirty reader may have acted on data that, officially, "
+         },
+         {
+          "text": "never existed",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Transaction 1 sets x to 3 but has not committed. Transaction 2 reads x and sees the old value 2 until transaction 1 commits; only then does x read as 3.",
+     "caption": "Readers see a write only after it commits.",
+     "nodes": [
+      {
+       "id": "t1",
+       "label": "Transaction 1",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "set x = 3 … commit"
+      },
+      {
+       "id": "x",
+       "label": "x",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "2 until commit, then 3"
+      },
+      {
+       "id": "t2",
+       "label": "Transaction 2",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "reads 2 … later reads 3"
+      }
+     ],
+     "edges": [
+      {
+       "from": "t1",
+       "to": "x"
+      },
+      {
+       "from": "t2",
+       "to": "x",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Promise 2: no dirty writes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "dirty write",
+       "strong": true
+      },
+      {
+       "text": " happens when a transaction "
+      },
+      {
+       "text": "overwrites",
+       "strong": true
+      },
+      {
+       "text": " a value that another, not-yet-committed transaction has written."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a car marketplace where buying a car takes two writes: set the listing's buyer, and send the invoice to the buyer. Ana and Ben both try to buy the same car at once. Without protection, Ana's listing update could be overwritten by Ben's while Ana's invoice still goes out, so Ben owns the car and Ana pays for it. Read committed makes the second writer "
+      },
+      {
+       "text": "wait",
+       "strong": true
+      },
+      {
+       "text": " until the first transaction commits or aborts, so the two purchases can't interleave like that."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Read committed doesn't stop lost updates",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two transactions that each read a counter and write back counter + 1 still lose an increment under read committed. The second write waits for the first to commit, then overwrites it with a value computed from stale input. Lesson 3.4.5 handles that case."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "read-committed.how-databases-implement-it",
+   "title": "How databases implement it",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Preventing dirty writes: row locks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before modifying a row, a transaction takes a "
+      },
+      {
+       "text": "write lock",
+       "strong": true
+      },
+      {
+       "text": " on it and holds the lock until it commits or aborts. Any other transaction that wants to write that row must wait. Nearly every database does this automatically at read committed or stronger."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Preventing dirty reads: remember the old value"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You "
+      },
+      {
+       "text": "could",
+       "em": true
+      },
+      {
+       "text": " require readers to take the same lock briefly. But one long write transaction would then block every reader of those rows, and a single slow transaction could freeze a read-heavy app."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So most databases do something smarter. For each row being written, the database keeps "
+      },
+      {
+       "text": "both",
+       "strong": true
+      },
+      {
+       "text": " the old committed value and the new uncommitted one. While the writer is in progress, everyone else reads the old value. The moment it commits, readers switch to the new one. No reader ever waits for a writer."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Under read committed, a long-running transaction is updating 10,000 rows. What does a concurrent reader of those rows see?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It waits until the update finishes"
+       }
+      ],
+      [
+       {
+        "text": "The old committed values, without waiting"
+       }
+      ],
+      [
+       {
+        "text": "A mix of old and new values"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The database keeps the last committed value of each row and serves that to readers until the writer commits."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "read-committed.where-read-committed-is-the-default",
+   "title": "Where read committed is the default",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read committed is the default in PostgreSQL, Oracle, SQL Server and many others. That surprises people who assume their database is serializable \"because it's ACID\". If your application has read-then-write logic (check a balance, then debit it; check that a room is free, then book it), read committed alone may not be enough."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "read-committed.what-still-goes-wrong",
+   "title": "What still goes wrong",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 131,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read committed leaves several anomalies open. The next lessons cover them:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Anomaly"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ],
+      [
+       {
+        "text": "Fixed by"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Read skew (non-repeatable read)"
+        }
+       ],
+       [
+        {
+         "text": "A report sees balances from two different moments"
+        }
+       ],
+       [
+        {
+         "text": "Snapshot isolation (3.4.4)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Lost update"
+        }
+       ],
+       [
+        {
+         "text": "Two concurrent increments, one vanishes"
+        }
+       ],
+       [
+        {
+         "text": "Atomic ops, locks, CAS (3.4.5)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Write skew"
+        }
+       ],
+       [
+        {
+         "text": "Two doctors both go off call, leaving nobody"
+        }
+       ],
+       [
+        {
+         "text": "Serializability (3.4.6–3.4.9)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Phantoms"
+        }
+       ],
+       [
+        {
+         "text": "Two bookings for the same room slot"
+        }
+       ],
+       [
+        {
+         "text": "Serializability, materialised conflicts (3.4.6)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the two guarantees of read committed and the usual mechanism for each."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "No dirty reads: readers see only committed data, because the database keeps the old committed value of each row being written and serves it until commit. No dirty writes: writers take row-level locks held until commit, so a second writer waits."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "read-committed.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Weak isolation levels trade some safety for performance, and their bugs are real."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read committed forbids dirty reads (seeing uncommitted data) and dirty writes (overwriting uncommitted data)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writers use row locks held until commit; readers get the old committed value instead of waiting."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It is the default in many popular databases, yet it still allows read skew, lost updates, write skew and phantoms."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "read-committed.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 7 · Weak Isolation Levels; Read Committed · pp. 233–237"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

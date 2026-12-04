@@ -4,13 +4,906 @@
  "track": "part-3",
  "module": "transactions",
  "title": "Two-phase locking (2PL)",
- "summary": "",
+ "summary": "Two-phase locking makes readers and writers block each other with shared and exclusive locks held until commit. It is serializable but slow and deadlock-prone; predicate and index-range locks stop phantoms.",
  "core": false,
  "order": 78,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1013,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "actual-serial-execution-and-stored-procedures"
+ ],
+ "sections": [
+  {
+   "id": "two-phase-locking.overview",
+   "title": "Two-phase locking (2PL)",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For about thirty years, the main way to get serializability was "
+      },
+      {
+       "text": "two-phase locking (2PL)",
+       "strong": true
+      },
+      {
+       "text": ". Don't confuse it with two-phase "
+      },
+      {
+       "text": "commit",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.6.9); they share a name and nothing else."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-phase-locking.the-rule-writers-and-readers-block-each-other",
+   "title": "The rule: writers and readers block each other",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 134,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 3.4.3 used locks to stop dirty writes: two writers to the same row take turns. 2PL makes the locks much stricter:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If transaction A has "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": " a row and transaction B wants to "
+         },
+         {
+          "text": "write",
+          "strong": true
+         },
+         {
+          "text": " it, B waits until A commits or aborts. (B can't change something A is relying on.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If A has "
+         },
+         {
+          "text": "written",
+          "strong": true
+         },
+         {
+          "text": " a row and B wants to "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": " it, B waits until A commits or aborts. (B can't see A's uncommitted write; there is no \"old version\" trick as in MVCC.)"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare snapshot isolation, where readers and writers never wait for each other. Under 2PL they "
+      },
+      {
+       "text": "always",
+       "strong": true
+      },
+      {
+       "text": " do when they touch the same rows. That is how 2PL stops lost updates and write skew: the second transaction is forced to wait and then see the first one's result."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-phase-locking.how-it-works-shared-and-exclusive-locks",
+   "title": "How it works: shared and exclusive locks",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 249,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each row has a lock that can be held in two modes:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Mode"
+       }
+      ],
+      [
+       {
+        "text": "Who takes it"
+       }
+      ],
+      [
+       {
+        "text": "Can others share it?"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Shared",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A transaction that wants to read"
+        }
+       ],
+       [
+        {
+         "text": "Yes, other readers can also hold it in shared mode"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Exclusive",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A transaction that wants to write"
+        }
+       ],
+       [
+        {
+         "text": "No, nobody else can hold the lock in any mode"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The rules:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "To "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": ", take the lock in shared mode. Wait if someone holds it exclusively."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "To "
+         },
+         {
+          "text": "write",
+          "strong": true
+         },
+         {
+          "text": ", take the lock in exclusive mode. Wait if anyone holds it in any mode."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "To read and then write, "
+         },
+         {
+          "text": "upgrade",
+          "strong": true
+         },
+         {
+          "text": " shared to exclusive (same waiting rule as 2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hold every lock until the transaction ends",
+          "strong": true
+         },
+         {
+          "text": " (commit or abort)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That last rule explains the name. "
+      },
+      {
+       "text": "Phase one",
+       "strong": true
+      },
+      {
+       "text": ", while the transaction runs, it acquires locks. "
+      },
+      {
+       "text": "Phase two",
+       "strong": true
+      },
+      {
+       "text": ", at the end, it releases them all at once."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "During the first phase the transaction acquires shared and exclusive locks as it reads and writes. It never releases any lock until it commits or aborts, when all locks are released together in the second phase.",
+     "caption": "Grow the set of locks, then release everything at the end.",
+     "nodes": [
+      {
+       "id": "start",
+       "label": "Begin",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "p1",
+       "label": "Phase 1: acquire",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "shared for reads, exclusive for writes"
+      },
+      {
+       "id": "end",
+       "label": "Commit or abort",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "p2",
+       "label": "Phase 2: release all",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "start",
+       "to": "p1"
+      },
+      {
+       "from": "p1",
+       "to": "end"
+      },
+      {
+       "from": "end",
+       "to": "p2"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Deadlocks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With so many locks held for so long, it's easy for transactions to get stuck: A holds a lock B needs, while B holds a lock A needs. Neither can proceed: a "
+      },
+      {
+       "text": "deadlock",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The database detects deadlocks automatically (by finding cycles in the \"who waits for whom\" graph) and "
+      },
+      {
+       "text": "aborts one",
+       "strong": true
+      },
+      {
+       "text": " of the transactions so the other can continue. The aborted one must be retried by the application, which means all its work is wasted and redone."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Under 2PL, transaction A has read row r. Transaction B wants to update r. What happens?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "B updates r immediately; A sees the old value"
+       }
+      ],
+      [
+       {
+        "text": "B waits until A commits or aborts"
+       }
+      ],
+      [
+       {
+        "text": "A is aborted automatically"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A holds a shared lock on r; B needs an exclusive lock and must wait for A to finish."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-phase-locking.the-price-performance",
+   "title": "The price: performance",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 124,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2PL's big drawback is that "
+      },
+      {
+       "text": "throughput and latency suffer badly",
+       "strong": true
+      },
+      {
+       "text": " compared with weaker isolation:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bookkeeping cost",
+          "strong": true
+         },
+         {
+          "text": ": every read and write now takes, tracks and later drops a lock."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reduced concurrency.",
+          "strong": true
+         },
+         {
+          "text": " By design, any two transactions that could race are made to run one after the other."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unbounded waits.",
+          "strong": true
+         },
+         {
+          "text": " A transaction may wait for another that waits for a third, and so on. There's no limit on how long. One slow transaction (say, one that reads a large part of a table) can bring others to a halt."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unstable latency.",
+          "strong": true
+         },
+         {
+          "text": " Databases running 2PL often have very slow "
+         },
+         {
+          "text": "high percentiles",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 1.1.5), because contention is unpredictable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Frequent deadlocks.",
+          "strong": true
+         },
+         {
+          "text": " Under 2PL they happen far more often than under read committed, and each one wastes work."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-phase-locking.phantoms-locks-on-things-that-dont-exist-yet",
+   "title": "Phantoms: locks on things that don't exist yet",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 399,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 3.4.6 showed phantoms: a transaction searches for rows matching a condition, finds none, and another transaction inserts a matching row. Row locks can't stop this, because there's no row to lock. A serializable database must handle it, and 2PL does so in one of two ways."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Predicate locks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "predicate lock",
+       "strong": true
+      },
+      {
+       "text": " locks every object that matches a "
+      },
+      {
+       "text": "search condition",
+       "strong": true
+      },
+      {
+       "text": ", including ones that don't exist yet. For the tennis-club example:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "court = 2 AND starts < '18:00' AND ends > '17:00'"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A transaction that "
+         },
+         {
+          "text": "reads",
+          "strong": true
+         },
+         {
+          "text": " with this condition takes a shared predicate lock on it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A transaction that wants to "
+         },
+         {
+          "text": "insert, update or delete",
+          "strong": true
+         },
+         {
+          "text": " any row must first check whether the old or new version of that row matches "
+         },
+         {
+          "text": "any existing predicate lock",
+          "strong": true
+         },
+         {
+          "text": ". If it does and the lock is held by someone else, it waits."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because the check applies to rows that "
+      },
+      {
+       "text": "might",
+       "strong": true
+      },
+      {
+       "text": " exist, predicate locks stop phantoms. Combined with 2PL, they give true serializability. The trouble: checking every write against every active predicate is "
+      },
+      {
+       "text": "slow",
+       "strong": true
+      },
+      {
+       "text": ". With many transactions holding predicate locks, it becomes a bottleneck."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Index-range locks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So most 2PL databases use a cheaper approximation: "
+      },
+      {
+       "text": "index-range locking",
+       "strong": true
+      },
+      {
+       "text": " (also called "
+      },
+      {
+       "text": "next-key locking",
+       "strong": true
+      },
+      {
+       "text": "). The idea is to lock a "
+      },
+      {
+       "text": "bigger",
+       "strong": true
+      },
+      {
+       "text": " set than strictly necessary, in a form that's quick to check."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the bookings table has an index on "
+      },
+      {
+       "text": "court",
+       "code": true
+      },
+      {
+       "text": ", the database can lock the "
+      },
+      {
+       "text": "index entry for court 2",
+       "strong": true
+      },
+      {
+       "text": ". Any transaction trying to book court 2 must touch that index entry, so it hits the lock. Or, with an index on "
+      },
+      {
+       "text": "starts",
+       "code": true
+      },
+      {
+       "text": ", lock the "
+      },
+      {
+       "text": "range of index entries",
+       "strong": true
+      },
+      {
+       "text": " from 17:00 to 18:00 regardless of court."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This may block more than necessary (a booking on court 2 at 09:00 now also waits), but it's much cheaper, and it "
+      },
+      {
+       "text": "never misses",
+       "strong": true
+      },
+      {
+       "text": " a phantom. If there's no usable index, the database falls back to locking the "
+      },
+      {
+       "text": "entire table",
+       "strong": true
+      },
+      {
+       "text": ", which is safe but terrible for concurrency."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Predicate vs index-range locks",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Predicate locks lock exactly the rows that match a condition (including future ones) but are slow to check. Index-range locks lock a superset via index entries; they're fast and still safe, at the cost of blocking some unrelated writes."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do most 2PL databases use index-range locks instead of predicate locks?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Checking every write against every active predicate is slow. Locking an index entry or range covers at least the rows the predicate matches, is quick to check, and still prevents phantoms, though it may block some writes that wouldn't have conflicted."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-phase-locking.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "2PL: readers block writers and writers block readers; locks are held until the transaction ends."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shared locks for reading, exclusive locks for writing; phase one acquires, phase two releases everything at commit or abort."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deadlocks are detected and resolved by aborting a transaction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Costs: lock overhead, little concurrency, unbounded waits, poor tail latency, frequent deadlocks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Phantoms need predicate locks (exact, slow) or index-range locks (approximate superset, fast)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-phase-locking.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 7 · Two-Phase Locking (2PL) · pp. 257–261"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

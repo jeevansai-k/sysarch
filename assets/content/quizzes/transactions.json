@@ -1,0 +1,535 @@
+{
+ "topic": "transactions",
+ "questions": [
+  {
+   "id": "quiz-transactions-1",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does the A in ACID really guarantee?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Others can't see half-done work",
+    "All of a transaction's writes happen or none do",
+    "Data survives crashes",
+    "Invariants always hold"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Atomicity means abortability; hiding intermediate state is isolation."
+      }
+     ]
+    }
+   ],
+   "lesson": "what-a-transaction-is-the-meaning-of"
+  },
+  {
+   "id": "quiz-transactions-2",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which ACID letter depends mostly on application code?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "A",
+    "C",
+    "I",
+    "D"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most invariants are business rules only the application knows."
+      }
+     ]
+    }
+   ],
+   "lesson": "what-a-transaction-is-the-meaning-of"
+  },
+  {
+   "id": "quiz-transactions-3",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A client's commit times out and it retries. What can go wrong?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Nothing",
+    "The first attempt may have committed",
+    "so the work runs twice",
+    "The database deadlocks",
+    "The retry always fails"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The acknowledgement can be lost after a successful commit; use idempotency keys."
+      }
+     ]
+    }
+   ],
+   "lesson": "single-object-vs-multi-object-operations"
+  },
+  {
+   "id": "quiz-transactions-4",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which anomaly does read committed prevent?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Read skew",
+    "Lost updates",
+    "Dirty reads",
+    "Write skew"
+   ],
+   "answer": 2,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Readers see only committed data."
+      }
+     ]
+    }
+   ],
+   "lesson": "read-committed"
+  },
+  {
+   "id": "quiz-transactions-5",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do most databases avoid blocking readers under read committed?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "They skip locked rows",
+    "They return the last committed value while a write is in progress",
+    "They read uncommitted data",
+    "They queue readers"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The old committed value is kept and served until the writer commits."
+      }
+     ]
+    }
+   ],
+   "lesson": "read-committed"
+  },
+  {
+   "id": "quiz-transactions-6",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why does a multi-hour backup need snapshot isolation?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "To make it faster",
+    "So all parts of the copy reflect the same moment",
+    "To lock out writers",
+    "To compress data"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Otherwise restoring the backup makes read skew permanent."
+      }
+     ]
+    }
+   ],
+   "lesson": "snapshot-isolation-and-mvcc"
+  },
+  {
+   "id": "quiz-transactions-7",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In MVCC, a transaction sees a row version if…"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "It is the newest version",
+    "Its creating transaction committed before the reader started and it isn't deleted as of then",
+    "It was written by any committed transaction",
+    "It is in the index"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Visibility is fixed by what was committed when the reader began."
+      }
+     ]
+    }
+   ],
+   "lesson": "snapshot-isolation-and-mvcc"
+  },
+  {
+   "id": "quiz-transactions-8",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which is the simplest fix for two concurrent stock decrements losing one?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "UPDATE products SET stock = stock - 1 WHERE id = ?",
+    "Read stock in the app and write the new value",
+    "Use last write wins",
+    "Increase the timeout"
+   ],
+   "answer": 0,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An atomic update removes the read-modify-write cycle."
+      }
+     ]
+    }
+   ],
+   "lesson": "preventing-lost-updates"
+  },
+  {
+   "id": "quiz-transactions-9",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two engineers both step off a pager rotation at once and nobody is left. What is this anomaly?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Dirty write",
+    "Lost update",
+    "Write skew",
+    "Dirty read"
+   ],
+   "answer": 2,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Same premise read, different rows written, cross-row rule broken."
+      }
+     ]
+    }
+   ],
+   "lesson": "write-skew-and-phantoms"
+  },
+  {
+   "id": "quiz-transactions-10",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why can't row locks stop two members booking the same free court slot?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Bookings are deleted",
+    "The check finds no rows",
+    "so there is nothing to lock",
+    "Courts are indexed",
+    "Locks expire"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The conflicting row is a phantom that doesn't exist yet."
+      }
+     ]
+    }
+   ],
+   "lesson": "write-skew-and-phantoms"
+  },
+  {
+   "id": "quiz-transactions-11",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why do serial-execution databases require stored procedures?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "For security",
+    "So the single thread never waits on network round trips or users",
+    "To support SQL",
+    "To enable replication only"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Interactive transactions would leave the only thread idle."
+      }
+     ]
+    }
+   ],
+   "lesson": "actual-serial-execution-and-stored-procedures"
+  },
+  {
+   "id": "quiz-transactions-12",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What happens to cross-partition transactions in a partitioned serial-execution database?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "They're free",
+    "They need lock-step coordination and are far slower",
+    "They're automatically split",
+    "They're impossible to express"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All involved partitions must coordinate."
+      }
+     ]
+    }
+   ],
+   "lesson": "actual-serial-execution-and-stored-procedures"
+  },
+  {
+   "id": "quiz-transactions-13",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Under 2PL, when are locks released?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "After each statement",
+    "When the transaction commits or aborts",
+    "After a timeout",
+    "When another transaction asks"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Phase one acquires; phase two releases everything at the end."
+      }
+     ]
+    }
+   ],
+   "lesson": "two-phase-locking"
+  },
+  {
+   "id": "quiz-transactions-14",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why are index-range locks used instead of predicate locks?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "They're more precise",
+    "They're cheaper to check and still prevent phantoms",
+    "They avoid deadlocks",
+    "They don't need indexes"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They lock a superset via the index, which is quick to test."
+      }
+     ]
+    }
+   ],
+   "lesson": "two-phase-locking"
+  },
+  {
+   "id": "quiz-transactions-15",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does SSI differ from 2PL?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "SSI blocks more",
+    "SSI lets transactions run without blocking and aborts at commit if a premise became stale",
+    "SSI isn't serializable",
+    "SSI requires one thread"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SSI is optimistic; 2PL is pessimistic."
+      }
+     ]
+    }
+   ],
+   "lesson": "serializable-snapshot-isolation"
+  },
+  {
+   "id": "quiz-transactions-16",
+   "kind": "choice",
+   "origin": "course",
+   "prompt": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What raises SSI's abort rate the most?"
+      }
+     ]
+    }
+   ],
+   "options": [
+    "Long read-only queries",
+    "Long read-write transactions under high contention",
+    "Many indexes",
+    "Using SSDs"
+   ],
+   "answer": 1,
+   "explanation": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The more a transaction reads and writes over time, the more likely a conflict."
+      }
+     ]
+    }
+   ],
+   "lesson": "serializable-snapshot-isolation"
+  }
+ ]
+}

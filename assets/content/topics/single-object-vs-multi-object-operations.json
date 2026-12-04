@@ -4,13 +4,702 @@
  "track": "part-3",
  "module": "transactions",
  "title": "Single-object vs multi-object operations",
- "summary": "",
+ "summary": "Even single-key writes need atomicity and isolation, which stores provide with logs and locks. Multi-object transactions keep related records in step; retrying aborted ones is useful but has traps.",
  "core": false,
  "order": 72,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 839,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "what-a-transaction-is-the-meaning-of"
+ ],
+ "sections": [
+  {
+   "id": "single-object-vs-multi-object-operations.overview",
+   "title": "Single-object vs multi-object operations",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Atomicity and isolation sound like they matter only when a transaction touches many records. In fact both appear at two scales: within a "
+      },
+      {
+       "text": "single object",
+       "strong": true
+      },
+      {
+       "text": " and across "
+      },
+      {
+       "text": "several objects",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "single-object-vs-multi-object-operations.multi-object-transactions-why-bother",
+   "title": "Multi-object transactions: why bother?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 191,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Take an email app that shows an unread count in the sidebar. Rather than count every time, it stores the number in a separate row:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "INSERT INTO emails (user_id, id, unread) VALUES (7, 991, true);\nUPDATE mailboxes SET unread_count = unread_count + 1 WHERE user_id = 7;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two things can go wrong:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Isolation failure.",
+          "strong": true
+         },
+         {
+          "text": " Another request reads between the two statements. It sees the new email in the list but the old count, so the badge says \"0 unread\" next to a bold, unread message."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomicity failure.",
+          "strong": true
+         },
+         {
+          "text": " The server crashes after the insert but before the update. Now the count is permanently off by one."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A multi-object transaction fixes both: the two writes become visible together, and they either both happen or neither does."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A transaction inserts an email and increments the unread counter. Another reader running in between would see the email but not the new count unless the two writes are isolated together.",
+     "caption": "Two writes, one truth, so wrap them together.",
+     "nodes": [
+      {
+       "id": "t",
+       "label": "Transaction",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "insert email; bump counter"
+      },
+      {
+       "id": "e",
+       "label": "emails table",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "m",
+       "label": "mailboxes table",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "r",
+       "label": "Other reader",
+       "kind": "client",
+       "row": 1,
+       "col": 1,
+       "note": "must see both or neither"
+      }
+     ],
+     "edges": [
+      {
+       "from": "t",
+       "to": "e"
+      },
+      {
+       "from": "t",
+       "to": "m"
+      },
+      {
+       "from": "r",
+       "to": "e",
+       "style": "dashed"
+      },
+      {
+       "from": "r",
+       "to": "m",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does the database know which statements belong together? In relational databases it is tied to the "
+      },
+      {
+       "text": "client connection",
+       "strong": true
+      },
+      {
+       "text": ": everything between "
+      },
+      {
+       "text": "BEGIN TRANSACTION",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "COMMIT",
+       "code": true
+      },
+      {
+       "text": " on one connection is one transaction. That isn't ideal (if the connection drops right after "
+      },
+      {
+       "text": "COMMIT",
+       "code": true
+      },
+      {
+       "text": " is sent, the client can't tell if it went through), but it is how most systems work."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many non-relational stores don't group operations at all. A multi-put API might write ten keys in one call, yet if the server crashes halfway, some keys are updated and others aren't."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "single-object-vs-multi-object-operations.single-object-writes-still-need-guarantees",
+   "title": "Single-object writes still need guarantees",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 191,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose you write a 20 KB JSON document to a store. What if:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "the network drops after the first 10 KB?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "power fails while the disk is overwriting the old value, leaving half old and half new?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "another client reads the document mid-write?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storage engines almost universally promise "
+      },
+      {
+       "text": "atomicity and isolation for a single object",
+       "strong": true
+      },
+      {
+       "text": ". They use a log for crash recovery (Lesson 2.2.3) and a lock on each object so only one writer at a time can change it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some stores add slightly richer single-object operations:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomic increment",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "INCR page_views",
+          "code": true
+         },
+         {
+          "text": " avoids the read-modify-write race from Lesson 3.4.1 entirely."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compare-and-set (CAS)",
+          "strong": true
+         },
+         {
+          "text": ": \"set the value to X only if it currently equals Y.\" If someone else changed it, the write fails and you try again."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These are useful, but they aren't transactions in the usual sense. A transaction normally means grouping operations on "
+      },
+      {
+       "text": "several",
+       "strong": true
+      },
+      {
+       "text": " objects. Marketing pages that promise \"ACID transactions\" for single-key CAS are stretching the term."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A key-value store offers compare-and-set on single keys. Is that a multi-object transaction?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Yes"
+       }
+      ],
+      [
+       {
+        "text": "No"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "CAS gives atomicity and isolation for one object only; it can't keep two keys in step."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "single-object-vs-multi-object-operations.where-you-really-need-multiple-objects",
+   "title": "Where you really need multiple objects",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 109,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some applications can live with single-object operations. Many can't:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Foreign keys and graph edges.",
+          "strong": true
+         },
+         {
+          "text": " In a relational or graph model, inserting a row that refers to another means both must be valid at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Denormalised documents.",
+          "strong": true
+         },
+         {
+          "text": " Without joins, document databases encourage copying data into several documents (Lesson 2.1.2). Those copies must be updated together, like the unread counter above."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Secondary indexes.",
+          "strong": true
+         },
+         {
+          "text": " Every value change also changes index entries. In database terms, those are separate objects; without transactions, a record can appear in one index but not another."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can build all of these without transactions, but error handling becomes much harder when there is no automatic rollback."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "single-object-vs-multi-object-operations.aborts-and-retries",
+   "title": "Aborts and retries",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 240,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The whole point of aborting is that you can "
+      },
+      {
+       "text": "safely try again",
+       "strong": true
+      },
+      {
+       "text": ". ORMs and frameworks often don't, letting the exception bubble up to the user, who loses their input. But blind retries have their own traps:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The commit actually succeeded.",
+          "strong": true
+         },
+         {
+          "text": " The network failed while the \"OK\" was on its way back. Retrying runs the transaction "
+         },
+         {
+          "text": "twice",
+          "strong": true
+         },
+         {
+          "text": " unless the application deduplicates (for example with an idempotency key, Lesson 5.3.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The error was overload.",
+          "strong": true
+         },
+         {
+          "text": " Retrying immediately adds more load. Use a limited number of retries with "
+         },
+         {
+          "text": "exponential backoff",
+          "strong": true
+         },
+         {
+          "text": " and jitter, and treat overload errors differently from conflicts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The error is permanent.",
+          "strong": true
+         },
+         {
+          "text": " A constraint violation will fail every time; retrying is pointless."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Side effects outside the database.",
+          "strong": true
+         },
+         {
+          "text": " If the transaction also sent an email, retrying sends another. Distributed commit protocols (Lesson 3.6.9) exist partly to coordinate this."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client dies during the retry.",
+          "strong": true
+         },
+         {
+          "text": " Whatever it was trying to write is lost anyway."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Retries need idempotency",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Any operation you might retry after an ambiguous failure must be safe to run twice. Give each logical operation a unique ID and have the server ignore duplicates."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A payment transaction times out at the client. The client retries and the customer is charged twice. What happened, and what prevents it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The first attempt actually committed, but the acknowledgement was lost. The retry ran the payment again. An idempotency key (a unique ID per logical payment that the server records and checks) makes the retry a no-op."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "single-object-vs-multi-object-operations.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 65,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomicity and isolation matter for single objects (torn writes, partial reads) and for groups of objects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Storage engines give single-object atomicity via logs and isolation via per-object locks; increment and CAS are handy but not multi-object transactions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-object transactions keep foreign keys, denormalised copies and indexes in step."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retrying aborted transactions is the point, but beware duplicate commits, overload, permanent errors and external side effects."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "single-object-vs-multi-object-operations.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 7 · Single-Object and Multi-Object Operations; Handling errors and aborts · pp. 228–233"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

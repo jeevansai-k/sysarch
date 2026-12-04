@@ -4,13 +4,918 @@
  "track": "part-3",
  "module": "transactions",
  "title": "Actual serial execution and stored procedures",
- "summary": "",
+ "summary": "Serializability prevents every race. The most literal way to get it is to run transactions one at a time on a single thread, which works if transactions are short, data fits in memory, and logic ships as stored procedures.",
  "core": false,
  "order": 77,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1036,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "write-skew-and-phantoms"
+ ],
+ "sections": [
+  {
+   "id": "actual-serial-execution-and-stored-procedures.overview",
+   "title": "Actual serial execution and stored procedures",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 112,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The last three lessons were a tour of race conditions: dirty reads and writes, read skew, lost updates, write skew, phantoms. Each weak isolation level stops some and lets others through. That leaves developers in an uncomfortable spot:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Isolation levels are "
+         },
+         {
+          "text": "hard to understand",
+          "strong": true
+         },
+         {
+          "text": " and implemented differently in each database (Lesson 3.4.4's naming mess)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Looking at application code, it's "
+         },
+         {
+          "text": "hard to tell",
+          "strong": true
+         },
+         {
+          "text": " whether it's safe at a given level, especially in a large codebase where nobody sees every concurrent path."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "There are "
+         },
+         {
+          "text": "no good tools",
+          "strong": true
+         },
+         {
+          "text": " for finding these races. Concurrency bugs are timing-dependent and rarely show up in tests."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Researchers have offered the same answer for decades: use "
+      },
+      {
+       "text": "serializable isolation",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "actual-serial-execution-and-stored-procedures.what-serializable-means",
+   "title": "What serializable means",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Serializable isolation is the "
+      },
+      {
+       "text": "strongest",
+       "strong": true
+      },
+      {
+       "text": " level. Transactions may overlap in time, yet whatever they leave behind must match "
+      },
+      {
+       "text": "some",
+       "strong": true
+      },
+      {
+       "text": " sequence in which they ran strictly one after another. If each transaction is correct when run alone, it stays correct when run concurrently. Every race from the previous lessons is prevented."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So why doesn't everyone use it? Because it costs performance. Today's databases implement it in one of three ways, each with its own costs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Actually running transactions one at a time",
+          "strong": true
+         },
+         {
+          "text": " (this lesson)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two-phase locking",
+          "strong": true
+         },
+         {
+          "text": ", the dominant approach for decades (Lesson 3.4.8)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Optimistic techniques",
+          "strong": true
+         },
+         {
+          "text": " such as serializable snapshot isolation (Lesson 3.4.9)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "actual-serial-execution-and-stored-procedures.the-bluntest-tool-one-thread-one-transaction-at-a-time",
+   "title": "The bluntest tool: one thread, one transaction at a time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 141,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest way to avoid concurrency problems is to "
+      },
+      {
+       "text": "remove concurrency",
+       "strong": true
+      },
+      {
+       "text": ". Execute one transaction at a time, in order, on a "
+      },
+      {
+       "text": "single thread",
+       "strong": true
+      },
+      {
+       "text": ". No locks, no conflict detection, and serializability by definition."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For decades this seemed absurd, since multi-threading was considered essential for performance. Around 2007, designers started taking it seriously. Two things changed:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "RAM got cheap.",
+          "strong": true
+         },
+         {
+          "text": " Many workloads' active data now fits in memory. With no disk to wait on, a transaction finishes far faster."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "OLTP transactions are short.",
+          "strong": true
+         },
+         {
+          "text": " A typical web request touches a handful of rows. The long, read-heavy analytic queries can run on a "
+         },
+         {
+          "text": "consistent snapshot",
+          "strong": true
+         },
+         {
+          "text": " outside the serial loop (Lesson 3.4.4)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "VoltDB/H-Store, Redis and Datomic use single-threaded execution. Avoiding lock and coordination overhead can make it faster than a concurrent design, but its throughput is capped at what "
+      },
+      {
+       "text": "one CPU core",
+       "strong": true
+      },
+      {
+       "text": " can do."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Many clients send transaction requests into a queue. A single thread takes them one at a time from the queue and runs each against in-memory data, so no two transactions overlap.",
+     "caption": "A queue and one thread: serial by construction.\n",
+     "nodes": [
+      {
+       "id": "c1",
+       "label": "Client A",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "c2",
+       "label": "Client B",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "q",
+       "label": "Request queue",
+       "kind": "queue",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "t",
+       "label": "Single executor thread",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "m",
+       "label": "In-memory data",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "c1",
+       "to": "q"
+      },
+      {
+       "from": "c2",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "t",
+       "label": "one at a time"
+      },
+      {
+       "from": "t",
+       "to": "m",
+       "dir": "both"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "actual-serial-execution-and-stored-procedures.transactions-must-be-stored-procedures",
+   "title": "Transactions must be stored procedures",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 341,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The serial loop only works if each transaction is "
+      },
+      {
+       "text": "quick",
+       "strong": true
+      },
+      {
+       "text": ". That rules out a common style of transaction: the interactive one."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Think of booking a flight. The client starts a transaction, asks for available flights, the user picks one, the client asks for seats, the user picks a seat, the client books it, commits. Much of that time is spent waiting for "
+      },
+      {
+       "text": "the network and the human",
+       "strong": true
+      },
+      {
+       "text": ". A database built this way must allow many transactions to be open at once just to keep busy, and a single-threaded design would sit idle waiting on each client."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So systems with serial execution "
+      },
+      {
+       "text": "don't allow interactive multi-statement transactions",
+       "strong": true
+      },
+      {
+       "text": ". The application submits the "
+      },
+      {
+       "text": "entire transaction code",
+       "strong": true
+      },
+      {
+       "text": " up front, as a "
+      },
+      {
+       "text": "stored procedure",
+       "strong": true
+      },
+      {
+       "text": ". The database runs it start to finish with all data in memory, with no network round trips in between."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On the left, an interactive transaction sends a query, waits for the client, sends another query and so on, with network delays in between. On the right, the whole transaction is sent once as a stored procedure and runs to completion inside the database.",
+     "caption": "Ship the code to the data, not the data to the code.",
+     "nodes": [
+      {
+       "id": "i1",
+       "label": "Interactive",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "query · wait · query · wait · commit"
+      },
+      {
+       "id": "db1",
+       "label": "Database",
+       "kind": "db",
+       "row": 1,
+       "col": 0,
+       "note": "held open across round trips"
+      },
+      {
+       "id": "s1",
+       "label": "Stored procedure",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "send once with parameters"
+      },
+      {
+       "id": "db2",
+       "label": "Database",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "runs it start to finish"
+      }
+     ],
+     "edges": [
+      {
+       "from": "i1",
+       "to": "db1",
+       "label": "many round trips",
+       "dir": "both"
+      },
+      {
+       "from": "s1",
+       "to": "db2",
+       "label": "one call"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Stored procedures' bad reputation, and the fix"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stored procedures have existed in SQL for ages and have a poor reputation:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each vendor has its own "
+         },
+         {
+          "text": "clunky language",
+          "strong": true
+         },
+         {
+          "text": " (PL/SQL, T-SQL, PL/pgSQL) that feels old and lacks a library ecosystem."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code in the database is "
+         },
+         {
+          "text": "harder to manage",
+          "strong": true
+         },
+         {
+          "text": ": debugging, version control, deployment, testing and monitoring are all worse than for application code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The database is often "
+         },
+         {
+          "text": "shared and performance-sensitive",
+          "strong": true
+         },
+         {
+          "text": "; one badly written procedure hurts everyone."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Modern systems fix much of this by using "
+      },
+      {
+       "text": "general-purpose languages",
+       "strong": true
+      },
+      {
+       "text": ": VoltDB uses Java or Groovy, Datomic Java or Clojure, Redis Lua. With in-memory data and full code up front, the single thread can run each procedure very fast."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stored procedures also simplify "
+      },
+      {
+       "text": "replication",
+       "strong": true
+      },
+      {
+       "text": ". Instead of shipping every write, VoltDB executes the same procedure on each replica. That requires procedures to be "
+      },
+      {
+       "text": "deterministic",
+       "strong": true
+      },
+      {
+       "text": ": same input, same output on every node. Anything like \"current time\" must come through deterministic APIs."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't a single-threaded serial database support interactive transactions that wait for the user between statements?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "While it waits for the client or the network, the single thread can't run anyone else, so throughput would collapse. Transactions must be submitted whole, as stored procedures, so each runs to completion quickly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "actual-serial-execution-and-stored-procedures.scaling-beyond-one-core-partitioning",
+   "title": "Scaling beyond one core: partitioning",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A single thread caps throughput at one CPU core. To use more cores and more machines, "
+      },
+      {
+       "text": "partition",
+       "strong": true
+      },
+      {
+       "text": " the data (Module 3.2) so each partition has its "
+      },
+      {
+       "text": "own",
+       "strong": true
+      },
+      {
+       "text": " transaction thread, running independently."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That works beautifully if every transaction reads and writes "
+      },
+      {
+       "text": "only one partition",
+       "strong": true
+      },
+      {
+       "text": ". Transactions that span partitions are another matter: the database must coordinate across all of them in "
+      },
+      {
+       "text": "lock-step",
+       "strong": true
+      },
+      {
+       "text": ", which is far slower. VoltDB's own published figures put cross-partition writes at roughly a thousand per second: a tiny fraction of what single-partition work achieves, and a ceiling that more hardware doesn't lift."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whether a workload fits depends on its data. Simple key-value data partitions easily. Data with many secondary indexes, where one transaction touches several index partitions, is likely to need lots of cross-partition coordination."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "actual-serial-execution-and-stored-procedures.when-serial-execution-fits",
+   "title": "When serial execution fits",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 123,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All of these must hold:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every transaction is "
+         },
+         {
+          "text": "small and fast",
+          "strong": true
+         },
+         {
+          "text": "; one slow transaction stalls everyone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "active dataset fits in memory",
+          "strong": true
+         },
+         {
+          "text": ". Rarely touched data can stay on disk, but if a transaction needs it, the system must abort, fetch it asynchronously and retry (a technique called "
+         },
+         {
+          "text": "anti-caching",
+          "strong": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write throughput fits on "
+         },
+         {
+          "text": "one core",
+          "strong": true
+         },
+         {
+          "text": ", or transactions can be partitioned to avoid cross-partition coordination."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cross-partition transactions are "
+         },
+         {
+          "text": "rare",
+          "strong": true
+         },
+         {
+          "text": " (or allowed only with strict limits)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Serial execution",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Simple and fast with no locks or aborts, and truly serializable. But it caps you at one core per partition, needs data in memory, forbids interactive transactions, and makes cross-partition transactions very slow."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which workload suits single-threaded serial execution best?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Long-running reports that scan the whole database inside the transaction"
+       }
+      ],
+      [
+       {
+        "text": "Short key-value updates where each transaction touches one partition and data fits in RAM"
+       }
+      ],
+      [
+       {
+        "text": "Interactive multi-step booking flows that wait for user input"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Serial execution needs short, in-memory transactions that rarely cross partitions."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "actual-serial-execution-and-stored-procedures.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Weak isolation is hard to reason about and its bugs are hard to find; serializability prevents them all."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serializable means the result equals some one-at-a-time ordering of the transactions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simplest implementation: run transactions one by one on a single thread, made feasible by cheap RAM and short OLTP transactions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transactions must be submitted as stored procedures; modern systems use general-purpose languages and deterministic execution."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partitioning lets each partition run its own thread; cross-partition transactions are much slower."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "actual-serial-execution-and-stored-procedures.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 7 · Serializability; Actual Serial Execution · pp. 251–256"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

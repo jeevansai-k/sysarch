@@ -4,13 +4,795 @@
  "track": "part-3",
  "module": "transactions",
  "title": "Write skew and phantoms",
- "summary": "",
+ "summary": "Write skew happens when two transactions read the same facts, decide independently, and write different rows, breaking a rule that spans them. Phantoms make it worse; only serializability, or materialising the conflict, stops them.",
  "core": true,
  "order": 76,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 856,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "preventing-lost-updates"
+ ],
+ "sections": [
+  {
+   "id": "write-skew-and-phantoms.overview",
+   "title": "Write skew and phantoms",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dirty writes and lost updates are races where two transactions write the "
+      },
+      {
+       "text": "same",
+       "strong": true
+      },
+      {
+       "text": " row. There is a subtler race where they write "
+      },
+      {
+       "text": "different",
+       "strong": true
+      },
+      {
+       "text": " rows, and every row-level protection you've seen so far misses it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "write-skew-and-phantoms.the-pager-rotation",
+   "title": "The pager rotation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 285,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An operations team has a rule: "
+      },
+      {
+       "text": "at least one engineer must hold the pager",
+       "strong": true
+      },
+      {
+       "text": " for every week of the rotation. Engineers can hand off if someone else is still holding it. This week, Priya and Tomas are both on the pager, and both have a family emergency. Within the same second, each clicks \"step off rotation\"."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each click runs this transaction under snapshot isolation:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "BEGIN;\nSELECT count(*) AS holders FROM pager_duty\n WHERE week = '2026-W49' AND active;\n-- application: if holders > 1, I may leave\nUPDATE pager_duty SET active = false\n WHERE week = '2026-W49' AND engineer = :me;\nCOMMIT;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both transactions read from their own snapshot and count "
+      },
+      {
+       "text": "two",
+       "strong": true
+      },
+      {
+       "text": " holders. Both conclude it's fine to leave. Priya's transaction changes Priya's row; Tomas's changes Tomas's row. "
+      },
+      {
+       "text": "They touch different rows",
+       "strong": true
+      },
+      {
+       "text": ", so there is no dirty write and no lost update. Both commit. Now "
+      },
+      {
+       "text": "nobody",
+       "strong": true
+      },
+      {
+       "text": " holds the pager, and the next 3 a.m. alert goes unanswered."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two transactions each count two engineers holding the pager from their snapshots, each decide it is safe to leave, and each update a different row. After both commit, nobody holds the pager.",
+     "caption": "Different rows, same broken rule.",
+     "nodes": [
+      {
+       "id": "r",
+       "label": "Priya's transaction",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "sees 2 holders → sets Priya inactive"
+      },
+      {
+       "id": "db",
+       "label": "pager_duty",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "Priya: off · Tomas: off"
+      },
+      {
+       "id": "k",
+       "label": "Tomas's transaction",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "sees 2 holders → sets Tomas inactive"
+      },
+      {
+       "id": "bad",
+       "label": "Result",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "nobody on the pager"
+      }
+     ],
+     "edges": [
+      {
+       "from": "r",
+       "to": "db"
+      },
+      {
+       "from": "k",
+       "to": "db"
+      },
+      {
+       "from": "db",
+       "to": "bad",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This anomaly is "
+      },
+      {
+       "text": "write skew",
+       "strong": true
+      },
+      {
+       "text": ". Think of it as the lost update's bigger cousin: two transactions read the "
+      },
+      {
+       "text": "same objects",
+       "strong": true
+      },
+      {
+       "text": ", then each updates "
+      },
+      {
+       "text": "some",
+       "strong": true
+      },
+      {
+       "text": " of them. When both happen to change the very same row, that is the dirty-write or lost-update case from earlier lessons. If they update different objects, you get write skew."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Why the usual tools fail"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomic single-row operations",
+          "strong": true
+         },
+         {
+          "text": " don't help; the rule spans several rows."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automatic lost-update detection",
+          "strong": true
+         },
+         {
+          "text": " doesn't trigger; nobody overwrote anybody."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database constraints",
+          "strong": true
+         },
+         {
+          "text": " usually can't express \"at least one row matches\". Some databases offer triggers or materialised views that come close."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What "
+      },
+      {
+       "text": "does",
+       "em": true
+      },
+      {
+       "text": " work: lock the rows the decision depends on."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELECT * FROM pager_duty WHERE week = '2026-W49' AND active FOR UPDATE;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now the second transaction waits for the first, re-reads, sees only one holder, and refuses. Or run at "
+      },
+      {
+       "text": "serializable",
+       "strong": true
+      },
+      {
+       "text": " isolation (Lessons 3.4.7–3.4.9), which catches this automatically."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why doesn't lost-update detection catch the pager-rotation bug?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It only runs on read committed"
+       }
+      ],
+      [
+       {
+        "text": "The two transactions write different rows, so neither overwrote the other's write"
+       }
+      ],
+      [
+       {
+        "text": "The pager table has no index"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Write skew involves updates to different objects based on a shared premise; there's no single row with conflicting writes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "write-skew-and-phantoms.more-examples-of-the-same-shape",
+   "title": "More examples of the same shape",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All of these follow one pattern:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read",
+          "strong": true
+         },
+         {
+          "text": ": a "
+         },
+         {
+          "text": "SELECT",
+          "code": true
+         },
+         {
+          "text": " checks a condition (enough people on the pager? court free? username unused?)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decide",
+          "strong": true
+         },
+         {
+          "text": ": application code acts on the result."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write",
+          "strong": true
+         },
+         {
+          "text": ": an insert, update or delete that "
+         },
+         {
+          "text": "changes the result of step 1",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "System"
+       }
+      ],
+      [
+       {
+        "text": "Check"
+       }
+      ],
+      [
+       {
+        "text": "Write that breaks it"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Court bookings"
+        }
+       ],
+       [
+        {
+         "text": "No booking overlaps 17:00–18:00 on court 2"
+        }
+       ],
+       [
+        {
+         "text": "Insert a booking for court 2 at 17:00"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Ride sharing"
+        }
+       ],
+       [
+        {
+         "text": "Driver has no active trip"
+        }
+       ],
+       [
+        {
+         "text": "Assign two different riders to the same driver"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Usernames"
+        }
+       ],
+       [
+        {
+         "text": "Nobody has taken \"sam\""
+        }
+       ],
+       [
+        {
+         "text": "Insert user \"sam\""
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Spending limits"
+        }
+       ],
+       [
+        {
+         "text": "Total of pending charges + this one ≤ balance"
+        }
+       ],
+       [
+        {
+         "text": "Insert a charge"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(The username case has an easy fix: a "
+      },
+      {
+       "text": "unique constraint",
+       "strong": true
+      },
+      {
+       "text": " makes the second insert fail. Most of the others have no such constraint available.)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "write-skew-and-phantoms.phantoms-locking-what-isnt-there-yet",
+   "title": "Phantoms: locking what isn't there yet",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pager example had a fix: lock the rows you read with "
+      },
+      {
+       "text": "FOR UPDATE",
+       "code": true
+      },
+      {
+       "text": ". Now try a tennis club that books courts:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELECT count(*) FROM court_bookings\n WHERE court = 2 AND starts < '18:00' AND ends > '17:00';\n-- application: if zero clashes, book it\nINSERT INTO court_bookings (court, starts, ends, member)\n     VALUES (2, '17:00', '18:00', 'm-3381');"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When the court is free, the "
+      },
+      {
+       "text": "SELECT",
+       "code": true
+      },
+      {
+       "text": " returns "
+      },
+      {
+       "text": "no rows",
+       "strong": true
+      },
+      {
+       "text": ". There is nothing to lock. Two members can both see an empty slot and both insert a booking."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When one transaction's insert (or update, or delete) changes which rows another transaction's search would return, the newly appearing or disappearing row is called a "
+      },
+      {
+       "text": "phantom",
+       "strong": true
+      },
+      {
+       "text": ". Snapshot isolation stops phantoms in "
+      },
+      {
+       "text": "read-only",
+       "strong": true
+      },
+      {
+       "text": " queries (the snapshot doesn't change), but in read-write transactions like this, phantoms produce write skew."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "write-skew-and-phantoms.materialising-conflicts",
+   "title": "Materialising conflicts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 228,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the problem is that there's no row to lock, you could "
+      },
+      {
+       "text": "create",
+       "strong": true
+      },
+      {
+       "text": " rows to lock. For the tennis club, pre-create a table of slots: one row per court per half hour for the next three months. A booking transaction first locks ("
+      },
+      {
+       "text": "FOR UPDATE",
+       "code": true
+      },
+      {
+       "text": ") the slot rows covering its time range, then checks and inserts the booking. The slot rows hold no booking data; they exist only as "
+      },
+      {
+       "text": "lock objects",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is called "
+      },
+      {
+       "text": "materialising conflicts",
+       "strong": true
+      },
+      {
+       "text": ": you turn a phantom into a concrete row-level lock conflict."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It works, but it's awkward and error-prone, and it leaks a concurrency-control mechanism into your data model. Treat it as a last resort; a "
+      },
+      {
+       "text": "serializable",
+       "strong": true
+      },
+      {
+       "text": " isolation level is usually the better answer."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Write skew is a favourite interview topic because it hides behind \"but we use transactions\". When a design has a check-then-act rule spanning rows (seats, inventory, court or room slots, double spending), say how you'd protect it: serializable isolation, locking the rows read, a unique constraint, or materialised lock rows."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain what a phantom is, using a booking system as the example."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A transaction checks for clashing court bookings and finds none, so there is no row to lock. Another transaction concurrently inserts an overlapping booking, which changes the result of the first one's search. That newly appearing row is a phantom, and both transactions can end up inserting conflicting bookings."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "write-skew-and-phantoms.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write skew: two transactions read the same premise, decide independently, and write different rows, breaking a cross-row rule."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It slips past row locks, atomic operations and lost-update detection."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pattern: SELECT checks a condition, application decides, write changes that condition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Phantoms: writes that change the result of another transaction's search; you can't lock rows that don't exist yet."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fixes: serializable isolation, locking rows read (when they exist), unique constraints, or materialising conflicts as a last resort."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "write-skew-and-phantoms.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 7 · Write Skew and Phantoms · pp. 246–251"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
