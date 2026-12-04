@@ -4,13 +4,935 @@
  "track": "part-4",
  "module": "rate-limiter",
  "title": "Architecture, rules, headers and responses",
- "summary": "",
+ "summary": "Keep counters in a fast in-memory store such as Redis, increment and expire them per request, and load limit rules from configuration. Throttled clients get HTTP 429 with headers telling them their limit, what's left, and when to retry.",
  "core": true,
  "order": 111,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 700,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "fixed-window-sliding-log-sliding-counter"
+ ],
+ "sections": [
+  {
+   "id": "architecture-rules-headers-and-responses.overview",
+   "title": "Architecture, rules, headers and responses",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every algorithm from the last two lessons boils down to the same basic idea: keep a "
+      },
+      {
+       "text": "counter",
+       "strong": true
+      },
+      {
+       "text": " of how many requests a client has sent, and when the counter passes the limit, reject the request. This lesson turns that into an architecture."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-rules-headers-and-responses.where-do-the-counters-live",
+   "title": "Where do the counters live?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 156,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not in a relational database: a disk round trip per request is too slow for something on the critical path of every API call. An "
+      },
+      {
+       "text": "in-memory cache",
+       "strong": true
+      },
+      {
+       "text": " is the natural home:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's "
+         },
+         {
+          "text": "fast",
+          "strong": true
+         },
+         {
+          "text": ": reads and writes take well under a millisecond."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It supports "
+         },
+         {
+          "text": "time-based expiry",
+          "strong": true
+         },
+         {
+          "text": ": counters for old windows vanish on their own."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Redis",
+       "strong": true
+      },
+      {
+       "text": " is the popular choice. Two commands are enough for a simple counter:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "INCR key",
+          "code": true
+         },
+         {
+          "text": ": increment the counter by 1 (creating it at 1 if missing)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "EXPIRE key seconds",
+          "code": true
+         },
+         {
+          "text": ": set a timeout after which the counter is deleted automatically."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A client sends a request to the rate limiter middleware. The middleware fetches the counter from Redis, checks it against the limit, and either rejects the request or forwards it to the API servers and increments the counter in Redis.",
+     "caption": "The middleware checks and bumps a counter in Redis.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "rl",
+       "label": "Rate limiter middleware",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "r",
+       "label": "Redis",
+       "kind": "cache",
+       "row": 1,
+       "col": 1,
+       "note": "counters with expiry"
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "rl"
+      },
+      {
+       "from": "rl",
+       "to": "r",
+       "label": "INCR / EXPIRE",
+       "dir": "both"
+      },
+      {
+       "from": "rl",
+       "to": "api",
+       "label": "under limit"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The flow:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A client sends a request to the rate limiter middleware."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The middleware fetches the counter from the right "
+         },
+         {
+          "text": "bucket",
+          "strong": true
+         },
+         {
+          "text": " in Redis (for example the key "
+         },
+         {
+          "text": "rl:user:42:posts:2026-12-04T10:15",
+          "code": true
+         },
+         {
+          "text": ") and checks whether the limit is reached."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If it "
+         },
+         {
+          "text": "is",
+          "strong": true
+         },
+         {
+          "text": " reached, the request is "
+         },
+         {
+          "text": "rejected",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Under the limit: forward the request to the API servers and "
+         },
+         {
+          "text": "bump",
+          "strong": true
+         },
+         {
+          "text": " the counter in Redis."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-rules-headers-and-responses.rate-limiting-rules",
+   "title": "Rate-limiting rules",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 131,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Who decides what the limits are? "
+      },
+      {
+       "text": "Rules",
+       "strong": true
+      },
+      {
+       "text": ", usually written in configuration files and stored on disk. They're defined per "
+      },
+      {
+       "text": "domain",
+       "strong": true
+      },
+      {
+       "text": " (which kind of traffic) and "
+      },
+      {
+       "text": "descriptor",
+       "strong": true
+      },
+      {
+       "text": " (what to count by). A photo-sharing app's rules might look like this:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "domain: uploads\ndescriptors:\n  - key: plan\n    value: free\n    rate_limit:\n      unit: hour\n      requests_per_unit: 20"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That says: accounts on the free plan may upload at most 20 photos an hour. Another rule protects account recovery:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "domain: auth\ndescriptors:\n  - key: action\n    value: password_reset\n    rate_limit:\n      unit: hour\n      requests_per_unit: 3"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At most 3 password-reset emails per hour per account: enough for a forgetful user, too few for someone trying to spam an inbox. (This YAML style follows the open-source rate-limit service used with the Envoy proxy.)"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Getting rules to the limiter"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Workers "
+      },
+      {
+       "text": "pull rules from disk",
+       "strong": true
+      },
+      {
+       "text": " (or a config service) periodically and store them in a "
+      },
+      {
+       "text": "cache",
+       "strong": true
+      },
+      {
+       "text": ". The rate limiter middleware reads rules from that cache, never from disk on the request path."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-rules-headers-and-responses.what-happens-to-a-throttled-request",
+   "title": "What happens to a throttled request?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 56,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a request is rate limited:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client gets back "
+         },
+         {
+          "text": "HTTP 429 Too Many Requests",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Depending on the use case, the request may instead be "
+         },
+         {
+          "text": "queued",
+          "strong": true
+         },
+         {
+          "text": " to process later. For example, if orders are rate limited because the system is overloaded, you might keep them to process when capacity frees up, rather than throwing them away."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-rules-headers-and-responses.telling-clients-where-they-stand",
+   "title": "Telling clients where they stand",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a client know it's being throttled, or how close it is? Through "
+      },
+      {
+       "text": "HTTP response headers",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Header"
+       }
+      ],
+      [
+       {
+        "text": "Meaning"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "X-Ratelimit-Limit",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "How many calls the client may make per time window"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "X-Ratelimit-Remaining",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "How many calls remain in the current window"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "X-Ratelimit-Retry-After",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "How many seconds to wait before trying again without being throttled"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A 429 response always includes the retry header, so well-behaved clients back off for exactly the right time instead of hammering the service. (The standard "
+      },
+      {
+       "text": "Retry-After",
+       "code": true
+      },
+      {
+       "text": " header and the newer IETF "
+      },
+      {
+       "text": "RateLimit",
+       "code": true
+      },
+      {
+       "text": " headers carry the same information in standard form.)"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "HTTP/1.1 429 Too Many Requests\nX-Ratelimit-Limit: 5\nX-Ratelimit-Remaining: 0\nX-Ratelimit-Retry-After: 42"
+    }
+   ]
+  },
+  {
+   "id": "architecture-rules-headers-and-responses.putting-it-together",
+   "title": "Putting it together",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Rules live on disk and are loaded by workers into a cache. The rate limiter middleware reads rules from the cache and counters from Redis. Allowed requests go to the API servers; throttled ones either get a 429 response or are placed in a queue for later processing.",
+     "caption": "Rules from config, counters in Redis, 429 or queue for the excess.",
+     "nodes": [
+      {
+       "id": "cfg",
+       "label": "Rules on disk",
+       "kind": "store",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "w",
+       "label": "Workers",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "load rules"
+      },
+      {
+       "id": "rc",
+       "label": "Rules cache",
+       "kind": "cache",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "rl",
+       "label": "Rate limiter middleware",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "redis",
+       "label": "Redis counters",
+       "kind": "cache",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "q",
+       "label": "Message queue",
+       "kind": "queue",
+       "row": 2,
+       "col": 2,
+       "note": "optional: later"
+      }
+     ],
+     "edges": [
+      {
+       "from": "cfg",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "rc"
+      },
+      {
+       "from": "rc",
+       "to": "rl",
+       "label": "rules"
+      },
+      {
+       "from": "c",
+       "to": "rl"
+      },
+      {
+       "from": "rl",
+       "to": "redis",
+       "dir": "both"
+      },
+      {
+       "from": "rl",
+       "to": "api",
+       "label": "allowed"
+      },
+      {
+       "from": "rl",
+       "to": "q",
+       "label": "throttled",
+       "style": "dashed"
+      },
+      {
+       "from": "rl",
+       "to": "c",
+       "label": "429 + headers",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rules are stored on disk; workers frequently pull them into the rules cache."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A client request reaches the rate limiter middleware first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The middleware loads rules from the cache and counters (with last-request timestamps where the algorithm needs them) from Redis."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Based on the response:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Not limited",
+             "strong": true
+            },
+            {
+             "text": ": forward to the API servers."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Limited",
+             "strong": true
+            },
+            {
+             "text": ": return 429 with headers, and either drop the request or put it on a queue."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why store rate-limit counters in Redis rather than a relational database?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Redis has better SQL support"
+       }
+      ],
+      [
+       {
+        "text": "The check runs on every request, so it needs in-memory speed, and Redis supports per-key expiry for windows"
+       }
+      ],
+      [
+       {
+        "text": "Relational databases can't store integers"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Low latency and automatic expiry are exactly what per-request counters need."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A client gets HTTP 429 with "
+        },
+        {
+         "text": "X-Ratelimit-Retry-After: 30",
+         "code": true
+        },
+        {
+         "text": ". What should a well-behaved client do?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stop sending requests to that endpoint and wait 30 seconds before retrying. The header tells it exactly when the limit will allow a new request, so it avoids wasting calls that would also be rejected."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-rules-headers-and-responses.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Counters belong in a fast in-memory store with expiry, typically Redis ("
+         },
+         {
+          "text": "INCR",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "EXPIRE",
+          "code": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rules are configuration (domain, key, unit, requests per unit), pulled by workers into a cache."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Throttled requests get HTTP 429, or are queued for later when dropping them would be costly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Headers tell clients their limit, remaining calls, and when to retry."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Middleware reads rules from the cache and counters from Redis, then forwards, rejects, or queues."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "architecture-rules-headers-and-responses.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 4 · High-level architecture; Rate limiting rules; Exceeding the rate limit; Rate limiter headers"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

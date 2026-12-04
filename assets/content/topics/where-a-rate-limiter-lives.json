@@ -4,13 +4,852 @@
  "track": "part-4",
  "module": "rate-limiter",
  "title": "Where a rate limiter lives",
- "summary": "",
+ "summary": "A rate limiter caps how many requests a client may send in a period. It protects against abuse and overload and saves money. It can live in the client, in the server code, or in middleware such as an API gateway; where you put it depends on your stack and control.",
  "core": true,
  "order": 108,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 837,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "clarify-the-problem-and-the-scope",
+  "message-queues-logging-metrics-and-automation"
+ ],
+ "sections": [
+  {
+   "id": "where-a-rate-limiter-lives.overview",
+   "title": "Where a rate limiter lives",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Part 4 is a run of classic design problems. Each one reuses the foundations from Parts 1–3 and adds one or two new ideas. First up: the "
+      },
+      {
+       "text": "rate limiter",
+       "strong": true
+      },
+      {
+       "text": ", a small component that sits in front of almost every public API."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-a-rate-limiter-lives.what-it-does",
+   "title": "What it does",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 74,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "rate limiter",
+       "strong": true
+      },
+      {
+       "text": " controls how fast a client, or a whole class of clients, may send traffic. If a client sends more requests than the limit allows within a period, the extra requests are "
+      },
+      {
+       "text": "blocked",
+       "strong": true
+      },
+      {
+       "text": " (or delayed). Everyday examples:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A user may create "
+         },
+         {
+          "text": "no more than 2 posts per second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An IP address may open "
+         },
+         {
+          "text": "at most 10 accounts per day",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A device may claim a reward "
+         },
+         {
+          "text": "no more than 5 times a week",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-a-rate-limiter-lives.why-bother",
+   "title": "Why bother",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 133,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stop resource starvation from denial-of-service.",
+          "strong": true
+         },
+         {
+          "text": " Whether it's an attack or a buggy client stuck in a retry loop, a flood of requests can exhaust servers for everyone. Public APIs from large platforms limit almost every endpoint: for example, a social network might cap how many posts an account may publish in three hours, and a cloud service might cap how many API calls a project may make per minute."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cut costs.",
+          "strong": true
+         },
+         {
+          "text": " Fewer servers are needed when excess traffic is dropped early. It matters even more when your system calls "
+         },
+         {
+          "text": "paid third-party APIs",
+          "strong": true
+         },
+         {
+          "text": " per request (credit checks, payments, address lookup, mapping), where every unnecessary call is money."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prevent overload.",
+          "strong": true
+         },
+         {
+          "text": " Filtering out traffic from misbehaving bots and users keeps latency normal for everyone else (Lesson 3.5.3 showed how queues blow up near capacity)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-a-rate-limiter-lives.step-1-questions-to-ask",
+   "title": "Step 1: questions to ask",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 158,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The interviewer will expect you to scope it. Typical questions, and the answers this module assumes:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Assumed answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Client-side or server-side?"
+        }
+       ],
+       [
+        {
+         "text": "Server-side API",
+         "strong": true
+        },
+        {
+         "text": " rate limiter"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Throttle by what? IP, user ID, something else?"
+        }
+       ],
+       [
+        {
+         "text": "Flexible",
+         "strong": true
+        },
+        {
+         "text": ": support different rule types"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Scale?"
+        }
+       ],
+       [
+        {
+         "text": "Startup or large company: must handle "
+        },
+        {
+         "text": "a large number of requests",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Distributed environment?"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        },
+        {
+         "text": ", many servers"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Separate service or in the app code?"
+        }
+       ],
+       [
+        {
+         "text": "Your call",
+         "strong": true
+        },
+        {
+         "text": ", a design decision"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Tell users when they're throttled?"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From that, the requirements:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Accurately limit",
+          "strong": true
+         },
+         {
+          "text": " excessive requests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low latency",
+          "strong": true
+         },
+         {
+          "text": ": the limiter must not slow down normal requests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use as little memory as possible.",
+          "strong": true
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Distributed",
+          "strong": true
+         },
+         {
+          "text": ": one limit shared across many servers or processes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exception handling",
+          "strong": true
+         },
+         {
+          "text": ": clear responses when a request is throttled."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High fault tolerance",
+          "strong": true
+         },
+         {
+          "text": ": if the limiter (say, its cache) fails, the whole system must not go down."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which reason for rate limiting is about money rather than reliability?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Preventing a retry storm from exhausting servers"
+       }
+      ],
+      [
+       {
+        "text": "Avoiding unnecessary calls to a paid third-party API"
+       }
+      ],
+      [
+       {
+        "text": "Keeping latency stable for well-behaved users"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each call to a pay-per-request API costs money, so blocking excess calls saves directly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-a-rate-limiter-lives.where-to-put-it",
+   "title": "Where to put it",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 342,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are three places it could go."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 1: in the client"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clients can throttle themselves, but "
+      },
+      {
+       "text": "don't rely on it",
+       "strong": true
+      },
+      {
+       "text": " for protection. Client code can be modified by anyone, and you often don't control every client implementation. Client-side limiting is a courtesy, not a defence."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 2: in the API servers"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each server checks limits in its own code before handling the request."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The client sends requests directly to API servers, and the rate limiting logic runs inside each API server.",
+     "caption": "Limiting inside the application servers.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "rate limiter inside"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "api"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 3: as middleware"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Put a "
+      },
+      {
+       "text": "rate-limiting middleware",
+       "strong": true
+      },
+      {
+       "text": " in front of the API servers. It sees every request first and either passes it on or rejects it with "
+      },
+      {
+       "text": "HTTP 429 Too Many Requests",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Requests from a client pass through rate limiter middleware. Allowed requests continue to the API servers; requests over the limit are rejected with HTTP 429.",
+     "caption": "The middleware passes the first two requests and rejects the third with 429.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "rl",
+       "label": "Rate limiter middleware",
+       "kind": "lb",
+       "row": 0,
+       "col": 1,
+       "note": "limit: 2 per second"
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "rej",
+       "label": "429 Too Many Requests",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "rl",
+       "label": "3 requests in 1 s"
+      },
+      {
+       "from": "rl",
+       "to": "api",
+       "label": "first 2 pass"
+      },
+      {
+       "from": "rl",
+       "to": "rej",
+       "label": "3rd rejected",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With microservices, this middleware is usually part of an "
+      },
+      {
+       "text": "API gateway",
+       "strong": true
+      },
+      {
+       "text": ": a fully managed or self-hosted component that also handles SSL termination, authentication, IP allow-lists, serving static content and more. Most cloud providers offer gateways with built-in rate limiting."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How to choose"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's no single right answer. Consider:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Your stack.",
+          "strong": true
+         },
+         {
+          "text": " Is your language efficient enough to implement limiting on the server side? If the logic runs in application code, you have full control."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The algorithm.",
+          "strong": true
+         },
+         {
+          "text": " In your own code you can choose any algorithm (Lessons 4.1.2–4.1.3). A third-party gateway may support only some."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What you already have.",
+          "strong": true
+         },
+         {
+          "text": " If you already run an API gateway for authentication and other cross-cutting concerns, adding rate limiting there is natural."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Engineering effort.",
+          "strong": true
+         },
+         {
+          "text": " Building your own takes time. Without the people for it, a commercial gateway is a better option."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Where to limit",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In-app limiting gives full control over algorithms and rules but costs engineering time and spreads logic across services. Gateway limiting centralises it and comes off the shelf, but you're limited to what the gateway supports. Client-side limiting is never a security boundary."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team already runs an API gateway for authentication, has a small platform team, and needs a simple per-user limit. Where should the rate limiter go, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the API gateway. It already sees every request and handles cross-cutting concerns, the simple per-user rule is likely supported out of the box, and the small team avoids building and operating a custom limiter."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-a-rate-limiter-lives.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 65,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A rate limiter caps requests per client or group in a time window and blocks the excess."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reasons: resist denial-of-service and retry storms, cut costs (especially paid third-party calls), prevent overload."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requirements here: accurate, low-latency, memory-efficient, distributed, clear throttling responses, fault-tolerant."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client-side limits aren't a defence; choose between in-app logic and middleware or an API gateway based on stack, algorithms, existing infrastructure and team capacity."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "where-a-rate-limiter-lives.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 4 · Design a rate limiter (introduction); Step 1 – Understand the problem and establish design scope; Where to put the rate limiter?"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -1874,9 +1874,58 @@
    "title": "Rate limiter",
    "refs": "SDI-1 ch. 4",
    "order": 16,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 11,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why and where:",
+       "strong": true
+      },
+      {
+       "text": " limit requests per client to resist abuse, cut costs and prevent overload. Never trust client-side limits; put the limiter in app code or middleware such as an API gateway, depending on stack, algorithms, existing infrastructure and team."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Algorithms:",
+       "strong": true
+      },
+      {
+       "text": " token bucket (refill rate + capacity, allows bursts); leaking bucket (FIFO queue drained at a fixed rate, smooth output); fixed window counter (simple, edges allow up to 2×); sliding window log (exact, memory-heavy); sliding window counter (current + previous × overlap, cheap and close)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Architecture:",
+       "strong": true
+      },
+      {
+       "text": " counters in Redis (INCR, EXPIRE); rules in config loaded into a cache; throttled requests get 429 (or are queued) with limit, remaining and retry-after headers."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Distributed:",
+       "strong": true
+      },
+      {
+       "text": " atomic Lua or INCR-then-check to avoid races; shared store instead of sticky sessions; edge deployment with eventually consistent counters; monitor rule effectiveness; decide fail-open vs fail-closed."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "where-a-rate-limiter-lives",
     "token-bucket-and-leaking-bucket",

@@ -1,0 +1,107 @@
+summary: |
+  **Why and where:** limit requests per client to resist abuse, cut costs and prevent overload. Never trust client-side limits; put the limiter in app code or middleware such as an API gateway, depending on stack, algorithms, existing infrastructure and team.
+
+  **Algorithms:** token bucket (refill rate + capacity, allows bursts); leaking bucket (FIFO queue drained at a fixed rate, smooth output); fixed window counter (simple, edges allow up to 2×); sliding window log (exact, memory-heavy); sliding window counter (current + previous × overlap, cheap and close).
+
+  **Architecture:** counters in Redis (INCR, EXPIRE); rules in config loaded into a cache; throttled requests get 429 (or are queued) with limit, remaining and retry-after headers.
+
+  **Distributed:** atomic Lua or INCR-then-check to avoid races; shared store instead of sticky sessions; edge deployment with eventually consistent counters; monitor rule effectiveness; decide fail-open vs fail-closed.
+quiz:
+  - q: Why can't client-side rate limiting be relied on?
+    options: [It's too slow, Clients can be modified or replaced by anyone, It needs Redis, Browsers block it]
+    answer: 1
+    why: The server can't trust clients to throttle themselves.
+    lesson: 4.1.1
+  - q: Which status code tells a client it has been rate limited?
+    options: ["400", "403", "429", "503"]
+    answer: 2
+    why: 429 Too Many Requests.
+    lesson: 4.1.1
+  - q: Which algorithm allows short bursts up to a fixed size while enforcing an average rate?
+    options: [Leaking bucket, Token bucket, Sliding window log, Fixed window counter]
+    answer: 1
+    why: Accumulated tokens can be spent at once, up to the bucket capacity.
+    lesson: 4.1.2
+  - q: Which algorithm produces a constant output rate?
+    options: [Token bucket, Leaking bucket, Sliding window counter, Fixed window counter]
+    answer: 1
+    why: Requests are queued and drained at a fixed pace.
+    lesson: 4.1.2
+  - q: What is the fixed window counter's main weakness?
+    options: [High memory use, Bursts at window edges can pass up to twice the limit, It can't reset, It needs timestamps]
+    answer: 1
+    why: Two adjacent windows can each be full around their shared boundary.
+    lesson: 4.1.3
+  - q: Which algorithm is exact but stores a timestamp per request?
+    options: [Sliding window counter, Sliding window log, Token bucket, Fixed window counter]
+    answer: 1
+    why: It keeps the full log of timestamps inside the rolling window.
+    lesson: 4.1.3
+  - q: Limit 6 per minute; previous minute 4 requests; current minute 2; request arrives halfway through. Sliding window counter estimate?
+    options: ["2", "4", "6", "8"]
+    answer: 1
+    why: 2 + 4 × 0.5 = 4, so the request is allowed.
+    lesson: 4.1.3
+  - q: Which header tells a throttled client how long to wait?
+    options: [X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Retry-After, Cache-Control]
+    answer: 2
+    why: It gives the number of seconds until a retry will be allowed.
+    lesson: 4.1.4
+  - q: Where should the middleware read rate-limit rules from on each request?
+    options: [Disk, A cache populated by workers, The client, The API servers]
+    answer: 1
+    why: Reading rules from disk on the request path would be too slow.
+    lesson: 4.1.4
+  - q: Two limiter instances read counter 3 (limit 4) and both write 4. What fixes this without slow locks?
+    options: [Sticky sessions, An atomic Lua script or INCR-then-check in Redis, Bigger windows, More Redis replicas]
+    answer: 1
+    why: Atomic operations remove the read-check-write gap.
+    lesson: 4.1.5
+  - q: Why is a centralised counter store preferred over sticky sessions?
+    options: [It's cheaper, Sticky sessions don't scale or rebalance well, Sticky sessions are insecure, Redis requires it]
+    answer: 1
+    why: A shared store lets any limiter instance serve any client.
+    lesson: 4.1.5
+exercise:
+  title: Design a rate limiter
+  problem: |
+    Design a server-side rate limiter for a public API used by millions of clients across several regions. It must support flexible rules (per user, per IP, per endpoint), add very little latency, use little memory, work across many servers, tell clients when they're throttled, and not take the API down if it fails.
+  steps:
+    - title: Clarify requirements
+      prompt: |
+        What would you ask, and which requirements would you agree on?
+      model: |
+        Ask: client- or server-side? Throttle by IP, user ID or other keys? Scale? Distributed? Separate service or in-app? Inform throttled users?
+
+        Requirements: accurate limiting; low latency; low memory; distributed across servers; clear exceptions (429 + headers); fault tolerant: a limiter failure mustn't take down the API.
+    - title: Place the limiter
+      prompt: |
+        Where should the limiter run, and what drives that choice?
+      model: |
+        Not in clients (untrusted). Either inside the API servers or as middleware, typically an **API gateway**. Choose by stack, algorithm flexibility needed, whether a gateway already exists, and engineering capacity. For a large public API, a dedicated middleware layer or gateway centralises the logic.
+    - title: Choose an algorithm
+      prompt: |
+        Compare at least three algorithms and pick one for this API. Justify it.
+      model: |
+        Token bucket: allows bursts, memory-light, two parameters. Leaking bucket: smooth output, but stale requests can block new ones. Fixed window: simple but edge bursts up to 2×. Sliding log: exact but memory-heavy. Sliding counter: two counters, very close approximation.
+
+        For a public API, **token bucket** (burst-friendly, cheap) or **sliding window counter** (smooth, cheap) are strong choices; state which and why.
+    - title: High-level architecture
+      prompt: |
+        Sketch the request flow, where counters and rules live, and what a throttled client receives.
+      model: |
+        Client → limiter middleware → API servers. Counters in **Redis** (atomic increments, expiry). Rules in config files, loaded by workers into a **rules cache**. Over the limit: **HTTP 429** with `X-Ratelimit-Limit`, `-Remaining` and `-Retry-After`; optionally enqueue the request for later instead of dropping it.
+    - title: Distributed concerns and wrap-up
+      prompt: |
+        How do you avoid races and keep counts consistent across many limiter instances and regions? What do you monitor, and what if Redis fails?
+      model: |
+        **Races:** atomic Lua script or INCR-then-check; sorted-set transactions for sliding logs; avoid locks. **Sync:** shared Redis, not sticky sessions. **Performance:** limiters at edge locations near users; eventually consistent cross-region counters. **Monitoring:** allowed vs throttled per rule, false positives during traffic spikes, limiter latency, store errors; tune rules that are too strict or loose. **Failure:** fail open for general APIs (maybe with a local fallback limit), fail closed for sensitive endpoints. Extras: hard vs soft limits, layer 3 limiting, client back-off guidance.
+  rubric:
+    - Clarifies scope and lists the six requirements
+    - Rejects client-side limiting and justifies placement (in-app vs gateway)
+    - Explains at least three algorithms with trade-offs and picks one with reasons
+    - Stores counters in an in-memory store with expiry and keeps rules in cached configuration
+    - Returns 429 with limit, remaining and retry-after headers; considers queueing
+    - Prevents race conditions with atomic operations rather than locks
+    - Uses a shared counter store instead of sticky sessions, and discusses multi-region latency
+    - Covers monitoring and fail-open vs fail-closed behaviour

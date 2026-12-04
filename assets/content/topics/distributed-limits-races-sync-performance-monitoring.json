@@ -4,13 +4,999 @@
  "track": "part-4",
  "module": "rate-limiter",
  "title": "Distributed limits: races, sync, performance, monitoring",
- "summary": "",
+ "summary": "With many limiter instances, read-then-increment races let extra requests through; use atomic scripts or sorted sets. Share counters in a central store rather than relying on sticky sessions, serve users from nearby edges, accept eventual consistency, and monitor whether rules are too strict or too loose.",
  "core": true,
  "order": 112,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 937,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "architecture-rules-headers-and-responses",
+  "preventing-lost-updates"
+ ],
+ "sections": [
+  {
+   "id": "distributed-limits-races-sync-performance-monitoring.overview",
+   "title": "Distributed limits: races, sync, performance, monitoring",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One rate limiter on one server is easy. Real systems run "
+      },
+      {
+       "text": "many",
+       "strong": true
+      },
+      {
+       "text": " limiter instances across many servers and regions, all enforcing the same limits. Two problems appear: "
+      },
+      {
+       "text": "race conditions",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "synchronisation",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-limits-races-sync-performance-monitoring.race-conditions",
+   "title": "Race conditions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 245,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At a high level, the limiter does:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read",
+          "strong": true
+         },
+         {
+          "text": " the counter from Redis."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Check",
+          "strong": true
+         },
+         {
+          "text": " whether "
+         },
+         {
+          "text": "counter + 1",
+          "code": true
+         },
+         {
+          "text": " exceeds the limit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If not, "
+         },
+         {
+          "text": "write",
+          "strong": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "counter + 1",
+          "code": true
+         },
+         {
+          "text": " back."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's a read-modify-write cycle, and you know from Lesson 3.4.5 what happens with two of them in parallel. Suppose the counter is "
+      },
+      {
+       "text": "3",
+       "strong": true
+      },
+      {
+       "text": " and the limit is "
+      },
+      {
+       "text": "4",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Request A reads 3. Request B, on another limiter instance, also reads 3."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each checks: 3 + 1 = 4, within the limit. Each writes "
+         },
+         {
+          "text": "4",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both requests got through, and the counter says 4 when it should be 5. Under heavy concurrency, many requests can slip past the limit this way."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two limiter instances read the same counter value 3 from Redis at the same time. Each decides 4 is within the limit and writes 4. Two requests pass, but the counter ends at 4 instead of 5.",
+     "caption": "Two read-check-write cycles overlap and one increment is lost.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Limiter A",
+       "kind": "lb",
+       "row": 0,
+       "col": 0,
+       "note": "reads 3 → writes 4"
+      },
+      {
+       "id": "r",
+       "label": "Redis counter",
+       "kind": "cache",
+       "row": 0,
+       "col": 1,
+       "note": "3 → 4 (should be 5)"
+      },
+      {
+       "id": "b",
+       "label": "Limiter B",
+       "kind": "lb",
+       "row": 0,
+       "col": 2,
+       "note": "reads 3 → writes 4"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "r",
+       "dir": "both"
+      },
+      {
+       "from": "b",
+       "to": "r",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Fixes"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Locks",
+          "strong": true
+         },
+         {
+          "text": " are the obvious answer, but they slow the system down significantly, which defeats the \"low latency\" requirement."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomic operations in the store.",
+          "strong": true
+         },
+         {
+          "text": " Do the read, check and write as "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " atomic step inside Redis:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "A "
+            },
+            {
+             "text": "Lua script",
+             "strong": true
+            },
+            {
+             "text": " runs atomically in Redis: it can read the counter, compare with the limit, increment and set expiry with no other command interleaving."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Sorted sets",
+             "strong": true
+            },
+            {
+             "text": " suit sliding-window logs: add the timestamp, trim old entries and count in a single transaction ("
+            },
+            {
+             "text": "MULTI",
+             "code": true
+            },
+            {
+             "text": "/"
+            },
+            {
+             "text": "EXEC",
+             "code": true
+            },
+            {
+             "text": ")."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "For a plain fixed-window counter, "
+            },
+            {
+             "text": "INCR",
+             "code": true
+            },
+            {
+             "text": " itself is atomic: increment first, then check the returned value. The request is allowed only if the new value is within the limit."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "-- Lua, run atomically inside Redis\nlocal n = redis.call('INCR', KEYS[1])\nif n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[2]) end\nif n > tonumber(ARGV[1]) then return 0 end   -- reject\nreturn 1                                     -- allow"
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is \"increment first, then check the returned value\" safe while \"read, check, then write\" isn't?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "INCR is faster"
+       }
+      ],
+      [
+       {
+        "text": "INCR is a single atomic operation, so concurrent requests each get a distinct new value and none can share a stale read"
+       }
+      ],
+      [
+       {
+        "text": "Reading from Redis is unreliable"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The atomic increment removes the gap where two requests could read the same old value."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-limits-races-sync-performance-monitoring.synchronisation",
+   "title": "Synchronisation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 116,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Millions of users mean "
+      },
+      {
+       "text": "many",
+       "strong": true
+      },
+      {
+       "text": " limiter servers. Requests from one client can land on different limiter instances:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client 1's first request goes to limiter 1; its next request goes to limiter 2."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If each limiter kept its "
+         },
+         {
+          "text": "own",
+          "strong": true
+         },
+         {
+          "text": " counters, neither would know about the other's requests, and the client would get double the limit."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two clients send requests through two rate limiter instances. Without shared state, limiter 1 doesn't know what limiter 2 has counted for the same client. Both limiters read and write counters in one shared Redis instead.",
+     "caption": "A shared store gives every limiter the same view of each client.",
+     "nodes": [
+      {
+       "id": "c1",
+       "label": "Client 1",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "c2",
+       "label": "Client 2",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "l1",
+       "label": "Rate limiter 1",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "l2",
+       "label": "Rate limiter 2",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "r",
+       "label": "Redis",
+       "kind": "cache",
+       "row": 0,
+       "col": 2,
+       "note": "shared counters"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c1",
+       "to": "l1"
+      },
+      {
+       "from": "c1",
+       "to": "l2",
+       "style": "dashed"
+      },
+      {
+       "from": "c2",
+       "to": "l2"
+      },
+      {
+       "from": "l1",
+       "to": "r",
+       "dir": "both"
+      },
+      {
+       "from": "l2",
+       "to": "r",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Options:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sticky sessions",
+          "strong": true
+         },
+         {
+          "text": ": always route a client to the same limiter. It works, but it's neither scalable nor flexible: you lose free load balancing and suffer when a limiter dies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A centralised data store",
+          "strong": true
+         },
+         {
+          "text": " such as Redis: every limiter reads and writes the same counters. This is the better approach, and it's what the architecture in Lesson 4.1.4 already does."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-limits-races-sync-performance-monitoring.performance",
+   "title": "Performance",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two common optimisations:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-data-center, edge deployment.",
+          "strong": true
+         },
+         {
+          "text": " Latency is high for users far from a data center. Large CDN and edge platforms run rate limiting in hundreds of edge locations, and traffic is automatically routed to the nearest one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Eventual consistency for counters.",
+          "strong": true
+         },
+         {
+          "text": " Synchronising counters across regions on every request would be slow. Each region can keep local counters and sync them with others in the background, accepting that a client may briefly exceed its limit by a little (Lesson 3.6.1). For most rate limits, that's an acceptable trade for low latency."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-limits-races-sync-performance-monitoring.monitoring",
+   "title": "Monitoring",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 98,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "After launch, gather analytics to check whether the limiter is "
+      },
+      {
+       "text": "effective",
+       "strong": true
+      },
+      {
+       "text": ". Primarily you want to know whether:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The algorithm is effective",
+          "strong": true
+         },
+         {
+          "text": ": for example, a flash sale brings bursts of traffic, and a strict fixed window might reject too many legitimate shoppers. A token bucket that allows bursts may fit better."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The rules are effective",
+          "strong": true
+         },
+         {
+          "text": ": if too many valid requests are dropped, the rules are "
+         },
+         {
+          "text": "too strict",
+          "strong": true
+         },
+         {
+          "text": "; relax them. If abusive traffic still overwhelms backends, they're "
+         },
+         {
+          "text": "too loose",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Useful metrics: requests allowed vs throttled per rule, 429 rate per client and endpoint, limiter latency, Redis errors, and backend load."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-limits-races-sync-performance-monitoring.wrap-up-topics-for-interviews",
+   "title": "Wrap-up topics for interviews",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 264,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With spare time, mention:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard vs soft limits.",
+          "strong": true
+         },
+         {
+          "text": " Hard: requests can never exceed the threshold. Soft: requests may briefly exceed it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Limiting at different layers.",
+          "strong": true
+         },
+         {
+          "text": " This module limited at the application layer (HTTP, layer 7). You can also limit by IP address at the network layer (layer 3) with firewall rules such as iptables."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoiding being limited",
+          "strong": true
+         },
+         {
+          "text": ", as a client:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Use "
+            },
+            {
+             "text": "client-side caching",
+             "strong": true
+            },
+            {
+             "text": " to avoid unnecessary calls."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Understand the limit and "
+            },
+            {
+             "text": "don't send too many requests",
+             "strong": true
+            },
+            {
+             "text": " in a short window."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Catch exceptions and errors",
+             "strong": true
+            },
+            {
+             "text": " so the client recovers gracefully."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Add "
+            },
+            {
+             "text": "back-off",
+             "strong": true
+            },
+            {
+             "text": " with enough time between retries (exponential backoff with jitter)."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fail open vs fail closed.",
+          "strong": true
+         },
+         {
+          "text": " If Redis is down, do you allow everything (availability) or block everything (protection)? Most public APIs "
+         },
+         {
+          "text": "fail open",
+          "strong": true
+         },
+         {
+          "text": " so the limiter never takes down the product; sensitive endpoints such as logins may fail closed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Strong rate limiter answers mention: atomic counter updates (Lua or INCR-then-check) to avoid races, a shared store instead of sticky sessions, edge deployment with eventually consistent counters, what happens if the counter store fails (fail open vs closed), and monitoring to tune rules."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your Redis cluster for rate-limit counters goes down. Should the limiter allow or block requests? Discuss."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It depends on what the limiter protects. Failing open (allow) keeps the product available but removes protection while Redis is down, which suits most general APIs. Failing closed (block) protects sensitive or costly endpoints such as login or paid third-party calls, at the cost of an outage. Many systems fail open by default with a local in-memory fallback limit, and fail closed only for critical endpoints."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-limits-races-sync-performance-monitoring.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concurrent read-check-write cycles let extra requests through; use atomic Redis operations (Lua scripts, INCR-then-check, sorted-set transactions) rather than slow locks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Share counters in a central store; sticky sessions don't scale."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deploy limiters near users and accept eventually consistent counters for speed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitor whether the algorithm and rules are too strict or too loose."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Discuss hard vs soft limits, layer 3 vs layer 7, client-side good behaviour, and fail-open vs fail-closed."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-limits-races-sync-performance-monitoring.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 4 · Rate limiter in a distributed environment; Race condition; Synchronization issue; Performance optimization; Monitoring; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
