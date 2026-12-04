@@ -4,13 +4,657 @@
  "track": "part-2",
  "module": "encoding-and-evolution",
  "title": "Why encoding matters: compatibility in both directions",
- "summary": "",
+ "summary": "Data lives as objects in memory and as bytes on disks and networks. During every upgrade old and new code run side by side, so encodings must work backwards and forwards.",
  "core": true,
  "order": 45,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 780,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "writing-to-column-stores-data-cubes-and"
+ ],
+ "sections": [
+  {
+   "id": "why-encoding-matters-compatibility-in-both-directions.overview",
+   "title": "Why encoding matters: compatibility in both directions",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Applications change constantly. Features are added, requirements shift, and the data an application stores changes shape with them: a new field here, a field that now holds a list instead of a single value there. Module 2.1 showed that some databases enforce a schema and others interpret structure when reading. Either way, when the "
+      },
+      {
+       "text": "format",
+       "em": true
+      },
+      {
+       "text": " of data changes, the "
+      },
+      {
+       "text": "code",
+       "em": true
+      },
+      {
+       "text": " that reads and writes it must change too. And in any real system, that code cannot all change at the same instant."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-encoding-matters-compatibility-in-both-directions.two-worlds-objects-and-bytes",
+   "title": "Two worlds: objects and bytes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 115,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Programs work with data in (at least) two representations:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In memory",
+          "strong": true
+         },
+         {
+          "text": ": objects, structs, lists, hash maps, trees, linked together with pointers and optimised for the CPU to access and manipulate."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "As a self-contained sequence of bytes",
+          "strong": true
+         },
+         {
+          "text": ": what you write to a file or send over a network. Pointers mean nothing to another process, so this representation looks completely different."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Translating from the in-memory form to bytes is called "
+      },
+      {
+       "text": "encoding",
+       "strong": true
+      },
+      {
+       "text": " (also "
+      },
+      {
+       "text": "serialisation",
+       "em": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "marshalling",
+       "em": true
+      },
+      {
+       "text": "). The reverse is "
+      },
+      {
+       "text": "decoding",
+       "strong": true
+      },
+      {
+       "text": " ("
+      },
+      {
+       "text": "parsing",
+       "em": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "deserialisation",
+       "em": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "unmarshalling",
+       "em": true
+      },
+      {
+       "text": ")."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Encoding",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Turning an in-memory data structure into a byte sequence that can be stored or transmitted, so that another process, possibly a different program written in a different language at a later time, can decode it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-encoding-matters-compatibility-in-both-directions.why-old-and-new-code-always-overlap",
+   "title": "Why old and new code always overlap",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 106,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When you change an application's data format, you usually cannot switch every component at once."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Servers",
+          "strong": true
+         },
+         {
+          "text": " are upgraded with a "
+         },
+         {
+          "text": "rolling upgrade",
+          "strong": true
+         },
+         {
+          "text": ": a few nodes at a time, checking each batch is healthy before continuing (Lesson 1.1.2). During the rollout, old and new versions run side by side and talk to the same database and to each other."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client applications",
+          "strong": true
+         },
+         {
+          "text": " (mobile and desktop apps) are at the mercy of their users, who may not install an update for months. Some never do."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So, for a while, possibly a long while, "
+      },
+      {
+       "text": "old code and new code coexist",
+       "strong": true
+      },
+      {
+       "text": ", and both read and write the same data."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "During a rolling upgrade, servers running old and new versions read and write the same database and serve both old and new mobile app versions.",
+     "caption": "Mid-rollout, every combination of old and new talks to every other.",
+     "nodes": [
+      {
+       "id": "ca",
+       "label": "Old app",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "cb",
+       "label": "New app",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "s1",
+       "label": "Server v1",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "s2",
+       "label": "Server v2",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "db",
+       "label": "Shared database",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "ca",
+       "to": "s2"
+      },
+      {
+       "from": "cb",
+       "to": "s1"
+      },
+      {
+       "from": "s1",
+       "to": "db"
+      },
+      {
+       "from": "s2",
+       "to": "db"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-encoding-matters-compatibility-in-both-directions.compatibility-in-both-directions",
+   "title": "Compatibility, in both directions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 207,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To keep the system running smoothly through all this, encodings need compatibility both ways:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Backward compatibility",
+          "strong": true
+         },
+         {
+          "text": ": code released later can still read records produced by earlier releases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Forward compatibility",
+          "strong": true
+         },
+         {
+          "text": ": code released earlier can still read records produced by later releases."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Backward compatibility is usually the easier of the two. Whoever writes the new version can see the old format and code for it, say by filling in a default when an older record has no value for a new field."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Forward compatibility is trickier. Old code was written before the new format existed, so it must cope with additions it knows nothing about. The usual rule is that "
+      },
+      {
+       "text": "old code must ignore fields it does not recognise",
+       "strong": true
+      },
+      {
+       "text": ", rather than failing or discarding them."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A server v2 adds a "
+        },
+        {
+         "text": "pace_zone",
+         "code": true
+        },
+        {
+         "text": " field to workout records. A v1 server, still running mid-rollout, reads a record written by v2. Which kind of compatibility does that require?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Backward compatibility"
+       }
+      ],
+      [
+       {
+        "text": "Forward compatibility"
+       }
+      ],
+      [
+       {
+        "text": "Neither"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Older code reading data written by newer code is forward compatibility. v1 must tolerate the unknown field."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Losing data you don't understand",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Forward compatibility has a subtle trap: old code that reads a record, modifies one field and writes it back may silently drop the fields it did not understand. Lesson 2.3.6 looks at this in detail."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-encoding-matters-compatibility-in-both-directions.what-this-module-covers",
+   "title": "What this module covers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 116,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The following lessons compare encoding formats by how well they handle evolution:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "language-specific formats, JSON, XML, CSV and their binary variants (2.3.2);"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "schema-driven binary formats: Thrift and Protocol Buffers (2.3.3) and Avro (2.3.4);"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "the case for schemas (2.3.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Then they look at how data flows between processes, since every flow needs encoding:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "through databases (2.3.6);"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "through service calls (REST and RPC) and asynchronous message passing (2.3.7)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Define backward and forward compatibility in one sentence each."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Backward compatibility: new code can read data written by old code. Forward compatibility: old code can read data written by new code (typically by ignoring fields it doesn't know)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-encoding-matters-compatibility-in-both-directions.compatibility-over-time",
+   "title": "Compatibility over time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It helps to picture compatibility as a window rather than a pair of versions. At any moment your system may contain data written by the last several releases and code from the last two or three. A sensible policy names that window explicitly, for example \"every release reads data from the previous four releases, and the previous release reads data from this one\". Removing support for an old format then becomes a planned step, done only after the data in that format has been migrated or has expired."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-encoding-matters-compatibility-in-both-directions.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 55,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data exists as in-memory objects and as byte sequences; encoding and decoding convert between them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rolling upgrades and slow client updates mean old and new code always coexist."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Backward compatibility: new reads old. Forward compatibility: old reads new; the harder one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Old code must ignore unknown fields, and must not lose them when rewriting records."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-encoding-matters-compatibility-in-both-directions.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 4 · Encoding and Evolution (introduction) · pp. 111–112"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,446 @@
  "track": "part-2",
  "module": "encoding-and-evolution",
  "title": "The case for schemas",
- "summary": "",
+ "summary": "Schema-based binary formats are compact, self-documenting, checkable and generate typed code. They give most of the flexibility of schemaless JSON with better guarantees.",
  "core": false,
  "order": 49,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 731,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "avro-writers-and-readers-schemas"
+ ],
+ "sections": [
+  {
+   "id": "the-case-for-schemas.overview",
+   "title": "The case for schemas",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 125,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Protobuf, Thrift and Avro each rely on a schema, written in a language far smaller than XML Schema or JSON Schema, which can express much richer validation. The idea itself is not new: ASN.1, a schema definition language standardised in the 1980s, uses numeric tags much like protobuf and is still used for encoding network protocols and security certificates. But it is complex and its documentation is hard to follow, so few new projects pick it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Plenty of databases also define a private binary encoding for their data. Most relational databases, for example, have a network protocol for sending queries and returning results; the database vendor supplies a driver (via ODBC, JDBC or a native client) that decodes those responses into in-memory data structures."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-case-for-schemas.what-schemas-give-you",
+   "title": "What schemas give you",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 162,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Text formats are everywhere, yet schema-driven binary encodings deserve serious consideration because they bring real benefits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They are much more compact",
+          "strong": true
+         },
+         {
+          "text": ", because they can leave field names out of the encoded data. The workout record shrank from about 63 bytes as JSON to about 20 with protobuf and 18 with Avro."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The schema is valuable documentation",
+          "strong": true
+         },
+         {
+          "text": ", and because it is required for decoding, it is always up to date. Hand-maintained documentation drifts; a schema in use cannot."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A database of schemas lets you check compatibility",
+          "strong": true
+         },
+         {
+          "text": " before deploying anything. Many organisations keep a registry and refuse any schema change that would break forward or backward compatibility."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code generation",
+          "strong": true
+         },
+         {
+          "text": " turns the schema into typed classes, which helps users of statically typed languages: the compiler checks every use of the data."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a schema that is required for decoding better documentation than a wiki page?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Wikis are always wrong"
+       }
+      ],
+      [
+       {
+        "text": "The schema must be correct for any data to be read at all, so it cannot silently drift from reality"
+       }
+      ],
+      [
+       {
+        "text": "Schemas include tutorials"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A hand-written description can fall out of date unnoticed; a schema that decoders depend on is accurate by necessity."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-case-for-schemas.schema-evolution-vs-schemaless",
+   "title": "Schema evolution vs \"schemaless\"",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Evolving a schema gives you much of the freedom that schema-on-read stores promise (Lesson 2.1.4): fields can be added and removed over time. But it also provides "
+      },
+      {
+       "text": "better guarantees",
+       "strong": true
+      },
+      {
+       "text": " about the data and "
+      },
+      {
+       "text": "better tooling",
+       "strong": true
+      },
+      {
+       "text": ": you know exactly which fields exist, which types they have, which versions are compatible, and the compiler can check your code against it."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Schemas vs schemaless",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Schemaless JSON is quick to start, readable by humans, and needs no tooling. Schema-based binary encodings are smaller, faster, self-documenting and checkable, and support safe evolution with defined rules, at the cost of a build step, a registry and less human readability."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-case-for-schemas.choosing-a-format-in-practice",
+   "title": "Choosing a format in practice",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 173,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A pragmatic guide:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Public APIs and data exchanged with other organisations",
+          "strong": true
+         },
+         {
+          "text": ": JSON (perhaps with JSON Schema or an API description), because universal tooling and readability matter most."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High-volume internal service-to-service calls",
+          "strong": true
+         },
+         {
+          "text": ": Protocol Buffers or Thrift, often via gRPC; compact, fast, and the tags make evolution explicit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large datasets in files and pipelines, especially with auto-generated or frequently changing schemas",
+          "strong": true
+         },
+         {
+          "text": ": Avro (or columnar formats such as Parquet for analytics)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Configuration and small human-edited files",
+          "strong": true
+         },
+         {
+          "text": ": a human-friendly text format."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whatever you choose, adopt explicit compatibility rules and, ideally, check them automatically before deployment."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Automate compatibility checks",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Add a CI step that compares a proposed schema with the versions already in production and fails the build on incompatible changes (removing a field without a default, reusing a tag, changing a type unsafely). It turns a class of outages into a failed build."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Name the four advantages of schema-based binary encodings listed in this lesson."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Compactness (no field names in the data), schemas as always-current documentation, automatic compatibility checking against a schema registry, and code generation for statically typed languages."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-case-for-schemas.schemas-in-streams-and-storage",
+   "title": "Schemas in streams and storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 106,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A second practical point: generated code is only as good as its build process. Keep schema files in one shared repository, version them like code, and publish the generated libraries for every language that consumes them, so no team hand-writes its own decoder."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Schemas matter most where data lives longest. Event streams (Module 5.2) and data lakes keep records for months or years, and many independent consumers read them. A schema registry attached to the stream lets each producer publish only compatible changes and lets each consumer decode any historical record, which is far harder to guarantee when every team invents its own JSON conventions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-case-for-schemas.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Schema-based binary formats predate the web (ASN.1) and are used inside many database protocols."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Benefits: compactness, accurate documentation, compatibility checking, typed code generation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Schema evolution offers schemaless flexibility with stronger guarantees and better tools."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pick formats by audience: JSON outside, protobuf/Thrift for internal RPC, Avro for evolving datasets; automate compatibility checks."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-case-for-schemas.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 4 · The Merits of Schemas · pp. 127–128"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

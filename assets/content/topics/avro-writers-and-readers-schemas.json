@@ -4,13 +4,942 @@
  "track": "part-2",
  "module": "encoding-and-evolution",
  "title": "Avro: writer's and reader's schemas",
- "summary": "",
+ "summary": "Avro encodes values with no tags or names at all. Decoding resolves the writer's schema against the reader's schema by field name, which makes it ideal for dynamically generated schemas.",
  "core": false,
  "order": 48,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 927,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "thrift-and-protocol-buffers-tags-and-evolution"
+ ],
+ "sections": [
+  {
+   "id": "avro-writers-and-readers-schemas.overview",
+   "title": "Avro: writer's and reader's schemas",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Apache Avro",
+       "strong": true
+      },
+      {
+       "text": " is another binary encoding format, started within the Hadoop ecosystem because Thrift was not a good fit there. It takes a different approach to schemas and evolution, with interesting consequences."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "avro-writers-and-readers-schemas.schemas-without-tags",
+   "title": "Schemas without tags",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Avro has two schema languages: a human-friendly IDL and an equivalent JSON form."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "record Runner {\n  string               name;\n  union { null, long } weeklyKm = null;\n  array<string>        shoes;\n}"
+    },
+    {
+     "type": "code",
+     "lang": "json",
+     "code": "{\n  \"type\": \"record\", \"name\": \"Runner\",\n  \"fields\": [\n    {\"name\": \"name\",     \"type\": \"string\"},\n    {\"name\": \"weeklyKm\", \"type\": [\"null\", \"long\"], \"default\": null},\n    {\"name\": \"shoes\",    \"type\": {\"type\": \"array\", \"items\": \"string\"}}\n  ]\n}",
+     "tokens": [
+      {
+       "text": "{\n  "
+      },
+      {
+       "text": "\"type\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"record\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"name\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"Runner\"",
+       "kind": "string"
+      },
+      {
+       "text": ",\n  "
+      },
+      {
+       "text": "\"fields\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": [\n    {"
+      },
+      {
+       "text": "\"name\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"name\"",
+       "kind": "string"
+      },
+      {
+       "text": ",     "
+      },
+      {
+       "text": "\"type\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"string\"",
+       "kind": "string"
+      },
+      {
+       "text": "},\n    {"
+      },
+      {
+       "text": "\"name\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"weeklyKm\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"type\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": ["
+      },
+      {
+       "text": "\"null\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"long\"",
+       "kind": "string"
+      },
+      {
+       "text": "], "
+      },
+      {
+       "text": "\"default\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "null",
+       "kind": "literal"
+      },
+      {
+       "text": "},\n    {"
+      },
+      {
+       "text": "\"name\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"shoes\"",
+       "kind": "string"
+      },
+      {
+       "text": ",    "
+      },
+      {
+       "text": "\"type\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": {"
+      },
+      {
+       "text": "\"type\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"array\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"items\"",
+       "kind": "attr"
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "\"string\"",
+       "kind": "string"
+      },
+      {
+       "text": "}}\n  ]\n}"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notice: "
+      },
+      {
+       "text": "no tag numbers",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "avro-writers-and-readers-schemas.the-most-compact-encoding",
+   "title": "The most compact encoding",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 145,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The Avro encoding of the workout record is about "
+      },
+      {
+       "text": "18 bytes",
+       "strong": true
+      },
+      {
+       "text": ", the smallest of all the formats so far. Nothing in the bytes says which field is which, or what type it has. The encoding is simply the "
+      },
+      {
+       "text": "values concatenated",
+       "strong": true
+      },
+      {
+       "text": " in the order the schema lists them: a length-prefixed string, then a marker for which branch of the union is used followed by a variable-length integer, then the array."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A decoder therefore follows the schema's field list "
+      },
+      {
+       "text": "in order",
+       "strong": true
+      },
+      {
+       "text": ", using each declared type to read the next value. So decoding only works when the reader knows the "
+      },
+      {
+       "text": "writer's exact schema",
+       "strong": true
+      },
+      {
+       "text": ", or a schema that can be mapped onto it."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An Avro record contains no field names or tags. How does a decoder know which bytes belong to which field?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It guesses from the byte values"
+       }
+      ],
+      [
+       {
+        "text": "It walks the schema's fields in order and uses each field's type to know how many bytes to consume"
+       }
+      ],
+      [
+       {
+        "text": "Avro adds tags at runtime"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The schema defines both order and types, so the decoder can read the concatenated values sequentially."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "avro-writers-and-readers-schemas.the-writers-schema-and-the-readers-schema",
+   "title": "The writer's schema and the reader's schema",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 266,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So how does Avro support schema evolution? It distinguishes two schemas:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "writer's schema",
+          "strong": true
+         },
+         {
+          "text": " is whatever version the application used when it "
+         },
+         {
+          "text": "encoded",
+          "strong": true
+         },
+         {
+          "text": " the data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "reader's schema",
+          "strong": true
+         },
+         {
+          "text": " is whatever version the decoding application "
+         },
+         {
+          "text": "expects",
+          "strong": true
+         },
+         {
+          "text": ", typically the one its code was built against."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The key idea is that the two "
+      },
+      {
+       "text": "don't have to be the same, only compatible",
+       "strong": true
+      },
+      {
+       "text": ". When data is decoded, the Avro library looks at both schemas side by side and translates from the writer's to the reader's:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fields are matched "
+         },
+         {
+          "text": "by name",
+          "strong": true
+         },
+         {
+          "text": ", so differences in field order do not matter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A field in the writer's schema but not the reader's is "
+         },
+         {
+          "text": "ignored",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A field the reader expects but the writer's schema lacks is filled with the reader's "
+         },
+         {
+          "text": "default value",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The Avro library resolves data encoded with the writer's schema against the reader's schema, matching fields by name, skipping fields the reader lacks and filling defaults for fields the writer lacked.",
+     "caption": "Schema resolution at decode time.",
+     "nodes": [
+      {
+       "id": "data",
+       "label": "Encoded bytes",
+       "kind": "store",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "ws",
+       "label": "Writer's schema",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "name · weeklyKm · shoes · cadence"
+      },
+      {
+       "id": "lib",
+       "label": "Avro decoder",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "rs",
+       "label": "Reader's schema",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "name · shoes · club = 'none'"
+      },
+      {
+       "id": "obj",
+       "label": "Decoded object",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "cadence skipped · club defaulted"
+      }
+     ],
+     "edges": [
+      {
+       "from": "data",
+       "to": "lib"
+      },
+      {
+       "from": "ws",
+       "to": "lib",
+       "style": "dashed"
+      },
+      {
+       "from": "rs",
+       "to": "lib",
+       "style": "dashed"
+      },
+      {
+       "from": "lib",
+       "to": "obj"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Compatibility rules"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Forward compatibility",
+          "strong": true
+         },
+         {
+          "text": ": data produced with a newer schema and read with an older one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Backward compatibility",
+          "strong": true
+         },
+         {
+          "text": ": an old version as writer, a new version as reader."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To keep both, you may "
+      },
+      {
+       "text": "only add or remove fields that have a default value",
+       "strong": true
+      },
+      {
+       "text": ". Add a field with no default and new readers cannot read old data. Remove a field with no default and old readers cannot read new data."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Avro does not allow "
+      },
+      {
+       "text": "null",
+       "code": true
+      },
+      {
+       "text": " as a value unless you say so with a "
+      },
+      {
+       "text": "union type",
+       "strong": true
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "union { null, long } weeklyKm = null",
+       "code": true
+      },
+      {
+       "text": ". This is more verbose than marking everything optional, but it prevents bugs by being explicit about what can be null."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Changing a field's type is possible if Avro can convert it. Renaming a field is possible by listing the old name as an "
+      },
+      {
+       "text": "alias",
+       "strong": true
+      },
+      {
+       "text": " in the reader's schema: backward compatible, but not forward compatible."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "avro-writers-and-readers-schemas.how-does-the-reader-know-the-writers-schema",
+   "title": "How does the reader know the writer's schema?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 140,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Including the full schema in every record would defeat the compact encoding. The answer depends on context:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large files with many records",
+          "strong": true
+         },
+         {
+          "text": " (common in Hadoop-style storage): put the writer's schema "
+         },
+         {
+          "text": "once at the start of the file",
+          "strong": true
+         },
+         {
+          "text": ". Avro's "
+         },
+         {
+          "text": "object container files",
+          "em": true
+         },
+         {
+          "text": " do exactly this."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A database of individually written records",
+          "strong": true
+         },
+         {
+          "text": ": records may have been written with different schema versions over the years. Include a small "
+         },
+         {
+          "text": "schema version number",
+          "strong": true
+         },
+         {
+          "text": " at the start of each record, and keep a list of schema versions in a "
+         },
+         {
+          "text": "schema registry",
+          "strong": true
+         },
+         {
+          "text": ". Readers fetch the writer's schema for that version."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Records sent over a network connection",
+          "strong": true
+         },
+         {
+          "text": ": the two processes "
+         },
+         {
+          "text": "negotiate",
+          "strong": true
+         },
+         {
+          "text": " the schema version when the connection is set up and use it for its lifetime."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A database of schema versions is useful anyway: it documents the format and lets you check compatibility before deploying a new schema."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "avro-writers-and-readers-schemas.dynamically-generated-schemas",
+   "title": "Dynamically generated schemas",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 247,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Avro's lack of tag numbers has a big advantage: it is friendlier to "
+      },
+      {
+       "text": "schemas generated by programs",
+       "strong": true
+      },
+      {
+       "text": ". Suppose you want to dump the contents of a relational database to a file in a binary format. With Avro you can generate a record schema from the table definitions, one field per column. If the database schema changes, generate a new Avro schema; readers match fields by name and resolve the differences automatically."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tag-based formats would need a person to hand out tag numbers on every table change, while making sure no number is ever recycled. Avro was designed with this kind of automation in mind."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Code generation is also "
+      },
+      {
+       "text": "optional",
+       "strong": true
+      },
+      {
+       "text": " in Avro. Statically typed languages benefit from generated classes, but in dynamic languages, or when exploring an Avro container file, you can simply decode records using the embedded writer's schema, as you would read JSON."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Tags vs names",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Thrift and protobuf identify fields by numbers that humans must manage forever; the encoding is self-delimiting so old code can skip unknown fields without the writer's schema. Avro identifies fields by name and needs the writer's schema at read time, but in return its encoding is smaller and schemas can be generated and evolved automatically."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is Avro easier than Protocol Buffers for exporting an evolving relational database to files?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Avro schemas can be generated directly from table definitions, and readers match fields by name; there are no tag numbers that someone must assign and never reuse each time the database schema changes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "avro-writers-and-readers-schemas.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avro schemas have no tags; the encoding is just values in schema order, the most compact so far."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decoding resolves the writer's schema against the reader's schema by field name."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only add or remove fields that have defaults; nulls require an explicit union."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Readers learn the writer's schema from the file header, a per-record version plus registry, or connection negotiation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No tags makes Avro ideal for automatically generated schemas; code generation is optional."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "avro-writers-and-readers-schemas.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 7,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 4 · Avro · pp. 122–127"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

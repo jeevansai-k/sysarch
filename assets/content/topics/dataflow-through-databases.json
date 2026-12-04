@@ -4,13 +4,529 @@
  "track": "part-2",
  "module": "encoding-and-evolution",
  "title": "Dataflow through databases",
- "summary": "",
+ "summary": "Writing to a database is sending a message to your future self, and to other versions of your code. Preserve fields you don't understand, and remember that data outlives code.",
  "core": false,
  "order": 50,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 723,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "the-case-for-schemas"
+ ],
+ "sections": [
+  {
+   "id": "dataflow-through-databases.overview",
+   "title": "Dataflow through databases",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 51,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compatibility is a relationship between one process that encodes data and another that decodes it. To understand where compatibility matters, look at the ways data flows between processes. There are three common ones:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Via databases",
+          "strong": true
+         },
+         {
+          "text": " (this lesson)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Via service calls",
+          "strong": true
+         },
+         {
+          "text": ": REST and RPC (next lesson)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Via asynchronous message passing",
+          "strong": true
+         },
+         {
+          "text": " (next lesson)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dataflow-through-databases.a-message-to-your-future-self",
+   "title": "A message to your future self",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 103,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a database, the process that writes encodes the data, and the process that reads decodes it. If the same program both writes and later reads, storing data is effectively "
+      },
+      {
+       "text": "leaving a note for a later version of yourself",
+       "strong": true
+      },
+      {
+       "text": ". Backward compatibility is clearly necessary then: otherwise your future self cannot read what you wrote."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In general, though, many different processes access a database at the same time. Some may run newer code and some older, for example mid-way through a rolling upgrade. So a value may be "
+      },
+      {
+       "text": "written by newer code and read by older code",
+       "strong": true
+      },
+      {
+       "text": ". Forward compatibility is needed for databases too."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dataflow-through-databases.the-danger-of-losing-unknown-fields",
+   "title": "The danger of losing unknown fields",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There is an additional snag. Suppose newer code adds a field to a record, and then older code reads that record, updates one of its fields, and writes it back. The desirable behaviour is that the old code "
+      },
+      {
+       "text": "keeps the new field intact",
+       "strong": true
+      },
+      {
+       "text": ", even though it cannot interpret it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The encoding formats from earlier lessons support preserving unknown fields, but the application must cooperate. If the old code decodes the record into an in-memory object of its own class, which has no slot for the new field, and then re-encodes that object, the new field is "
+      },
+      {
+       "text": "silently lost",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "New code writes a record with an extra field. Old code reads it into its own class, which has no slot for the field, edits another field and writes it back, losing the new field.",
+     "caption": "How old code can quietly delete data it didn't understand.",
+     "nodes": [
+      {
+       "id": "n",
+       "label": "New code",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "writes {name, km, club}"
+      },
+      {
+       "id": "db",
+       "label": "Database",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "o",
+       "label": "Old code",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "class has {name, km}"
+      },
+      {
+       "id": "lost",
+       "label": "Record now",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "{name, km'} — club lost"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n",
+       "to": "db",
+       "label": "write"
+      },
+      {
+       "from": "db",
+       "to": "o",
+       "label": "read, edit km"
+      },
+      {
+       "from": "o",
+       "to": "lost",
+       "label": "write back",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Old code reads a record containing a field it doesn't know, changes another field, and saves it. What must it do to stay forward compatible?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Drop the unknown field to keep the record clean"
+       }
+      ],
+      [
+       {
+        "text": "Keep the unknown field and write it back unchanged"
+       }
+      ],
+      [
+       {
+        "text": "Refuse to save the record"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The newer code still needs that field. Old code must round-trip unknown data instead of discarding it."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Round-trip what you don't understand",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When decoding into application objects, keep unknown fields in a side container (many libraries offer this) and write them back on save. Alternatively, update records with targeted operations (\"set km = 45\") instead of rewriting whole records from an outdated model."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dataflow-through-databases.different-values-written-at-different-times",
+   "title": "Different values written at different times",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 175,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Any record in a database can be changed whenever the application chooses. One table can therefore mix rows saved moments ago with rows untouched for "
+      },
+      {
+       "text": "years",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Shipping a new release swaps the server code in minutes. Database contents are not: the five-year-old data is still in its original encoding unless you explicitly rewrite it. This is summarised as "
+      },
+      {
+       "text": "data outlives code",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Converting every record to the new format can be done, but on big tables it is costly, so it is usually avoided. Simple changes like a new nullable column are typically applied "
+      },
+      {
+       "text": "without touching the stored rows",
+       "strong": true
+      },
+      {
+       "text": ". Reading an older row, the engine supplies "
+      },
+      {
+       "text": "null",
+       "code": true
+      },
+      {
+       "text": " for columns that did not exist when it was written. Some document and wide-column stores handle evolution similarly. Schema evolution thus lets the whole database "
+      },
+      {
+       "text": "appear",
+       "strong": true
+      },
+      {
+       "text": " to have one schema, although the underlying storage may hold records encoded with many historical versions."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Data outlives code",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Application code is replaced in minutes; stored data may persist for years in old formats. Readers must handle every format that might still be in the database."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dataflow-through-databases.archival-storage",
+   "title": "Archival storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Periodically you may export a "
+      },
+      {
+       "text": "snapshot",
+       "strong": true
+      },
+      {
+       "text": " of the database, for backup or for the warehouse. Such a dump is typically encoded with the "
+      },
+      {
+       "text": "latest schema",
+       "strong": true
+      },
+      {
+       "text": ", even if the source database had a mixture of versions: since you are copying everything anyway, you might as well encode it consistently."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Such an export is produced once and never modified, which suits formats like "
+      },
+      {
+       "text": "Avro container files",
+       "strong": true
+      },
+      {
+       "text": ". It is also a natural moment to switch to a "
+      },
+      {
+       "text": "columnar",
+       "strong": true
+      },
+      {
+       "text": " layout such as Parquet for analysis (Lesson 2.2.9)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't you assume all rows in a large table use the newest schema after a deployment?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Data outlives code: old rows keep their original encoding unless explicitly migrated, which is expensive, so readers must cope with every historical format still present."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dataflow-through-databases.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data flows through databases, service calls and message passing; each needs compatibility."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A database write is a message to the future: backward compatibility is essential, and forward compatibility matters during rolling upgrades."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Old code must preserve fields it doesn't understand when rewriting records."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data outlives code; databases rarely rewrite old records, filling missing columns with defaults on read."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Archival dumps are a chance to re-encode everything with the latest schema, often in a columnar format."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dataflow-through-databases.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 4 · Modes of Dataflow; Dataflow Through Databases · pp. 128–131"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
