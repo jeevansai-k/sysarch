@@ -4,13 +4,773 @@
  "track": "part-4",
  "module": "url-shortener",
  "title": "Redirects (301 vs 302) and the data model",
- "summary": "",
+ "summary": "The server answers a short URL with an HTTP redirect. A 301 lets browsers cache it and cuts server load; a 302 sends every click through the server, which enables analytics. Store mappings in a relational table of id, short URL and long URL, not an in-memory hash table.",
  "core": true,
  "order": 114,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 730,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-estimates-and-api"
+ ],
+ "sections": [
+  {
+   "id": "redirects-and-the-data-model.overview",
+   "title": "Redirects (301 vs 302) and the data model",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With scope and API agreed, sketch how the two operations work."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "redirects-and-the-data-model.url-redirecting",
+   "title": "URL redirecting",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 249,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When someone opens a short URL, the server receives the request, looks up the long URL, and replies with a "
+      },
+      {
+       "text": "redirect",
+       "strong": true
+      },
+      {
+       "text": ": an HTTP 3xx status plus a "
+      },
+      {
+       "text": "Location",
+       "code": true
+      },
+      {
+       "text": " header containing the long URL. The browser then fetches the long URL itself."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "Request:   GET https://sho.rt/k3Xq9aZ\n\nResponse:  HTTP/1.1 301 Moved Permanently\n           Location: https://shop.example.com/catalog/outdoor/tents?colour=green…"
+    },
+    {
+     "type": "diagram",
+     "alt": "A browser requests the short URL from the URL shortener, which replies with a 301 or 302 response and a Location header. The browser then requests the long URL from the destination site.",
+     "caption": "The shortener answers with a redirect; the browser follows it.",
+     "nodes": [
+      {
+       "id": "b",
+       "label": "Browser",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s",
+       "label": "URL shortener",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "looks up the alias"
+      },
+      {
+       "id": "d",
+       "label": "Destination site",
+       "kind": "external",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "b",
+       "to": "s",
+       "label": "1. GET /k3Xq9aZ"
+      },
+      {
+       "from": "s",
+       "to": "b",
+       "label": "2. 301/302 + Location",
+       "style": "dashed"
+      },
+      {
+       "from": "b",
+       "to": "d",
+       "label": "3. GET long URL"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "301 or 302?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both redirect, but they tell the browser different things:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "301 Moved Permanently.",
+          "strong": true
+         },
+         {
+          "text": " The short URL has "
+         },
+         {
+          "text": "permanently",
+          "strong": true
+         },
+         {
+          "text": " moved to the long URL. Browsers and caches "
+         },
+         {
+          "text": "remember",
+          "strong": true
+         },
+         {
+          "text": " this: the next time the same user opens the short link, the browser goes straight to the long URL "
+         },
+         {
+          "text": "without asking the shortener",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "302 Found",
+          "strong": true
+         },
+         {
+          "text": " (temporary). The move is "
+         },
+         {
+          "text": "temporary",
+          "strong": true
+         },
+         {
+          "text": ", so later clicks still go "
+         },
+         {
+          "text": "through the shortener",
+          "strong": true
+         },
+         {
+          "text": " every time, which then redirects again."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "301"
+       }
+      ],
+      [
+       {
+        "text": "302"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Server load"
+        }
+       ],
+       [
+        {
+         "text": "Lower: repeat clicks skip the server"
+        }
+       ],
+       [
+        {
+         "text": "Higher: every click hits the server"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Click analytics"
+        }
+       ],
+       [
+        {
+         "text": "Incomplete: repeat clicks are invisible"
+        }
+       ],
+       [
+        {
+         "text": "Complete: every click is seen"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Can the target change later?"
+        }
+       ],
+       [
+        {
+         "text": "Hard: browsers may keep the old target"
+        }
+       ],
+       [
+        {
+         "text": "Easy"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which to choose depends on the product. If "
+      },
+      {
+       "text": "reducing load",
+       "strong": true
+      },
+      {
+       "text": " is what matters, use "
+      },
+      {
+       "text": "301",
+       "strong": true
+      },
+      {
+       "text": ". If "
+      },
+      {
+       "text": "analytics",
+       "strong": true
+      },
+      {
+       "text": " (click counts, referrers, locations) matter, use "
+      },
+      {
+       "text": "302",
+       "strong": true
+      },
+      {
+       "text": ", since only it lets the service observe every click."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A marketing team wants to count every click on its short links. Which redirect status should the service use?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "301 Moved Permanently"
+       }
+      ],
+      [
+       {
+        "text": "302 Found"
+       }
+      ],
+      [
+       {
+        "text": "404 Not Found"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With 302, browsers don't cache the redirect, so every click passes through the shortener and can be counted."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The simplest implementation"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Conceptually, redirecting is a lookup in a key-value map: "
+      },
+      {
+       "text": "short URL → long URL",
+       "strong": true
+      },
+      {
+       "text": ". A "
+      },
+      {
+       "text": "hash table",
+       "strong": true
+      },
+      {
+       "text": " is the most intuitive picture:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "get long URL:  longURL = map.get(shortURL)\nredirect:      reply 301/302 with Location: longURL"
+    }
+   ]
+  },
+  {
+   "id": "redirects-and-the-data-model.url-shortening",
+   "title": "URL shortening",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 155,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To shorten, we need some function "
+      },
+      {
+       "text": "fx",
+       "code": true
+      },
+      {
+       "text": " that turns a long URL into a short code:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "https://sho.rt/{hashValue}\nhashValue = fx(longURL)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The function must satisfy two rules:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each long URL maps to one hash value",
+          "strong": true
+         },
+         {
+          "text": " (the same long URL always gives the same code, or at least gets one code)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each hash value can be mapped back",
+          "strong": true
+         },
+         {
+          "text": " to its long URL, which is why the mapping must be stored."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 4.2.3 covers how to build "
+      },
+      {
+       "text": "fx",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What the browser actually does"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With a 301, the browser stores the redirect in its cache, sometimes for a very long time unless the response carries cache headers saying otherwise. That's why changing a 301's destination later is unreliable: some users' browsers will keep going to the old target. With a 302 (or a 307, which also preserves the HTTP method), the browser checks with the shortener every time. Real shorteners often send 301 with a short "
+      },
+      {
+       "text": "Cache-Control",
+       "code": true
+      },
+      {
+       "text": " lifetime as a compromise."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "redirects-and-the-data-model.the-data-model",
+   "title": "The data model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 234,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An in-memory hash table is a fine mental model, but it won't do in production: memory is limited and expensive, and a server restart would lose everything. 365 billion mappings (Lesson 4.2.1) need a "
+      },
+      {
+       "text": "durable database",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A simple relational table works well:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Column"
+       }
+      ],
+      [
+       {
+        "text": "Type"
+       }
+      ],
+      [
+       {
+        "text": "Notes"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "64-bit integer"
+        }
+       ],
+       [
+        {
+         "text": "Primary key",
+         "strong": true
+        },
+        {
+         "text": ", auto-increment or from an ID generator"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "shortURL",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "string (7 chars)"
+        }
+       ],
+       [
+        {
+         "text": "Indexed for lookups on redirect"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "longURL",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "string"
+        }
+       ],
+       [
+        {
+         "text": "Indexed if you want to detect duplicates on shorten"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A table named url with three columns, id as the primary key, shortURL and longURL.",
+     "caption": "One table with id, short URL and long URL.",
+     "nodes": [
+      {
+       "id": "t",
+       "label": "url table",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "id (PK) · shortURL · longURL"
+      }
+     ],
+     "edges": []
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why a relational table here when Module 2.1 praised document and key-value stores? The access pattern is pure key lookups, so a key-value store would be just as good, and at very large scale many implementations use one (Cassandra, DynamoDB). A relational database is simpler to reason about and supports the unique constraints the hashing approach in the next lesson needs. Either is defensible if you can say why."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Relational vs key-value for URL mappings",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A relational table gives unique indexes and easy duplicate checks, and is simple to operate at moderate scale. A distributed key-value store scales lookups and storage horizontally with less effort at 365 billion rows, but uniqueness checks need care (conditional writes)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is an in-memory hash table not enough for storing URL mappings in production?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Memory is limited and expensive relative to hundreds of billions of mappings, and the data must survive restarts and failures. A durable database is needed, with caching in front for speed."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "redirects-and-the-data-model.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Redirects return a 3xx status with a "
+         },
+         {
+          "text": "Location",
+          "code": true
+         },
+         {
+          "text": " header; the browser follows it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "301 is cached by browsers, reducing load but hiding repeat clicks; 302 sends every click through the server, enabling analytics."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shortening needs a hash function mapping each long URL to a short code that can be mapped back."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store mappings in a durable table of id, shortURL and longURL; a key-value store also fits."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "redirects-and-the-data-model.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 8 · Step 2 – Propose high-level design; URL redirecting; URL shortening; Data model"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

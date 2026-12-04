@@ -1,0 +1,279 @@
+{
+ "id": "url-shortener-exercise",
+ "kind": "design",
+ "title": "Design a URL shortener",
+ "order": 17,
+ "module": "url-shortener",
+ "relatedTopics": [
+  "scope-estimates-and-api",
+  "redirects-and-the-data-model",
+  "hashing-hash-and-resolve-vs-base-62",
+  "deep-dives-and-wrap-up"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a service like a link shortener: users submit long URLs and receive short aliases; anyone opening an alias is redirected to the original. Assume 100 million new URLs per day, a 10:1 read-to-write ratio, aliases from [0-9a-zA-Z] that are as short as possible, no updates or deletes, and high availability."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "url-shortener-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "State the requirements and estimate write QPS, read QPS, ten-year record count and storage."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Shorten and redirect; high availability and scale. Writes ≈ 100M / 86,400 ≈ "
+      },
+      {
+       "text": "1,160/s",
+       "strong": true
+      },
+      {
+       "text": "; reads ≈ "
+      },
+      {
+       "text": "11,600/s",
+       "strong": true
+      },
+      {
+       "text": " (plan for peaks several times higher). Ten years: 100M × 365 × 10 = "
+      },
+      {
+       "text": "365 billion",
+       "strong": true
+      },
+      {
+       "text": " records; at ~100 bytes each, "
+      },
+      {
+       "text": "~36.5 TB",
+       "strong": true
+      },
+      {
+       "text": " (plus indexes and replicas)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "url-shortener-exercise.step-2",
+   "title": "API and redirects",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Define the endpoints. Which redirect status would you use, and why?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "POST api/v1/data/shorten {longUrl}",
+       "code": true
+      },
+      {
+       "text": " → short URL. "
+      },
+      {
+       "text": "GET /{code}",
+       "code": true
+      },
+      {
+       "text": " → 3xx with "
+      },
+      {
+       "text": "Location",
+       "code": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "301",
+       "strong": true
+      },
+      {
+       "text": " if minimising load matters (browsers cache it). "
+      },
+      {
+       "text": "302",
+       "strong": true
+      },
+      {
+       "text": " if analytics matter (every click passes through). State the product trade-off."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "url-shortener-exercise.step-3",
+   "title": "Code generation",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How long must codes be, and how would you generate them? Compare two approaches."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "62^7 ≈ 3.5 trillion ≥ 365 billion → "
+      },
+      {
+       "text": "7 characters",
+       "strong": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "Hash and trim",
+       "strong": true
+      },
+      {
+       "text": " (CRC32/MD5/SHA-1, first 7 chars, append a string and rehash on collision, Bloom filter to skip most DB checks): fixed length, unpredictable, but collision handling on every write. "
+      },
+      {
+       "text": "Base-62 of a unique ID",
+       "strong": true
+      },
+      {
+       "text": " (Snowflake-style generator): no collisions, simple, but needs an ID service and codes are guessable (mitigate by scrambling IDs)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "url-shortener-exercise.step-4",
+   "title": "Data model and flows",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Describe the storage schema, the shortening flow and the redirect flow, including caching."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Table: "
+      },
+      {
+       "text": "id",
+       "code": true
+      },
+      {
+       "text": " (PK), "
+      },
+      {
+       "text": "shortURL",
+       "code": true
+      },
+      {
+       "text": " (indexed), "
+      },
+      {
+       "text": "longURL",
+       "code": true
+      },
+      {
+       "text": ". Or a key-value store keyed by code. "
+      },
+      {
+       "text": "Shorten:",
+       "strong": true
+      },
+      {
+       "text": " existing long URL? return it : new ID → base 62 → save. "
+      },
+      {
+       "text": "Redirect:",
+       "strong": true
+      },
+      {
+       "text": " load balancer → stateless web servers → cache → database on miss (404 if absent) → redirect and populate cache. Immutable mappings + 10:1 reads make caching very effective."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "url-shortener-exercise.step-5",
+   "title": "Scale and wrap up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you scale it, and what else would you discuss?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stateless web tier scales horizontally. Database: replicas for reads, "
+      },
+      {
+       "text": "shard by code",
+       "strong": true
+      },
+      {
+       "text": " for 36.5 TB+. Rate-limit shorten requests per IP/user. Analytics via 302 and an async event pipeline. Abuse: check URLs against blocklists and safe-browsing; allow reports. Options: custom aliases (uniqueness check), expiry (TTL clean-up). Monitor cache hit rate, redirect latency, error rates."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Estimates write and read QPS, ten-year records and storage correctly",
+  "Defines shorten and redirect endpoints",
+  "Explains 301 vs 302 and chooses based on product needs",
+  "Derives 7-character codes from 62^7",
+  "Compares hash-and-resolve with base-62 ID conversion, including collisions and guessability",
+  "Gives a durable schema and explains the shorten flow",
+  "Uses a cache-first redirect path behind a load balancer and stateless web tier",
+  "Discusses sharding, rate limiting, analytics and abuse prevention"
+ ]
+}

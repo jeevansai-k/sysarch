@@ -1,0 +1,93 @@
+summary: |
+  **Scope:** shorten long URLs and redirect short ones; 100 million new URLs a day, aliases from [0-9a-zA-Z], no deletes. About 1,160 writes/s, 11,600 reads/s, 365 billion records and 36.5 TB over ten years.
+
+  **API and redirects:** POST to shorten; GET the short URL for a 3xx redirect. 301 is cached by browsers (less load, fewer analytics); 302 sends every click through the server (full analytics).
+
+  **Codes:** 62^7 ≈ 3.5 trillion, so 7 characters. Hash and trim with collision retries (Bloom filter to cut database checks), or base-62 encode a unique ID (no collisions, needs an ID generator, guessable).
+
+  **Flows:** shorten = check existing → new ID → base 62 → save. Redirect = load balancer → stateless web → cache → database (404 if missing). Immutable mappings make caching ideal. Wrap up with rate limiting, sharding by code, analytics, abuse checks.
+quiz:
+  - q: At 100 million new URLs per day, roughly how many writes per second is that?
+    options: ["About 116", "About 1,160", "About 11,600", "About 116,000"]
+    answer: 1
+    why: 100,000,000 / 86,400 ≈ 1,160.
+    lesson: 4.2.1
+  - q: How much storage do 365 billion URLs of 100 bytes need?
+    options: ["3.65 TB", "36.5 TB", "365 TB", "3.65 PB"]
+    answer: 1
+    why: 365 × 10^9 × 100 bytes = 36.5 × 10^12 bytes.
+    lesson: 4.2.1
+  - q: Which redirect status reduces load on the shortener the most?
+    options: [302 Found, 301 Moved Permanently, 307 Temporary Redirect, 200 OK]
+    answer: 1
+    why: Browsers cache 301 responses and skip the shortener on repeat clicks.
+    lesson: 4.2.2
+  - q: Which redirect status lets the service count every click?
+    options: [301 Moved Permanently, 302 Found, 410 Gone, 204 No Content]
+    answer: 1
+    why: 302 isn't cached as permanent, so every click goes through the server.
+    lesson: 4.2.2
+  - q: What is the smallest code length n with 62^n ≥ 365 billion?
+    options: ["5", "6", "7", "8"]
+    answer: 2
+    why: 62^6 ≈ 56.8 billion is too few; 62^7 ≈ 3.5 trillion is enough.
+    lesson: 4.2.3
+  - q: Which approach can never produce collisions?
+    options: [Hash and take the first 7 characters, Base-62 conversion of a unique ID, Random 7-character strings, CRC32 truncation]
+    answer: 1
+    why: Unique IDs map to unique base-62 strings.
+    lesson: 4.2.3
+  - q: What does a Bloom filter do in the hash-and-resolve approach?
+    options: [Encrypts URLs, Quickly tells whether a code is definitely unused, avoiding most database checks, Generates IDs, Compresses long URLs]
+    answer: 1
+    why: Only "maybe used" answers need a database query.
+    lesson: 4.2.3
+  - q: In the redirect flow, what happens if the short code is in neither cache nor database?
+    options: [Return the home page, Return 404 Not Found, Generate a new code, Return 500]
+    answer: 1
+    why: The code is invalid or never existed.
+    lesson: 4.2.4
+  - q: Why are URL mappings ideal for caching?
+    options: [They're small, They never change and are read far more than written, They're encrypted, They expire quickly]
+    answer: 1
+    why: Immutable, read-heavy data never goes stale in the cache.
+    lesson: 4.2.4
+exercise:
+  title: Design a URL shortener
+  problem: |
+    Design a service like a link shortener: users submit long URLs and receive short aliases; anyone opening an alias is redirected to the original. Assume 100 million new URLs per day, a 10:1 read-to-write ratio, aliases from [0-9a-zA-Z] that are as short as possible, no updates or deletes, and high availability.
+  steps:
+    - title: Scope and estimates
+      prompt: |
+        State the requirements and estimate write QPS, read QPS, ten-year record count and storage.
+      model: |
+        Shorten and redirect; high availability and scale. Writes ≈ 100M / 86,400 ≈ **1,160/s**; reads ≈ **11,600/s** (plan for peaks several times higher). Ten years: 100M × 365 × 10 = **365 billion** records; at ~100 bytes each, **~36.5 TB** (plus indexes and replicas).
+    - title: API and redirects
+      prompt: |
+        Define the endpoints. Which redirect status would you use, and why?
+      model: |
+        `POST api/v1/data/shorten {longUrl}` → short URL. `GET /{code}` → 3xx with `Location`. **301** if minimising load matters (browsers cache it). **302** if analytics matter (every click passes through). State the product trade-off.
+    - title: Code generation
+      prompt: |
+        How long must codes be, and how would you generate them? Compare two approaches.
+      model: |
+        62^7 ≈ 3.5 trillion ≥ 365 billion → **7 characters**. **Hash and trim** (CRC32/MD5/SHA-1, first 7 chars, append a string and rehash on collision, Bloom filter to skip most DB checks): fixed length, unpredictable, but collision handling on every write. **Base-62 of a unique ID** (Snowflake-style generator): no collisions, simple, but needs an ID service and codes are guessable (mitigate by scrambling IDs).
+    - title: Data model and flows
+      prompt: |
+        Describe the storage schema, the shortening flow and the redirect flow, including caching.
+      model: |
+        Table: `id` (PK), `shortURL` (indexed), `longURL`. Or a key-value store keyed by code. **Shorten:** existing long URL? return it : new ID → base 62 → save. **Redirect:** load balancer → stateless web servers → cache → database on miss (404 if absent) → redirect and populate cache. Immutable mappings + 10:1 reads make caching very effective.
+    - title: Scale and wrap up
+      prompt: |
+        How do you scale it, and what else would you discuss?
+      model: |
+        Stateless web tier scales horizontally. Database: replicas for reads, **shard by code** for 36.5 TB+. Rate-limit shorten requests per IP/user. Analytics via 302 and an async event pipeline. Abuse: check URLs against blocklists and safe-browsing; allow reports. Options: custom aliases (uniqueness check), expiry (TTL clean-up). Monitor cache hit rate, redirect latency, error rates.
+  rubric:
+    - Estimates write and read QPS, ten-year records and storage correctly
+    - Defines shorten and redirect endpoints
+    - Explains 301 vs 302 and chooses based on product needs
+    - Derives 7-character codes from 62^7
+    - Compares hash-and-resolve with base-62 ID conversion, including collisions and guessability
+    - Gives a durable schema and explains the shorten flow
+    - Uses a cache-first redirect path behind a load balancer and stateless web tier
+    - Discusses sharding, rate limiting, analytics and abuse prevention
