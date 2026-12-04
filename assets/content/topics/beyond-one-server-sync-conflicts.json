@@ -4,13 +4,831 @@
  "track": "part-4",
  "module": "file-sync-and-storage",
  "title": "Beyond one server; sync conflicts",
- "summary": "",
+ "summary": "A single server with a database and a local directory per user works until the disk fills. Move files to object storage with cross-region replication, put servers behind load balancers, replicate and shard the database. When two users edit the same file at once, the first version processed wins and the other becomes a conflict copy.",
  "core": true,
  "order": 148,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 738,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-estimates-apis"
+ ],
+ "sections": [
+  {
+   "id": "beyond-one-server-sync-conflicts.overview",
+   "title": "Beyond one server; sync conflicts",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Instead of drawing the final design straight away, start with "
+      },
+      {
+       "text": "everything on one server",
+       "strong": true
+      },
+      {
+       "text": " and scale it up. That's a useful interview technique: it shows "
+      },
+      {
+       "text": "why",
+       "em": true
+      },
+      {
+       "text": " each component exists."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "beyond-one-server-sync-conflicts.one-server",
+   "title": "One server",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 163,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A single server with:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "web server",
+          "strong": true
+         },
+         {
+          "text": " to handle uploads and downloads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "database",
+          "strong": true
+         },
+         {
+          "text": " to track metadata: user data, login info, file info and so on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "storage system",
+          "strong": true
+         },
+         {
+          "text": " to store files, with, say, 1 TB of disk."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Files live in a directory tree: a root directory such as "
+      },
+      {
+       "text": "drive/",
+       "code": true
+      },
+      {
+       "text": ", with one "
+      },
+      {
+       "text": "namespace",
+       "strong": true
+      },
+      {
+       "text": " (directory) per user. Inside each namespace are that user's files, keeping their original names. Each file is uniquely identified by "
+      },
+      {
+       "text": "namespace plus relative path",
+       "strong": true
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "drive/user_4821/reports/q3-summary.pdf",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A single server containing a web server, a metadata database and a local disk. The disk holds a drive directory with one sub-directory per user, each containing that user's files.",
+     "caption": "Everything on one machine: web server, metadata DB, local disk.\n",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Clients",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "web",
+       "label": "Web server",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "db",
+       "label": "Metadata DB",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "disk",
+       "label": "Local disk",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "drive/user_1/…, drive/user_2/…"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "web"
+      },
+      {
+       "from": "web",
+       "to": "db"
+      },
+      {
+       "from": "web",
+       "to": "disk"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Then the disk fills up"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "After a while, the 1 TB disk is nearly full and users can't upload. The quick fix is "
+      },
+      {
+       "text": "sharding",
+       "strong": true
+      },
+      {
+       "text": ": store files on several storage servers, choosing one by hashing the user ID, so user A's files are on server 1, user B's on server 2."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That stops the immediate problem, but worries remain. If a storage server dies, its users' files could be lost. Building reliable, replicated, multi-site file storage ourselves is a big project."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "beyond-one-server-sync-conflicts.move-to-object-storage",
+   "title": "Move to object storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many leading companies use "
+      },
+      {
+       "text": "cloud object storage",
+       "strong": true
+      },
+      {
+       "text": ", such as Amazon S3. Object storage offers "
+      },
+      {
+       "text": "industry-leading scalability, availability, security and performance",
+       "strong": true
+      },
+      {
+       "text": ". It supports:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Same-region replication",
+          "strong": true
+         },
+         {
+          "text": ": copies within one region, across separate data centres (availability zones)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cross-region replication",
+          "strong": true
+         },
+         {
+          "text": ": copies in "
+         },
+         {
+          "text": "different geographic regions",
+          "strong": true
+         },
+         {
+          "text": ", so files survive a regional disaster."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Object storage is "
+      },
+      {
+       "text": "redundant",
+       "strong": true
+      },
+      {
+       "text": " (multiple copies, usually with erasure coding) and designed for very high durability. Putting files there addresses data loss, the first requirement."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A file stored in object storage in region A is automatically replicated to object storage in region B.",
+     "caption": "Object storage replicates files within and across regions.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Object storage, region A",
+       "kind": "store",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "Object storage, region B",
+       "kind": "store",
+       "row": 0,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "b",
+       "label": "cross-region replication"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "beyond-one-server-sync-conflicts.scale-everything-else",
+   "title": "Scale everything else",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Further improvements, applying Part 1's toolkit:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancer.",
+          "strong": true
+         },
+         {
+          "text": " Add a load balancer to spread traffic. If a web server goes down, the load balancer redirects traffic away from it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web servers.",
+          "strong": true
+         },
+         {
+          "text": " With a load balancer in place, add or remove web servers easily as traffic changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata database.",
+          "strong": true
+         },
+         {
+          "text": " Move the database off the web server to avoid a single point of failure. Set up "
+         },
+         {
+          "text": "replication",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "sharding",
+          "strong": true
+         },
+         {
+          "text": " to meet availability and scalability needs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "File storage.",
+          "strong": true
+         },
+         {
+          "text": " Object storage, replicated in two separate geographic regions for availability and no data loss."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Clients connect to a load balancer that spreads requests across web servers. Web servers use a replicated, sharded metadata database and store files in object storage replicated across two regions.",
+     "caption": "Load balancer, web servers, metadata DB and replicated object storage.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Clients",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "web",
+       "label": "Web servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "db",
+       "label": "Metadata DB",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "replicated + sharded"
+      },
+      {
+       "id": "s3",
+       "label": "Object storage",
+       "kind": "store",
+       "row": 0,
+       "col": 3,
+       "note": "two regions"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "web"
+      },
+      {
+       "from": "web",
+       "to": "db"
+      },
+      {
+       "from": "web",
+       "to": "s3"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why move files from server disks to cloud object storage?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It's faster than RAM"
+       }
+      ],
+      [
+       {
+        "text": "It provides built-in redundancy and cross-region replication, addressing data loss without building that ourselves"
+       }
+      ],
+      [
+       {
+        "text": "It removes the need for a metadata database"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Durability and geographic replication come built in, meeting the reliability requirement."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "beyond-one-server-sync-conflicts.sync-conflicts",
+   "title": "Sync conflicts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 269,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At this scale it's inevitable that, now and then, "
+      },
+      {
+       "text": "the same file or folder",
+       "strong": true
+      },
+      {
+       "text": " changes in two places at once: two collaborators, or one person on a laptop and a phone."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The rule this design uses: "
+      },
+      {
+       "text": "whichever change the server handles first is accepted",
+       "strong": true
+      },
+      {
+       "text": ", and the one handled after it is treated as a "
+      },
+      {
+       "text": "conflict",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "User 1 and user 2 both edit the same file. User 1's update reaches the server first and is accepted. User 2's update is processed second and is flagged as a conflict, so user 2 sees both versions.",
+     "caption": "First processed wins; the later edit becomes a conflict to resolve.",
+     "nodes": [
+      {
+       "id": "u1",
+       "label": "User 1",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "edit processed first"
+      },
+      {
+       "id": "u2",
+       "label": "User 2",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "edit processed second"
+      },
+      {
+       "id": "s",
+       "label": "Sync server",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "ok",
+       "label": "Version saved",
+       "kind": "store",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "cf",
+       "label": "Conflict copy",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "user 2 decides"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u1",
+       "to": "s"
+      },
+      {
+       "from": "u2",
+       "to": "s"
+      },
+      {
+       "from": "s",
+       "to": "ok"
+      },
+      {
+       "from": "s",
+       "to": "cf",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does user 2 see? The system presents "
+      },
+      {
+       "text": "both copies",
+       "strong": true
+      },
+      {
+       "text": ": the local copy of user 2's version and the latest version from the server. User 2 can "
+      },
+      {
+       "text": "merge",
+       "strong": true
+      },
+      {
+       "text": " both files or "
+      },
+      {
+       "text": "override",
+       "strong": true
+      },
+      {
+       "text": " one with the other. Many products save the losing edit as a file named something like "
+      },
+      {
+       "text": "q3-summary (User 2's conflicted copy).pdf",
+       "code": true
+      },
+      {
+       "text": ", so nothing is silently lost."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why not merge automatically? For arbitrary binary files (images, spreadsheets, compressed archives) a generic system can't know how to merge. Collaborative editors that do merge automatically use operational transformation or CRDTs (Lesson 3.1.7), which require understanding the file's structure."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "First-writer-wins with conflict copies",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Accepting the first processed change and preserving the other as a conflict copy never loses data and works for any file type, but pushes merging onto users. Automatic merging is friendlier but only possible for formats the system understands."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two devices edit the same spreadsheet offline, then both sync. How does the system resolve it, and why doesn't it just keep the newest timestamp?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The first change processed becomes the official version; the second is flagged as a conflict and kept as a separate copy, so the user can merge or choose. Keeping only the newest timestamp would silently discard one person's work (last-write-wins), and device clocks can't be trusted to order the edits."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "beyond-one-server-sync-conflicts.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Start with one server (web server, metadata DB, local disk with a namespace per user) and scale it to show why each component exists."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the disk fills, sharding storage helps briefly, but object storage with same- and cross-region replication solves durability properly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add a load balancer and multiple web servers, and replicate and shard the metadata database."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sync conflicts: the first version processed wins; the other becomes a conflict, and the user sees both copies to merge or override."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "beyond-one-server-sync-conflicts.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 15 · Step 2 – Propose high-level design; Move away from single server; Sync conflicts"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

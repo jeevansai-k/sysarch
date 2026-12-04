@@ -1,0 +1,93 @@
+summary: |
+  **Scope:** upload, download, sync across devices, revisions, sharing and notifications; any file up to 10 GB; encrypted; 8M DAU. Reliability (no data loss) first, then fast sync, low bandwidth, scalability, availability. APIs: simple and resumable upload, download, list revisions, all authenticated over HTTPS.
+
+  **Evolution:** one server with a namespace per user → object storage with same- and cross-region replication, load balancer, more web servers, replicated and sharded metadata DB. Sync conflicts: first processed wins, the other becomes a conflict copy.
+
+  **Design:** block servers split, compress and encrypt files into blocks and do delta sync; cloud and cold storage; API servers; strongly consistent relational metadata (user, device, namespace, file, read-only file_version, block) with cache invalidation; notification service (long polling) and offline backup queue.
+
+  **Flows and operations:** metadata and content in parallel with pending → uploaded; downloads fetch metadata then missing blocks. Save space with block dedup, version policies and cold storage; per-component failure plans.
+quiz:
+  - q: What is the most important requirement of a cloud file service?
+    options: [Lowest possible latency, No data loss, Real-time co-editing, Unlimited file size]
+    answer: 1
+    why: Users trust it with their files; losing data is unacceptable.
+    lesson: 4.9.1
+  - q: When is a resumable upload preferred?
+    options: [For tiny files, For large files or unreliable networks, Never, Only on desktop]
+    answer: 1
+    why: It can continue after an interruption instead of restarting.
+    lesson: 4.9.1
+  - q: How does the design resolve two simultaneous edits to the same file?
+    options: [Last timestamp wins silently, The first processed version wins and the other becomes a conflict copy, Both are discarded, The server merges them automatically]
+    answer: 1
+    why: Nothing is lost, and the user decides how to merge.
+    lesson: 4.9.2
+  - q: What does delta sync upload after a small edit?
+    options: [The whole file, Only the changed blocks, Nothing, The file's metadata only]
+    answer: 1
+    why: Block hashes reveal which blocks changed.
+    lesson: 4.9.3
+  - q: Why is metadata stored in a relational database here?
+    options: [It's cheaper, ACID transactions give the strong consistency the system needs, It stores blocks, It's required for long polling]
+    answer: 1
+    why: Different clients must never see different versions of a file.
+    lesson: 4.9.3
+  - q: What does the "pending" upload status prevent?
+    options: [Deleting files, Other clients downloading a file whose blocks aren't fully stored, Encryption, Sharing]
+    answer: 1
+    why: Status flips to uploaded only when storage confirms completion.
+    lesson: 4.9.4
+  - q: Why use long polling instead of WebSocket for drive notifications?
+    options: [WebSocket is insecure, Notifications are one-way, infrequent and small, Long polling is faster, Browsers lack WebSocket]
+    answer: 1
+    why: A persistent two-way connection isn't needed.
+    lesson: 4.9.4
+  - q: How does block-level deduplication save space?
+    options: [By compressing files, By storing blocks with the same hash only once, By deleting old accounts, By using cold storage]
+    answer: 1
+    why: Identical blocks are shared by every version that contains them.
+    lesson: 4.9.5
+  - q: What happens when a notification server fails?
+    options: [Files are lost, Its clients reconnect to other notification servers, Uploads stop permanently, The metadata DB fails over]
+    answer: 1
+    why: Long-poll connections are re-established elsewhere.
+    lesson: 4.9.5
+exercise:
+  title: Design a cloud file storage and sync service
+  problem: |
+    Design a service like a cloud drive: users upload, download and share files of any type up to 10 GB, files sync automatically across their devices, version history is kept, and users are notified of changes. Assume 8 million daily users, encryption at rest, and that losing data is unacceptable.
+  steps:
+    - title: Scope, estimates and APIs
+      prompt: |
+        Confirm features and requirements, estimate storage and upload rate, and define the APIs.
+      model: |
+        Upload, download, sync, revisions, sharing, notifications; reliability first, then fast sync, low bandwidth, scalability, availability. 40M users × 15 GB = **600 PB allocated**; 8M × 3 uploads/day ≈ **280 QPS** (~560 peak). APIs: simple and **resumable** upload, download, list revisions; authentication and HTTPS everywhere.
+    - title: Evolve from one server
+      prompt: |
+        Start from a single server and scale it. How do you handle storage limits and simultaneous edits?
+      model: |
+        One server: web server, metadata DB, local disk with a namespace per user. Disk fills → sharding helps briefly but risks loss → **object storage** with same- and cross-region replication. Add a load balancer, more web servers, replicated and sharded metadata DB. **Conflicts**: first processed wins; the later edit becomes a conflict copy for the user to merge or override.
+    - title: Block servers and metadata
+      prompt: |
+        How are files stored and synced efficiently, and how is consistency guaranteed?
+      model: |
+        **Block servers** split files into blocks (~4 MB), **compress**, **encrypt** and upload them; **delta sync** sends only changed blocks. Strong consistency: **relational metadata DB** with ACID, caches invalidated on write. Tables: user, device, namespace, file, read-only file_version, block (ordered). Cold storage for inactive data.
+    - title: Upload, download and notifications
+      prompt: |
+        Walk through an upload, a download on another device, and how clients learn about changes.
+      model: |
+        **Upload**: metadata (status pending) and content in parallel; block servers store blocks; storage callback → status uploaded; notify other clients. **Download**: notification (online) or **offline backup queue** (reconnect) → fetch changed metadata → download missing blocks → reassemble. **Notifications** via **long polling**: one-way, rare, small.
+    - title: Space, failures and wrap-up
+      prompt: |
+        How do you control storage cost and handle failures? What alternatives would you discuss?
+      model: |
+        **Space**: dedup blocks by hash per account; cap versions and keep valuable (recent) ones; cold storage for inactive data. **Failures**: standby load balancer via heartbeats; reassign block-server jobs; cross-region storage; stateless API servers; replicated caches and queues; metadata failover; clients reconnect to other notification servers. **Alternatives**: direct client-to-storage uploads (faster, but duplicated and tamperable client logic); a separate presence service.
+  rubric:
+    - Prioritises reliability and estimates storage and upload rate
+    - Defines upload (including resumable), download and revision APIs with security
+    - Evolves from one server to object storage with cross-region replication
+    - Explains the sync-conflict strategy with conflict copies
+    - Uses block servers for chunking, compression, encryption and delta sync
+    - Chooses a strongly consistent relational metadata store with a sensible schema
+    - Describes upload, download and long-poll notification flows, including offline clients
+    - Covers deduplication, version policies, cold storage and per-component failure handling

@@ -4,13 +4,998 @@
  "track": "part-4",
  "module": "file-sync-and-storage",
  "title": "Scope, estimates, APIs",
- "summary": "",
+ "summary": "A cloud drive stores files and keeps them in sync across devices. Scope it to upload, download, sync, revisions, sharing and change notifications, estimate users, storage and upload rate, and define three APIs, resumable upload, download and list revisions, over HTTPS with authentication.",
  "core": true,
  "order": 147,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 716,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "error-handling"
+ ],
+ "sections": [
+  {
+   "id": "scope-estimates-apis.overview",
+   "title": "Scope, estimates, APIs",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 74,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cloud file storage became mainstream in the last fifteen years: services such as Google Drive, Dropbox, OneDrive and iCloud let people keep documents, photos and videos in the cloud and reach them from any phone, tablet or computer, and share them with friends or colleagues."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This module designs a "
+      },
+      {
+       "text": "file storage and synchronisation service",
+       "strong": true
+      },
+      {
+       "text": ", a \"drive\". It brings together almost everything from Parts 2 and 3: storage engines, replication, strong consistency, transactions and queues."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-apis.step-1-scope",
+   "title": "Step 1: scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 277,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's plenty to build, so narrow it down. The answers assumed here:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Assumed answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Most important features?"
+        }
+       ],
+       [
+        {
+         "text": "Upload and download files, sync files across devices, and notifications",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Mobile, web or both?"
+        }
+       ],
+       [
+        {
+         "text": "Both",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Supported file types?"
+        }
+       ],
+       [
+        {
+         "text": "Any",
+         "strong": true
+        },
+        {
+         "text": " file type"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Encryption?"
+        }
+       ],
+       [
+        {
+         "text": "Yes",
+         "strong": true
+        },
+        {
+         "text": ", files in storage must be encrypted"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "File size limit?"
+        }
+       ],
+       [
+        {
+         "text": "Files must be "
+        },
+        {
+         "text": "10 GB or smaller",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Users?"
+        }
+       ],
+       [
+        {
+         "text": "8 million",
+         "strong": true
+        },
+        {
+         "text": " daily active users (DAU)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Features in scope"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add files.",
+          "strong": true
+         },
+         {
+          "text": " The easiest way is drag-and-drop into the drive folder."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Download files.",
+          "strong": true
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sync files across multiple devices.",
+          "strong": true
+         },
+         {
+          "text": " Something added on the laptop shows up on the phone without the user doing anything."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "See file revisions",
+          "strong": true
+         },
+         {
+          "text": " (version history)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Share files",
+          "strong": true
+         },
+         {
+          "text": " with friends, family and colleagues."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Send a notification",
+          "strong": true
+         },
+         {
+          "text": " when a file you care about is edited, deleted or shared with you."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Out of scope"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Search inside documents, previews and thumbnails, and third-party app integrations are also left out; they sit on top of the same storage and metadata."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Collaborative real-time editing (several people typing in the same document at once, as in Google Docs) is a different problem, closer to Lesson 3.1.6's multi-leader and CRDT territory. Leave it out."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Non-functional requirements"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability.",
+          "strong": true
+         },
+         {
+          "text": " The non-negotiable one: "
+         },
+         {
+          "text": "a stored file must never be lost.",
+          "strong": true
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast sync speed.",
+          "strong": true
+         },
+         {
+          "text": " If syncing takes too long, users get impatient and abandon the product."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bandwidth usage.",
+          "strong": true
+         },
+         {
+          "text": " Wasted transfers annoy users and cost them money on mobile plans."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalability.",
+          "strong": true
+         },
+         {
+          "text": " Handle "
+         },
+         {
+          "text": "high volumes",
+          "strong": true
+         },
+         {
+          "text": " of traffic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High availability.",
+          "strong": true
+         },
+         {
+          "text": " The service keeps working when individual servers fail, slow down or lose network connectivity."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which non-functional requirement is the strictest for a file storage service?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Fastest possible page load"
+       }
+      ],
+      [
+       {
+        "text": "{Reliability: files must never be lost}"
+       }
+      ],
+      [
+       {
+        "text": "Support for every programming language"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Users trust the service with their only copy of important files; losing data is unacceptable."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-apis.back-of-the-envelope-estimation",
+   "title": "Back-of-the-envelope estimation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Working assumptions (agree them with the interviewer):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The application has "
+         },
+         {
+          "text": "40 million",
+          "strong": true
+         },
+         {
+          "text": " signed-up users and "
+         },
+         {
+          "text": "8 million",
+          "strong": true
+         },
+         {
+          "text": " DAU."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Users get "
+         },
+         {
+          "text": "15 GB",
+          "strong": true
+         },
+         {
+          "text": " of free space."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Users upload "
+         },
+         {
+          "text": "3 files a day",
+          "strong": true
+         },
+         {
+          "text": " on average; average file size "
+         },
+         {
+          "text": "400 KB",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "1:1",
+          "strong": true
+         },
+         {
+          "text": " read-to-write ratio."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "total space allocated   40 million × 15 GB          = 600 PB\nupload QPS              8 million × 3 / 86,400      ≈ 280\npeak upload QPS         2 × 280                     ≈ 560\nnew data per day        8 million × 3 × 400 KB      ≈ 9.6 TB"
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Quantity"
+       }
+      ],
+      [
+       {
+        "text": "Estimate"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Total allocated space"
+        }
+       ],
+       [
+        {
+         "text": "600 PB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Upload QPS"
+        }
+       ],
+       [
+        {
+         "text": "~280"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Peak upload QPS"
+        }
+       ],
+       [
+        {
+         "text": "~560"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "New data per day"
+        }
+       ],
+       [
+        {
+         "text": "~9.6 TB"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "600 PB is "
+      },
+      {
+       "text": "allocated",
+       "strong": true
+      },
+      {
+       "text": ", not used: most users fill a fraction of their quota. Real usage might be a few percent of that, still tens of petabytes, which is why cheap, durable object storage and space-saving tricks (Lesson 4.9.5) matter."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-apis.apis",
+   "title": "APIs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 171,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Three APIs carry the core features: "
+      },
+      {
+       "text": "upload",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "download",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "list revisions",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. Upload a file"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two kinds of upload are supported:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple upload",
+          "strong": true
+         },
+         {
+          "text": ": for "
+         },
+         {
+          "text": "small",
+          "strong": true
+         },
+         {
+          "text": " files."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Resumable upload",
+          "strong": true
+         },
+         {
+          "text": ": for "
+         },
+         {
+          "text": "large",
+          "strong": true
+         },
+         {
+          "text": " files, or when there's a high chance of network interruption."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An example resumable upload request:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "POST https://api.drive.example.com/files/upload?uploadType=resumable\nparams:\n  uploadType=resumable\n  data: the local file to upload"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A resumable upload takes three steps:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Send an initial request to "
+         },
+         {
+          "text": "retrieve a resumable URL",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upload the data",
+          "strong": true
+         },
+         {
+          "text": " and monitor the upload state."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the upload is "
+         },
+         {
+          "text": "disturbed",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "resume",
+          "strong": true
+         },
+         {
+          "text": " it from where it stopped."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. Download a file"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET https://api.drive.example.com/files/download\nparams:\n  path: download file path, e.g. /reports/2026/q3-summary.pdf"
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. Get file revisions"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET https://api.drive.example.com/files/list_revisions\nparams:\n  path:  the file whose revision history is wanted\n  limit: the maximum number of revisions to return"
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Security for all APIs"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All APIs require "
+         },
+         {
+          "text": "user authentication",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All traffic uses "
+         },
+         {
+          "text": "HTTPS",
+          "strong": true
+         },
+         {
+          "text": ". Secure Sockets Layer (SSL), now TLS, protects data in transit between client and backend."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why offer a resumable upload API in addition to a simple one?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Large files (up to 10 GB here) take a long time to upload and are likely to hit a network interruption. A resumable upload gets a session URL, tracks progress, and continues from the last uploaded byte after a failure, instead of restarting from zero."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-apis.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: upload, download, cross-device sync, revisions, sharing and notifications; any file type up to 10 GB; encrypted storage; 8 million DAU."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability (no data loss) is the top requirement, followed by fast sync, low bandwidth, scalability and availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Estimates: 600 PB allocated, ~280 uploads/s (~560 peak), ~9.6 TB of new data a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "APIs: simple and resumable upload, download, list revisions; all authenticated and over HTTPS."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-apis.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 21,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 15 · Design Google Drive; Step 1 – Understand the problem and establish design scope; Back of the envelope estimation; APIs"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

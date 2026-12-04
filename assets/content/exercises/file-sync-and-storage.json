@@ -1,0 +1,274 @@
+{
+ "id": "file-sync-and-storage-exercise",
+ "kind": "design",
+ "title": "Design a cloud file storage and sync service",
+ "order": 24,
+ "module": "file-sync-and-storage",
+ "relatedTopics": [
+  "scope-estimates-apis",
+  "beyond-one-server-sync-conflicts",
+  "block-servers-metadata-db-strong-consistency",
+  "upload-download-and-notification-flows",
+  "saving-space-and-handling-failures"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a service like a cloud drive: users upload, download and share files of any type up to 10 GB, files sync automatically across their devices, version history is kept, and users are notified of changes. Assume 8 million daily users, encryption at rest, and that losing data is unacceptable."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "file-sync-and-storage-exercise.step-1",
+   "title": "Scope, estimates and APIs",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Confirm features and requirements, estimate storage and upload rate, and define the APIs."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Upload, download, sync, revisions, sharing, notifications; reliability first, then fast sync, low bandwidth, scalability, availability. 40M users × 15 GB = "
+      },
+      {
+       "text": "600 PB allocated",
+       "strong": true
+      },
+      {
+       "text": "; 8M × 3 uploads/day ≈ "
+      },
+      {
+       "text": "280 QPS",
+       "strong": true
+      },
+      {
+       "text": " (~560 peak). APIs: simple and "
+      },
+      {
+       "text": "resumable",
+       "strong": true
+      },
+      {
+       "text": " upload, download, list revisions; authentication and HTTPS everywhere."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "file-sync-and-storage-exercise.step-2",
+   "title": "Evolve from one server",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Start from a single server and scale it. How do you handle storage limits and simultaneous edits?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One server: web server, metadata DB, local disk with a namespace per user. Disk fills → sharding helps briefly but risks loss → "
+      },
+      {
+       "text": "object storage",
+       "strong": true
+      },
+      {
+       "text": " with same- and cross-region replication. Add a load balancer, more web servers, replicated and sharded metadata DB. "
+      },
+      {
+       "text": "Conflicts",
+       "strong": true
+      },
+      {
+       "text": ": first processed wins; the later edit becomes a conflict copy for the user to merge or override."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "file-sync-and-storage-exercise.step-3",
+   "title": "Block servers and metadata",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are files stored and synced efficiently, and how is consistency guaranteed?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Block servers",
+       "strong": true
+      },
+      {
+       "text": " split files into blocks (~4 MB), "
+      },
+      {
+       "text": "compress",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "encrypt",
+       "strong": true
+      },
+      {
+       "text": " and upload them; "
+      },
+      {
+       "text": "delta sync",
+       "strong": true
+      },
+      {
+       "text": " sends only changed blocks. Strong consistency: "
+      },
+      {
+       "text": "relational metadata DB",
+       "strong": true
+      },
+      {
+       "text": " with ACID, caches invalidated on write. Tables: user, device, namespace, file, read-only file_version, block (ordered). Cold storage for inactive data."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "file-sync-and-storage-exercise.step-4",
+   "title": "Upload, download and notifications",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walk through an upload, a download on another device, and how clients learn about changes."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Upload",
+       "strong": true
+      },
+      {
+       "text": ": metadata (status pending) and content in parallel; block servers store blocks; storage callback → status uploaded; notify other clients. "
+      },
+      {
+       "text": "Download",
+       "strong": true
+      },
+      {
+       "text": ": notification (online) or "
+      },
+      {
+       "text": "offline backup queue",
+       "strong": true
+      },
+      {
+       "text": " (reconnect) → fetch changed metadata → download missing blocks → reassemble. "
+      },
+      {
+       "text": "Notifications",
+       "strong": true
+      },
+      {
+       "text": " via "
+      },
+      {
+       "text": "long polling",
+       "strong": true
+      },
+      {
+       "text": ": one-way, rare, small."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "file-sync-and-storage-exercise.step-5",
+   "title": "Space, failures and wrap-up",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you control storage cost and handle failures? What alternatives would you discuss?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Space",
+       "strong": true
+      },
+      {
+       "text": ": dedup blocks by hash per account; cap versions and keep valuable (recent) ones; cold storage for inactive data. "
+      },
+      {
+       "text": "Failures",
+       "strong": true
+      },
+      {
+       "text": ": standby load balancer via heartbeats; reassign block-server jobs; cross-region storage; stateless API servers; replicated caches and queues; metadata failover; clients reconnect to other notification servers. "
+      },
+      {
+       "text": "Alternatives",
+       "strong": true
+      },
+      {
+       "text": ": direct client-to-storage uploads (faster, but duplicated and tamperable client logic); a separate presence service."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Prioritises reliability and estimates storage and upload rate",
+  "Defines upload (including resumable), download and revision APIs with security",
+  "Evolves from one server to object storage with cross-region replication",
+  "Explains the sync-conflict strategy with conflict copies",
+  "Uses block servers for chunking, compression, encryption and delta sync",
+  "Chooses a strongly consistent relational metadata store with a sensible schema",
+  "Describes upload, download and long-poll notification flows, including offline clients",
+  "Covers deduplication, version policies, cold storage and per-component failure handling"
+ ]
+}

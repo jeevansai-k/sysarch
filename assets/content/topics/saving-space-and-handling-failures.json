@@ -4,13 +4,804 @@
  "track": "part-4",
  "module": "file-sync-and-storage",
  "title": "Saving space and handling failures",
- "summary": "",
+ "summary": "Save storage with block-level deduplication, a smart version-retention policy (capped versions, more weight to recent ones) and cold storage for inactive data. Every component has a failure plan, from retried block uploads and load balancer heartbeats to metadata failover and rerouted notification connections.",
  "core": false,
  "order": 151,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 864,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "upload-download-and-notification-flows"
+ ],
+ "sections": [
+  {
+   "id": "saving-space-and-handling-failures.overview",
+   "title": "Saving space and handling failures",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keeping every version of every file, replicated across regions, would make storage costs explode. And at this scale, components fail every day. This lesson covers both."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "saving-space-and-handling-failures.saving-storage-space",
+   "title": "Saving storage space",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 282,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "File history must be kept to ensure reliability, and data is stored in several places. Three techniques cut the cost."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. De-duplicate data blocks"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Within one account, store each distinct block "
+      },
+      {
+       "text": "once",
+       "strong": true
+      },
+      {
+       "text": ". Identical content means an identical "
+      },
+      {
+       "text": "hash",
+       "strong": true
+      },
+      {
+       "text": ", so duplicates are easy to spot. If a user saves the same 4 MB block twice (copying a file, or two versions sharing unchanged parts), only one copy is stored; both references point to it."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two file versions each list their blocks by hash. Blocks with the same hash, such as a1f3 and 9c2e, are stored only once in cloud storage and referenced by both versions; only the changed block is stored separately.",
+     "caption": "Same hash, stored once; versions share unchanged blocks.",
+     "nodes": [
+      {
+       "id": "v1",
+       "label": "Version 1",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "a1f3 · 9c2e · 77b0"
+      },
+      {
+       "id": "v2",
+       "label": "Version 2",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "a1f3 · 9c2e · e815"
+      },
+      {
+       "id": "s",
+       "label": "Cloud storage",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "a1f3, 9c2e, 77b0, e815: four blocks, not six"
+      }
+     ],
+     "edges": [
+      {
+       "from": "v1",
+       "to": "s"
+      },
+      {
+       "from": "v2",
+       "to": "s"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(Deduplicating "
+      },
+      {
+       "text": "across",
+       "strong": true
+      },
+      {
+       "text": " accounts saves more but raises privacy concerns: whether a block \"already exists\" can leak information about other users' files, so many services limit it to each account.)"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. An intelligent data backup strategy"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two optimisation strategies:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Set a limit.",
+          "strong": true
+         },
+         {
+          "text": " Cap the "
+         },
+         {
+          "text": "number of versions",
+          "strong": true
+         },
+         {
+          "text": " stored. When the limit is reached, the "
+         },
+         {
+          "text": "oldest",
+          "strong": true
+         },
+         {
+          "text": " version is replaced by the new one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep valuable versions only.",
+          "strong": true
+         },
+         {
+          "text": " Some files are edited frequently. Saving every edited version of a heavily edited document could mean thousands of versions within a short period. Give "
+         },
+         {
+          "text": "more weight to recent versions",
+          "strong": true
+         },
+         {
+          "text": ", and experiment to find the optimal number to keep: for example, every version from the last hour, hourly versions for a day, daily versions for a month."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. Tier cold data"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many files are written once and never opened again. "
+      },
+      {
+       "text": "Cold storage",
+       "strong": true
+      },
+      {
+       "text": " services (such as Amazon S3 Glacier) are "
+      },
+      {
+       "text": "much cheaper",
+       "strong": true
+      },
+      {
+       "text": " than standard object storage, at the cost of slower retrieval. Moving untouched files and old versions there automatically, with lifecycle rules, cuts storage bills substantially."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A designer saves a 200 MB file 50 times in an afternoon, changing small parts each time. Which two techniques stop storage growing to 10 GB?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Bigger blocks and faster disks"
+       }
+      ],
+      [
+       {
+        "text": "Block-level deduplication (unchanged blocks are shared between versions) and a version-retention policy that keeps only valuable versions"
+       }
+      ],
+      [
+       {
+        "text": "Moving it to the CDN"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Versions share unchanged blocks, and thinning old versions bounds how many are kept."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "saving-space-and-handling-failures.failure-handling",
+   "title": "Failure handling",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 230,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Something is always failing at this scale. Here's what each part does about it:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Component"
+       }
+      ],
+      [
+       {
+        "text": "Failure"
+       }
+      ],
+      [
+       {
+        "text": "Handling"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Load balancer",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fails"
+        }
+       ],
+       [
+        {
+         "text": "A "
+        },
+        {
+         "text": "secondary",
+         "strong": true
+        },
+        {
+         "text": " becomes active and takes the traffic. Load balancers monitor each other with "
+        },
+        {
+         "text": "heartbeats",
+         "strong": true
+        },
+        {
+         "text": " (periodic signals); one that hasn't sent a heartbeat for some time is considered failed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Block server",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Dies mid-upload"
+        }
+       ],
+       [
+        {
+         "text": "Its incomplete work is "
+        },
+        {
+         "text": "reassigned",
+         "strong": true
+        },
+        {
+         "text": " to other block servers"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Cloud storage",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Region fails"
+        }
+       ],
+       [
+        {
+         "text": "Blocks are "
+        },
+        {
+         "text": "replicated across regions",
+         "strong": true
+        },
+        {
+         "text": "; fetch files from a different region"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "API server",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fails"
+        }
+       ],
+       [
+        {
+         "text": "API servers are "
+        },
+        {
+         "text": "stateless",
+         "strong": true
+        },
+        {
+         "text": "; the load balancer redirects traffic to other API servers"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Metadata cache",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Server fails"
+        }
+       ],
+       [
+        {
+         "text": "Cache servers are "
+        },
+        {
+         "text": "replicated",
+         "strong": true
+        },
+        {
+         "text": "; access other nodes and bring up a replacement"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Metadata DB, leader",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fails"
+        }
+       ],
+       [
+        {
+         "text": "Promote",
+         "strong": true
+        },
+        {
+         "text": " a follower to act as new leader and bring up a new follower"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Metadata DB, follower",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fails"
+        }
+       ],
+       [
+        {
+         "text": "Use another follower for reads and bring up a replacement"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Notification service",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Server fails"
+        }
+       ],
+       [
+        {
+         "text": "Every online user holds a long-poll connection to a notification server, so each server holds many connections. Connections to a failed server are "
+        },
+        {
+         "text": "lost",
+         "strong": true
+        },
+        {
+         "text": ", and clients must "
+        },
+        {
+         "text": "reconnect to a different server",
+         "strong": true
+        },
+        {
+         "text": ". Reconnecting all of them is slow, so spread reconnects out with jittered backoff"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Offline backup queue",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fails"
+        }
+       ],
+       [
+        {
+         "text": "Queues are "
+        },
+        {
+         "text": "replicated",
+         "strong": true
+        },
+        {
+         "text": "; consumers "
+        },
+        {
+         "text": "re-subscribe",
+         "strong": true
+        },
+        {
+         "text": " to the backup queue"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pattern is familiar from Lesson 4.8.6: stateless services fail over instantly, stateful components rely on replication and failover, and long-lived connections need careful reconnection."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "saving-space-and-handling-failures.wrap-up",
+   "title": "Wrap-up",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 247,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design combines "
+      },
+      {
+       "text": "two flows",
+       "strong": true
+      },
+      {
+       "text": ": managing "
+      },
+      {
+       "text": "file metadata",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "file sync",
+       "strong": true
+      },
+      {
+       "text": ". The notification service is a third important component, using long polling to keep clients updated about file changes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Alternative ideas worth discussing:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Let clients write blocks straight into cloud storage",
+          "strong": true
+         },
+         {
+          "text": ", skipping the block servers. This makes uploads faster (one less hop) but has drawbacks:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Every client (iOS, Android, web, desktop) would need its own copy of the "
+            },
+            {
+             "text": "chunking, compression and encryption",
+             "strong": true
+            },
+            {
+             "text": " code, kept exactly in step, which is costly and easy to get wrong. In the main design, all of it lives in the centralised block servers."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "A client can be "
+            },
+            {
+             "text": "hacked or manipulated",
+             "strong": true
+            },
+            {
+             "text": ", so putting encryption logic on the client isn't ideal."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Move online/offline logic into a separate presence service",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 4.6.6), so other services can reuse it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Close a cloud-drive answer by summarising: object storage with cross-region replication for durability; block servers doing chunking, compression, encryption and delta sync; a strongly consistent relational metadata store with versions and blocks; long-poll notifications and an offline queue; deduplication, retention policies and cold storage to save space; and a failure plan per component."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What are the trade-offs of letting clients upload blocks straight to cloud storage?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It's faster (no block-server hop) and offloads servers, but chunking, compression and encryption logic must be duplicated and kept identical on every client platform, and client code can be tampered with, which makes client-side encryption and validation less trustworthy. Centralising it in block servers is simpler and safer."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "saving-space-and-handling-failures.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Save space with block-level deduplication by hash, version caps and smarter retention that favours recent versions, and cold storage for inactive data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Failure plans: redundant load balancers with heartbeats; other block servers take over jobs; cross-region storage; stateless API servers; replicated caches and queues; metadata failover; clients reconnect to other notification servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alternatives: direct-to-storage uploads (faster but duplicated, less trustworthy client logic) and a shared presence service."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "saving-space-and-handling-failures.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-1 ch. 15 · Save storage space; Failure Handling; Step 4 – Wrap up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
