@@ -1,0 +1,1505 @@
+{
+ "deck": "storage-and-retrieval",
+ "title": "Storage and retrieval",
+ "cards": [
+  {
+   "id": "card-the-simplest-database-an-append-only-log-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "the-simplest-database-an-append-only-log",
+   "order": 3500,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a log, in the storage-engine sense?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An append-only sequence of records; new data is added at the end and old records are never modified."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-the-simplest-database-an-append-only-log-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "the-simplest-database-an-append-only-log",
+   "order": 3501,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the fundamental trade-off of indexes?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They speed up reads but slow down writes, because each write must also update every index."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-the-simplest-database-an-append-only-log-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "the-simplest-database-an-append-only-log",
+   "order": 3502,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a hash index on a log work?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An in-memory hash map stores, for each key, the byte offset of its latest record in the log file."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-the-simplest-database-an-append-only-log-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "the-simplest-database-an-append-only-log",
+   "order": 3503,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What do compaction and merging do?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compaction keeps only the latest value per key in a segment; merging combines segments into a new file, so disk use stays bounded."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-the-simplest-database-an-append-only-log-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "the-simplest-database-an-append-only-log",
+   "order": 3504,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How is a key deleted in an append-only store?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "By appending a tombstone, which compaction later uses to drop the key's earlier values."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-the-simplest-database-an-append-only-log-6",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "the-simplest-database-an-append-only-log",
+   "order": 3505,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Give two limits of hash indexes."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All keys must fit in memory, and range queries are inefficient."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-sstables-and-lsm-trees-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "sstables-and-lsm-trees",
+   "order": 3600,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is an SSTable?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A segment file whose key-value pairs are sorted by key, with each key appearing at most once."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-sstables-and-lsm-trees-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "sstables-and-lsm-trees",
+   "order": 3601,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why are SSTable merges efficient even for files larger than memory?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sorted files can be merged like mergesort, reading each file sequentially once."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-sstables-and-lsm-trees-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "sstables-and-lsm-trees",
+   "order": 3602,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a memtable?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An in-memory sorted structure (a balanced tree) that receives writes before they are flushed to disk as an SSTable."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-sstables-and-lsm-trees-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "sstables-and-lsm-trees",
+   "order": 3603,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why does an LSM engine keep a write-ahead log?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To recover writes that were in the memtable if the process crashes before flushing."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-sstables-and-lsm-trees-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "sstables-and-lsm-trees",
+   "order": 3604,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does a Bloom filter do in an LSM-tree?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Quickly tells the engine a key is definitely absent from a segment, so it can skip reading that file."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-sstables-and-lsm-trees-6",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "sstables-and-lsm-trees",
+   "order": 3605,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Name the two common compaction strategies."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Size-tiered and leveled compaction."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees",
+   "order": 3700,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What unit does a B-tree read and write?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fixed-size pages, traditionally 4 KB."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees",
+   "order": 3701,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the branching factor of a B-tree?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The number of child references in one page, typically several hundred."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees",
+   "order": 3702,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why do B-trees stay shallow?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each level multiplies the number of addressable pages by the branching factor, so depth grows only logarithmically."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees",
+   "order": 3703,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a B-tree handle inserting into a full page?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It splits the page into two half-full pages and updates the parent, keeping the tree balanced."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees",
+   "order": 3704,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What two protections make B-trees reliable?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A write-ahead log for crash recovery, and latches for concurrent access."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-6",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees",
+   "order": 3705,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is copy-on-write in a B-tree?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing modified pages to new locations and creating new parents that point to them, instead of overwriting in place."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-vs-lsm-trees-write-amplification-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees-vs-lsm-trees-write-amplification",
+   "order": 3800,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "State the rule of thumb comparing LSM-trees and B-trees."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "LSM-trees are usually faster for writes; B-trees are usually faster for reads."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-vs-lsm-trees-write-amplification-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees-vs-lsm-trees-write-amplification",
+   "order": 3801,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is write amplification?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The ratio of bytes the storage engine writes to disk to bytes the application wrote."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-vs-lsm-trees-write-amplification-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees-vs-lsm-trees-write-amplification",
+   "order": 3802,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why do LSM-trees often achieve higher write throughput?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They write sequentially (compacting whole files) and can have lower write amplification."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-vs-lsm-trees-write-amplification-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees-vs-lsm-trees-write-amplification",
+   "order": 3803,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why can LSM-tree tail latencies be unpredictable?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Background compaction competes with reads and writes for disk bandwidth."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-b-trees-vs-lsm-trees-write-amplification-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "b-trees-vs-lsm-trees-write-amplification",
+   "order": 3804,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why do B-trees suit transactional locking?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each key exists in exactly one place, so range locks can be attached directly to the tree."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-clustered-covering-and-multi-column-indexes-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "secondary-clustered-covering-and-multi-column-indexes",
+   "order": 3900,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do secondary indexes handle non-unique keys?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Either each entry stores a list of matching row IDs, or the row ID is appended to make each key unique."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-clustered-covering-and-multi-column-indexes-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "secondary-clustered-covering-and-multi-column-indexes",
+   "order": 3901,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a heap file?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An unordered file holding rows, which indexes reference by location."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-clustered-covering-and-multi-column-indexes-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "secondary-clustered-covering-and-multi-column-indexes",
+   "order": 3902,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a clustered index?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An index that stores the full row inside the index itself."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-clustered-covering-and-multi-column-indexes-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "secondary-clustered-covering-and-multi-column-indexes",
+   "order": 3903,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a covering index?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An index that stores some extra columns, so queries needing only those columns can be answered from the index."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-clustered-covering-and-multi-column-indexes-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "secondary-clustered-covering-and-multi-column-indexes",
+   "order": 3904,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which queries can a concatenated index on (a, b) serve?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Queries on a, or on a and b together, but not on b alone."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-secondary-clustered-covering-and-multi-column-indexes-6",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "secondary-clustered-covering-and-multi-column-indexes",
+   "order": 3905,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How can geographic bounding-box queries be indexed?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With a space-filling curve mapping two dimensions to one number in a B-tree, or with a spatial index such as an R-tree."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-fuzzy-indexes-and-in-memory-databases-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "fuzzy-indexes-and-in-memory-databases",
+   "order": 4000,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is an inverted index?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A map from each term to the list of documents containing it (its postings list)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-fuzzy-indexes-and-in-memory-databases-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "fuzzy-indexes-and-in-memory-databases",
+   "order": 4001,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is edit distance?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The number of single-letter insertions, deletions or substitutions needed to turn one word into another."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-fuzzy-indexes-and-in-memory-databases-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "fuzzy-indexes-and-in-memory-databases",
+   "order": 4002,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How can an in-memory database be durable?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With battery-backed RAM, an append-only log of changes, periodic snapshots, or replication to other machines."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-fuzzy-indexes-and-in-memory-databases-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "fuzzy-indexes-and-in-memory-databases",
+   "order": 4003,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the main reason in-memory databases are faster than disk-based ones?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They avoid encoding in-memory data structures into a disk format; disk-based engines may already serve reads from the OS cache."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-fuzzy-indexes-and-in-memory-databases-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "fuzzy-indexes-and-in-memory-databases",
+   "order": 4004,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is anti-caching?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Evicting least-recently-used records from an in-memory database to disk and reloading them on access."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-oltp-vs-olap-data-warehouses-and-etl-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "oltp-vs-olap-data-warehouses-and-etl",
+   "order": 4100,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does OLTP stand for and what is its access pattern?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Online transaction processing; interactive reads and writes of a few records at a time, by key."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-oltp-vs-olap-data-warehouses-and-etl-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "oltp-vs-olap-data-warehouses-and-etl",
+   "order": 4101,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does OLAP stand for and what is its access pattern?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Online analytic processing; queries that scan many records, read a few columns and compute aggregates."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-oltp-vs-olap-data-warehouses-and-etl-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "oltp-vs-olap-data-warehouses-and-etl",
+   "order": 4102,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a data warehouse?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A separate read-only database holding copies of data from many operational systems, optimised for analytics."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-oltp-vs-olap-data-warehouses-and-etl-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "oltp-vs-olap-data-warehouses-and-etl",
+   "order": 4103,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does ETL stand for?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Extract–Transform–Load, the process of copying operational data into a warehouse."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-oltp-vs-olap-data-warehouses-and-etl-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "oltp-vs-olap-data-warehouses-and-etl",
+   "order": 4104,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why not run analytics on OLTP databases?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Heavy scans hurt critical user-facing latency, and analysts need data combined from many systems."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-star-and-snowflake-schemas-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "star-and-snowflake-schemas",
+   "order": 4200,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does a row of a fact table represent?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An event that happened at a particular time, such as one play of a song."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-star-and-snowflake-schemas-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "star-and-snowflake-schemas",
+   "order": 4201,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What do dimension tables describe?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The context of each event: who was involved, what, where, when and how."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-star-and-snowflake-schemas-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "star-and-snowflake-schemas",
+   "order": 4202,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why is it called a star schema?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Drawn out, the fact table sits in the middle surrounded by dimension tables like the rays of a star."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-star-and-snowflake-schemas-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "star-and-snowflake-schemas",
+   "order": 4203,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a snowflake schema?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A star schema whose dimensions are further normalised into subdimension tables."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-star-and-snowflake-schemas-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "star-and-snowflake-schemas",
+   "order": 4204,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why do analysts often prefer star schemas over snowflakes?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They need fewer joins and are simpler to work with."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-column-oriented-storage-compression-sort-order-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "column-oriented-storage-compression-sort-order",
+   "order": 4300,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is column-oriented storage?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storing all values of each column together (one file per column, same row order), instead of storing each row together."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-column-oriented-storage-compression-sort-order-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "column-oriented-storage-compression-sort-order",
+   "order": 4301,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why does column storage suit analytic queries?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Queries read only a few of many columns, so only those column files are read."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-column-oriented-storage-compression-sort-order-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "column-oriented-storage-compression-sort-order",
+   "order": 4302,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does bitmap encoding work?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For each distinct value of a column, keep a bitmap with one bit per row, set where the row has that value."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-column-oriented-storage-compression-sort-order-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "column-oriented-storage-compression-sort-order",
+   "order": 4303,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are "
+      },
+      {
+       "text": "IN",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "AND",
+       "code": true
+      },
+      {
+       "text": " filters evaluated with bitmaps?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "IN is a bitwise OR of the values' bitmaps; AND across columns is a bitwise AND of their bitmaps."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-column-oriented-storage-compression-sort-order-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "column-oriented-storage-compression-sort-order",
+   "order": 4304,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is vectorised processing?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Processing cache-sized chunks of (compressed) column data in tight loops, often with SIMD instructions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-column-oriented-storage-compression-sort-order-6",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "column-oriented-storage-compression-sort-order",
+   "order": 4305,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why choose the first sort key carefully in a column store?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It decides which range queries are efficient and compresses best into long runs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-writing-to-column-stores-data-cubes-and-1",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "writing-to-column-stores-data-cubes-and",
+   "order": 4400,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do column stores handle writes?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writes go to an in-memory store and are periodically merged in bulk with the sorted column files on disk, like an LSM-tree."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-writing-to-column-stores-data-cubes-and-2",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "writing-to-column-stores-data-cubes-and",
+   "order": 4401,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the difference between a virtual view and a materialised view?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A virtual view is a query shortcut evaluated on the fly; a materialised view stores the query's results on disk and must be updated when data changes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-writing-to-column-stores-data-cubes-and-3",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "writing-to-column-stores-data-cubes-and",
+   "order": 4402,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a data cube?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A grid of precomputed aggregates indexed by several dimensions, from which totals over any subset of dimensions can be read."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-writing-to-column-stores-data-cubes-and-4",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "writing-to-column-stores-data-cubes-and",
+   "order": 4403,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the main drawback of data cubes?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They only answer queries on the dimensions and aggregates they were built with, losing the flexibility of raw data."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-writing-to-column-stores-data-cubes-and-5",
+   "deck": "storage-and-retrieval",
+   "origin": "course",
+   "topic": "writing-to-column-stores-data-cubes-and",
+   "order": 4404,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why are materialised views more common in warehouses than in OLTP databases?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keeping them updated makes writes more expensive, which suits read-heavy warehouses better."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

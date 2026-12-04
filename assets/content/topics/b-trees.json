@@ -4,13 +4,648 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "B-trees",
- "summary": "",
+ "summary": "The B-tree breaks data into fixed-size pages arranged as a shallow tree, updates pages in place, and protects itself with a write-ahead log. It is the most widely used index structure.",
  "core": true,
  "order": 37,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 856,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "sstables-and-lsm-trees"
+ ],
+ "sections": [
+  {
+   "id": "b-trees.overview",
+   "title": "B-trees",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Log-structured engines are increasingly popular, but they are not the most common kind of index. That title belongs to the "
+      },
+      {
+       "text": "B-tree",
+       "strong": true
+      },
+      {
+       "text": ", introduced in the early 1970s and still the standard index in almost every relational database and many non-relational ones."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "B-trees share one property with SSTables: entries are "
+      },
+      {
+       "text": "ordered by key",
+       "strong": true
+      },
+      {
+       "text": ", so both point lookups and range scans are cheap. The resemblance ends there: the design philosophy is completely different."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees.pages-not-segments",
+   "title": "Pages, not segments",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Log-structured engines break the database into variable-size segments, written once and read sequentially. A B-tree divides storage into "
+      },
+      {
+       "text": "equal-sized pages",
+       "strong": true
+      },
+      {
+       "text": ", classically 4 KB, and always transfers "
+      },
+      {
+       "text": "a whole page",
+       "strong": true
+      },
+      {
+       "text": " at once. That mirrors the hardware, since storage devices also read and write in fixed-size units."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each page has an address, so one page can refer to another, a bit like a pointer but on disk. These references build a tree:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One page is the "
+         },
+         {
+          "text": "root",
+          "strong": true
+         },
+         {
+          "text": "; every lookup starts there."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An interior page lists some keys interleaved with pointers to "
+         },
+         {
+          "text": "child pages",
+          "strong": true
+         },
+         {
+          "text": ". Each pointer leads to the subtree for the keys that fall between its neighbouring keys."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At the bottom are "
+         },
+         {
+          "text": "leaf pages",
+          "strong": true
+         },
+         {
+          "text": ", which hold the actual values, or references to where the values are stored."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A B-tree. The root page holds boundary keys with references to child pages; each child covers a key range and points to further pages, down to leaf pages holding the values.",
+     "caption": "Looking up key 251: follow the reference whose range contains it, level by level.\n",
+     "nodes": [
+      {
+       "id": "root",
+       "label": "Root: ‹100 · 100–300 · 300›",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "a",
+       "label": "Keys ‹100",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "200 · 250 · 270",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c",
+       "label": "Keys ≥300",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "leaf",
+       "label": "Leaf 250–269",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "…251 = value…"
+      }
+     ],
+     "edges": [
+      {
+       "from": "root",
+       "to": "a"
+      },
+      {
+       "from": "root",
+       "to": "b",
+       "label": "100–300"
+      },
+      {
+       "from": "root",
+       "to": "c"
+      },
+      {
+       "from": "b",
+       "to": "leaf",
+       "label": "250–270"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The number of child references in one page is the "
+      },
+      {
+       "text": "branching factor",
+       "strong": true
+      },
+      {
+       "text": ". In practice it is typically several hundred."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees.lookups-are-shallow",
+   "title": "Lookups are shallow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because each level multiplies the number of pages by the branching factor, B-trees stay remarkably shallow. Most databases fit into a B-tree three or four levels deep, so a lookup touches only a handful of pages."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Four levels go a long way",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With 4 KB pages and a branching factor of 500, a four-level tree can address 500⁴ ≈ 62.5 billion leaf pages, about 250 TB of data. Because the tree stays balanced, its height grows only logarithmically with the number of keys."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees.updating-in-place",
+   "title": "Updating in place",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 118,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Changing a value means locating its leaf page, editing the page, and writing that page back to the same spot. Any references to the page stay valid."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To add a key, find the page whose range covers it and add it there. If the page has no free space, "
+      },
+      {
+       "text": "split",
+       "strong": true
+      },
+      {
+       "text": " it into two half-full pages and update the parent to reference both halves. Splits can cascade upwards; occasionally the root splits, adding a new level. This algorithm keeps the tree "
+      },
+      {
+       "text": "balanced",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A leaf page is full and a new key must be inserted into its range. What does a B-tree do?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Appends the key to a log file"
+       }
+      ],
+      [
+       {
+        "text": "Splits the page into two half-full pages and adds a reference to the new page in the parent"
+       }
+      ],
+      [
+       {
+        "text": "Rejects the insert"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Splitting and updating the parent keeps every leaf at the same depth, so the tree stays balanced."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees.making-b-trees-reliable",
+   "title": "Making B-trees reliable",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 178,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The core write operation of a B-tree "
+      },
+      {
+       "text": "overwrites a page on disk",
+       "strong": true
+      },
+      {
+       "text": " with new data, assuming references to it stay valid. This is the opposite of log-structured engines, which never modify files in place. Overwriting is risky:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some operations write "
+         },
+         {
+          "text": "several pages",
+          "strong": true
+         },
+         {
+          "text": ". A split writes two new pages and updates the parent. If the database crashes halfway, the tree can be left corrupted, for example with an orphan page that no parent references."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Torn pages",
+          "strong": true
+         },
+         {
+          "text": ": hardware may write only part of a page if power fails."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The standard defence is a "
+      },
+      {
+       "text": "write-ahead log (WAL)",
+       "strong": true
+      },
+      {
+       "text": ", also called a redo log: an append-only file where every B-tree modification is written "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " being applied to the pages. After a crash, the WAL is replayed to bring the tree back to a consistent state."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Concurrency also needs care: if several threads modify the tree at once, a reader could see a half-finished split. B-trees protect their structure with lightweight locks called "
+      },
+      {
+       "text": "latches",
+       "strong": true
+      },
+      {
+       "text": " on pages. (Log-structured engines avoid much of this by doing merges in the background and swapping in new segments atomically.)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees.common-optimisations",
+   "title": "Common optimisations",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 193,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Copy-on-write.",
+          "strong": true
+         },
+         {
+          "text": " Instead of overwriting pages and keeping a WAL, write a modified page to a new location and create new parent pages pointing to it. This also helps concurrency control and snapshots (Module 3.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Abbreviated keys.",
+          "strong": true
+         },
+         {
+          "text": " Interior pages only need enough of each key to mark range boundaries, so more keys fit per page: a higher branching factor and fewer levels."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leaf layout.",
+          "strong": true
+         },
+         {
+          "text": " Pages can be stored anywhere, but scanning ranges is faster if leaves sit in key order on disk. Keeping that order as the tree grows is hard, and log-structured engines do it naturally during merges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sibling pointers.",
+          "strong": true
+         },
+         {
+          "text": " Leaves can reference their left and right neighbours, so a range scan moves from leaf to leaf without going back up to parents."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Write-ahead log (WAL)",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An append-only file recording every change before it is applied to the main data structure. If the system crashes mid-change, replaying the WAL restores a consistent state."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does a B-tree need a write-ahead log?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Writes overwrite pages in place and some operations (like splits) touch several pages; a crash midway or a torn page write could corrupt the tree, so changes are logged first and replayed on recovery."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "B-trees store sorted keys in fixed-size pages arranged as a tree, matching how disks work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The branching factor is in the hundreds, so trees stay three or four levels deep; depth is O(log n)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updates overwrite pages in place; full pages split, keeping the tree balanced."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A write-ahead log protects against crashes and torn pages; latches protect concurrent access."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Optimisations: copy-on-write, abbreviated keys, sequential leaf layout, sibling pointers."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 7,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · B-Trees · pp. 79–83"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

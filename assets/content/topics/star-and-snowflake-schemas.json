@@ -4,13 +4,751 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "Star and snowflake schemas",
- "summary": "",
+ "summary": "Warehouses usually organise data as a huge fact table of events surrounded by dimension tables describing the who, what, where, when and how. Snowflake schemas normalise the dimensions further.",
  "core": false,
  "order": 42,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 741,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "oltp-vs-olap-data-warehouses-and-etl"
+ ],
+ "sections": [
+  {
+   "id": "star-and-snowflake-schemas.overview",
+   "title": "Star and snowflake schemas",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 2.1 showed that operational systems use a wide range of data models. Analytics is more uniform: most data warehouses use a fairly formulaic style called the "
+      },
+      {
+       "text": "star schema",
+       "strong": true
+      },
+      {
+       "text": " (also known as dimensional modelling)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "star-and-snowflake-schemas.facts-and-dimensions",
+   "title": "Facts and dimensions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 234,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At the centre of a star schema is a "
+      },
+      {
+       "text": "fact table",
+       "strong": true
+      },
+      {
+       "text": ". Every row records "
+      },
+      {
+       "text": "one event",
+       "strong": true
+      },
+      {
+       "text": " and when it happened. For a music-streaming service, the central fact table might be "
+      },
+      {
+       "text": "fact_plays",
+       "code": true
+      },
+      {
+       "text": ", with one row per play of a song by a listener."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some columns of the fact table are "
+      },
+      {
+       "text": "attributes",
+       "strong": true
+      },
+      {
+       "text": ", such as how many seconds were played or whether the song was skipped. Others are "
+      },
+      {
+       "text": "foreign keys",
+       "strong": true
+      },
+      {
+       "text": " to other tables called "
+      },
+      {
+       "text": "dimension tables",
+       "strong": true
+      },
+      {
+       "text": ". The dimensions describe the event: the context of each event: who, what, where, when and how."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A star schema. The central fact_plays table has foreign keys to dimension tables for listener, song, date, device and country.",
+     "caption": "A star schema for a music-streaming warehouse.",
+     "nodes": [
+      {
+       "id": "fact",
+       "label": "fact_plays",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "seconds · skipped · keys…"
+      },
+      {
+       "id": "lis",
+       "label": "dim_listener",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "plan · age band"
+      },
+      {
+       "id": "song",
+       "label": "dim_song",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "title · artist · genre"
+      },
+      {
+       "id": "date",
+       "label": "dim_date",
+       "kind": "db",
+       "row": 2,
+       "col": 0,
+       "note": "day · week · holiday"
+      },
+      {
+       "id": "dev",
+       "label": "dim_device",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "type · OS"
+      },
+      {
+       "id": "geo",
+       "label": "dim_country",
+       "kind": "db",
+       "row": 2,
+       "col": 1,
+       "note": "name · region"
+      }
+     ],
+     "edges": [
+      {
+       "from": "fact",
+       "to": "lis"
+      },
+      {
+       "from": "fact",
+       "to": "song"
+      },
+      {
+       "from": "fact",
+       "to": "date"
+      },
+      {
+       "from": "fact",
+       "to": "dev"
+      },
+      {
+       "from": "fact",
+       "to": "geo"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The name comes from the picture: draw the tables and their links, and the fact table ends up at the centre with dimensions radiating out from it."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Example dimensions"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "dim_song",
+          "strong": true
+         },
+         {
+          "text": ": one row per song, with title, artist, album, genre, release year, label."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "dim_listener",
+          "strong": true
+         },
+         {
+          "text": ": one row per listener, with subscription plan, sign-up year, age band."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "dim_date",
+          "strong": true
+         },
+         {
+          "text": ": one row per calendar day. Encoding dates through a dimension table, not just as a timestamp, lets you attach extra information, such as public holidays, so queries can compare listening on holidays with ordinary days."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "dim_device",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "dim_country",
+          "strong": true
+         },
+         {
+          "text": " describe where and how the play happened."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why would a warehouse use a date dimension table instead of only storing a timestamp in the fact table?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Timestamps cannot be indexed"
+       }
+      ],
+      [
+       {
+        "text": "The dimension can carry extra attributes, such as whether a day is a holiday, that queries can filter or group by"
+       }
+      ],
+      [
+       {
+        "text": "It saves storage in the fact table"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A date dimension lets analysts slice by business-relevant properties of days (holiday, quarter, season) that a raw timestamp doesn't carry."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "star-and-snowflake-schemas.fact-tables-are-huge-tables-are-wide",
+   "title": "Fact tables are huge; tables are wide",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fact tables grow very large. Every play by every listener is a row, so a big service accumulates tens or hundreds of billions of rows, petabytes of history. Dimension tables are usually much smaller (millions of songs or listeners)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tables in warehouses are also often "
+      },
+      {
+       "text": "very wide",
+       "strong": true
+      },
+      {
+       "text": ". Fact tables frequently have over a hundred columns, sometimes several hundred. Dimensions get wide as well, since every descriptive attribute someone might filter on ends up in them. A song dimension might include tempo, key, explicit flag, language, mood tags and dozens more."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A typical analytic query joins the fact table with a few dimensions, filters on dimension attributes, and aggregates fact columns:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "sql",
+     "code": "SELECT c.region, s.genre, SUM(f.seconds_played) / 3600.0 AS hours\nFROM fact_plays f\nJOIN dim_song    s ON f.song_id = s.song_id\nJOIN dim_country c ON f.country_id = c.country_id\nJOIN dim_date    d ON f.date_id = d.date_id\nWHERE d.year = 2025 AND d.is_holiday\nGROUP BY c.region, s.genre;",
+     "tokens": [
+      {
+       "text": "SELECT",
+       "kind": "keyword"
+      },
+      {
+       "text": " c.region, s.genre, "
+      },
+      {
+       "text": "SUM",
+       "kind": "keyword"
+      },
+      {
+       "text": "(f.seconds_played) / "
+      },
+      {
+       "text": "3600.0",
+       "kind": "number"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "AS",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "hours",
+       "kind": "keyword"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "FROM",
+       "kind": "keyword"
+      },
+      {
+       "text": " fact_plays f\n"
+      },
+      {
+       "text": "JOIN",
+       "kind": "keyword"
+      },
+      {
+       "text": " dim_song    s "
+      },
+      {
+       "text": "ON",
+       "kind": "keyword"
+      },
+      {
+       "text": " f.song_id = s.song_id\n"
+      },
+      {
+       "text": "JOIN",
+       "kind": "keyword"
+      },
+      {
+       "text": " dim_country c "
+      },
+      {
+       "text": "ON",
+       "kind": "keyword"
+      },
+      {
+       "text": " f.country_id = c.country_id\n"
+      },
+      {
+       "text": "JOIN",
+       "kind": "keyword"
+      },
+      {
+       "text": " dim_date    d "
+      },
+      {
+       "text": "ON",
+       "kind": "keyword"
+      },
+      {
+       "text": " f.date_id = d.date_id\n"
+      },
+      {
+       "text": "WHERE",
+       "kind": "keyword"
+      },
+      {
+       "text": " d.year = "
+      },
+      {
+       "text": "2025",
+       "kind": "number"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "AND",
+       "kind": "keyword"
+      },
+      {
+       "text": " d.is_holiday\n"
+      },
+      {
+       "text": "GROUP",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "BY",
+       "kind": "keyword"
+      },
+      {
+       "text": " c.region, s.genre;"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "star-and-snowflake-schemas.snowflake-schemas",
+   "title": "Snowflake schemas",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 154,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A variation of the star schema is the "
+      },
+      {
+       "text": "snowflake schema",
+       "strong": true
+      },
+      {
+       "text": ", in which dimensions are further broken down into "
+      },
+      {
+       "text": "subdimensions",
+       "strong": true
+      },
+      {
+       "text": ". Instead of storing the artist's name and label directly in "
+      },
+      {
+       "text": "dim_song",
+       "code": true
+      },
+      {
+       "text": ", there might be separate "
+      },
+      {
+       "text": "dim_artist",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "dim_label",
+       "code": true
+      },
+      {
+       "text": " tables, with "
+      },
+      {
+       "text": "dim_song",
+       "code": true
+      },
+      {
+       "text": " referencing them."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Star vs snowflake",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Snowflake schemas are more normalised (less duplicated data), but star schemas are often preferred by analysts because they are simpler to work with: fewer joins, and dimension tables that read like a flat description of each thing."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The rest of this module looks at how warehouses store these enormous, wide fact tables efficiently, which is where column-oriented storage comes in."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a star schema for a streaming service, which table would have the most rows, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The fact table of plays: one row per play event, so it grows with every listen (billions of rows), while dimension tables have one row per song, listener, day or country."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "star-and-snowflake-schemas.when-dimension-values-change",
+   "title": "When dimension values change",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 134,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dimension rows describe things that change slowly: a listener upgrades their plan, a song is reassigned to a different genre. How should history look? Warehouse designers call this the "
+      },
+      {
+       "text": "slowly changing dimension",
+       "strong": true
+      },
+      {
+       "text": " problem and choose per attribute:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Overwrite",
+          "strong": true
+         },
+         {
+          "text": " the old value. Simple, but history now pretends the listener always had the new plan."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add a new row",
+          "strong": true
+         },
+         {
+          "text": " with a new surrogate key and validity dates (from, to). Facts recorded before the change keep pointing to the old row, so \"plays by premium listeners last year\" stays correct."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep the previous value in an extra column",
+          "strong": true
+         },
+         {
+          "text": ", enough for \"before and after\" comparisons without full history."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The second approach is the most common for attributes that matter in reports. It is another reason fact tables refer to dimensions by surrogate IDs rather than by natural values."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "star-and-snowflake-schemas.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Star schemas put a central fact table of events among dimension tables describing who, what, where, when, how and why."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fact tables hold events with attributes and foreign keys; they are huge and often hundreds of columns wide."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dimension tables carry descriptive attributes, including calendar facts such as holidays."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Snowflake schemas normalise dimensions into subdimensions; star schemas are usually simpler to query."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "star-and-snowflake-schemas.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · Stars and Snowflakes: Schemas for Analytics · pp. 95–97"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

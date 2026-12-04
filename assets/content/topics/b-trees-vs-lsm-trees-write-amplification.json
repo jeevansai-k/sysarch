@@ -4,13 +4,499 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "B-trees vs LSM-trees: write amplification, compaction",
- "summary": "",
+ "summary": "LSM-trees usually write faster and compress better; B-trees usually read faster and behave more predictably. Write amplification, compaction interference and key uniqueness explain why.",
  "core": true,
  "order": 38,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 830,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "b-trees"
+ ],
+ "sections": [
+  {
+   "id": "b-trees-vs-lsm-trees-write-amplification.overview",
+   "title": "B-trees vs LSM-trees: write amplification, compaction",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "B-trees are more mature, but LSM-trees are attractive because of their performance profile. The usual rule of thumb is that "
+      },
+      {
+       "text": "LSM-trees are faster for writes, while B-trees are faster for reads",
+       "strong": true
+      },
+      {
+       "text": ". LSM reads may have to look in the memtable and in several SSTables that compaction has not yet combined, which costs time. Rules of thumb are a starting point, though; the real answer depends on your workload, so test with it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees-vs-lsm-trees-write-amplification.write-amplification",
+   "title": "Write amplification",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 210,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every write eventually causes more than one physical write to disk."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "B-tree",
+          "strong": true
+         },
+         {
+          "text": " writes each piece of data at least twice: into the write-ahead log and into the page (plus extra pages when a split happens). It must also rewrite a whole page even if only a few bytes changed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An "
+         },
+         {
+          "text": "LSM-tree",
+          "strong": true
+         },
+         {
+          "text": " writes data to the log, then to an SSTable, and then "
+         },
+         {
+          "text": "rewrites it several times",
+          "strong": true
+         },
+         {
+          "text": " as compaction merges segments."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The ratio of bytes written to disk over the lifetime of the database to bytes written by the application is called "
+      },
+      {
+       "text": "write amplification",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Write amplification",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How many bytes the storage engine actually writes to disk for each byte the application writes. Higher amplification means less write throughput available for the application and, on SSDs, faster wear."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On write-heavy workloads the bottleneck is often the rate at which the disk can absorb writes, so write amplification directly costs throughput. SSDs can also only overwrite each block a limited number of times, so amplification shortens their life."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "LSM engines frequently absorb "
+      },
+      {
+       "text": "more writes per second",
+       "strong": true
+      },
+      {
+       "text": " than B-trees, both because their amplification can be "
+      },
+      {
+       "text": "smaller",
+       "strong": true
+      },
+      {
+       "text": " (this varies with settings and workload) and because their disk writes are "
+      },
+      {
+       "text": "sequential",
+       "strong": true
+      },
+      {
+       "text": ", compacting whole files, rather than overwriting scattered pages. The sequential advantage is largest on spinning disks."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees-vs-lsm-trees-write-amplification.space-and-compression",
+   "title": "Space and compression",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 123,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "LSM-trees can be "
+      },
+      {
+       "text": "compressed better",
+       "strong": true
+      },
+      {
+       "text": " and so often produce smaller files. B-trees leave some disk space unused because of "
+      },
+      {
+       "text": "fragmentation",
+       "strong": true
+      },
+      {
+       "text": ": a page split leaves two half-empty pages, and that space is not reused until later inserts fill it. LSM-trees rewrite SSTables periodically, removing fragmentation and keeping storage overhead low, especially with leveled compaction."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even on SSDs, where the device internally rewrites data with a log-structured algorithm to turn random writes into sequential ones, lower write amplification and less fragmentation help: data takes less space, so more I/O bandwidth serves useful reads and writes."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do B-trees tend to use more disk space than LSM-trees for the same data?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "B-trees store each key several times"
+       }
+      ],
+      [
+       {
+        "text": "Page splits leave partly empty pages (fragmentation), while LSM compaction rewrites files compactly"
+       }
+      ],
+      [
+       {
+        "text": "B-trees cannot compress anything"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Half-empty pages after splits waste space until refilled; LSM-trees repeatedly rewrite segments without gaps."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees-vs-lsm-trees-write-amplification.where-lsm-trees-struggle",
+   "title": "Where LSM-trees struggle",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 146,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Compaction interference"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compaction runs in the background, but disks have limited bandwidth. While a large merge runs, ordinary reads and writes may have to wait for the disk. The effect on "
+      },
+      {
+       "text": "throughput and average latency",
+       "strong": true
+      },
+      {
+       "text": " is usually small, but at "
+      },
+      {
+       "text": "high percentiles",
+       "strong": true
+      },
+      {
+       "text": " response times on LSM-trees can be quite unpredictable. B-trees behave more predictably."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Compaction falling behind"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At high write rates, the bandwidth shared between flushing new memtables and compacting old segments can run out. If compaction cannot keep up, the number of unmerged segments grows until disk space runs out, and reads slow down because they check more files. Most engines "
+      },
+      {
+       "text": "do not throttle",
+       "strong": true
+      },
+      {
+       "text": " incoming writes automatically when this happens, so it needs explicit monitoring."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Watch compaction lag",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "On an LSM-based store, alert on growing numbers of SSTables, pending compaction bytes and disk usage. Compaction that silently falls behind turns into slow reads and, eventually, a full disk."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees-vs-lsm-trees-write-amplification.where-b-trees-shine",
+   "title": "Where B-trees shine",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 205,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A B-tree holds "
+      },
+      {
+       "text": "a single copy of every key",
+       "strong": true
+      },
+      {
+       "text": ". In an LSM-tree, several copies of a key may exist in different segments until compaction removes the old ones. Having a single location makes B-trees attractive for databases with strong transactional semantics: transaction isolation is often implemented with locks on ranges of keys (Module 3.4), and in a B-tree those locks can be attached directly to the tree."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "B-trees are deeply embedded in database architecture and give consistently good performance for many workloads, so they are not going anywhere. In new datastores, log-structured indexes are increasingly common. There is no quick rule: measure with your workload."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Summary",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "LSM-tree: higher write throughput, better compression, smaller files, sequential I/O; but reads consult several files, compaction adds tail-latency spikes and must be monitored. B-tree: fast, predictable reads, each key in one place (good for locking); but higher write amplification on some workloads and fragmentation."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your service needs very predictable p99 read latency and strong transactional locking, with moderate writes. Which index structure is the more natural default, and why?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A B-tree: reads are fast and predictable because each key lives in exactly one place, which also makes range locks for transactions straightforward. LSM compaction can cause tail-latency spikes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees-vs-lsm-trees-write-amplification.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rule of thumb: LSM-trees write faster, B-trees read faster; test with your workload."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write amplification is extra physical writes per logical write; it limits throughput and wears SSDs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "LSM-trees: sequential writes, often lower amplification, better compression, less fragmentation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "LSM risks: compaction interference (tail latency) and compaction falling behind (monitor it)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "B-trees: each key in one place, predictable reads, natural fit for transactional range locks."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b-trees-vs-lsm-trees-write-amplification.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · Comparing B-Trees and LSM-Trees · pp. 83–85"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,624 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "Column-oriented storage, compression, sort order",
- "summary": "",
+ "summary": "Analytic queries read a few columns from billions of rows, so warehouses store each column separately, compress it aggressively, process it in CPU-friendly batches and choose sort orders that help both.",
  "core": false,
  "order": 43,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 943,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "star-and-snowflake-schemas"
+ ],
+ "sections": [
+  {
+   "id": "column-oriented-storage-compression-sort-order.overview",
+   "title": "Column-oriented storage, compression, sort order",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fact tables can hold trillions of rows and petabytes of data, so storing and querying them efficiently is hard. Dimension tables are usually small enough to handle easily, so this lesson concentrates on fact tables."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fact tables are often over a hundred columns wide, but a typical analytic query reads only "
+      },
+      {
+       "text": "four or five",
+       "strong": true
+      },
+      {
+       "text": " of them. "
+      },
+      {
+       "text": "SELECT *",
+       "code": true
+      },
+      {
+       "text": " is rare in analytics. The storage layout should exploit that."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "column-oriented-storage-compression-sort-order.row-storage-vs-column-storage",
+   "title": "Row storage vs column storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 185,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Operational databases normally lay data out "
+      },
+      {
+       "text": "by row",
+       "strong": true
+      },
+      {
+       "text": ": every field of a record sits in one contiguous chunk. A document store does the same with whole documents."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To answer \"total seconds played per genre in 2025\", a row store must load every row (with all of its hundred-plus columns) from disk into memory, parse it, and discard the rows and columns it does not need. That is very wasteful."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The idea of "
+      },
+      {
+       "text": "column-oriented storage",
+       "strong": true
+      },
+      {
+       "text": " is simple: instead of keeping each row's values side by side, keep each "
+      },
+      {
+       "text": "column's",
+       "strong": true
+      },
+      {
+       "text": " values side by side. Each column gets its own file (or region). A query then reads and parses only the columns it uses."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Row storage keeps each row's values together; column storage keeps each column's values together in its own file, all in the same row order.",
+     "caption": "Same table, two layouts. A query on two columns reads only two column files.",
+     "nodes": [
+      {
+       "id": "r1",
+       "label": "Row 1: date·song·country·secs·…",
+       "kind": "store",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "r2",
+       "label": "Row 2: date·song·country·secs·…",
+       "kind": "store",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "c1",
+       "label": "date: d1 d1 d2 …",
+       "kind": "store",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "c2",
+       "label": "song: 81 93 81 …",
+       "kind": "store",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "c3",
+       "label": "secs: 210 35 188 …",
+       "kind": "store",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [],
+     "groups": [
+      {
+       "label": "Row-oriented",
+       "nodes": [
+        "r1",
+        "r2"
+       ]
+      },
+      {
+       "label": "Column-oriented",
+       "nodes": [
+        "c1",
+        "c2",
+        "c3"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This only works because every column file lists the rows "
+      },
+      {
+       "text": "in an identical order",
+       "strong": true
+      },
+      {
+       "text": ". To reassemble a whole row, take the 23rd entry from each column file."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A query reads 3 of a fact table's 150 columns. Roughly how much less data does a column store need to read than a row store (ignoring compression)?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "About 2× less"
+       }
+      ],
+      [
+       {
+        "text": "About 50× less"
+       }
+      ],
+      [
+       {
+        "text": "The same amount"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It reads only 3/150 of the data, about fifty times less, before compression makes the gap larger still."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "column-oriented-storage-compression-sort-order.column-compression",
+   "title": "Column compression",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 219,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Besides reading only the needed columns, column stores compress data very well, because the values in one column are often repetitive. A "
+      },
+      {
+       "text": "country_id",
+       "code": true
+      },
+      {
+       "text": " column in a table of billions of plays has only a couple of hundred distinct values."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Bitmap encoding"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If a column has few distinct values (n), you can turn it into "
+      },
+      {
+       "text": "n separate bitmaps",
+       "strong": true
+      },
+      {
+       "text": ": one per distinct value, with one bit per row. A row's bit is set exactly when the row holds that value."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "country_id values:  4  4  7  4  9  7  7  4\nbitmap for 4:       1  1  0  1  0  0  0  1\nbitmap for 7:       0  0  1  0  0  1  1  0\nbitmap for 9:       0  0  0  0  1  0  0  0"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If n is very small, these bitmaps take one bit per row. If n is larger, most bits in each bitmap are zero (the bitmaps are "
+      },
+      {
+       "text": "sparse",
+       "strong": true
+      },
+      {
+       "text": "), and they can be further "
+      },
+      {
+       "text": "run-length encoded",
+       "strong": true
+      },
+      {
+       "text": ": store \"3 zeros, 1 one, 6 zeros\" instead of every bit. That makes column encodings remarkably compact."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Bitmaps are also excellent for common query filters:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WHERE country_id IN (4, 7, 9)",
+          "code": true
+         },
+         {
+          "text": ": load the three bitmaps and compute their "
+         },
+         {
+          "text": "bitwise OR",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WHERE country_id = 4 AND song_id = 81",
+          "code": true
+         },
+         {
+          "text": ": load the two bitmaps and compute a "
+         },
+         {
+          "text": "bitwise AND",
+          "strong": true
+         },
+         {
+          "text": ". This works because columns hold rows in the same order, so the k-th bit in every bitmap refers to the same row."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Run-length encoding",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Storing a sequence as runs of repeated values (\"1,000 zeros, then 3 ones\") instead of each value separately. Very effective on sorted or sparse data."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "column-oriented-storage-compression-sort-order.memory-bandwidth-and-vectorised-processing",
+   "title": "Memory bandwidth and vectorised processing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a query sweeps through millions of rows, moving bytes from disk to RAM and from RAM into the processor's caches often limits speed. Developers of analytic databases also work to use CPU features efficiently: avoiding branch mispredictions and pipeline stalls, and using "
+      },
+      {
+       "text": "SIMD",
+       "strong": true
+      },
+      {
+       "text": " instructions that process several values per instruction."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Column storage helps here too. An engine can pull a cache-sized slice of compressed column values and process it in a compact loop, with no per-value function calls. Operators such as bitwise AND and OR can work directly on chunks of compressed data. This technique is known as "
+      },
+      {
+       "text": "vectorised processing",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "column-oriented-storage-compression-sort-order.sort-order",
+   "title": "Sort order",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 285,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a column store, the order of rows does not matter by itself; insertion order is simplest. But you can choose to "
+      },
+      {
+       "text": "sort",
+       "strong": true
+      },
+      {
+       "text": " rows, as with SSTables, and use the sort order as an indexing mechanism."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The columns cannot be sorted independently (the k-th entry of each column must stay the same row), so you sort "
+      },
+      {
+       "text": "whole rows",
+       "strong": true
+      },
+      {
+       "text": " by one or more chosen columns. Choose sort keys from common queries: if most queries filter on a date range, make "
+      },
+      {
+       "text": "date",
+       "code": true
+      },
+      {
+       "text": " the first sort key, so the engine scans only the rows in that range. A second key (say "
+      },
+      {
+       "text": "country_id",
+       "code": true
+      },
+      {
+       "text": ") groups rows within each date."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sorting also helps "
+      },
+      {
+       "text": "compression",
+       "strong": true
+      },
+      {
+       "text": ". If the first sort column has few distinct values, it turns into long runs of the same value, which run-length encoding compresses to a few kilobytes even for billions of rows. Only the first sort key forms really long runs; later ones are much more mixed."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Several sort orders"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because queries disagree about the ideal order, some column stores "
+      },
+      {
+       "text": "store the data more than once, each copy sorted differently",
+       "strong": true
+      },
+      {
+       "text": ". You need replicas anyway for fault tolerance, so each replica can use a different sort order, and a query uses whichever version fits best. This differs from secondary indexes in row stores: there, the main row data lives in one place and indexes point to it; here, each sorted copy stores the column values themselves."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does sorting rows by date first make a column store faster for date-range queries and smaller on disk?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Rows within the date range are contiguous, so only that stretch of each column is scanned; and the sorted date column becomes long runs of repeated values that run-length encoding compresses extremely well."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "column-oriented-storage-compression-sort-order.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Analytic queries read few columns from huge tables, so store each column separately in the same row order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Columns compress well: bitmap encoding plus run-length encoding; bitmaps also turn filters into fast AND/OR."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Vectorised processing on compressed, cache-sized chunks makes good use of memory bandwidth and CPUs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sort whole rows by columns that common queries filter on; the first sort key compresses best."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Different replicas can keep different sort orders."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "column-oriented-storage-compression-sort-order.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · Column-Oriented Storage; Column Compression; Sort Order in Column Storage · pp. 96–103"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

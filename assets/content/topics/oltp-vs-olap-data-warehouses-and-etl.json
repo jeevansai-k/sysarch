@@ -4,13 +4,681 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "OLTP vs OLAP; data warehouses and ETL",
- "summary": "",
+ "summary": "Applications look up a few records at a time; analysts scan millions. These two access patterns, OLTP and OLAP, are best served by different systems, connected by ETL into a data warehouse.",
  "core": true,
  "order": 41,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 760,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "fuzzy-indexes-and-in-memory-databases"
+ ],
+ "sections": [
+  {
+   "id": "oltp-vs-olap-data-warehouses-and-etl.overview",
+   "title": "OLTP vs OLAP; data warehouses and ETL",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the early days of business computing, a write to a database usually matched a commercial transaction: a sale, an order, a salary payment. The term "
+      },
+      {
+       "text": "transaction",
+       "strong": true
+      },
+      {
+       "text": " stuck, even as databases spread to blog comments, game moves and contacts. Here the word does not imply any particular safety guarantee; it simply means quick, interactive reads and writes, in contrast to occasional batch jobs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oltp-vs-olap-data-warehouses-and-etl.two-very-different-access-patterns",
+   "title": "Two very different access patterns",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 238,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A typical app request "
+      },
+      {
+       "text": "fetches a handful of rows by key",
+       "strong": true
+      },
+      {
+       "text": " through an index. Writes are small and driven by what the user just did. Because these applications are interactive, the pattern is called "
+      },
+      {
+       "text": "online transaction processing (OLTP)",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Databases are also increasingly used for "
+      },
+      {
+       "text": "analytics",
+       "strong": true
+      },
+      {
+       "text": ": an analyst asks a question that "
+      },
+      {
+       "text": "scans a huge number of records",
+       "strong": true
+      },
+      {
+       "text": ", reads only a few columns from each, and computes aggregates such as counts, sums or averages. For a music-streaming service, typical analytical questions are:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How many hours of jazz were streamed in each country last month?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Which songs had the biggest week-on-week growth in plays?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How many people who discovered an artist through a playlist went on to follow them?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These queries feed reports that help a business make decisions ("
+      },
+      {
+       "text": "business intelligence",
+       "strong": true
+      },
+      {
+       "text": "). This pattern is called "
+      },
+      {
+       "text": "online analytic processing (OLAP)",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Property"
+       }
+      ],
+      [
+       {
+        "text": "OLTP"
+       }
+      ],
+      [
+       {
+        "text": "OLAP"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Main read pattern"
+        }
+       ],
+       [
+        {
+         "text": "Few records per query, fetched by key"
+        }
+       ],
+       [
+        {
+         "text": "Aggregate over a large number of records"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How data arrives"
+        }
+       ],
+       [
+        {
+         "text": "Individual low-latency writes triggered by users"
+        }
+       ],
+       [
+        {
+         "text": "Loaded in bulk or streamed in"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Primarily used by"
+        }
+       ],
+       [
+        {
+         "text": "End users or customers, via an application"
+        }
+       ],
+       [
+        {
+         "text": "Internal analysts, for decision support"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "What the data means"
+        }
+       ],
+       [
+        {
+         "text": "The current state of things"
+        }
+       ],
+       [
+        {
+         "text": "A record of everything that happened"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Typical volume"
+        }
+       ],
+       [
+        {
+         "text": "GB to TB"
+        }
+       ],
+       [
+        {
+         "text": "TB to PB"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which query is clearly OLAP rather than OLTP?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Fetch the playlist with ID 8812 for the current user"
+       }
+      ],
+      [
+       {
+        "text": "Total minutes streamed per genre per country over the last year"
+       }
+      ],
+      [
+       {
+        "text": "Add a song to a user's library"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It scans a huge number of play events, reads a few columns and aggregates them, which is the analytical pattern."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oltp-vs-olap-data-warehouses-and-etl.why-separate-the-two",
+   "title": "Why separate the two?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 108,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At first, the same databases served both. SQL is flexible enough for both kinds of query. But running analytics on OLTP databases has problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "OLTP systems are often "
+         },
+         {
+          "text": "critical to the business",
+          "strong": true
+         },
+         {
+          "text": " and expected to be highly available, with low latency for user requests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database administrators are reluctant to let analysts run "
+         },
+         {
+          "text": "expensive ad hoc queries",
+          "strong": true
+         },
+         {
+          "text": " that scan large parts of the dataset; they could hurt the performance of concurrent user transactions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A large company has "
+         },
+         {
+          "text": "dozens of OLTP systems",
+          "strong": true
+         },
+         {
+          "text": ": the storefront, the payments service, customer support, logistics. Analysts need data from all of them, combined."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So companies started running analytics on a separate database, the "
+      },
+      {
+       "text": "data warehouse",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oltp-vs-olap-data-warehouses-and-etl.the-data-warehouse",
+   "title": "The data warehouse",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 161,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A data warehouse is a dedicated database where analysts can run heavy queries freely, with no risk to operational systems. It contains a "
+      },
+      {
+       "text": "copy",
+       "strong": true
+      },
+      {
+       "text": ", for reading only, of data gathered from the company's many operational databases."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data is pulled from the source systems, by periodic exports or a continuous change feed, reshaped into a schema suited to analysis, cleaned, and then written into the warehouse. This process is called "
+      },
+      {
+       "text": "Extract–Transform–Load (ETL)",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Several operational databases (storefront, payments, support) feed an ETL process that extracts, transforms and loads their data into one data warehouse queried by analysts.",
+     "caption": "ETL combines many OLTP systems into one analytical copy.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Storefront DB",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "Payments DB",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "c",
+       "label": "Support DB",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "etl",
+       "label": "Extract → Transform → Load",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "dw",
+       "label": "Data warehouse",
+       "kind": "store",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "an",
+       "label": "Analysts and reports",
+       "kind": "client",
+       "row": 3,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "etl"
+      },
+      {
+       "from": "b",
+       "to": "etl"
+      },
+      {
+       "from": "c",
+       "to": "etl"
+      },
+      {
+       "from": "etl",
+       "to": "dw"
+      },
+      {
+       "from": "dw",
+       "to": "an",
+       "label": "queries"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A further advantage: the warehouse can be "
+      },
+      {
+       "text": "optimised for analytic access patterns",
+       "strong": true
+      },
+      {
+       "text": ". The structures covered earlier in this module serve point lookups well but are a poor fit for big scans and aggregates. Warehouses use different storage layouts, which the next lessons describe."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "A separate warehouse",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Separating analytics protects the latency and availability of operational systems and lets each be optimised for its job. The cost is an extra copy of the data that lags behind the source by however long ETL takes, and an ETL pipeline to build and run."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oltp-vs-olap-data-warehouses-and-etl.same-interface-different-internals",
+   "title": "Same interface, different internals",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 119,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From the outside, both kinds of system seem the same: both have a SQL query interface. Underneath, each is engineered for its own workload, and most vendors now specialise in one of the two."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Warehouse products include commercial systems and cloud services, and in the open-source world, SQL-on-Hadoop and lakehouse engines such as Apache Hive, Spark SQL, Presto/Trino and others. Some of these grew out of batch processing systems (Module 5.1)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Give two reasons companies stopped running analytics directly on their OLTP databases."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Large ad hoc scans can hurt the latency and availability of business-critical user transactions; and analysts need combined data from many separate OLTP systems. A separate warehouse can also use storage optimised for analytics."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oltp-vs-olap-data-warehouses-and-etl.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "OLTP: interactive, few records by key, low-latency writes; reflects current state."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "OLAP: analytic scans and aggregates over huge histories, written in bulk; supports business intelligence."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data warehouses separate analytics from operational databases and combine data from many sources."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "ETL extracts, transforms and loads operational data into the warehouse."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Warehouses share SQL with OLTP databases but use very different internals."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oltp-vs-olap-data-warehouses-and-etl.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · Transaction Processing or Analytics?; Data Warehousing · pp. 90–95"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,585 @@
  "track": "part-2",
  "module": "storage-and-retrieval",
  "title": "Writing to column stores; data cubes and materialized views",
- "summary": "",
+ "summary": "Column stores take writes through an in-memory store merged into sorted column files. Materialised views and data cubes precompute common aggregates, trading flexibility for speed.",
  "core": false,
  "order": 44,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 790,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "column-oriented-storage-compression-sort-order"
+ ],
+ "sections": [
+  {
+   "id": "writing-to-column-stores-data-cubes-and.overview",
+   "title": "Writing to column stores; data cubes and materialized views",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Column storage, compression and sorting make analytic reads fast. They also make writes harder. This lesson covers how column stores accept new data, and how warehouses precompute answers to the queries they see most often."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-to-column-stores-data-cubes-and.the-trouble-with-writing-to-sorted-compressed-columns",
+   "title": "The trouble with writing to sorted, compressed columns",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Overwriting values where they sit, the B-tree way, breaks down once columns are compressed. Inserting one row into the middle of a sorted table would mean rewriting "
+      },
+      {
+       "text": "every column file",
+       "strong": true
+      },
+      {
+       "text": " from the insertion point onwards, because rows are identified by their position, and every column must keep the same order."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-to-column-stores-data-cubes-and.the-lsm-tree-to-the-rescue",
+   "title": "The LSM-tree to the rescue",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 147,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fortunately, Lesson 2.2.2 already solved this problem. Column stores use the same idea as LSM-trees:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "New rows land first in an "
+         },
+         {
+          "text": "in-memory buffer",
+          "strong": true
+         },
+         {
+          "text": ", kept sorted and ready to be persisted. The buffer's own layout, by row or by column, is an implementation detail."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Once the buffer is large enough, its contents are "
+         },
+         {
+          "text": "combined",
+          "strong": true
+         },
+         {
+          "text": " with the existing column files and written out as fresh files in one go."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A query therefore reads both places, the persisted columns and the buffered rows, and stitches the results together. The query engine hides this from the analyst: data that has been inserted, updated or deleted is reflected immediately in query results."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "New rows enter an in-memory store; periodically they are merged in bulk with the sorted column files on disk. Queries read both the column files and the in-memory store.",
+     "caption": "LSM-style writes for a column store.",
+     "nodes": [
+      {
+       "id": "w",
+       "label": "New rows",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "mem",
+       "label": "In-memory store",
+       "kind": "cache",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "col",
+       "label": "Sorted column files",
+       "kind": "store",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "q",
+       "label": "Analytic query",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "w",
+       "to": "mem"
+      },
+      {
+       "from": "mem",
+       "to": "col",
+       "label": "bulk merge"
+      },
+      {
+       "from": "q",
+       "to": "mem",
+       "style": "dashed"
+      },
+      {
+       "from": "q",
+       "to": "col",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't a column store insert a row into the middle of its sorted, compressed column files directly?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Columns are read-only by law"
+       }
+      ],
+      [
+       {
+        "text": "Every column file would have to be rewritten from that position on to keep all columns in the same row order"
+       }
+      ],
+      [
+       {
+        "text": "Compression forbids new values"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Rows are identified by position across all column files, so a mid-table insert shifts every later entry in every column."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-to-column-stores-data-cubes-and.aggregation-precomputing-answers",
+   "title": "Aggregation: precomputing answers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 419,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Analytic queries often compute the same aggregates, such as "
+      },
+      {
+       "text": "COUNT",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "SUM",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "AVG",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "MIN",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "MAX",
+       "code": true
+      },
+      {
+       "text": ", again and again. If many queries need the same aggregates, why crunch the raw data every time? Cache the results."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Materialised views"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a relational model, such a cache is often defined like a standard "
+      },
+      {
+       "text": "view",
+       "strong": true
+      },
+      {
+       "text": ": something that looks like a table but is defined by a query. The difference:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "virtual view",
+          "strong": true
+         },
+         {
+          "text": " stores nothing; it is a named query that is expanded whenever you use it. Reading it expands into the underlying query and processes it on the fly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "materialised view",
+          "strong": true
+         },
+         {
+          "text": " keeps the "
+         },
+         {
+          "text": "query's output on disk",
+          "strong": true
+         },
+         {
+          "text": " as real rows."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When the underlying data changes, a materialised view must be updated, because it is a denormalised copy. Many databases refresh it for you, but every refresh adds work to writes, so write-heavy operational systems use materialised views sparingly. In read-heavy data warehouses they make more sense."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Data cubes"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common special case is the "
+      },
+      {
+       "text": "data cube",
+       "strong": true
+      },
+      {
+       "text": " (or OLAP cube): a multi-dimensional grid of pre-summed values, one axis per dimension."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine every play fact has foreign keys to only two dimensions: "
+      },
+      {
+       "text": "date",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "song",
+       "code": true
+      },
+      {
+       "text": ". Draw a two-dimensional table, dates along one axis and songs along the other. Each cell holds the aggregate (say, total seconds played) of all plays with that date–song combination. You can then sum along a row to get totals per date, and along a column to get totals per song."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "                 song 81   song 93   song 140   total\n2025-03-01         3,210     1,050        880   5,140\n2025-03-02         2,940     1,320      1,105   5,365\ntotal              6,150     2,370      1,985  10,505"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In general, facts have more than two dimensions. With five dimensions (date, song, country, device, plan), the cube is five-dimensional: each cell is the total for one combination of the five, and the totals along any subset of dimensions can be derived."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Cubes vs raw data",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A data cube makes certain queries very fast, because they are effectively precomputed: total plays per country yesterday is a single lookup. But it lacks the flexibility of querying raw data. If you later want \"plays shorter than 30 seconds\" and that attribute is not a cube dimension, the cube cannot answer it."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So warehouses normally "
+      },
+      {
+       "text": "retain the detailed data",
+       "strong": true
+      },
+      {
+       "text": " and treat cubes as an "
+      },
+      {
+       "text": "accelerator",
+       "strong": true
+      },
+      {
+       "text": " for a few popular questions."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A dashboard always shows total plays per country per day. Why might a materialised aggregate help, and what does it cost?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The totals are precomputed, so the dashboard reads a small table instead of scanning billions of plays. The cost is extra work on every write (or refresh) to keep the aggregate up to date, and it only answers the questions it was built for."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-to-column-stores-data-cubes-and.summing-up-storage-and-retrieval",
+   "title": "Summing up storage and retrieval",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 56,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This module covered two families of storage engines for OLTP (log-structured like LSM-trees, and update-in-place like B-trees), plus indexes, in-memory databases, and the very different world of analytics: warehouses, star schemas, column storage, compression, sorting and precomputed aggregates. With this toolbox you can read a database's documentation and understand why it behaves the way it does."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-to-column-stores-data-cubes-and.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Column stores cannot update in place; they buffer writes in memory and merge them into column files in bulk, LSM-style."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queries combine on-disk columns with in-memory recent writes, invisibly to the user."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Materialised views store query results on disk; virtual views are just query shortcuts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data cubes precompute aggregates over dimensions: very fast for anticipated queries, inflexible for others."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep raw data; use aggregates as an optimisation."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-to-column-stores-data-cubes-and.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 3 · Writing to Column-Oriented Storage; Aggregation: Data Cubes and Materialized Views · pp. 101–105"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

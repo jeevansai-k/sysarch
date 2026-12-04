@@ -4,13 +4,639 @@
  "track": "part-2",
  "module": "data-models-and-query-languages",
  "title": "Triple-stores, SPARQL and Datalog",
- "summary": "",
+ "summary": "Triple-stores model everything as subject–predicate–object statements, queried with SPARQL. Datalog builds complex queries from simple rules. Both are older ideas that keep returning.",
  "core": false,
  "order": 34,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 761,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "graph-queries-in-sql"
+ ],
+ "sections": [
+  {
+   "id": "triple-stores-sparql-and-datalog.overview",
+   "title": "Triple-stores, SPARQL and Datalog",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The property graph is one way to model graphs. Two related approaches are worth knowing: "
+      },
+      {
+       "text": "triple-stores",
+       "strong": true
+      },
+      {
+       "text": ", which reduce all information to three-part statements, and "
+      },
+      {
+       "text": "Datalog",
+       "strong": true
+      },
+      {
+       "text": ", a rule-based query language that underlies several graph and analytics systems."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triple-stores-sparql-and-datalog.triples",
+   "title": "Triples",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 223,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A triple-store keeps all information as statements of the form:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "(subject, predicate, object)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For example, "
+      },
+      {
+       "text": "(London, within, UnitedKingdom)",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "subject",
+          "strong": true
+         },
+         {
+          "text": " is like a vertex."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "object",
+          "strong": true
+         },
+         {
+          "text": " is either:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "a "
+            },
+            {
+             "text": "primitive value",
+             "strong": true
+            },
+            {
+             "text": " (string, number), in which case predicate and object act like a property: "
+            },
+            {
+             "text": "(LHR, code, \"LHR\")",
+             "code": true
+            },
+            {
+             "text": ";"
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "another vertex",
+             "strong": true
+            },
+            {
+             "text": ", in which case the predicate is an edge: "
+            },
+            {
+             "text": "(LHR, serves, London)",
+             "code": true
+            },
+            {
+             "text": "."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The whole airline graph from Lesson 2.1.6 can be written as triples:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "@prefix : <urn:example:>.\n_:lhr  a :Airport;  :code \"LHR\";  :serves _:lon.\n_:lon  a :City;     :name \"London\"; :within _:uk.\n_:uk   a :Country;  :name \"United Kingdom\".\n_:jfk  a :Airport;  :code \"JFK\";  :serves _:nyc.\n_:lhr  :flight _:jfk."
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This compact syntax (Turtle) groups triples with the same subject using semicolons. "
+      },
+      {
+       "text": "a",
+       "code": true
+      },
+      {
+       "text": " is shorthand for \"is of type\"."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the triple "
+        },
+        {
+         "text": "(LHR, serves, London)",
+         "code": true
+        },
+        {
+         "text": ", what role does "
+        },
+        {
+         "text": "serves",
+         "code": true
+        },
+        {
+         "text": " play, given London is a vertex?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A property with a primitive value"
+       }
+      ],
+      [
+       {
+        "text": "An edge between two vertices"
+       }
+      ],
+      [
+       {
+        "text": "A subject"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When the object is another vertex, the predicate connects two vertices, so it acts as an edge."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "RDF and the semantic web"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Triple-stores are closely tied to the "
+      },
+      {
+       "text": "semantic web",
+       "strong": true
+      },
+      {
+       "text": ", a vision of websites publishing machine-readable data alongside human-readable pages so that data from different sites could be combined. The "
+      },
+      {
+       "text": "Resource Description Framework (RDF)",
+       "strong": true
+      },
+      {
+       "text": " is the data model it uses. RDF uses URIs as names for predicates and entities, so that data from different sources does not clash: one site's "
+      },
+      {
+       "text": "within",
+       "code": true
+      },
+      {
+       "text": " and another's can be told apart."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The grand vision did not take over the web, but the technology stayed useful: RDF and triple-stores are used for knowledge graphs, life-sciences data, library catalogues and data integration inside organisations."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triple-stores-sparql-and-datalog.sparql",
+   "title": "SPARQL",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SPARQL",
+       "strong": true
+      },
+      {
+       "text": " is the standard way to ask questions of RDF triple-stores. It predates Cypher, and Cypher's pattern matching borrowed from it, so the two look similar."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "UK airports with direct flights to US airports:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "PREFIX : <urn:example:>\nSELECT ?from ?to WHERE {\n  ?a :serves / :within* / :name \"United Kingdom\".\n  ?b :serves / :within* / :name \"USA\".\n  ?a :flight ?b.\n  ?a :code ?from.  ?b :code ?to.\n}"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": ":within*",
+       "code": true
+      },
+      {
+       "text": " means \"zero or more "
+      },
+      {
+       "text": "within",
+       "code": true
+      },
+      {
+       "text": " edges\", like Cypher's variable-length pattern; "
+      },
+      {
+       "text": "/",
+       "code": true
+      },
+      {
+       "text": " chains predicates into a path."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triple-stores-sparql-and-datalog.datalog",
+   "title": "Datalog",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 249,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Datalog",
+       "strong": true
+      },
+      {
+       "text": " is a much older language, studied in the 1980s, that provides the foundation later query languages build on. Some modern systems use it directly, for example certain analytics databases, rule engines and graph databases."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Its data model is like the triple-store's, written as "
+      },
+      {
+       "text": "predicate(subject, object)",
+       "code": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "name(uk, 'United Kingdom').\ntype(uk, country).\nwithin(lon, uk).\nserves(lhr, lon).\nflight(lhr, jfk)."
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Queries are built from "
+      },
+      {
+       "text": "rules",
+       "strong": true
+      },
+      {
+       "text": ". A rule says that a fact holds if certain other facts hold:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "within_recursive(X, Name) :- name(X, Name).\nwithin_recursive(X, Name) :- within(X, Y), within_recursive(Y, Name).\n\nuk_airport(A) :- serves(A, C), within_recursive(C, 'United Kingdom')."
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read "
+      },
+      {
+       "text": ":-",
+       "code": true
+      },
+      {
+       "text": " as \"if\". The first two rules together say: a place is within a named place if it "
+      },
+      {
+       "text": "is",
+       "em": true
+      },
+      {
+       "text": " that place, or if it is directly within something that is within it. The third defines UK airports using the first."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rules can refer to other rules, and to themselves, just as functions call other functions. Complex queries are built "
+      },
+      {
+       "text": "a small piece at a time",
+       "strong": true
+      },
+      {
+       "text": ", each rule given a name and reused. That makes Datalog less convenient for quick one-off queries than Cypher or SPARQL, but very good when the data and the logic are complex."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Rule",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In Datalog, a named, reusable definition: a new predicate that holds when a combination of other predicates holds. Rules can be recursive."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Choosing a graph approach",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Property graphs (Cypher) are popular and intuitive for application developers. RDF and SPARQL shine when combining data from many sources with shared vocabularies. Datalog suits complex, layered logic built from reusable rules. All three are declarative."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What makes Datalog well suited to complex queries?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Queries are built from small named rules that can be combined and reused, including recursively, so complex logic is assembled step by step."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triple-stores-sparql-and-datalog.wrapping-up-the-module",
+   "title": "Wrapping up the module",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Across this module, data models have answered one recurring question: how well does the model's structure fit the relationships in your data? Documents fit self-contained trees. Relations fit structured records with many-to-one links and need joins. Graphs fit highly connected data with traversals of unknown depth. Each model has its own query languages, and the most successful ones are declarative."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triple-stores-sparql-and-datalog.triple-stores-and-property-graphs-compared",
+   "title": "Triple-stores and property graphs compared",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The two models carry the same information in different shapes. A property graph attaches properties directly to vertices and edges; a triple-store expresses both properties and relationships as triples, so \"an edge with properties\" needs an extra intermediate vertex or a special reification feature. Property graphs feel more natural to most application developers; triple-stores make merging datasets from different sources easier, because every fact is a uniform statement with globally unique names."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triple-stores-sparql-and-datalog.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Triple-stores record everything as (subject, predicate, object); the object is either a value (property) or a vertex (edge)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "RDF came from the semantic web and uses URIs to avoid name clashes; SPARQL queries it with path patterns."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Datalog builds queries from named, reusable, possibly recursive rules."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Match the data model to the shape of the relationships in your data."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triple-stores-sparql-and-datalog.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Triple-Stores and SPARQL; The Foundation: Datalog · pp. 56–63"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

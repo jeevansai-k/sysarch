@@ -1,0 +1,59 @@
+summary: |
+  - **Why NoSQL:** scale, open source, specialised queries, flexible schemas → polyglot persistence.
+  - **Impedance mismatch:** objects vs tables; ORMs help but don't hide it. Documents fit **one-to-many trees** loaded whole: less translation, better locality.
+  - **IDs over text** for shared values (normalisation) create **many-to-one** links that need joins; data grows more connected over time (**many-to-many**).
+  - **History:** hierarchical (trees, no many-to-many) and network (hand-coded access paths) models lost to relational's **query optimiser**. Documents nest one-to-many like the hierarchy but use references like foreign keys.
+  - **Today:** documents → simpler code for trees, schema-on-read (like dynamic typing), locality for whole-document reads; relations → joins, many-to-many, schema-on-write. The two are converging.
+  - **Declarative queries** (SQL, CSS) describe results and let engines optimise and parallelise; MapReduce sits in between with pure map/reduce functions.
+  - **Graphs:** property graphs (vertices, labelled edges, properties) queried with **Cypher**; recursive **SQL CTEs** can traverse but are clumsy; **triple-stores/RDF + SPARQL**; **Datalog** builds queries from reusable rules.
+quiz:
+  - q: Which data shape fits a document database most naturally?
+    options: [Highly connected social network, A self-contained profile tree loaded all at once, Many-to-many tracks and playlists, Reports joining ten tables]
+    answer: 1
+    why: Documents shine for one-to-many trees read as a whole.
+    lesson: 2.1.1
+  - q: Why store `genre_id` rather than the text "jazz" in each track?
+    options: [IDs are always faster, The name lives in one place so it is consistent and easy to change, Text cannot be indexed, JSON cannot store text]
+    answer: 1
+    why: Normalising removes duplication; the meaningful name is stored once.
+    lesson: 2.1.2
+  - q: What made the network (CODASYL) model inflexible?
+    options: [It had no indexes, Queries were hand-coded navigation along access paths, It used SQL, It stored only trees]
+    answer: 1
+    why: New questions required new navigation code instead of a new index.
+    lesson: 2.1.3
+  - q: A "schemaless" document database is better described as using
+    options: [No structure at all, Schema-on-read, Schema-on-write, A fixed relational schema]
+    answer: 1
+    why: Readers still assume a structure; it is interpreted at read time.
+    lesson: 2.1.4
+  - q: When does document locality NOT help?
+    options: [Rendering a full profile page, Reading one small field of a very large document, Loading an order with its line items, Fetching a blog post with its metadata]
+    answer: 1
+    why: The whole document is usually loaded even to read a small part.
+    lesson: 2.1.4
+  - q: Why can declarative queries be parallelised automatically?
+    options: [They run on GPUs, They specify the result pattern, not an order of steps, They are cached, They avoid indexes]
+    answer: 1
+    why: Without a prescribed order, the engine can split the work across cores and machines.
+    lesson: 2.1.5
+  - q: Why must MapReduce map and reduce functions be pure?
+    options: [For readability, So the framework can run and rerun them anywhere in any order, Because JavaScript requires it, To avoid using memory]
+    answer: 1
+    why: Purity makes distributed execution and retries safe.
+    lesson: 2.1.5
+  - q: In a property graph, what does an edge have that a vertex does not?
+    options: [Properties, A unique ID, A start vertex, an end vertex and a label, Incoming edges]
+    answer: 2
+    why: Edges connect a tail and a head vertex and carry a label; both have IDs and properties.
+    lesson: 2.1.6
+  - q: Which SQL feature handles graph traversals of unknown depth?
+    options: [GROUP BY, WITH RECURSIVE, LIMIT, CREATE INDEX]
+    answer: 1
+    why: Recursive common table expressions keep joining until no new rows appear.
+    lesson: 2.1.7
+  - q: In the triple (JFK, serves, NewYork), where NewYork is a vertex, what is `serves`?
+    options: [A property value, An edge between two vertices, The subject, A Datalog rule]
+    answer: 1
+    why: A predicate whose object is a vertex behaves like an edge.
+    lesson: 2.1.8

@@ -4,13 +4,510 @@
  "track": "part-2",
  "module": "data-models-and-query-languages",
  "title": "Lessons from hierarchical and network databases",
- "summary": "",
+ "summary": "The debate between documents and relations is decades old. Hierarchical and network databases show why query optimisers and declarative access won, and what document databases borrowed back.",
  "core": false,
  "order": 29,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 753,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "one-to-many-many-to-one-many"
+ ],
+ "sections": [
+  {
+   "id": "lessons-from-hierarchical-and-network-databases.overview",
+   "title": "Lessons from hierarchical and network databases",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 39,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The tension between nested documents and normalised relations is not new. It played out in the 1960s and 1970s, and the way it was resolved explains why relational databases became dominant and what document databases took from both sides."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lessons-from-hierarchical-and-network-databases.the-hierarchical-model",
+   "title": "The hierarchical model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One of the most commercially successful early databases, IBM's IMS, was built for the Apollo space programme and is still in use. It used a "
+      },
+      {
+       "text": "hierarchical model",
+       "strong": true
+      },
+      {
+       "text": ": every record was a node in a tree of nested records, much like a JSON document today."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The hierarchical model handled one-to-many relationships well. Like many document databases, it did not support joins and handled many-to-many relationships poorly. Developers had to choose between duplicating data (denormalising) or manually resolving references from one record to another. These are exactly the problems document databases face today."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lessons-from-hierarchical-and-network-databases.the-network-model",
+   "title": "The network model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 183,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two solutions were proposed. One was the relational model. The other was the "
+      },
+      {
+       "text": "network model",
+       "strong": true
+      },
+      {
+       "text": ", standardised by a committee known as CODASYL."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The network model generalised the hierarchy: a record was allowed "
+      },
+      {
+       "text": "more than one parent",
+       "strong": true
+      },
+      {
+       "text": ", which made shared and many-to-many links expressible. Links between records were not foreign keys but something closer to "
+      },
+      {
+       "text": "pointers",
+       "strong": true
+      },
+      {
+       "text": " stored in the database."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To read a record, you followed a path of links from a root record. This path was called an "
+      },
+      {
+       "text": "access path",
+       "strong": true
+      },
+      {
+       "text": ". A query was essentially a cursor moving through the database step by step, like traversing a linked list."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "In the network model, the application follows explicit links from record to record (an access path); in the relational model, it states what it wants and the query optimiser chooses how to find it.",
+     "caption": "Hand-coded paths versus an optimiser.",
+     "nodes": [
+      {
+       "id": "app1",
+       "label": "Application",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "r1",
+       "label": "Record A",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "r2",
+       "label": "Record B",
+       "kind": "db",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "r3",
+       "label": "Record C",
+       "kind": "db",
+       "row": 3,
+       "col": 0
+      },
+      {
+       "id": "app2",
+       "label": "Application",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "opt",
+       "label": "Query optimiser",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "tbl",
+       "label": "Tables + indexes",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "app1",
+       "to": "r1",
+       "label": "follow link"
+      },
+      {
+       "from": "r1",
+       "to": "r2"
+      },
+      {
+       "from": "r2",
+       "to": "r3"
+      },
+      {
+       "from": "app2",
+       "to": "opt",
+       "label": "SELECT …"
+      },
+      {
+       "from": "opt",
+       "to": "tbl",
+       "label": "chooses path"
+      }
+     ],
+     "groups": [
+      {
+       "label": "Network model",
+       "nodes": [
+        "app1",
+        "r1",
+        "r2",
+        "r3"
+       ]
+      },
+      {
+       "label": "Relational model",
+       "nodes": [
+        "app2",
+        "opt",
+        "tbl"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This made the code that queried and updated the database complicated and inflexible. If you had not built a path to the data you needed, you were stuck. Changing access paths was possible, but required rewriting lots of hand-written query code."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the network model, what happened if an application needed data reachable only along a path it had not been coded to follow?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The database found the path automatically"
+       }
+      ],
+      [
+       {
+        "text": "The developer had to write new code to navigate the links"
+       }
+      ],
+      [
+       {
+        "text": "The query returned all records"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Access paths were explicit and hand-coded. New query needs meant new navigation code, which is what made the network model inflexible."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lessons-from-hierarchical-and-network-databases.the-relational-models-answer",
+   "title": "The relational model's answer",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 194,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The relational model did something different: it laid out all the data openly. A relation is just a collection of rows. There are no nested structures and no complicated paths to follow. You can read any or all rows matching any condition, and insert a row without worrying about links."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Relational systems hand that job to a "
+      },
+      {
+       "text": "query optimiser",
+       "strong": true
+      },
+      {
+       "text": ", which works out the order of operations and the indexes to use for each query. Those choices are effectively the access path, but they are made automatically, not by the developer. If you want to query data in a new way, you declare a new index and existing queries automatically benefit. You do not change any query code."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Query optimisers are complicated and have consumed many years of research and engineering. The key insight is that "
+      },
+      {
+       "text": "you only need to build an optimiser once",
+       "strong": true
+      },
+      {
+       "text": ", and every application using the database benefits. Over time, a general-purpose optimiser beats hand-coded access paths for nearly everyone."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Access path",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The route taken to locate data: which records or indexes to read, in what order. In the network model developers wrote it by hand; in relational databases the query optimiser chooses it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lessons-from-hierarchical-and-network-databases.what-document-databases-took-from-each-side",
+   "title": "What document databases took from each side",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 174,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Document databases reverted to the hierarchical model in one respect: children in a one-to-many relationship live "
+      },
+      {
+       "text": "inside",
+       "strong": true
+      },
+      {
+       "text": " the parent document instead of in a table of their own."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When it comes to shared entities and many-to-many links, however, the two kinds of database work in much the same way. Both refer to the related item by a unique identifier: a "
+      },
+      {
+       "text": "foreign key",
+       "strong": true
+      },
+      {
+       "text": " in the relational model, a "
+      },
+      {
+       "text": "document reference",
+       "strong": true
+      },
+      {
+       "text": " in the document model. The identifier is resolved at read time with a join or a follow-up query. Document databases did not repeat the network model's mistake of exposing pointer-chasing access paths."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "What history teaches",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explicit access paths can be fast for the exact paths you planned, but every new question costs new code. Declarative queries plus an optimiser cost a big one-time investment, then adapt to new questions with only an index."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why did declarative queries with an optimiser win over hand-coded access paths?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "New query needs only required new indexes, not new navigation code, and the optimiser's investment was made once and reused by every application."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lessons-from-hierarchical-and-network-databases.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The hierarchical model (trees of records) handled one-to-many well but not many-to-many, like documents today."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The network model allowed many parents but required hand-coded access paths through links."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The relational model exposed flat data and let a query optimiser choose access paths automatically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Document databases nest one-to-many data like the hierarchical model, but use references (like foreign keys) for other relationships."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lessons-from-hierarchical-and-network-databases.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Are Document Databases Repeating History? · pp. 36–38"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

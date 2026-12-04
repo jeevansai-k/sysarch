@@ -4,13 +4,714 @@
  "track": "part-2",
  "module": "data-models-and-query-languages",
  "title": "Relational vs document today: schema flexibility, locality, convergence",
- "summary": "",
+ "summary": "Compare relational and document models on application code, schema flexibility (schema-on-read vs schema-on-write) and locality, and see why the two are converging.",
  "core": true,
  "order": 30,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 946,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "lessons-from-hierarchical-and-network-databases"
+ ],
+ "sections": [
+  {
+   "id": "relational-vs-document-today-schema-flexibility-locality.overview",
+   "title": "Relational vs document today: schema flexibility, locality, convergence",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 57,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Today the main arguments for the document model are "
+      },
+      {
+       "text": "schema flexibility",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "performance from locality",
+       "strong": true
+      },
+      {
+       "text": ", and, for some applications, being "
+      },
+      {
+       "text": "closer to the application's data structures",
+       "strong": true
+      },
+      {
+       "text": ". Relational databases answer with strong "
+      },
+      {
+       "text": "join",
+       "strong": true
+      },
+      {
+       "text": " support, which matters as soon as records share entities or link many-to-many. Which wins depends on the shape of your data and how you access it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-document-today-schema-flexibility-locality.which-model-leads-to-simpler-application-code",
+   "title": "Which model leads to simpler application code?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 162,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If your data has a "
+      },
+      {
+       "text": "document-like structure",
+       "strong": true
+      },
+      {
+       "text": ", a tree of one-to-many relationships usually loaded all at once, a document model is likely a good fit. Splitting such a structure across several tables (sometimes called "
+      },
+      {
+       "text": "shredding",
+       "em": true
+      },
+      {
+       "text": ") can mean cumbersome schemas and complicated application code."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The document model has limits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "You cannot refer "
+         },
+         {
+          "text": "directly",
+          "strong": true
+         },
+         {
+          "text": " to a nested item. You address it by position, \"artist 4711, album 3, track 2\", which resembles the old hierarchical access paths. That is fine as long as documents are not deeply nested."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Joins",
+          "strong": true
+         },
+         {
+          "text": " are weak. For some applications that does not matter: an analytics app recording events with timestamps may never need many-to-many relationships."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many-to-many",
+          "strong": true
+         },
+         {
+          "text": " relationships are awkward. You can reduce joins by denormalising, but the application must then keep the copies consistent. Emulating joins in application code with several requests is usually slower than a join done inside the database."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As data gets more tangled, documents become painful, relations cope, and graphs (Lesson 2.1.6) fit best."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-document-today-schema-flexibility-locality.schema-flexibility-on-read-or-on-write",
+   "title": "Schema flexibility: on read or on write?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 368,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Document stores, like JSON columns in relational databases, usually accept whatever fields you send. You can add arbitrary keys to a document, and readers have no guarantee which fields it contains."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Schemaless\" is a misleading name, because the code that reads the data still assumes "
+      },
+      {
+       "text": "some",
+       "em": true
+      },
+      {
+       "text": " structure. A more accurate description:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Schema-on-read",
+          "strong": true
+         },
+         {
+          "text": ": nothing is checked on write; the reading code interprets whatever it finds (typical of document stores)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Schema-on-write",
+          "strong": true
+         },
+         {
+          "text": ": the structure is declared up front and the database rejects writes that do not fit (the classic relational way)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The analogy with programming languages is close: schema-on-read is like dynamic (runtime) type checking; schema-on-write is like static (compile-time) type checking."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Changing the format"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The difference shows most when data format changes. Suppose you store each artist's full name in one field and now want separate fields for given name and family name."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a document store you simply begin writing the new fields, and teach the reading code to cope with older documents:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "javascript",
+     "code": "if (artist && artist.name && !artist.givenName) {\n  // Documents written before the change lack givenName\n  artist.givenName = artist.name.split(\" \")[0];\n}",
+     "tokens": [
+      {
+       "text": "if",
+       "kind": "keyword"
+      },
+      {
+       "text": " (artist && artist.name && !artist.givenName) {\n  "
+      },
+      {
+       "text": "// Documents written before the change lack givenName",
+       "kind": "comment"
+      },
+      {
+       "text": "\n  artist.givenName = artist.name.split("
+      },
+      {
+       "text": "\" \"",
+       "kind": "string"
+      },
+      {
+       "text": ")["
+      },
+      {
+       "text": "0",
+       "kind": "number"
+      },
+      {
+       "text": "];\n}"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With a statically typed schema, you perform a "
+      },
+      {
+       "text": "migration",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "sql",
+     "code": "ALTER TABLE artists ADD COLUMN given_name text;\nUPDATE artists SET given_name = split_part(name, ' ', 1);",
+     "tokens": [
+      {
+       "text": "ALTER",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "TABLE",
+       "kind": "keyword"
+      },
+      {
+       "text": " artists "
+      },
+      {
+       "text": "ADD",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "COLUMN",
+       "kind": "keyword"
+      },
+      {
+       "text": " given_name "
+      },
+      {
+       "text": "text",
+       "kind": "built_in"
+      },
+      {
+       "text": ";\n"
+      },
+      {
+       "text": "UPDATE",
+       "kind": "keyword"
+      },
+      {
+       "text": " artists "
+      },
+      {
+       "text": "SET",
+       "kind": "keyword"
+      },
+      {
+       "text": " given_name = split_part("
+      },
+      {
+       "text": "name",
+       "kind": "keyword"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "' '",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": ");"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Schema changes have a reputation for being slow and needing downtime. Mostly undeserved: most relational databases run "
+      },
+      {
+       "text": "ALTER TABLE",
+       "code": true
+      },
+      {
+       "text": " in milliseconds when adding a column. Some engines copy the whole table on certain changes. Running "
+      },
+      {
+       "text": "UPDATE",
+       "code": true
+      },
+      {
+       "text": " on a large table is slow on any database because every row is rewritten; a common workaround is to leave the new column empty (NULL) and fill it in when each row is read, as the document approach does."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team adds a new optional field to records in a document database without migrating old records. Where must they handle records that lack the field?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nowhere; the database adds it"
+       }
+      ],
+      [
+       {
+        "text": "In the application code that reads the records"
+       }
+      ],
+      [
+       {
+        "text": "In a database trigger only"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With schema-on-read, structure is interpreted at read time. The reading code must cope with old records that lack the new field."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "When schema-on-read helps"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It is advantageous when items in a collection do not all have the same structure, for example:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "there are many different kinds of objects and a table per kind would be impractical;"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "another organisation's system dictates the format, and it can change without warning."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There, enforcing a schema can cause more trouble than it prevents. When every record should look alike, a schema is a valuable way to state and guarantee that."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-document-today-schema-flexibility-locality.data-locality",
+   "title": "Data locality",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 186,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A document is usually stored as one continuous string (JSON, or a binary variant). If the application often needs the whole document, for example to render a page, this "
+      },
+      {
+       "text": "storage locality",
+       "strong": true
+      },
+      {
+       "text": " is a performance advantage: one lookup, few disk seeks. With data split across tables, more lookups are needed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That only pays off when most of the document is "
+      },
+      {
+       "text": "used together",
+       "strong": true
+      },
+      {
+       "text": ". The database typically loads the whole document even to read a small piece, which wastes work on large documents. On updates the whole document usually has to be rewritten; only changes that keep the size the same can be done in place. So documents should be kept fairly small, and writes that grow a document should be avoided."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Grouping related data for locality is not unique to documents. Some relational databases let rows of one table be stored interleaved with (nested within) their parent's rows, and wide-column stores group columns into families for the same reason."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Locality cuts both ways",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Storing a whole profile together makes reading it cheap, but updating one small field rewrites the whole document, and large documents waste work when only a sliver is needed."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-document-today-schema-flexibility-locality.the-two-models-are-converging",
+   "title": "The two models are converging",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 100,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most relational databases have supported XML and "
+      },
+      {
+       "text": "JSON",
+       "strong": true
+      },
+      {
+       "text": " columns for years, with functions to query and index inside them. Some document databases now support relational-style joins in their query language, and some client drivers resolve document references automatically. The gap between the two families keeps narrowing, which is welcome: a "
+      },
+      {
+       "text": "hybrid",
+       "strong": true
+      },
+      {
+       "text": " of the two is a good route for many applications."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Give one situation where schema-on-read is genuinely better than an enforced schema."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When records are heterogeneous (many different object types) or when their structure is dictated by external systems you don't control and that may change at any time."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-document-today-schema-flexibility-locality.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Documents simplify code for tree-shaped data loaded whole; relations handle joins and many-to-many better; graphs suit highly connected data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"Schemaless\" really means schema-on-read (like dynamic typing) vs schema-on-write (like static typing)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Schema changes are cheaper than their reputation; large backfills are slow anywhere."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Locality helps when whole documents are read together; keep documents small."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Relational and document databases are converging on hybrids."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-document-today-schema-flexibility-locality.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 2 · Relational Versus Document Databases Today · pp. 38–42"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
