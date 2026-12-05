@@ -1,0 +1,98 @@
+summary: |
+  **Scope:** a hotel chain's site; book room types for date ranges, cancel, admin management, 5 % overbooking, daily prices. ~390k bookings a day ≈ 4.5/s; reads ~100× more. Relational database (ACID, read-heavy, stable schema); gateway, hotel, rate, reservation, payment and internal management services.
+
+  **Correctness:** room_type_inventory rows per hotel, room type and night (total, reserved), pre-created ~2 years ahead. Book by checking every night against capacity × 1.05 and incrementing in one transaction. Idempotency: a reservation ID created when the booking page loads, as the primary key.
+
+  **Concurrency:** two transactions can both read the last room. Pessimistic locking (FOR UPDATE) waits and can deadlock; optimistic locking (version check, retry) suits low contention; a CHECK constraint enforces the invariant. Queues for flash sales.
+
+  **Scale and consistency:** shard by hotel ID; cache availability, final check in the database; update cache via CDC. Keep inventory and reservations in one database; use a saga with a pending status and compensations for payment rather than 2PC.
+quiz:
+  - q: What is the main challenge of hotel reservations at this scale?
+    options: [Very high write throughput, Correctness when people book the same scarce rooms concurrently, Storing images, Search ranking]
+    answer: 1
+    why: Only a few bookings a second, but they must never double book.
+    lesson: 6.4.1
+  - q: Why use a relational database for reservations?
+    options: [It's the only option, ACID transactions, a read-heavy workload and a stable schema, It has no locks, It's schemaless]
+    answer: 1
+    why: Bookings need atomic check-and-reserve.
+    lesson: 6.4.1
+  - q: Which nights must be checked for a stay from 16 to 19 April?
+    options: [16th only, 16th, 17th and 18th, 16th to 19th inclusive, 19th only]
+    answer: 1
+    why: Check-out day isn't a night stayed.
+    lesson: 6.4.2
+  - q: How are duplicate submissions from one user prevented?
+    options: [Disable the button only, A reservation ID created when the booking page loads, enforced as a unique key, Longer timeouts, Captchas]
+    answer: 1
+    why: The database rejects the second insert with the same ID.
+    lesson: 6.4.2
+  - q: What does SELECT … FOR UPDATE do in the booking transaction?
+    options: [Reads without locks, Locks the inventory rows so competing transactions wait, Deletes rows, Creates a version]
+    answer: 1
+    why: Pessimistic locking serialises access.
+    lesson: 6.4.3
+  - q: When does optimistic locking work best?
+    options: [High contention, Low contention, Never, Only with 2PC]
+    answer: 1
+    why: Few conflicts mean few retries.
+    lesson: 6.4.3
+  - q: What is a good shard key for reservation data?
+    options: [Guest ID, Hotel ID, Booking date, Room price]
+    answer: 1
+    why: Each booking stays on one shard.
+    lesson: 6.4.4
+  - q: What makes the final booking decision when an inventory cache is used?
+    options: [The cache, The database transaction, The CDN, The client]
+    answer: 1
+    why: The database is the source of truth.
+    lesson: 6.4.4
+  - q: What is a saga?
+    options: [A distributed lock, A sequence of local transactions with compensating transactions on failure, A cache, A type of index]
+    answer: 1
+    why: Sagas trade atomicity for availability.
+    lesson: 6.4.5
+  - q: What is the main drawback of two-phase commit?
+    options: [No atomicity, Participants hold locks and can block if the coordinator fails, It needs a cache, It only works with one database]
+    answer: 1
+    why: In-doubt participants block other work.
+    lesson: 6.4.5
+exercise:
+  title: Design a hotel reservation system
+  problem: |
+    Design the booking system for a hotel chain with 9,000 hotels and 1.5 million rooms. Guests view hotels and rooms, book a room type for a date range, and cancel; staff manage hotels, rooms and daily prices. Up to 5 % overbooking is allowed. Double bookings beyond that and double charges must never happen.
+  steps:
+    - title: Scope and estimates
+      prompt: |
+        Clarify requirements and estimate the load.
+      model: |
+        Hotel and room pages, book room types, cancel, admin, 5 % overbooking, daily prices. 1.5M × 65 % ÷ 2.5 nights ≈ **390k bookings/day ≈ 4.5/s**; detail views ~100×. Writes are few; **correctness under concurrency** is the challenge.
+    - title: APIs, services and data model
+      prompt: |
+        Define the APIs, services and tables.
+      model: |
+        Reservation APIs with a **reservationId**; hotel/room admin APIs. Gateway, hotel, rate, reservation, payment, internal management services. **Relational DB**: hotel, room_type, rate, reservation (status pending/paid/rejected/cancelled/refunded), guest, plus **room_type_inventory** (hotel, type, date, total, reserved).
+    - title: Booking and idempotency
+      prompt: |
+        How is a booking checked and recorded, and how are duplicate submissions handled?
+      model: |
+        One transaction: read inventory for each night, check reserved + 1 ≤ total × 1.05, increment, insert reservation. **Reservation ID** generated when the booking page loads, primary key → duplicates fail and return the existing booking.
+    - title: Concurrency control
+      prompt: |
+        How do you stop two guests booking the last room?
+      model: |
+        Show the lost-update race. **Pessimistic** (FOR UPDATE: waits, deadlocks), **optimistic** (version check, retry: good at low contention), **constraint** (CHECK reserved ≤ limit). Choose optimistic or constraint at 4.5/s; queue or waiting room for flash sales.
+    - title: Scale and consistency
+      prompt: |
+        How would you scale it 1,000×, and keep services consistent?
+      model: |
+        **Shard by hotel ID** (local transactions); **cache availability**, database makes the final check; update cache via **CDC**. Keep inventory and reservations in one DB; **saga** for payment (pending → paid, or cancel and release room), idempotent steps; avoid 2PC.
+  rubric:
+    - Recognises that correctness under concurrency, not throughput, is the challenge
+    - Chooses a relational model and defines a per-night room-type inventory table
+    - Implements the availability check with overbooking in one transaction
+    - Prevents duplicate submissions with a page-scoped idempotency key
+    - Explains the last-room race and compares pessimistic, optimistic and constraint approaches
+    - Shards by hotel ID and caches availability with the database as source of truth
+    - Keeps the cache in sync via change data capture
+    - Discusses 2PC versus sagas and chooses a pragmatic consistency approach for payment

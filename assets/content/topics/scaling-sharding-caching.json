@@ -4,13 +4,781 @@
  "track": "part-6",
  "module": "hotel-reservation",
  "title": "Scaling: sharding, caching",
- "summary": "",
+ "summary": "If the system grew to serve a large booking platform, shard the inventory and reservation data by hotel ID, since every booking query names a hotel. Cache inventory counts per hotel, room type and date for fast availability checks, keep the database as the source of truth with the final check, and update the cache from the database's change stream.",
  "core": false,
  "order": 226,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 807,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "concurrency-pessimistic-optimistic-constraints",
+  "keeping-systems-in-sync-change-data-capture",
+  "caching-tier"
+ ],
+ "sections": [
+  {
+   "id": "scaling-sharding-caching.overview",
+   "title": "Scaling: sharding, caching",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For one hotel chain, a single relational database with replicas is plenty: a few bookings a second. Interviewers often follow up with: \"What if this were a large online travel agency, with "
+      },
+      {
+       "text": "a thousand times",
+       "strong": true
+      },
+      {
+       "text": " the traffic?\" This lesson scales the design."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-sharding-caching.where-the-load-goes",
+   "title": "Where the load goes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At 1,000×, roughly:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Detail-page views: hundreds of thousands a second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability checks (people choosing dates): tens of thousands a second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bookings: a few thousand a second."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Read-heavy pages (hotel info, photos, rates) scale with "
+      },
+      {
+       "text": "caches and CDNs",
+       "strong": true
+      },
+      {
+       "text": ", as in many earlier designs. The interesting parts are the "
+      },
+      {
+       "text": "inventory checks",
+       "strong": true
+      },
+      {
+       "text": " and the "
+      },
+      {
+       "text": "booking writes",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-sharding-caching.shard-by-hotel",
+   "title": "Shard by hotel",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 137,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every reservation and availability query includes a "
+      },
+      {
+       "text": "hotel ID",
+       "strong": true
+      },
+      {
+       "text": ": you always book a room "
+      },
+      {
+       "text": "at a hotel",
+       "em": true
+      },
+      {
+       "text": ". That makes "
+      },
+      {
+       "text": "hotel_id",
+       "code": true
+      },
+      {
+       "text": " a natural "
+      },
+      {
+       "text": "shard key",
+       "strong": true
+      },
+      {
+       "text": " (Module 3.2):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inventory rows, reservations and rates for a hotel all live on the same shard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A booking transaction touches one shard only, so it stays a "
+         },
+         {
+          "text": "local",
+          "strong": true
+         },
+         {
+          "text": " ACID transaction, with no distributed commit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load spreads across shards as long as no single hotel dominates. (A huge resort during a festival is busy, but even it produces a modest write rate compared with a whole shard's capacity.)"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For example, with 16 shards, "
+      },
+      {
+       "text": "shard = hash(hotel_id) mod 16",
+       "code": true
+      },
+      {
+       "text": ", or consistent hashing (Module 3.3) to ease adding shards later."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is hotel ID a good shard key for the reservation and inventory data?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Hotel IDs are short numbers"
+       }
+      ],
+      [
+       {
+        "text": "Every booking and availability query names a hotel, so each transaction touches one shard and stays local"
+       }
+      ],
+      [
+       {
+        "text": "It spreads reservations by guest"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Keeping a hotel's data together avoids distributed transactions."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-sharding-caching.cache-the-inventory",
+   "title": "Cache the inventory",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Availability checks are much more frequent than bookings, and most return \"yes, available\". They can be served from a "
+      },
+      {
+       "text": "cache",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 1.2.6) such as Redis:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "key:   inv:812:40213:2027-04-17\nvalue: 3      ← rooms still available (inventory × 1.05 − reserved)"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability checks",
+          "strong": true
+         },
+         {
+          "text": " (searching dates, showing \"only 2 rooms left\") read the cache. A few seconds of staleness is acceptable for display."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bookings",
+          "strong": true
+         },
+         {
+          "text": " still run the transactional check against the "
+         },
+         {
+          "text": "database",
+          "strong": true
+         },
+         {
+          "text": ", which remains the "
+         },
+         {
+          "text": "source of truth",
+          "strong": true
+         },
+         {
+          "text": ". If the cache said \"available\" but the database says \"full\", the booking fails with a clear message."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Old dates are dropped from the cache with "
+         },
+         {
+          "text": "TTLs",
+          "strong": true
+         },
+         {
+          "text": " or by the nightly job."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-sharding-caching.keeping-the-cache-in-sync",
+   "title": "Keeping the cache in sync",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 108,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Updating the cache from application code after every booking has a problem: if the service crashes between the database commit and the cache update, the cache is wrong until something else fixes it. A more reliable approach is "
+      },
+      {
+       "text": "change data capture",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.2.3):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The booking transaction updates "
+         },
+         {
+          "text": "room_type_inventory",
+          "code": true
+         },
+         {
+          "text": " in the database."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A CDC connector reads the database's replication log and publishes each changed row."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A small consumer updates the corresponding cache key."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cache now follows the database's committed state, in order, and catches up automatically after failures. It may lag by a moment, which is fine because the database makes the final decision."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Availability checks read inventory counts from a cache. Bookings run a transaction on the sharded reservation database, which is the source of truth. A change data capture pipeline reads the database log and updates the cache.",
+     "caption": "Read availability from cache; decide bookings in the database; sync the cache from the log.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "Guests",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "rs",
+       "label": "Reservation service",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c",
+       "label": "Inventory cache",
+       "kind": "cache",
+       "row": 0,
+       "col": 2,
+       "note": "inv:hotel:type:date"
+      },
+      {
+       "id": "db",
+       "label": "Reservation DB shards",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "by hotel_id, source of truth"
+      },
+      {
+       "id": "cdc",
+       "label": "CDC pipeline",
+       "kind": "queue",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "rs"
+      },
+      {
+       "from": "rs",
+       "to": "c",
+       "label": "check availability"
+      },
+      {
+       "from": "rs",
+       "to": "db",
+       "label": "book (transaction)"
+      },
+      {
+       "from": "db",
+       "to": "cdc"
+      },
+      {
+       "from": "cdc",
+       "to": "c"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-sharding-caching.inconsistency-between-cache-and-database",
+   "title": "Inconsistency between cache and database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 133,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cache can briefly disagree with the database:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cache says available, database says full",
+          "strong": true
+         },
+         {
+          "text": ": the booking fails at the database check. The user sees an error (\"sorry, just sold out\"), which is acceptable if rare."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cache says full, database has rooms",
+          "strong": true
+         },
+         {
+          "text": ": a user may not see a room that's actually free, for a few seconds, until CDC catches up. A small loss of sales, also acceptable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design accepts brief staleness in the "
+      },
+      {
+       "text": "display",
+       "strong": true
+      },
+      {
+       "text": " path and keeps "
+      },
+      {
+       "text": "strict correctness",
+       "strong": true
+      },
+      {
+       "text": " in the "
+      },
+      {
+       "text": "booking",
+       "strong": true
+      },
+      {
+       "text": " path: the timeliness vs integrity split from Lesson 5.3.6."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Cache-first availability",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Serving availability from a cache cuts database load and latency for the most frequent query, but users may briefly see stale availability, causing occasional failed bookings or missed sales. Keeping the database's transactional check as the final word preserves correctness."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-sharding-caching.what-else-scales",
+   "title": "What else scales",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 156,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hotel and rate services",
+          "strong": true
+         },
+         {
+          "text": ": read-heavy, cached heavily, images on a CDN."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reservation service",
+          "strong": true
+         },
+         {
+          "text": ": stateless servers in front of the shards; scale horizontally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search across hotels",
+          "strong": true
+         },
+         {
+          "text": " (for a travel agency): a separate search index built from hotel and availability data, updated by CDC, like the derived data systems of Module 5.3."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The inventory cache shows 1 room left, but by the time the user confirms, another guest has booked it. What happens, and why is that acceptable?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The booking request runs the transactional availability check against the database, which is the source of truth; it finds the room type full for that night and rejects the booking, so no overbooking occurs. The user sees a \"just sold out\" message. That's acceptable because it's rare, the display path only needs to be roughly current, and correctness is enforced where it matters, at the database during booking. CDC soon updates the cache to show the room as unavailable."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-sharding-caching.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 74,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At large scale, cache and CDN the read-heavy pages; focus on inventory checks and bookings."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shard inventory, reservations and rates by hotel ID so each booking is a local, single-shard transaction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serve availability checks from an inventory cache; keep the database's transactional check as the final word."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Update the cache from the database's change stream (CDC) rather than from application code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Brief cache staleness is acceptable for display; correctness is enforced at booking time."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-sharding-caching.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 7 · Step 3 – Design Deep Dive; Caching"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

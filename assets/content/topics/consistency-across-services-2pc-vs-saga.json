@@ -4,13 +4,976 @@
  "track": "part-6",
  "module": "hotel-reservation",
  "title": "Consistency across services: 2PC vs saga",
- "summary": "",
+ "summary": "Keeping reservations and inventory in one database keeps a booking atomic. If each microservice owns its own database, a booking spans services and needs either two-phase commit, which is atomic but blocking and fragile, or a saga of local steps with compensating actions, which is available but only eventually consistent. Pragmatically, share the database where atomicity matters and use sagas for payment.",
  "core": true,
  "order": 227,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 896,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scaling-sharding-caching",
+  "atomic-commit-and-two-phase-commit",
+  "distributed-transactions-in-practice"
+ ],
+ "sections": [
+  {
+   "id": "consistency-across-services-2pc-vs-saga.overview",
+   "title": "Consistency across services: 2PC vs saga",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 47,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design so far quietly breaks a microservices rule: the "
+      },
+      {
+       "text": "reservation service",
+       "strong": true
+      },
+      {
+       "text": " owns both reservations and "
+      },
+      {
+       "text": "inventory",
+       "strong": true
+      },
+      {
+       "text": ", in one database. A purist would split inventory into its own service with its own database. This lesson explains what that would cost, and the patterns for consistency across services."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-across-services-2pc-vs-saga.why-one-database-helps",
+   "title": "Why one database helps",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When reservations and inventory share a database, a booking is "
+      },
+      {
+       "text": "one local transaction",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "BEGIN;\n  check and increment inventory for each night\n  insert reservation\nCOMMIT;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Either both happen or neither does. If the server crashes halfway, the database rolls back. No partial bookings, no special recovery logic."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-across-services-2pc-vs-saga.if-each-service-owns-its-data",
+   "title": "If each service owns its data",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now suppose an "
+      },
+      {
+       "text": "inventory service",
+       "strong": true
+      },
+      {
+       "text": " owns "
+      },
+      {
+       "text": "room_type_inventory",
+       "code": true
+      },
+      {
+       "text": " and a "
+      },
+      {
+       "text": "reservation service",
+       "strong": true
+      },
+      {
+       "text": " owns "
+      },
+      {
+       "text": "reservation",
+       "code": true
+      },
+      {
+       "text": ", each with its own database. A booking must:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decrement availability in the inventory service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create the reservation in the reservation service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "(Later) charge the guest via the payment service."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What if step 1 succeeds and step 2 fails? A room is held for a booking that doesn't exist. What if step 2 succeeds and the response is lost? We need a way to make the steps "
+      },
+      {
+       "text": "all happen or all be undone",
+       "strong": true
+      },
+      {
+       "text": ", across databases."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is keeping reservations and inventory in one database attractive?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It's required by SQL"
+       }
+      ],
+      [
+       {
+        "text": "A booking becomes a single local ACID transaction, so it's all-or-nothing without cross-service coordination"
+       }
+      ],
+      [
+       {
+        "text": "It makes the database faster than a cache"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Local transactions give atomicity for free."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-across-services-2pc-vs-saga.option-1-two-phase-commit",
+   "title": "Option 1: two-phase commit",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 107,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two-phase commit (2PC)",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.6.9) uses a "
+      },
+      {
+       "text": "coordinator",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prepare",
+          "strong": true
+         },
+         {
+          "text": ": the coordinator asks each participant (inventory DB, reservation DB) to prepare: do the work, hold locks, and promise to commit if asked."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commit",
+          "strong": true
+         },
+         {
+          "text": ": if all said yes, the coordinator tells all to commit; if any said no, all abort."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pros",
+          "strong": true
+         },
+         {
+          "text": ": true atomicity across databases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cons",
+          "strong": true
+         },
+         {
+          "text": ": participants "
+         },
+         {
+          "text": "hold locks",
+          "strong": true
+         },
+         {
+          "text": " while waiting for the coordinator. If the coordinator crashes after prepare, participants are "
+         },
+         {
+          "text": "stuck",
+          "strong": true
+         },
+         {
+          "text": " (\"in doubt\") until it recovers, blocking other bookings of those rows. It requires all databases to support the same protocol (XA), and it's slow (Lesson 3.6.10 covers why it's unpopular in practice)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-across-services-2pc-vs-saga.option-2-saga",
+   "title": "Option 2: saga",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 225,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "saga",
+       "strong": true
+      },
+      {
+       "text": " splits the operation into a sequence of "
+      },
+      {
+       "text": "local transactions",
+       "strong": true
+      },
+      {
+       "text": ", each committed independently. If a later step fails, earlier steps are undone by "
+      },
+      {
+       "text": "compensating transactions",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Step"
+       }
+      ],
+      [
+       {
+        "text": "Local transaction"
+       }
+      ],
+      [
+       {
+        "text": "Compensation if a later step fails"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "Inventory: hold a room (decrement availability)"
+        }
+       ],
+       [
+        {
+         "text": "Release the hold"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "Reservation: create reservation (pending)"
+        }
+       ],
+       [
+        {
+         "text": "Mark reservation cancelled"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "Payment: charge the guest"
+        }
+       ],
+       [
+        {
+         "text": "Refund"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4"
+        }
+       ],
+       [
+        {
+         "text": "Reservation: mark paid"
+        }
+       ],
+       [
+        {
+         "text": "(end)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If payment fails at step 3, the saga runs the compensations for steps 2 and 1: cancel the reservation and release the room."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two ways to coordinate a saga:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Choreography",
+          "strong": true
+         },
+         {
+          "text": ": each service listens for the previous step's event and reacts (\"RoomHeld\" → reservation service creates the reservation → \"ReservationCreated\" → payment service charges). Decentralised, but the overall flow is hard to see and debug."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Orchestration",
+          "strong": true
+         },
+         {
+          "text": ": a "
+         },
+         {
+          "text": "saga orchestrator",
+          "strong": true
+         },
+         {
+          "text": " tells each service what to do next and tracks state, including compensations. Easier to understand and monitor; the orchestrator itself must be reliable (its state persisted)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Saga properties:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pros",
+          "strong": true
+         },
+         {
+          "text": ": no distributed locks; each step commits quickly; services stay independent and available."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cons",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "eventual consistency",
+          "strong": true
+         },
+         {
+          "text": ": between steps, the system is in an intermediate state (a room held but not yet paid), visible to others. Compensations must be designed for every step, and must be "
+         },
+         {
+          "text": "idempotent",
+          "strong": true
+         },
+         {
+          "text": " because they may be retried. Some actions can't be truly undone (an email already sent), only compensated (\"sorry, your booking was cancelled\")."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A saga orchestrator calls the inventory service to hold a room, then the reservation service to create a pending reservation, then the payment service to charge. If payment fails, it calls compensations in reverse order: cancel the reservation, then release the room.",
+     "caption": "Saga: local steps forward, compensations backward on failure.\n",
+     "nodes": [
+      {
+       "id": "o",
+       "label": "Saga orchestrator",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "persisted state"
+      },
+      {
+       "id": "inv",
+       "label": "Inventory service",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "hold / release"
+      },
+      {
+       "id": "res",
+       "label": "Reservation service",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "create / cancel"
+      },
+      {
+       "id": "pay",
+       "label": "Payment service",
+       "kind": "service",
+       "row": 2,
+       "col": 1,
+       "note": "charge / refund"
+      }
+     ],
+     "edges": [
+      {
+       "from": "o",
+       "to": "inv",
+       "label": "1"
+      },
+      {
+       "from": "o",
+       "to": "res",
+       "label": "2"
+      },
+      {
+       "from": "o",
+       "to": "pay",
+       "label": "3"
+      },
+      {
+       "from": "pay",
+       "to": "o",
+       "label": "failed",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-across-services-2pc-vs-saga.the-pragmatic-answer",
+   "title": "The pragmatic answer",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 289,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Shared database"
+       }
+      ],
+      [
+       {
+        "text": "2PC"
+       }
+      ],
+      [
+       {
+        "text": "Saga"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Atomicity"
+        }
+       ],
+       [
+        {
+         "text": "Local ACID"
+        }
+       ],
+       [
+        {
+         "text": "Distributed, strict"
+        }
+       ],
+       [
+        {
+         "text": "Eventual, via compensation"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Availability"
+        }
+       ],
+       [
+        {
+         "text": "High"
+        }
+       ],
+       [
+        {
+         "text": "Low if coordinator fails"
+        }
+       ],
+       [
+        {
+         "text": "High"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Complexity"
+        }
+       ],
+       [
+        {
+         "text": "Low"
+        }
+       ],
+       [
+        {
+         "text": "High (XA, recovery)"
+        }
+       ],
+       [
+        {
+         "text": "High (compensations, idempotency)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For hotel booking:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep "
+         },
+         {
+          "text": "reservations and inventory in the same database",
+          "strong": true
+         },
+         {
+          "text": ", owned by the reservation service, so the core \"hold a room and record a booking\" step is a single local transaction. Strict microservice boundaries aren't worth breaking atomicity for the most important invariant."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Treat "
+         },
+         {
+          "text": "payment",
+          "strong": true
+         },
+         {
+          "text": " as a separate step coordinated by a "
+         },
+         {
+          "text": "saga",
+          "strong": true
+         },
+         {
+          "text": ": the reservation starts as "
+         },
+         {
+          "text": "pending",
+          "strong": true
+         },
+         {
+          "text": ", payment runs, and the reservation becomes "
+         },
+         {
+          "text": "paid",
+          "strong": true
+         },
+         {
+          "text": " or is "
+         },
+         {
+          "text": "cancelled and the room released",
+          "strong": true
+         },
+         {
+          "text": " if payment fails or times out. Payment involves external providers anyway, so it can't join a database transaction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use "
+         },
+         {
+          "text": "idempotency keys",
+          "strong": true
+         },
+         {
+          "text": " on every step (Lesson 6.4.2) so retries are safe."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Don't split for the sake of it",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If asked \"shouldn't inventory be its own service?\", explain the trade: separate databases force 2PC or sagas for every booking. Keeping tightly coupled data together and using sagas only where external systems are involved is a defensible, pragmatic choice."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Design the booking flow when payment is handled by an external provider and inventory and reservations share one database. What happens if payment fails?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In one local transaction, the reservation service checks and increments inventory for each night and inserts a reservation with status pending (using the reservation ID as idempotency key). It then calls the payment service, which charges the guest through the provider with an idempotency key. On success, the reservation is updated to paid. If payment fails or times out beyond a limit, a compensating transaction marks the reservation cancelled (or rejected) and decrements total_reserved for each night, releasing the room. These steps are coordinated as a saga with persisted state and idempotent retries."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-across-services-2pc-vs-saga.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One database for reservations and inventory makes booking a single local ACID transaction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate databases per service require cross-service consistency: 2PC or sagas."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "2PC is atomic but holds locks, blocks if the coordinator fails, and needs XA support."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sagas run local transactions with compensations on failure; they're available but eventually consistent and need idempotent compensations; coordinate by choreography or orchestration."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pragmatically: keep inventory and reservations together, and use a saga with a pending status for payment."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-across-services-2pc-vs-saga.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 7 · Step 3 – Design Deep Dive; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

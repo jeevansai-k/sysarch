@@ -3317,9 +3317,58 @@
    "title": "Hotel reservation",
    "refs": "SDI-2 ch. 7, pp. 195–224",
    "order": 36,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " a hotel chain's site; book room types for date ranges, cancel, admin management, 5 % overbooking, daily prices. ~390k bookings a day ≈ 4.5/s; reads ~100× more. Relational database (ACID, read-heavy, stable schema); gateway, hotel, rate, reservation, payment and internal management services."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Correctness:",
+       "strong": true
+      },
+      {
+       "text": " room_type_inventory rows per hotel, room type and night (total, reserved), pre-created ~2 years ahead. Book by checking every night against capacity × 1.05 and incrementing in one transaction. Idempotency: a reservation ID created when the booking page loads, as the primary key."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Concurrency:",
+       "strong": true
+      },
+      {
+       "text": " two transactions can both read the last room. Pessimistic locking (FOR UPDATE) waits and can deadlock; optimistic locking (version check, retry) suits low contention; a CHECK constraint enforces the invariant. Queues for flash sales."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scale and consistency:",
+       "strong": true
+      },
+      {
+       "text": " shard by hotel ID; cache availability, final check in the database; update cache via CDC. Keep inventory and reservations in one database; use a saga with a pending status and compensations for payment rather than 2PC."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-api-data-model",
     "double-booking-and-idempotent-requests",

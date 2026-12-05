@@ -4,13 +4,761 @@
  "track": "part-6",
  "module": "hotel-reservation",
  "title": "Wrap-up exercise",
- "summary": "",
+ "summary": "A worked mock interview for the hotel reservation design, with a time plan, what to say at each stage, the follow-up questions interviewers tend to ask, and how the same ideas transfer to airline seats, event tickets, restaurant tables and appointment slots.",
  "core": false,
  "order": 228,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 978,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "consistency-across-services-2pc-vs-saga",
+  "wrap-up-time-budget-dos-and-donts"
+ ],
+ "sections": [
+  {
+   "id": "wrap-up-exercise.overview",
+   "title": "Wrap-up exercise",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 41,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson pulls Module 6.4 together as a "
+      },
+      {
+       "text": "mock interview",
+       "strong": true
+      },
+      {
+       "text": ". Read it once, then try running the interview yourself, out loud, against a timer. The goal isn't to memorise lines but to see how the pieces fit into 45 minutes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrap-up-exercise.a-time-plan",
+   "title": "A time plan",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Minutes"
+       }
+      ],
+      [
+       {
+        "text": "Stage"
+       }
+      ],
+      [
+       {
+        "text": "Aim"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "0–5"
+        }
+       ],
+       [
+        {
+         "text": "Clarify scope"
+        }
+       ],
+       [
+        {
+         "text": "Agree features, scale, overbooking, room types"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "5–10"
+        }
+       ],
+       [
+        {
+         "text": "Estimates and APIs"
+        }
+       ],
+       [
+        {
+         "text": "Show the write rate is small; define reservation APIs"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "10–20"
+        }
+       ],
+       [
+        {
+         "text": "High-level design and data model"
+        }
+       ],
+       [
+        {
+         "text": "Services, relational DB, inventory table"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "20–35"
+        }
+       ],
+       [
+        {
+         "text": "Deep dive"
+        }
+       ],
+       [
+        {
+         "text": "Double booking: idempotency and concurrency"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "35–42"
+        }
+       ],
+       [
+        {
+         "text": "Scale and consistency"
+        }
+       ],
+       [
+        {
+         "text": "Sharding, cache, sagas"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "42–45"
+        }
+       ],
+       [
+        {
+         "text": "Wrap up"
+        }
+       ],
+       [
+        {
+         "text": "Summarise, trade-offs, what you'd do next"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 1.4.4 explained why time budgeting matters; this module's core risk is spending 20 minutes on CRUD APIs and running out of time before the concurrency discussion, which is where interviewers look for depth."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrap-up-exercise.stage-by-stage",
+   "title": "Stage by stage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 297,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify (0–5).",
+       "strong": true
+      },
+      {
+       "text": " Ask: one chain or many? Book room types or specific rooms? Overbooking allowed, and how much? Do prices vary by date? Cancellations and refunds? Scale? Then restate: \"A chain with 9,000 hotels and 1.5 million rooms; guests book room types; 5 % overbooking; prices change daily.\""
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Estimates and APIs (5–10).",
+       "strong": true
+      },
+      {
+       "text": " About 390,000 bookings a day, roughly 4.5 a second; detail views around 100 times that. Conclusion: writes are few; correctness under concurrency is the challenge. Sketch "
+      },
+      {
+       "text": "POST /v1/reservations",
+       "code": true
+      },
+      {
+       "text": " with a "
+      },
+      {
+       "text": "reservationId",
+       "strong": true
+      },
+      {
+       "text": ", and mention it'll matter later."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "High-level design and data (10–20).",
+       "strong": true
+      },
+      {
+       "text": " Gateway, hotel, rate, reservation, payment and internal management services. Relational database: ACID, read-heavy, stable schema. Introduce "
+      },
+      {
+       "text": "room_type_inventory",
+       "strong": true
+      },
+      {
+       "text": " (hotel, room type, date, total, reserved), about 100 million rows, pre-created two years ahead. Walk through the booking transaction across each night of the stay."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Deep dive (20–35).",
+       "strong": true
+      },
+      {
+       "text": " Two causes of double booking:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Same user twice → "
+         },
+         {
+          "text": "idempotency key",
+          "strong": true
+         },
+         {
+          "text": " generated when the booking page loads, unique in the database; duplicates return the existing booking."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two users, last room → draw the "
+         },
+         {
+          "text": "interleaving",
+          "strong": true
+         },
+         {
+          "text": " where both read 30 of 31. Present pessimistic locking, optimistic locking and a constraint, with behaviour under low and high contention. Choose optimistic locking or a constraint for 4.5 bookings a second; mention queues for flash sales."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scale and consistency (35–42).",
+       "strong": true
+      },
+      {
+       "text": " For a thousand times the traffic: shard by "
+      },
+      {
+       "text": "hotel ID",
+       "strong": true
+      },
+      {
+       "text": "; cache availability, keep the database as the final check; sync the cache by "
+      },
+      {
+       "text": "CDC",
+       "strong": true
+      },
+      {
+       "text": ". On microservices: keep inventory and reservations in one database; use a "
+      },
+      {
+       "text": "saga",
+       "strong": true
+      },
+      {
+       "text": " for payment with a "
+      },
+      {
+       "text": "pending",
+       "strong": true
+      },
+      {
+       "text": " status and compensations."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Wrap up (42–45).",
+       "strong": true
+      },
+      {
+       "text": " Summarise in four sentences. Name the trade-offs you chose and what you'd add with more time: monitoring of overbooking rates, cancellation policies, fraud checks, multi-region deployment."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrap-up-exercise.follow-up-questions-to-prepare",
+   "title": "Follow-up questions to prepare",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 179,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Short answer"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "How do cancellations work?"
+        }
+       ],
+       [
+        {
+         "text": "Mark reservation cancelled and decrement "
+        },
+        {
+         "text": "total_reserved",
+         "code": true
+        },
+        {
+         "text": " for each night in one transaction; refund via payment service; idempotent."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "What if prices change between viewing and booking?"
+        }
+       ],
+       [
+        {
+         "text": "Lock the quoted price into the booking page (with the reservation ID) for a short time, or re-quote at confirmation and show the difference."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "A guest wants two rooms?"
+        }
+       ],
+       [
+        {
+         "text": "Check and increment by the number of rooms for each night; same transaction."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How do you hold a room during payment?"
+        }
+       ],
+       [
+        {
+         "text": "The pending reservation holds inventory; a timeout releases it if payment never completes."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Can the inventory table get out of sync with reservations?"
+        }
+       ],
+       [
+        {
+         "text": "Run a reconciliation job that recounts reservations per night and compares (Lesson 5.6.6's idea), alerting on mismatches."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How would you handle a flash sale?"
+        }
+       ],
+       [
+        {
+         "text": "A per-hotel queue or virtual waiting room that admits buyers at a controlled rate; pre-allocated tokens."
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a 45-minute interview, where should most of the deep-dive time go for a hotel reservation design, and why?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Listing every CRUD endpoint for hotel management"
+       }
+      ],
+      [
+       {
+        "text": "Preventing double bookings, through idempotent requests and concurrency control on inventory, because that's the core correctness challenge"
+       }
+      ],
+      [
+       {
+        "text": "Designing the CSS for the hotel pages"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The write rate is low; correctness under concurrency is where depth shows."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrap-up-exercise.transferring-the-pattern",
+   "title": "Transferring the pattern",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 288,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The same design adapts to many \"reserve a scarce thing\" problems. What changes:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Problem"
+       }
+      ],
+      [
+       {
+        "text": "Unit of inventory"
+       }
+      ],
+      [
+       {
+        "text": "Notable twist"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Airline seats",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Seats per flight per fare class (or specific seats)"
+        }
+       ],
+       [
+        {
+         "text": "Fare classes with dynamic pricing; specific seat selection needs per-seat rows; overbooking is common"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Event tickets",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Specific seats or general-admission counts"
+        }
+       ],
+       [
+        {
+         "text": "Extreme contention at on-sale time; waiting rooms and per-seat holds with short expiry"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Restaurant tables",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Tables per time slot"
+        }
+       ],
+       [
+        {
+         "text": "Slots of variable length; combining tables for large groups"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Appointment slots",
+         "strong": true
+        },
+        {
+         "text": " (doctors, salons)"
+        }
+       ],
+       [
+        {
+         "text": "One provider per time slot"
+        }
+       ],
+       [
+        {
+         "text": "No overbooking; strict one-per-slot uniqueness, often a unique constraint on (provider, slot)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In every case: count or list the inventory per unit of time, make bookings idempotent, choose a concurrency strategy based on contention, and decide where strict consistency is needed."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Practise out loud",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Set a 45-minute timer and run the interview alone, speaking each stage and drawing on paper. Then compare with this lesson and the module exercise. The first time is usually rough; by the third, the time plan feels natural."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Adapt the hotel design to a doctor's appointment booking system where each doctor has 20-minute slots and double booking must never happen. What changes?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Inventory becomes one row per doctor per time slot (or a slot table pre-created ahead), and there's no overbooking: each slot is either free or booked. Enforce uniqueness with a unique constraint on (doctor_id, slot_start) in the appointment table, so two concurrent bookings for the same slot can't both commit; the loser gets a clear \"slot taken\" error. Keep an idempotency key per booking attempt so retries don't create duplicates. Sharding by clinic or doctor ID keeps each booking a local transaction; cache free slots for display, with the database making the final decision."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrap-up-exercise.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Budget the interview so the deep dive on double booking gets 15 minutes or more."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cover scope, estimates, APIs, services, the inventory table, idempotency, concurrency options, sharding, caching and sagas, in that order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prepare common follow-ups: cancellations, price changes, multiple rooms, holds during payment, reconciliation and flash sales."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The pattern generalises to any scarce-resource booking: inventory per time unit, idempotent requests, contention-aware concurrency control."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrap-up-exercise.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 7,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 7 · Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

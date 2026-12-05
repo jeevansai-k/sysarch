@@ -4,13 +4,971 @@
  "track": "part-6",
  "module": "hotel-reservation",
  "title": "Concurrency: pessimistic, optimistic, constraints",
- "summary": "",
+ "summary": "Two transactions can both read one room left and both book it under common isolation levels. Prevent this with pessimistic locking (lock the rows while checking), optimistic locking (a version check that fails one writer, who retries), or a database constraint that rejects overbooked rows. For a few bookings a second with low contention, optimistic locking or a constraint is usually best.",
  "core": true,
  "order": 225,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 898,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "double-booking-and-idempotent-requests",
+  "preventing-lost-updates",
+  "write-skew-and-phantoms"
+ ],
+ "sections": [
+  {
+   "id": "concurrency-pessimistic-optimistic-constraints.overview",
+   "title": "Concurrency: pessimistic, optimistic, constraints",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 6.4.2 put the availability check and the inventory update in one transaction. That stops partial updates, but not a "
+      },
+      {
+       "text": "race",
+       "strong": true
+      },
+      {
+       "text": ". This lesson shows the race and three ways to prevent it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "concurrency-pessimistic-optimistic-constraints.the-race",
+   "title": "The race",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 195,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Room type 40213 at hotel 812 has 30 rooms; with 5 % overbooking, 31 bookings are allowed for the night of 17 April. 30 are booked. Ana and Bruno both click \"Book\" at the same moment."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Time"
+       }
+      ],
+      [
+       {
+        "text": "Ana's transaction"
+       }
+      ],
+      [
+       {
+        "text": "Bruno's transaction"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "t1"
+        }
+       ],
+       [
+        {
+         "text": "reads total_reserved = 30 (limit 31) ✓"
+        }
+       ],
+       []
+      ],
+      [
+       [
+        {
+         "text": "t2"
+        }
+       ],
+       [],
+       [
+        {
+         "text": "reads total_reserved = 30 ✓"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "t3"
+        }
+       ],
+       [
+        {
+         "text": "sets total_reserved = 31, inserts reservation"
+        }
+       ],
+       []
+      ],
+      [
+       [
+        {
+         "text": "t4"
+        }
+       ],
+       [
+        {
+         "text": "commits"
+        }
+       ],
+       []
+      ],
+      [
+       [
+        {
+         "text": "t5"
+        }
+       ],
+       [],
+       [
+        {
+         "text": "sets total_reserved = 31 (writing back 30 + 1), inserts reservation"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "t6"
+        }
+       ],
+       [],
+       [
+        {
+         "text": "commits"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both bookings succeed, and "
+      },
+      {
+       "text": "total_reserved",
+       "code": true
+      },
+      {
+       "text": " says 31 though 32 reservations exist. This is a "
+      },
+      {
+       "text": "lost update",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.4.5): two read-modify-write cycles on the same row overlap. Under "
+      },
+      {
+       "text": "snapshot isolation",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "read committed",
+       "strong": true
+      },
+      {
+       "text": " (Lessons 3.4.3–3.4.4), many databases allow it. Only "
+      },
+      {
+       "text": "serializable",
+       "strong": true
+      },
+      {
+       "text": " isolation (Lesson 3.4.6) prevents it automatically, and many systems don't run at that level for performance reasons."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Changing the update to "
+      },
+      {
+       "text": "SET total_reserved = total_reserved + 1",
+       "code": true
+      },
+      {
+       "text": " (an atomic increment) fixes the count, but the "
+      },
+      {
+       "text": "check",
+       "strong": true
+      },
+      {
+       "text": " was still based on a stale read, so both bookings are still accepted, exceeding the limit."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can two concurrent transactions both book the last available room?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Transactions are always serializable"
+       }
+      ],
+      [
+       {
+        "text": "Each reads the same availability before either commits, so both checks pass; weaker isolation levels don't detect the conflict"
+       }
+      ],
+      [
+       {
+        "text": "Because the reservation table has no primary key"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Concurrent read-check-write sequences interleave unless something serialises them."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "concurrency-pessimistic-optimistic-constraints.option-1-pessimistic-locking",
+   "title": "Option 1: pessimistic locking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume conflicts will happen, and "
+      },
+      {
+       "text": "lock the rows before checking",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELECT date, total_inventory, total_reserved\n  FROM room_type_inventory\n WHERE hotel_id = 812 AND room_type_id = 40213\n   AND date >= '2027-04-16' AND date < '2027-04-19'\n   FOR UPDATE;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "FOR UPDATE",
+       "code": true
+      },
+      {
+       "text": " takes write locks on those rows. Bruno's identical query "
+      },
+      {
+       "text": "waits",
+       "strong": true
+      },
+      {
+       "text": " until Ana's transaction commits, then reads the updated count (31) and correctly refuses."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pros",
+          "strong": true
+         },
+         {
+          "text": ": simple and certain; no conflicting update can slip through."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cons",
+          "strong": true
+         },
+         {
+          "text": ": transactions wait for each other, which hurts throughput when many people book the same hotel. Locks held across slow work (for example, a payment call inside the transaction) block everyone. Locking several rows in different orders can "
+         },
+         {
+          "text": "deadlock",
+          "strong": true
+         },
+         {
+          "text": ", which the database resolves by aborting one transaction. Avoid holding locks for long."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "concurrency-pessimistic-optimistic-constraints.option-2-optimistic-locking",
+   "title": "Option 2: optimistic locking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 111,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume conflicts are "
+      },
+      {
+       "text": "rare",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "detect",
+       "strong": true
+      },
+      {
+       "text": " them at write time instead of preventing them:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add a "
+         },
+         {
+          "text": "version",
+          "code": true
+         },
+         {
+          "text": " column to each inventory row."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read the rows "
+         },
+         {
+          "text": "with",
+          "strong": true
+         },
+         {
+          "text": " their versions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Update only if the version is unchanged, incrementing it:"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "UPDATE room_type_inventory\n   SET total_reserved = total_reserved + 1, version = version + 1\n WHERE hotel_id = 812 AND room_type_id = 40213 AND date = '2027-04-17'\n   AND version = 57;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If Bruno's update affects "
+      },
+      {
+       "text": "zero rows",
+       "strong": true
+      },
+      {
+       "text": " (because Ana already bumped the version to 58), his transaction rolls back and "
+      },
+      {
+       "text": "retries",
+       "strong": true
+      },
+      {
+       "text": ": re-read, re-check, and now see the room is full. (A compare-and-set on "
+      },
+      {
+       "text": "total_reserved",
+       "code": true
+      },
+      {
+       "text": " itself works the same way.)"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pros",
+          "strong": true
+         },
+         {
+          "text": ": no locks, so no waiting and no deadlocks; excellent when contention is low."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cons",
+          "strong": true
+         },
+         {
+          "text": ": under "
+         },
+         {
+          "text": "high contention",
+          "strong": true
+         },
+         {
+          "text": " (a flash sale for one hotel), many transactions fail and retry repeatedly, wasting work and frustrating users."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "concurrency-pessimistic-optimistic-constraints.option-3-a-database-constraint",
+   "title": "Option 3: a database constraint",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Let the database enforce the rule directly:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "ALTER TABLE room_type_inventory ADD CONSTRAINT not_overbooked\n  CHECK (total_reserved <= FLOOR(total_inventory * 1.05));"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both Ana and Bruno run "
+      },
+      {
+       "text": "SET total_reserved = total_reserved + 1",
+       "code": true
+      },
+      {
+       "text": ". Row-level write locking serialises the two increments; the second one would make the value 32, violating the constraint, so that transaction "
+      },
+      {
+       "text": "fails",
+       "strong": true
+      },
+      {
+       "text": " and rolls back."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pros",
+          "strong": true
+         },
+         {
+          "text": ": very simple; the invariant is enforced no matter which code path writes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cons",
+          "strong": true
+         },
+         {
+          "text": ": like optimistic locking, it fails transactions under heavy contention. Business rules in schema constraints are harder to version and change, and not every database supports such constraints in the same way."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "concurrency-pessimistic-optimistic-constraints.which-one",
+   "title": "Which one?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 264,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Pessimistic"
+       }
+      ],
+      [
+       {
+        "text": "Optimistic"
+       }
+      ],
+      [
+       {
+        "text": "Constraint"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Idea"
+        }
+       ],
+       [
+        {
+         "text": "Lock before checking"
+        }
+       ],
+       [
+        {
+         "text": "Detect conflict on write"
+        }
+       ],
+       [
+        {
+         "text": "Database rejects invalid state"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Low contention"
+        }
+       ],
+       [
+        {
+         "text": "Fine, some waiting"
+        }
+       ],
+       [
+        {
+         "text": "Excellent"
+        }
+       ],
+       [
+        {
+         "text": "Excellent"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "High contention"
+        }
+       ],
+       [
+        {
+         "text": "Waits, possible deadlocks"
+        }
+       ],
+       [
+        {
+         "text": "Many retries"
+        }
+       ],
+       [
+        {
+         "text": "Many failures"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Complexity"
+        }
+       ],
+       [
+        {
+         "text": "Low, but watch lock duration and order"
+        }
+       ],
+       [
+        {
+         "text": "Version column and retry logic"
+        }
+       ],
+       [
+        {
+         "text": "Minimal code; schema rule"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With about "
+      },
+      {
+       "text": "4.5 bookings a second",
+       "strong": true
+      },
+      {
+       "text": " spread across 9,000 hotels, contention is low: "
+      },
+      {
+       "text": "optimistic locking",
+       "strong": true
+      },
+      {
+       "text": " or a "
+      },
+      {
+       "text": "constraint",
+       "strong": true
+      },
+      {
+       "text": " is a good default. If the business runs flash sales where thousands compete for a few rooms, a different design (a queue that serialises bookings per hotel and date, or pre-allocated tokens) may be better than any locking scheme."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Ana and Bruno both try to book the last room. With pessimistic locking, Bruno waits for Ana's lock and then sees the room is full. With optimistic locking, Bruno's version-checked update affects zero rows and he retries, seeing it full. With a constraint, Bruno's increment violates the check and fails.",
+     "caption": "Three ways to stop the last-room race.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Ana",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "Bruno",
+       "kind": "client",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "row",
+       "label": "Inventory row",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "30 of 31 reserved"
+      },
+      {
+       "id": "pes",
+       "label": "Pessimistic",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "Bruno waits, then refused"
+      },
+      {
+       "id": "opt",
+       "label": "Optimistic",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "version changed, retry, refused"
+      },
+      {
+       "id": "con",
+       "label": "Constraint",
+       "kind": "note",
+       "row": 2,
+       "col": 2,
+       "note": "CHECK fails, rollback"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "row"
+      },
+      {
+       "from": "b",
+       "to": "row"
+      },
+      {
+       "from": "row",
+       "to": "pes",
+       "style": "dashed"
+      },
+      {
+       "from": "row",
+       "to": "opt",
+       "style": "dashed"
+      },
+      {
+       "from": "row",
+       "to": "con",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Explain the race before the fix",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Walk the interviewer through the interleaving where both transactions read the same count. Then present the three options with their behaviour under low and high contention, and choose based on the estimated booking rate."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A concert venue sells 500 front-row tickets at 10:00, with 200,000 fans trying at once. Why might optimistic locking perform poorly, and what would you do instead?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Almost every booking attempt targets the same few rows at the same moment, so nearly all optimistic updates find a changed version and must retry, again and again: massive wasted work, high latency and a poor experience. Pessimistic locks would instead queue everyone behind row locks, with long waits and timeouts. A better design serialises demand explicitly, for example by placing requests in a queue (or virtual waiting room) processed in order per event and seat block, or by pre-allocating ticket tokens that are claimed atomically, and telling users quickly when tickets run out."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "concurrency-pessimistic-optimistic-constraints.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two concurrent bookings can both read the same availability and both succeed (a lost update) under common isolation levels."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pessimistic locking ("
+         },
+         {
+          "text": "SELECT … FOR UPDATE",
+          "code": true
+         },
+         {
+          "text": ") makes competitors wait; it's certain but can block and deadlock."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Optimistic locking checks a version on update and retries on conflict; great at low contention, wasteful at high contention."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A database constraint enforces the invariant directly; simple, but fails transactions under heavy contention and hard-codes business rules in the schema."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For a few bookings a second, prefer optimistic locking or a constraint; for flash sales, serialise demand with a queue."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "concurrency-pessimistic-optimistic-constraints.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 7 · Option 1: Pessimistic locking; Option 2: Optimistic locking; Option 3: Database constraints"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

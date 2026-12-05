@@ -4,13 +4,731 @@
  "track": "part-6",
  "module": "hotel-reservation",
  "title": "Double booking and idempotent requests",
- "summary": "",
+ "summary": "Track availability in a room-type inventory table with one row per hotel, room type and night, holding total rooms and rooms reserved. A booking checks every night of the stay against capacity plus the overbooking margin and increments the counts in one transaction. A reservation ID created when the booking page loads, enforced as a unique key, stops a double click or retry from creating two bookings.",
  "core": true,
  "order": 224,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 746,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-api-data-model",
+  "snowflake-style-ids-bit-layout-clocks-limits"
+ ],
+ "sections": [
+  {
+   "id": "double-booking-and-idempotent-requests.overview",
+   "title": "Double booking and idempotent requests",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 6.4.1's schema records reservations but can't answer the key question quickly: "
+      },
+      {
+       "text": "is a double room free at hotel 812 for 16–18 April?",
+       "strong": true
+      },
+      {
+       "text": " Scanning all overlapping reservations and counting them for every night is slow and error-prone. Instead, keep a count."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "double-booking-and-idempotent-requests.the-room-type-inventory-table",
+   "title": "The room-type inventory table",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 118,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "hotel_id"
+       }
+      ],
+      [
+       {
+        "text": "room_type_id"
+       }
+      ],
+      [
+       {
+        "text": "date"
+       }
+      ],
+      [
+       {
+        "text": "total_inventory"
+       }
+      ],
+      [
+       {
+        "text": "total_reserved"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "812"
+        }
+       ],
+       [
+        {
+         "text": "40213"
+        }
+       ],
+       [
+        {
+         "text": "2027-04-16"
+        }
+       ],
+       [
+        {
+         "text": "30"
+        }
+       ],
+       [
+        {
+         "text": "27"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "812"
+        }
+       ],
+       [
+        {
+         "text": "40213"
+        }
+       ],
+       [
+        {
+         "text": "2027-04-17"
+        }
+       ],
+       [
+        {
+         "text": "30"
+        }
+       ],
+       [
+        {
+         "text": "30"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "812"
+        }
+       ],
+       [
+        {
+         "text": "40213"
+        }
+       ],
+       [
+        {
+         "text": "2027-04-18"
+        }
+       ],
+       [
+        {
+         "text": "30"
+        }
+       ],
+       [
+        {
+         "text": "29"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One row per "
+         },
+         {
+          "text": "hotel, room type and night",
+          "strong": true
+         },
+         {
+          "text": ". The primary key is (hotel_id, room_type_id, date)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "total_inventory",
+          "code": true
+         },
+         {
+          "text": " is how many rooms of that type exist (minus rooms out of service)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "total_reserved",
+          "code": true
+         },
+         {
+          "text": " is how many are booked that night."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A nightly job "
+         },
+         {
+          "text": "pre-creates rows",
+          "strong": true
+         },
+         {
+          "text": " for future dates, say two years ahead."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How many rows? With 9,000 hotels, about 15 room types each and 730 days: 9,000 × 15 × 730 ≈ "
+      },
+      {
+       "text": "99 million",
+       "strong": true
+      },
+      {
+       "text": " rows. Small rows, well within a single database, though sharding is easy if needed (Lesson 6.4.4)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "double-booking-and-idempotent-requests.checking-and-booking",
+   "title": "Checking and booking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 116,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A stay from 16 to 19 April occupies the nights of the "
+      },
+      {
+       "text": "16th, 17th and 18th",
+       "strong": true
+      },
+      {
+       "text": ". Booking one room:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "BEGIN;\nSELECT date, total_inventory, total_reserved\n  FROM room_type_inventory\n WHERE hotel_id = 812 AND room_type_id = 40213\n   AND date >= '2027-04-16' AND date < '2027-04-19';\n\n-- for every night: total_reserved + 1 <= 1.05 × total_inventory ?\n-- 27+1 ≤ 31.5 ✓   30+1 ≤ 31.5 ✓   29+1 ≤ 31.5 ✓\n\nUPDATE room_type_inventory\n   SET total_reserved = total_reserved + 1\n WHERE hotel_id = 812 AND room_type_id = 40213\n   AND date >= '2027-04-16' AND date < '2027-04-19';\n\nINSERT INTO reservation (reservation_id, hotel_id, room_type_id,\n                         start_date, end_date, guest_id, status)\nVALUES ('R-7f3c91a2', 812, 40213, '2027-04-16', '2027-04-19', 5521, 'pending');\nCOMMIT;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If any night fails the check, the whole booking is refused. The "
+      },
+      {
+       "text": "1.05",
+       "strong": true
+      },
+      {
+       "text": " factor is the overbooking allowance from Lesson 6.4.1. With 30 rooms, at most 31 reservations are accepted for a night."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Doing the check and the update in "
+      },
+      {
+       "text": "one transaction",
+       "strong": true
+      },
+      {
+       "text": " keeps the counts and the reservation consistent. But as Lesson 6.4.3 shows, a transaction alone isn't enough when two requests race."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A guest books from 16 to 19 April. Which inventory rows must be checked and updated?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Only the 16th"
+       }
+      ],
+      [
+       {
+        "text": "The nights of the 16th, 17th and 18th, since the guest leaves on the 19th"
+       }
+      ],
+      [
+       {
+        "text": "The 16th through the 19th inclusive"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A stay occupies each night from check-in up to, but not including, check-out."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "double-booking-and-idempotent-requests.two-ways-to-get-a-double-booking",
+   "title": "Two ways to get a double booking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The same user submits twice.",
+          "strong": true
+         },
+         {
+          "text": " They double-click \"Book\", or the app retries after a timeout. Two requests, one intention."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two users race for the last room.",
+          "strong": true
+         },
+         {
+          "text": " Both see one room left and both click at once."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson fixes the first; Lesson 6.4.3 fixes the second."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "double-booking-and-idempotent-requests.idempotent-reservations",
+   "title": "Idempotent reservations",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 319,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Disabling the button after one click helps, but clients can't be trusted to prevent duplicates: requests are retried by apps, proxies and impatient users. The robust fix is an "
+      },
+      {
+       "text": "idempotency key",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.3.5):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the user opens the "
+         },
+         {
+          "text": "booking page",
+          "strong": true
+         },
+         {
+          "text": " (after choosing dates and room type), the server generates a unique "
+         },
+         {
+          "text": "reservation_id",
+          "strong": true
+         },
+         {
+          "text": " with a distributed ID generator (Lesson 3.8.2) and embeds it in the page."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The confirm request carries that "
+         },
+         {
+          "text": "reservationId",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "reservation_id",
+          "code": true
+         },
+         {
+          "text": " is the "
+         },
+         {
+          "text": "primary key",
+          "strong": true
+         },
+         {
+          "text": " of the reservation table, so the database enforces uniqueness."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A second request with the same ID fails the insert. The transaction rolls back (so inventory isn't incremented twice), and the service returns the "
+         },
+         {
+          "text": "existing",
+          "strong": true
+         },
+         {
+          "text": " reservation as the result."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The booking page is rendered with a new reservation ID. The user's first confirm request creates the reservation and increments inventory. A retried or double-clicked request with the same ID hits the unique key, rolls back, and returns the existing reservation.",
+     "caption": "One reservation ID per booking page; the database rejects duplicates.",
+     "nodes": [
+      {
+       "id": "page",
+       "label": "Booking page",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "reservationId R-7f3c91a2"
+      },
+      {
+       "id": "rs",
+       "label": "Reservation service",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "db",
+       "label": "Reservation DB",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "reservation_id is the primary key"
+      },
+      {
+       "id": "ok",
+       "label": "First request",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "insert + increment"
+      },
+      {
+       "id": "dup",
+       "label": "Duplicate request",
+       "kind": "note",
+       "row": 2,
+       "col": 2,
+       "note": "unique violation → return existing"
+      }
+     ],
+     "edges": [
+      {
+       "from": "page",
+       "to": "rs"
+      },
+      {
+       "from": "rs",
+       "to": "db"
+      },
+      {
+       "from": "db",
+       "to": "ok",
+       "style": "dashed"
+      },
+      {
+       "from": "db",
+       "to": "dup",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why generate the ID when the page loads, rather than when the request arrives? Because the server can't tell two clicks from two genuine bookings if it invents a new ID for each request. The ID must belong to the "
+      },
+      {
+       "text": "user's intention",
+       "strong": true
+      },
+      {
+       "text": ", which begins when they open that booking page."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Idempotency key scope",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If the key is generated per HTTP request rather than per booking page, retries get new keys and duplicates slip through. If it's reused across different bookings, genuine second bookings are wrongly rejected. Create it once per booking attempt and keep it for that attempt's retries."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A guest's phone loses signal just after tapping \"Confirm\", and the app retries the same request 5 seconds later. Explain how the system avoids a double booking."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The booking page carried a reservation ID generated when it loaded, and both the original and retried requests include it. If the first request committed, the retry's insert violates the primary key on reservation_id, so its transaction (including the inventory increments) rolls back and the service returns the existing reservation. If the first request never reached the server, the retry is processed normally. Either way exactly one reservation and one set of inventory increments exist."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "double-booking-and-idempotent-requests.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep a room-type inventory table: one row per hotel, room type and night, with total and reserved counts, pre-created for future dates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A booking checks every night of the stay against capacity times the overbooking factor and increments counts in the same transaction as the reservation insert."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Double bookings come from duplicate submissions by one user and races between users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fix duplicates with a reservation ID generated when the booking page loads and enforced as the reservation table's primary key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On a duplicate, roll back and return the existing reservation."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "double-booking-and-idempotent-requests.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 7 · Step 3 – Design Deep Dive; Improved data model"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

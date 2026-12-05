@@ -1,0 +1,246 @@
+{
+ "id": "hotel-reservation-exercise",
+ "kind": "design",
+ "title": "Design a hotel reservation system",
+ "order": 36,
+ "module": "hotel-reservation",
+ "relatedTopics": [
+  "scope-api-data-model",
+  "double-booking-and-idempotent-requests",
+  "concurrency-pessimistic-optimistic-constraints",
+  "scaling-sharding-caching",
+  "consistency-across-services-2pc-vs-saga",
+  "wrap-up-exercise"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design the booking system for a hotel chain with 9,000 hotels and 1.5 million rooms. Guests view hotels and rooms, book a room type for a date range, and cancel; staff manage hotels, rooms and daily prices. Up to 5 % overbooking is allowed. Double bookings beyond that and double charges must never happen."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "hotel-reservation-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify requirements and estimate the load."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hotel and room pages, book room types, cancel, admin, 5 % overbooking, daily prices. 1.5M × 65 % ÷ 2.5 nights ≈ "
+      },
+      {
+       "text": "390k bookings/day ≈ 4.5/s",
+       "strong": true
+      },
+      {
+       "text": "; detail views ~100×. Writes are few; "
+      },
+      {
+       "text": "correctness under concurrency",
+       "strong": true
+      },
+      {
+       "text": " is the challenge."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hotel-reservation-exercise.step-2",
+   "title": "APIs, services and data model",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Define the APIs, services and tables."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reservation APIs with a "
+      },
+      {
+       "text": "reservationId",
+       "strong": true
+      },
+      {
+       "text": "; hotel/room admin APIs. Gateway, hotel, rate, reservation, payment, internal management services. "
+      },
+      {
+       "text": "Relational DB",
+       "strong": true
+      },
+      {
+       "text": ": hotel, room_type, rate, reservation (status pending/paid/rejected/cancelled/refunded), guest, plus "
+      },
+      {
+       "text": "room_type_inventory",
+       "strong": true
+      },
+      {
+       "text": " (hotel, type, date, total, reserved)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hotel-reservation-exercise.step-3",
+   "title": "Booking and idempotency",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How is a booking checked and recorded, and how are duplicate submissions handled?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One transaction: read inventory for each night, check reserved + 1 ≤ total × 1.05, increment, insert reservation. "
+      },
+      {
+       "text": "Reservation ID",
+       "strong": true
+      },
+      {
+       "text": " generated when the booking page loads, primary key → duplicates fail and return the existing booking."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hotel-reservation-exercise.step-4",
+   "title": "Concurrency control",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you stop two guests booking the last room?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Show the lost-update race. "
+      },
+      {
+       "text": "Pessimistic",
+       "strong": true
+      },
+      {
+       "text": " (FOR UPDATE: waits, deadlocks), "
+      },
+      {
+       "text": "optimistic",
+       "strong": true
+      },
+      {
+       "text": " (version check, retry: good at low contention), "
+      },
+      {
+       "text": "constraint",
+       "strong": true
+      },
+      {
+       "text": " (CHECK reserved ≤ limit). Choose optimistic or constraint at 4.5/s; queue or waiting room for flash sales."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hotel-reservation-exercise.step-5",
+   "title": "Scale and consistency",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How would you scale it 1,000×, and keep services consistent?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Shard by hotel ID",
+       "strong": true
+      },
+      {
+       "text": " (local transactions); "
+      },
+      {
+       "text": "cache availability",
+       "strong": true
+      },
+      {
+       "text": ", database makes the final check; update cache via "
+      },
+      {
+       "text": "CDC",
+       "strong": true
+      },
+      {
+       "text": ". Keep inventory and reservations in one DB; "
+      },
+      {
+       "text": "saga",
+       "strong": true
+      },
+      {
+       "text": " for payment (pending → paid, or cancel and release room), idempotent steps; avoid 2PC."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Recognises that correctness under concurrency, not throughput, is the challenge",
+  "Chooses a relational model and defines a per-night room-type inventory table",
+  "Implements the availability check with overbooking in one transaction",
+  "Prevents duplicate submissions with a page-scoped idempotency key",
+  "Explains the last-room race and compares pessimistic, optimistic and constraint approaches",
+  "Shards by hotel ID and caches availability with the database as source of truth",
+  "Keeps the cache in sync via change data capture",
+  "Discusses 2PC versus sagas and chooses a pragmatic consistency approach for payment"
+ ]
+}
