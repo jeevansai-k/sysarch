@@ -151,6 +151,40 @@ class NotesRepository {
     if (old?.imagePath != null) await _deleteImage(old!.imagePath!);
   }
 
+  /// Deletes a note but keeps its image file so [restore] can undo it.
+  /// Files left behind are removed by [cleanOrphanMedia].
+  Future<NoteRow?> removeForUndo(String id) async {
+    final row = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (row == null) return null;
+    await (db.delete(db.notes)..where((t) => t.id.equals(id))).go();
+    return row;
+  }
+
+  /// Puts back a note removed with [removeForUndo].
+  Future<void> restore(NoteRow row) =>
+      db.into(db.notes).insert(row, mode: InsertMode.insertOrReplace);
+
+  /// Deletes image files that no note refers to (after undo windows close).
+  /// Returns how many were removed.
+  Future<int> cleanOrphanMedia() async {
+    if (!await mediaDir.exists()) return 0;
+    final used = {
+      for (final r in await db.select(db.notes).get())
+        if (r.imagePath != null) r.imagePath!,
+    };
+    var removed = 0;
+    await for (final e in mediaDir.list()) {
+      if (e is! File) continue;
+      final name = e.uri.pathSegments.last;
+      if (used.contains(name)) continue;
+      await _deleteImage(name);
+      removed++;
+    }
+    return removed;
+  }
+
   /// Absolute path of a note's image file.
   File imageFile(String fileName) => File(_join(fileName));
 

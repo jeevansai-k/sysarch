@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sysarch/app.dart';
 import 'package:sysarch/app/providers.dart';
@@ -23,6 +24,7 @@ Widget buildTestApp({
   Clock? clock,
   Directory? noteMedia,
   ReminderScheduler? reminders,
+  List<Override> overrides = const [],
 }) {
   return ProviderScope(
     overrides: [
@@ -33,6 +35,7 @@ Widget buildTestApp({
       if (noteMedia != null) noteMediaDirProvider.overrideWithValue(noteMedia),
       if (reminders != null)
         reminderSchedulerProvider.overrideWithValue(reminders),
+      ...overrides,
       routerProvider.overrideWith((ref) {
         final r = buildRouter(initialLocation: location);
         ref.onDispose(r.dispose);

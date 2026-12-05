@@ -204,4 +204,57 @@ void main() {
     await repo.updateColor('old', HighlightColor.blue);
     expect((await repo.byId('old'))!.color, HighlightColor.blue);
   });
+
+  group('undo and media cleanup', () {
+    late AppDatabase db;
+    late Directory media;
+    late NotesRepository repo;
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      media = await Directory.systemTemp.createTemp('sysarch_undo');
+      repo = NotesRepository(
+        db,
+        mediaDir: media,
+        clock: FixedClock(DateTime(2026, 12, 5)),
+      );
+    });
+    tearDown(() async {
+      await db.close();
+      if (await media.exists()) await media.delete(recursive: true);
+    });
+
+    test(
+      'removeForUndo keeps the image; restore brings the note back',
+      () async {
+        final n = await repo.addFigure(
+          topicId: 't',
+          sectionId: null,
+          bytes: Uint8List.fromList([1, 2, 3]),
+          extension: 'png',
+          caption: 'Fig',
+        );
+        final row = await repo.removeForUndo(n.id);
+        expect(await repo.byId(n.id), isNull);
+        expect(await repo.imageFile(n.imagePath!).exists(), isTrue);
+        await repo.restore(row!);
+        final back = await repo.byId(n.id);
+        expect(back?.imageCaption, 'Fig');
+        expect(await repo.cleanOrphanMedia(), 0);
+      },
+    );
+
+    test('cleanOrphanMedia removes files no note uses', () async {
+      final n = await repo.addFigure(
+        topicId: 't',
+        sectionId: null,
+        bytes: Uint8List.fromList([1]),
+        extension: 'png',
+        caption: 'Fig',
+      );
+      await repo.removeForUndo(n.id);
+      expect(await repo.cleanOrphanMedia(), 1);
+      expect(await repo.imageFile(n.imagePath!).exists(), isFalse);
+      expect(await repo.removeForUndo('missing'), isNull);
+    });
+  });
 }

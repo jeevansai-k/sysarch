@@ -1,16 +1,20 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../design/components/controls.dart';
+import '../../design/components/overlays.dart';
 import '../../design/layout/app_page.dart';
 import '../../design/theme/app_theme.dart';
 import '../../design/tokens/app_metrics.dart';
 import '../../domain/models/content.dart';
 import '../../domain/models/note.dart';
+import '../../domain/services/notes_markdown.dart';
 import '../common/link_actions.dart';
 import 'note_editor.dart';
 import 'note_widgets.dart';
+import 'notes_export.dart';
 
 enum NotesFilter { all, highlights, notes, figures }
 
@@ -68,6 +72,43 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     await showNoteEditor(context, note: note, focusBody: true);
   }
 
+  Future<void> _delete(Note n) async {
+    final repo = ref.read(notesRepositoryProvider);
+    final row = await repo.removeForUndo(n.id);
+    if (row == null || !mounted) return;
+    showToast(
+      context,
+      'Note deleted',
+      icon: CupertinoIcons.trash,
+      actionLabel: 'Undo',
+      onAction: () => repo.restore(row),
+    );
+  }
+
+  Future<void> _export(List<Note> notes, List<TopicSummary> topics) async {
+    final md = notesToMarkdown(
+      notes,
+      lessonTitles: {for (final x in topics) x.id: '${x.code}  ${x.title}'},
+      lessonOrder: {for (var i = 0; i < topics.length; i++) topics[i].id: i},
+      exportedAt: ref.read(clockProvider).now(),
+    );
+    try {
+      final done = await ref.read(notesExporterProvider).export(md);
+      if (done != null && mounted) {
+        showToast(context, done, icon: CupertinoIcons.checkmark_alt);
+      }
+    } on Object catch (e) {
+      if (mounted) {
+        showToast(
+          context,
+          'Could not export notes',
+          icon: CupertinoIcons.exclamationmark_circle,
+        );
+      }
+      debugPrint('Notes export failed: $e');
+    }
+  }
+
   void _open(Note n) {
     showNoteEditor(
       context,
@@ -114,12 +155,36 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         items.add(
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.sm),
-            child: NoteCard(
-              key: ValueKey(n.id),
-              note: n,
-              recall: _recall,
-              contextLabel: noteKindLabel(n.kind),
-              onOpen: () => _open(n),
+            child: Semantics(
+              customSemanticsActions: {
+                const CustomSemanticsAction(label: 'Delete note'): () =>
+                    _delete(n),
+              },
+              child: Dismissible(
+                key: ValueKey('swipe-${n.id}'),
+                direction: DismissDirection.endToStart,
+                background: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: c.danger,
+                    shape: AppRadii.shape(AppRadii.card),
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: AppSpace.lg),
+                      child: Icon(CupertinoIcons.trash, color: c.onTint),
+                    ),
+                  ),
+                ),
+                onDismissed: (_) => _delete(n),
+                child: NoteCard(
+                  key: ValueKey(n.id),
+                  note: n,
+                  recall: _recall,
+                  contextLabel: noteKindLabel(n.kind),
+                  onOpen: () => _open(n),
+                ),
+              ),
             ),
           ),
         );
@@ -202,6 +267,12 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       title: 'Notes',
       maxContentWidth: 720,
       actions: [
+        if (all.isNotEmpty)
+          AppIconButton(
+            icon: CupertinoIcons.square_arrow_up,
+            label: 'Export notes',
+            onPressed: () => _export(all, topics),
+          ),
         if (all.isNotEmpty)
           AppIconButton(
             icon: _recall ? CupertinoIcons.eye_slash_fill : CupertinoIcons.eye,

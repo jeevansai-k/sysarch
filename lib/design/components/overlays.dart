@@ -14,7 +14,14 @@ OverlayEntry? _toast;
 Timer? _toastTimer;
 
 /// Brief capsule message at the bottom; announced to screen readers.
-void showToast(BuildContext context, String message, {IconData? icon}) {
+/// With [actionLabel] it shows a button (such as Undo) and stays longer.
+void showToast(
+  BuildContext context,
+  String message, {
+  IconData? icon,
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
   _toastTimer?.cancel();
@@ -28,6 +35,7 @@ void showToast(BuildContext context, String message, {IconData? icon}) {
       right: 24,
       bottom: bottom,
       child: IgnorePointer(
+        ignoring: onAction == null,
         child: Center(
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
@@ -72,6 +80,38 @@ void showToast(BuildContext context, String message, {IconData? icon}) {
                           style: text.subheadline.copyWith(color: colors.label),
                         ),
                       ),
+                      if (actionLabel != null && onAction != null) ...[
+                        const SizedBox(width: 12),
+                        Semantics(
+                          button: true,
+                          label: actionLabel,
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              _toastTimer?.cancel();
+                              _toast?.remove();
+                              _toast = null;
+                              onAction();
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: 44,
+                                minWidth: 44,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  actionLabel,
+                                  style: text.subheadline.copyWith(
+                                    color: colors.tint,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -86,12 +126,15 @@ void showToast(BuildContext context, String message, {IconData? icon}) {
   overlay.insert(entry);
   final view = View.of(context);
   SemanticsService.sendAnnouncement(view, message, Directionality.of(context));
-  _toastTimer = Timer(const Duration(milliseconds: 2600), () {
-    if (_toast == entry) {
-      entry.remove();
-      _toast = null;
-    }
-  });
+  _toastTimer = Timer(
+    Duration(milliseconds: onAction == null ? 2600 : 5000),
+    () {
+      if (_toast == entry) {
+        entry.remove();
+        _toast = null;
+      }
+    },
+  );
 }
 
 /// Modal panel. Phones: a bottom sheet that slides up and back down.
