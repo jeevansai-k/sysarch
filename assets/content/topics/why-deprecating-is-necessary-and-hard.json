@@ -4,13 +4,613 @@
  "track": "part-7",
  "module": "deprecation",
  "title": "Why deprecating is necessary and hard",
- "summary": "",
+ "summary": "Old systems cost money, attention and risk long after they stop being useful, so retiring them, deprecation, is a necessary part of engineering. It's hard because users depend on old behaviour (Hyrum's Law), replacements are rarely perfect substitutes, migrations compete with feature work, and nobody gets credit for removing things. Designing systems with eventual retirement in mind makes it far easier.",
  "core": false,
  "order": 305,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 802,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "types-load-chaos-canary-a-b-diff",
+  "time-and-change-hyrums-law"
+ ],
+ "sections": [
+  {
+   "id": "why-deprecating-is-necessary-and-hard.overview",
+   "title": "Why deprecating is necessary and hard",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Engineers love building new things. Removing old ones is less glamorous, and often skipped. But a codebase or a company that only adds and never removes accumulates systems nobody understands, nobody wants to maintain, and nobody dares to turn off. "
+      },
+      {
+       "text": "Deprecation",
+       "strong": true
+      },
+      {
+       "text": " is the deliberate, managed retirement of a system, API, library or feature."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-deprecating-is-necessary-and-hard.why-deprecate",
+   "title": "Why deprecate?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 136,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Old systems have ongoing costs, even if nobody is actively changing them:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Maintenance",
+          "strong": true
+         },
+         {
+          "text": ": security patches, dependency upgrades (Lesson 7.1.1), operating system and hardware changes, on-call."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Running costs",
+          "strong": true
+         },
+         {
+          "text": ": servers, licences, storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cognitive load",
+          "strong": true
+         },
+         {
+          "text": ": engineers must learn which of three logging libraries or two deployment systems to use, and why. Every new hire inherits the confusion."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Risk",
+          "strong": true
+         },
+         {
+          "text": ": unmaintained systems accumulate vulnerabilities and fail in unexpected ways; expertise leaves with people."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Slower change",
+          "strong": true
+         },
+         {
+          "text": ": other systems must stay compatible with the old one, constraining their evolution."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The underlying principle: "
+      },
+      {
+       "text": "code is a liability, not an asset",
+       "strong": true
+      },
+      {
+       "text": ". The asset is what the code "
+      },
+      {
+       "text": "does",
+       "strong": true
+      },
+      {
+       "text": ". If a newer system does the job, the old code is pure cost."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does \"code is a liability, not an asset\" mean?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Code should never be written"
+       }
+      ],
+      [
+       {
+        "text": "The value is in the functionality; code itself carries ongoing costs, so redundant code should be removed"
+       }
+      ],
+      [
+       {
+        "text": "Code always has bugs"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Old code costs maintenance, attention and risk without adding value once replaced."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-deprecating-is-necessary-and-hard.why-is-deprecation-so-hard",
+   "title": "Why is deprecation so hard?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 223,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Users depend on everything"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "By Hyrum's Law (Lesson 7.1.1), with enough users, every observable behaviour of the old system is depended on by someone. A replacement that matches the documented API still breaks the users who relied on undocumented quirks. Finding all the dependencies, especially in other teams' code, is real work."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The replacement is never quite a substitute"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "New systems are built to be "
+      },
+      {
+       "text": "better",
+       "strong": true
+      },
+      {
+       "text": ", which often means "
+      },
+      {
+       "text": "different",
+       "strong": true
+      },
+      {
+       "text": ": some old features dropped on purpose, others not yet implemented, behaviour changed. Each gap is a migration problem for someone."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Migration competes with everything else"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For the teams using the old system, migrating is work with no visible product benefit. It competes with features, bugs and deadlines. Without help or pressure, it slides to \"next quarter\" indefinitely."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Nobody gets credit"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Launching a new system is visible and rewarded. Turning off an old one is often invisible, unless it goes wrong. Organisations that don't explicitly recognise deprecation work rarely get it done."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Partial migrations are the worst outcome"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most common result of a weak deprecation effort: the new system launches, half the users move, and the old system can't be turned off. Now there are "
+      },
+      {
+       "text": "two",
+       "strong": true
+      },
+      {
+       "text": " systems to maintain, worse than either alone. This is why many engineers are cynical about new infrastructure: they've seen \"the replacement\" become \"the other one\"."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A deprecation that stalls halfway. The new system launches and some users migrate, but others stay on the old system because of missing features, undocumented dependencies and competing priorities. The organisation ends up maintaining both systems.",
+     "caption": "A half-finished deprecation leaves two systems to maintain.",
+     "nodes": [
+      {
+       "id": "old",
+       "label": "Old system",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "new",
+       "label": "New system",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "moved",
+       "label": "Migrated users",
+       "kind": "client",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "stuck",
+       "label": "Stuck users",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "missing features, hidden deps, no time"
+      },
+      {
+       "id": "both",
+       "label": "Both systems maintained",
+       "kind": "note",
+       "row": 2,
+       "col": 1,
+       "note": "worst outcome"
+      }
+     ],
+     "edges": [
+      {
+       "from": "moved",
+       "to": "new"
+      },
+      {
+       "from": "stuck",
+       "to": "old"
+      },
+      {
+       "from": "old",
+       "to": "both",
+       "style": "dashed"
+      },
+      {
+       "from": "new",
+       "to": "both",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-deprecating-is-necessary-and-hard.deprecation-during-design",
+   "title": "Deprecation during design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 299,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cheapest time to make a system easy to retire is when it's designed. Questions worth asking in the design doc (Lesson 7.6.2):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How will users migrate away",
+          "strong": true
+         },
+         {
+          "text": " from this one day? Is there a clear, narrow API boundary that a replacement could implement?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Can we see who uses it?",
+          "strong": true
+         },
+         {
+          "text": " Built-in usage tracking, or centralised code (Module 7.9) where callers can be found, makes future migration planning possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What do we not expose?",
+          "strong": true
+         },
+         {
+          "text": " The fewer incidental behaviours users can observe (Lesson 7.1.1), the fewer they can come to depend on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What data must move",
+          "strong": true
+         },
+         {
+          "text": ", and in what format? Systems with exportable, well-documented data are far easier to replace."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Is this a temporary solution?",
+          "strong": true
+         },
+         {
+          "text": " If so, say so up front, with an expiry date and an owner."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Systems are much easier to deprecate when their designers expected that day to come."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Plan the exit at the start",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Add a short \"Deprecation and migration\" section to design docs: who would migrate users if this were replaced, how they'd find all callers, and how data would be exported. It takes minutes and saves months later."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your company runs two internal job-scheduling systems; the newer one was meant to replace the older one three years ago but only half the teams moved. Explain why this happened and what it costs."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Likely causes: teams depend on undocumented behaviours of the old scheduler (Hyrum's Law); the new system lacks some features they need; migration has no direct product benefit and keeps losing to feature work; and nobody owns or gets credit for finishing the deprecation. The cost is maintaining both systems: double operational work, security patching and on-call, confusion for engineers choosing between them, and constraints on evolving either. Finishing requires an owner, closing feature gaps, help or automation for migration, and possibly a firm deadline."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-deprecating-is-necessary-and-hard.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deprecation is the managed retirement of systems, APIs, libraries or features; it's a necessary part of engineering."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Old systems cost maintenance, money, attention, risk and flexibility; code is a liability and functionality is the asset."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's hard because of Hyrum's Law, imperfect replacements, competing priorities and lack of credit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Half-finished migrations, leaving two systems, are the worst outcome."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Design systems with eventual retirement in mind: clear boundaries, usage visibility, minimal exposure, exportable data and explicit temporary status."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-deprecating-is-necessary-and-hard.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 15 · Why Deprecate?; Why Is Deprecation So Hard?; Deprecation During Design"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
