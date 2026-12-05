@@ -14,6 +14,9 @@ void main() {
   late AppDatabase db;
   setUpAll(() async {
     db = await importedDb();
+    // Pin lesson lengths so Today's finish estimate doesn't move every time
+    // more course content is written.
+    await db.customStatement('UPDATE topics SET est_minutes = 15');
     final p = ProgressRepository(db);
     for (final id in [
       'performance-vs-scalability.overview',
