@@ -4,13 +4,703 @@
  "track": "part-7",
  "module": "build-systems",
  "title": "Modules, visibility and dependency management in builds",
- "summary": "",
+ "summary": "Many small build targets, roughly one per package or directory, give faster, more precise builds than a few large ones, at the cost of more build files that tools can help maintain. Keep each target's visibility as narrow as possible so dependencies can't spread unchecked, declare every direct dependency explicitly, and import external dependencies at pinned versions under the same one-version discipline.",
  "core": false,
  "order": 314,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 771,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "task-based-vs-artifact-based-builds-distributed",
+  "one-version-rule-and-monorepos"
+ ],
+ "sections": [
+  {
+   "id": "modules-visibility-and-dependency-management-in-builds.overview",
+   "title": "Modules, visibility and dependency management in builds",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.10.2 showed why artifact-based builds work well at scale. How you divide code into build "
+      },
+      {
+       "text": "targets",
+       "strong": true
+      },
+      {
+       "text": " (modules) and control dependencies between them determines how well they actually perform, and how maintainable the codebase stays."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "modules-visibility-and-dependency-management-in-builds.coarse-versus-fine-grained-modules",
+   "title": "Coarse versus fine-grained modules",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 210,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a codebase with one giant build target per project, containing hundreds of source files."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Changing "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " file rebuilds and retests "
+         },
+         {
+          "text": "the whole",
+          "strong": true
+         },
+         {
+          "text": " target and everything depending on it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The dependency graph is vague: \"the payments target depends on the users target\" says little about which code actually uses which."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Parallelism is limited: there are few, large actions."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now imagine "
+      },
+      {
+       "text": "fine-grained",
+       "strong": true
+      },
+      {
+       "text": " targets: small libraries of a few closely related files."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Changing one file rebuilds only its small target and the targets that really depend on it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tests can be selected precisely: only tests depending on the changed target run (Module 7.13)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many small actions run in parallel and cache well."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The graph documents the real structure of the code."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common convention, which Google describes as a "
+      },
+      {
+       "text": "1:1:1",
+       "strong": true
+      },
+      {
+       "text": " rule, is "
+      },
+      {
+       "text": "one directory, one package, one build file",
+       "strong": true
+      },
+      {
+       "text": ": each directory holds one cohesive package of code, with one build file declaring its target(s). Directory structure, code structure and build structure line up."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost is "
+      },
+      {
+       "text": "more build files",
+       "strong": true
+      },
+      {
+       "text": " to write and maintain. Tools help: generators that infer targets and dependencies from source imports, and checkers that flag missing or unused dependencies."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do fine-grained build targets make builds faster?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Build files load faster"
+       }
+      ],
+      [
+       {
+        "text": "A change rebuilds and retests only the small targets actually affected, and many small actions run in parallel and cache well"
+       }
+      ],
+      [
+       {
+        "text": "Compilers prefer small files"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Precision and parallelism come from small, accurate targets."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "modules-visibility-and-dependency-management-in-builds.minimising-visibility",
+   "title": "Minimising visibility",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 129,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a large codebase, anything that "
+      },
+      {
+       "text": "can",
+       "strong": true
+      },
+      {
+       "text": " be depended on "
+      },
+      {
+       "text": "will",
+       "strong": true
+      },
+      {
+       "text": " be depended on (Hyrum's Law again, Lesson 7.1.1). If every target is visible to every other, internal helpers end up used by distant teams, and refactoring becomes impossible."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Artifact-based build systems let each target declare its "
+      },
+      {
+       "text": "visibility",
+       "strong": true
+      },
+      {
+       "text": ": which other targets may depend on it."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "java_library(\n    name = \"loan_internals\",\n    srcs = [\"DueDateRules.java\"],\n    visibility = [\"//library/loans:__pkg__\"],   # only this package\n)\n\njava_library(\n    name = \"loans_api\",\n    srcs = [\"LoanService.java\"],\n    visibility = [\"//visibility:public\"],      # anyone may use it\n)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Good practice:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Default to private",
+          "strong": true
+         },
+         {
+          "text": ": targets are visible only within their package unless there's a reason."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Widen deliberately",
+          "strong": true
+         },
+         {
+          "text": ": make a target public when it's meant to be an API, after review."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use visibility to enforce "
+         },
+         {
+          "text": "architecture",
+          "strong": true
+         },
+         {
+          "text": ": the payments UI may depend on the payments API, but not on its database layer."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The build system then "
+      },
+      {
+       "text": "enforces",
+       "strong": true
+      },
+      {
+       "text": " boundaries: a dependency on a private target fails the build, rather than being discovered years later."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "modules-visibility-and-dependency-management-in-builds.managing-dependencies",
+   "title": "Managing dependencies",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 303,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Internal dependencies"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Declare every direct dependency.",
+          "strong": true
+         },
+         {
+          "text": " If target A uses code from C, it should list C itself, even if it happens to reach C through B. Relying on "
+         },
+         {
+          "text": "transitive",
+          "strong": true
+         },
+         {
+          "text": " dependencies is fragile: when B stops depending on C, A breaks for no apparent reason. Many build systems can enforce \"strict\" direct dependencies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Remove unused dependencies",
+          "strong": true
+         },
+         {
+          "text": ": they slow builds, widen the rebuild surface and mislead readers. Tools detect them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "External dependencies"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Third-party libraries need care (Module 7.12 goes deeper):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pin exact versions",
+          "strong": true
+         },
+         {
+          "text": ", and record checksums, so builds are reproducible and an upstream change can't silently alter your build."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer "
+         },
+         {
+          "text": "one version",
+          "strong": true
+         },
+         {
+          "text": " of each external library across the codebase (Lesson 7.9.3), to avoid conflicts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some organisations "
+         },
+         {
+          "text": "vendor",
+          "strong": true
+         },
+         {
+          "text": " external code (copy it into the repository) for full control; others fetch from a trusted, internal mirror. Either way, updates are deliberate, reviewed changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Be wary of "
+         },
+         {
+          "text": "automatic",
+          "strong": true
+         },
+         {
+          "text": " \"latest version\" dependencies: they make builds non-reproducible and can pull in breaking or malicious changes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Fine-grained build targets, one per directory, each with its own build file. An internal helper target is private to its package; an API target is public. Another team's target may depend on the API but the build fails if it depends on the private helper. External libraries are imported at pinned versions, one version each.",
+     "caption": "Small targets, narrow visibility, explicit dependencies, pinned externals.",
+     "nodes": [
+      {
+       "id": "api",
+       "label": "loans_api",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "public"
+      },
+      {
+       "id": "int",
+       "label": "loan_internals",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "private to package"
+      },
+      {
+       "id": "other",
+       "label": "Another team's target",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "ext",
+       "label": "External library",
+       "kind": "external",
+       "row": 1,
+       "col": 2,
+       "note": "pinned version, checksum"
+      }
+     ],
+     "edges": [
+      {
+       "from": "other",
+       "to": "api"
+      },
+      {
+       "from": "other",
+       "to": "int",
+       "label": "blocked by visibility",
+       "style": "dashed"
+      },
+      {
+       "from": "api",
+       "to": "int"
+      },
+      {
+       "from": "int",
+       "to": "ext"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Let tools write the boring parts",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fine-grained targets and strict dependencies mean many build-file edits. Use tools that update build files from source imports and flag unused or missing dependencies automatically, so engineers rarely edit them by hand."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A large project has one build target containing 600 files; every change triggers a 20-minute rebuild and full test run, and other teams use its internal helpers. How would you restructure it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Split it into fine-grained targets, roughly one per directory or cohesive package, each with its own build file and explicit direct dependencies, using tools to generate and maintain them. Mark internal helper targets private and expose a deliberate public API target, then migrate other teams off internals, so the build enforces the boundary. Small targets mean a change rebuilds and retests only affected code, with more parallelism and better caching. Pin external dependencies and remove unused ones."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "modules-visibility-and-dependency-management-in-builds.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fine-grained targets (often one directory, one package, one build file) give precise rebuilds, targeted testing, parallelism and a truthful dependency graph, at the cost of more build files."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Default build targets to private visibility; widen deliberately; use visibility to enforce architecture."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Declare every direct dependency rather than relying on transitive ones, and remove unused dependencies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pin external dependency versions with checksums, keep one version of each, and update deliberately."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "modules-visibility-and-dependency-management-in-builds.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 18 · Dealing with Modules and Dependencies; Using Fine-Grained Modules and the 1:1:1 Rule; Minimizing Module Visibility; Managing Dependencies"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
