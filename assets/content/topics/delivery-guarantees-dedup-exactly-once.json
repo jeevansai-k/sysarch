@@ -4,13 +4,708 @@
  "track": "part-5",
  "module": "ad-click-event-aggregation",
  "title": "Delivery guarantees, dedup, exactly-once",
- "summary": "",
+ "summary": "Because counts are billed, the aggregation path needs exactly-once results. Duplicates come from clients, fraud and, most subtly, crashes between emitting results and committing offsets. Fix the last by making the result write and the offset commit one atomic transaction, and remove repeated events by unique event ID.",
  "core": true,
  "order": 198,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 950,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "event-time-watermarks-windows",
+  "delivery-semantics-and-advanced-features"
+ ],
+ "sections": [
+  {
+   "id": "delivery-guarantees-dedup-exactly-once.overview",
+   "title": "Delivery guarantees, dedup, exactly-once",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.4.8 introduced at-most-once, at-least-once and exactly-once delivery. Most systems settle for at-least-once and make consumers idempotent. For ad clicks that's not good enough: a few percent of duplicated counts means overbilling advertisers by a few percent. Here we design for "
+      },
+      {
+       "text": "exactly-once results",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-guarantees-dedup-exactly-once.where-duplicates-come-from",
+   "title": "Where duplicates come from",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 253,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "1. From the client side.",
+       "strong": true
+      },
+      {
+       "text": " A user's browser or app may send the same click twice (a retry after a timeout, a double tap). Some \"clicks\" are fraudulent, produced by bots. Fraud detection is a separate system; we assume it flags or removes those events. Honest duplicates can be removed by "
+      },
+      {
+       "text": "event ID",
+       "strong": true
+      },
+      {
+       "text": ": the ad server assigns each click a unique "
+      },
+      {
+       "text": "event_id",
+       "code": true
+      },
+      {
+       "text": ", and the aggregator ignores an ID it has already counted in the window. (Keep the set of seen IDs per window, or a compact probabilistic structure if memory is tight and a tiny error is acceptable.)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2. From the server side.",
+       "strong": true
+      },
+      {
+       "text": " This is the subtle one. Consider how an aggregator node works with the queue:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read a batch of events from the click topic starting at offset 1,000."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregate them in memory."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Publish the minute's results to the results topic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commit the new offset (say 1,600) so a restart resumes from there."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now suppose the node "
+      },
+      {
+       "text": "crashes between steps 3 and 4",
+       "strong": true
+      },
+      {
+       "text": ". The results for offsets 1,000–1,599 were published, but the offset wasn't committed. On restart, the replacement node reads from 1,000 again and publishes the same results "
+      },
+      {
+       "text": "again",
+       "strong": true
+      },
+      {
+       "text": ". Downstream, those clicks are counted twice."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Committing the offset "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " publishing doesn't help either: a crash between commit and publish loses the results entirely (at most once)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An aggregator publishes its results, then crashes before committing its consumer offset. What happens on restart?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nothing; the results are lost"
+       }
+      ],
+      [
+       {
+        "text": "The replacement reprocesses the same events from the last committed offset and publishes the results again, double counting downstream"
+       }
+      ],
+      [
+       {
+        "text": "The queue deletes the events"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Publish and commit aren't atomic, so a crash between them causes duplicates."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-guarantees-dedup-exactly-once.making-it-exactly-once",
+   "title": "Making it exactly once",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 276,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The root problem: "
+      },
+      {
+       "text": "publishing results",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "committing the offset",
+       "strong": true
+      },
+      {
+       "text": " are two separate actions, and a crash can separate them. The fix is to make them "
+      },
+      {
+       "text": "one atomic action",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 1: store the offset externally, carefully"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Save the offset in external durable storage (a key-value store or object storage), and make the result write and the offset write depend on each other. For example, write results to the database "
+      },
+      {
+       "text": "keyed by window and partition",
+       "strong": true
+      },
+      {
+       "text": ", including the offset range they cover, so writing the same results twice simply overwrites the same rows ("
+      },
+      {
+       "text": "idempotent writes",
+       "strong": true
+      },
+      {
+       "text": "). On restart, the node reads the last offset recorded alongside the results and resumes from there."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This works when the downstream store supports idempotent upserts keyed by something deterministic."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 2: a transaction across the results topic and the offset"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many queues support "
+      },
+      {
+       "text": "transactions",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.4.8). The aggregator:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Begins a transaction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Publishes the minute's results to the results topic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adds its consumer offset commit (1,600) to the same transaction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commits the transaction."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Either both the results and the offset become visible, or neither does. If the node crashes mid-way, the transaction is aborted, the offset is still 1,000, and downstream consumers reading with "
+      },
+      {
+       "text": "read-committed",
+       "strong": true
+      },
+      {
+       "text": " isolation never see the partial results. On restart, processing begins again from 1,000 and produces the results once."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is why the design has a "
+      },
+      {
+       "text": "second queue",
+       "strong": true
+      },
+      {
+       "text": " (the results topic) between aggregation and the database: the atomic step happens inside the queue, which supports it. The database writer then needs its own idempotency: it writes rows keyed by (ad, minute, filter) and records the results-topic offset it has applied, so replays overwrite rather than add."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The aggregator reads clicks from the click topic, aggregates, then in one transaction publishes results to the results topic and commits its offset. The database writer reads committed results and upserts rows keyed by ad, minute and filter into the aggregation database.",
+     "caption": "Results and offset commit together; the database writer upserts idempotently.",
+     "nodes": [
+      {
+       "id": "q1",
+       "label": "Click topic",
+       "kind": "queue",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "agg",
+       "label": "Aggregator",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "dedupe by event_id"
+      },
+      {
+       "id": "tx",
+       "label": "Transaction: results + offset",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "q2",
+       "label": "Results topic",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "read-committed"
+      },
+      {
+       "id": "dbw",
+       "label": "Database writer",
+       "kind": "service",
+       "row": 1,
+       "col": 3,
+       "note": "upsert by key"
+      },
+      {
+       "id": "db",
+       "label": "Aggregation DB",
+       "kind": "db",
+       "row": 1,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "q1",
+       "to": "agg"
+      },
+      {
+       "from": "agg",
+       "to": "q2"
+      },
+      {
+       "from": "tx",
+       "to": "q2",
+       "style": "dashed"
+      },
+      {
+       "from": "q2",
+       "to": "dbw"
+      },
+      {
+       "from": "dbw",
+       "to": "db"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-guarantees-dedup-exactly-once.the-cost-of-exactly-once",
+   "title": "The cost of exactly once",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 129,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "None of this is free:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transactions add latency",
+          "strong": true
+         },
+         {
+          "text": " and reduce throughput: the aggregator commits once per window or batch, not per event."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deduplication state",
+          "strong": true
+         },
+         {
+          "text": " (seen event IDs) costs memory, and must be snapshotted for recovery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Complexity",
+          "strong": true
+         },
+         {
+          "text": ": every component must be idempotent or transactional. One careless consumer that adds instead of upserts breaks the guarantee."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's why the guarantee is applied where it matters (billing counts) and not necessarily everywhere: a debugging dashboard might be fine with at-least-once."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Exactly once stops at the boundary",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The queue's transactions only cover reads and writes inside the queue. Effects outside it, such as the database write or an email, need their own idempotency (upserts by key, idempotency keys), as in Lessons 5.2.9 and 5.3.5. Ask of each hop: what happens if this step runs twice?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-guarantees-dedup-exactly-once.belt-and-braces",
+   "title": "Belt and braces",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even with exactly-once processing, a bug in the aggregation code can still produce wrong numbers exactly once. That's why the design keeps raw events and runs "
+      },
+      {
+       "text": "reconciliation",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.6.6): a daily batch recomputation compared with the real-time results. Exactly-once processing reduces the gap; reconciliation catches whatever remains."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain how the aggregator, results topic and database writer together give exactly-once counts, and what each component must do."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The aggregator removes duplicate clicks by event ID, then for each window publishes its results and commits its click-topic offset in one queue transaction, so a crash either leaves both done or neither (and the work is redone once). Consumers of the results topic read only committed data. The database writer upserts rows keyed by ad, minute and filter and tracks the results-topic offset it has applied, so replays overwrite rather than add. Reconciliation from raw data catches any remaining errors."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-guarantees-dedup-exactly-once.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Billing needs exactly-once results; at-least-once would overcharge advertisers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client duplicates and retries are removed by unique event ID; fraud is handled by a separate system."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Server-side duplicates come from crashes between publishing results and committing offsets."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fix it by making the result publish and offset commit atomic (queue transactions) or by idempotent writes keyed by window with offsets stored alongside."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The second queue lets the atomic step happen inside the queue; the database writer upserts idempotently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly once costs latency, memory and complexity; reconciliation catches remaining errors."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-guarantees-dedup-exactly-once.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 6 · Delivery guarantees; Data deduplication; Exactly-once processing; Distributed transaction"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

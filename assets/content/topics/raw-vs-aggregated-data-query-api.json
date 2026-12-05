@@ -4,13 +4,1176 @@
  "track": "part-5",
  "module": "ad-click-event-aggregation",
  "title": "Raw vs aggregated data; query API",
- "summary": "",
+ "summary": "Keep both raw click events, as the source of truth for recomputation, and per-minute aggregated counts, for fast queries. Two read APIs serve per-ad counts and top-N lists with optional filters, which are precomputed in a star-schema style. The write-heavy, time-ordered workload suits a wide-column or time-series store for aggregates and cheap columnar files for raw events.",
  "core": false,
  "order": 195,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 927,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-estimates-5-6",
+  "star-and-snowflake-schemas"
+ ],
+ "sections": [
+  {
+   "id": "raw-vs-aggregated-data-query-api.overview",
+   "title": "Raw vs aggregated data; query API",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before drawing the pipeline, decide what goes "
+      },
+      {
+       "text": "in",
+       "strong": true
+      },
+      {
+       "text": " (the events), what comes "
+      },
+      {
+       "text": "out",
+       "strong": true
+      },
+      {
+       "text": " (the APIs), and what's "
+      },
+      {
+       "text": "stored",
+       "strong": true
+      },
+      {
+       "text": " in between. Those choices constrain everything else."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raw-vs-aggregated-data-query-api.the-click-event",
+   "title": "The click event",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each event carries:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Field"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ],
+      [
+       {
+        "text": "Used for"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "ad_id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "4471"
+        }
+       ],
+       [
+        {
+         "text": "grouping and partitioning"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "click_timestamp",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "2026-12-05T18:31:07.412Z"
+        }
+       ],
+       [
+        {
+         "text": "windowing by "
+        },
+        {
+         "text": "event time",
+         "strong": true
+        },
+        {
+         "text": " (Lesson 5.6.4)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "user_id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "u-90c2e1"
+        }
+       ],
+       [
+        {
+         "text": "deduplication, fraud checks"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "ip",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "203.0.113.42"
+        }
+       ],
+       [
+        {
+         "text": "filtering, fraud checks"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "country",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "BR"
+        }
+       ],
+       [
+        {
+         "text": "filtering"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "device",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "mobile"
+        }
+       ],
+       [
+        {
+         "text": "filtering"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "event_id",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "5d1f…-a9"
+        }
+       ],
+       [
+        {
+         "text": "unique ID for deduplication (Lesson 5.6.5)"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raw-vs-aggregated-data-query-api.the-query-apis",
+   "title": "The query APIs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "clients",
+       "strong": true
+      },
+      {
+       "text": " of these APIs are internal: dashboards for advertisers and account managers, the billing system, and the bidding system. Two read APIs cover the functional requirements."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "API 1: click count for one ad",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET /v1/ads/{ad_id}/aggregated_count?from=<minute>&to=<minute>&filter=<filter_id>\n\n200 OK\n{ \"ad_id\": 4471, \"count\": 18234 }"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "from",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "to",
+       "code": true
+      },
+      {
+       "text": " are minute boundaries (default: the last minute). "
+      },
+      {
+       "text": "filter",
+       "code": true
+      },
+      {
+       "text": " optionally names a predefined filter such as \"Brazil, mobile\"."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "API 2: top N ads",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET /v1/ads/popular_ads?count=<N>&window=<minutes>&filter=<filter_id>\n\n200 OK\n{ \"ad_ids\": [9120, 4471, 300588, …] }"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "count",
+       "code": true
+      },
+      {
+       "text": " is N, "
+      },
+      {
+       "text": "window",
+       "code": true
+      },
+      {
+       "text": " is M minutes, and the optional "
+      },
+      {
+       "text": "filter",
+       "code": true
+      },
+      {
+       "text": " restricts the ranking."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raw-vs-aggregated-data-query-api.raw-data-or-aggregated-data",
+   "title": "Raw data or aggregated data?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 204,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are two things we could store."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Raw data",
+       "strong": true
+      },
+      {
+       "text": ": every click event, as received."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Complete: any question can be answered later, including ones nobody thought of yet."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Supports "
+         },
+         {
+          "text": "recomputation",
+          "strong": true
+         },
+         {
+          "text": " if the aggregation code had a bug (Lesson 5.6.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large (120 GB a day here) and slow to query: counting one ad's clicks over an hour means scanning millions of events."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Aggregated data",
+       "strong": true
+      },
+      {
+       "text": ": precomputed counts, one row per ad per minute (per filter), such as:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "ad_id"
+       }
+      ],
+      [
+       {
+        "text": "click_minute"
+       }
+      ],
+      [
+       {
+        "text": "filter_id"
+       }
+      ],
+      [
+       {
+        "text": "count"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "4471"
+        }
+       ],
+       [
+        {
+         "text": "2026-12-05 18:31"
+        }
+       ],
+       [
+        {
+         "text": "0 (none)"
+        }
+       ],
+       [
+        {
+         "text": "3,018"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4471"
+        }
+       ],
+       [
+        {
+         "text": "2026-12-05 18:31"
+        }
+       ],
+       [
+        {
+         "text": "17 (BR, mobile)"
+        }
+       ],
+       [
+        {
+         "text": "412"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4471"
+        }
+       ],
+       [
+        {
+         "text": "2026-12-05 18:32"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "2,977"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Small and fast: answering \"last 5 minutes for ad 4471\" sums five rows."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lossy",
+          "strong": true
+         },
+         {
+          "text": ": you can't recover individual clicks, and can't answer a question for a filter that wasn't precomputed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The answer is "
+      },
+      {
+       "text": "both",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregated data",
+          "strong": true
+         },
+         {
+          "text": " serves the APIs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Raw data",
+          "strong": true
+         },
+         {
+          "text": " is kept as the "
+         },
+         {
+          "text": "source of truth",
+          "strong": true
+         },
+         {
+          "text": " and backup, in cheap storage, so results can be "
+         },
+         {
+          "text": "recomputed",
+          "strong": true
+         },
+         {
+          "text": " when something goes wrong and audited when an advertiser disputes a bill. Old raw data can move to cold storage."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why keep raw click events if the APIs only read aggregated counts?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Raw events make queries faster"
+       }
+      ],
+      [
+       {
+        "text": "{They're the source of truth: if aggregation had a bug or a dispute arises, counts can be recomputed and audited from them}"
+       }
+      ],
+      [
+       {
+        "text": "The law requires storing every click forever"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Aggregates are lossy; only raw data allows recomputation."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raw-vs-aggregated-data-query-api.precomputing-filters",
+   "title": "Precomputing filters",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 109,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Filtering by arbitrary attributes at query time would mean storing raw-ish data. Instead, the system supports a set of "
+      },
+      {
+       "text": "predefined filters",
+       "strong": true
+      },
+      {
+       "text": ", each with an ID:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "filter_id"
+       }
+      ],
+      [
+       {
+        "text": "region"
+       }
+      ],
+      [
+       {
+        "text": "device"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "any"
+        }
+       ],
+       [
+        {
+         "text": "any"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "17"
+        }
+       ],
+       [
+        {
+         "text": "BR"
+        }
+       ],
+       [
+        {
+         "text": "mobile"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "18"
+        }
+       ],
+       [
+        {
+         "text": "BR"
+        }
+       ],
+       [
+        {
+         "text": "desktop"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "42"
+        }
+       ],
+       [
+        {
+         "text": "US"
+        }
+       ],
+       [
+        {
+         "text": "any"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Aggregation produces a count per (ad, minute, filter). This is the "
+      },
+      {
+       "text": "star schema",
+       "strong": true
+      },
+      {
+       "text": " idea from Lesson 2.2.8: filter dimensions are attributes around a central fact (the count). It's fast and simple, at the cost of more rows (one per filter that matches) and the need to add a filter ahead of time if a new slice is wanted. New filters can be backfilled from raw data."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raw-vs-aggregated-data-query-api.storing-the-top-n-results",
+   "title": "Storing the top-N results",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For API 2, the pipeline also writes, every minute, the ranked list per window size:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "window_minutes"
+       }
+      ],
+      [
+       {
+        "text": "update_minute"
+       }
+      ],
+      [
+       {
+        "text": "filter_id"
+       }
+      ],
+      [
+       {
+        "text": "top_ads"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "5"
+        }
+       ],
+       [
+        {
+         "text": "2026-12-05 18:32"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ],
+       [
+        {
+         "text": "[9120, 4471, 300588, …]"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raw-vs-aggregated-data-query-api.choosing-databases",
+   "title": "Choosing databases",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 284,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consider the workloads:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Raw events"
+       }
+      ],
+      [
+       {
+        "text": "Aggregated counts"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Write rate"
+        }
+       ],
+       [
+        {
+         "text": "~7,000/s average, ~35,000/s peak"
+        }
+       ],
+       [
+        {
+         "text": "Bursts once a minute per ad and filter"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Reads"
+        }
+       ],
+       [
+        {
+         "text": "Rare: recomputation, audits"
+        }
+       ],
+       [
+        {
+         "text": "Frequent, from dashboards, billing and bidding"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Query shape"
+        }
+       ],
+       [
+        {
+         "text": "Large sequential scans"
+        }
+       ],
+       [
+        {
+         "text": "Small time-range reads per ad"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Updates"
+        }
+       ],
+       [
+        {
+         "text": "Never"
+        }
+       ],
+       [
+        {
+         "text": "Rare corrections"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Raw events",
+          "strong": true
+         },
+         {
+          "text": ": write-heavy, append-only, rarely read, read in bulk. "
+         },
+         {
+          "text": "Object storage",
+          "strong": true
+         },
+         {
+          "text": " holding compressed "
+         },
+         {
+          "text": "columnar files",
+          "strong": true
+         },
+         {
+          "text": " (such as Parquet, Lesson 2.2.9) is cheap and suits batch scans. A wide-column store such as Cassandra is an alternative if lower-latency access is needed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregated counts",
+          "strong": true
+         },
+         {
+          "text": ": lots of writes keyed by (ad, filter, time), reads of small time ranges. A "
+         },
+         {
+          "text": "wide-column store",
+          "strong": true
+         },
+         {
+          "text": " or a "
+         },
+         {
+          "text": "time-series database",
+          "strong": true
+         },
+         {
+          "text": " fits well; both scale writes horizontally and store rows sorted by time within a key."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A relational database could hold the aggregates at modest scale, but our write volume and growth make horizontally scalable stores the safer choice."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Raw vs aggregated",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Raw data is complete and allows recomputation and new questions, but is large and slow to query. Aggregated data is small and fast but lossy and limited to precomputed filters. Store both: aggregates for serving, raw events as the source of truth in cheap storage."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A sales team wants click counts filtered by a new attribute, \"operating system version\", which isn't a predefined filter. How does the design handle it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Add new predefined filters (for example per OS version group) to the filter table so the aggregation service starts producing counts for them from now on, and backfill historical counts by running the aggregation over the stored raw events for the period needed. Arbitrary ad hoc slices aren't served from the aggregated store; for exploration, analysts query the raw columnar data in batch."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raw-vs-aggregated-data-query-api.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 89,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Click events carry ad ID, event timestamp, user, IP, country, device and a unique event ID."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two read APIs: count for one ad over a time range, and top N ads over the last M minutes, both with an optional filter ID."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store aggregated counts for fast queries and raw events as the source of truth for recomputation and audits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Precompute counts per predefined filter (star-schema style); backfill new filters from raw data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Raw events suit cheap columnar files in object storage; aggregates suit a wide-column or time-series store."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raw-vs-aggregated-data-query-api.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 6 · Step 2 – Propose High-level Design and Get Buy-in; Query API design; API 1: aggregate the number of clicks of an ad in the last M minutes; API 2: return top N most clicked ads in the last M minutes; Data model; Raw data; Aggregated data; Comparison; Choose the right database"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

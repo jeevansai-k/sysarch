@@ -1,0 +1,341 @@
+{
+ "id": "ad-click-event-aggregation-exercise",
+ "kind": "design",
+ "title": "Design an ad click event aggregation system",
+ "order": 31,
+ "module": "ad-click-event-aggregation",
+ "relatedTopics": [
+  "scope-and-estimates-5-6",
+  "raw-vs-aggregated-data-query-api",
+  "streaming-vs-batch-lambda-and-kappa",
+  "event-time-watermarks-windows",
+  "delivery-guarantees-dedup-exactly-once",
+  "scaling-hot-spots-fault-tolerance-reconciliation"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a system that aggregates ad clicks for an ad network with 600 million clicks a day and about 3 million active ads. Advertisers and the bidding system need the click count per ad over the last few minutes and the top 100 most-clicked ads in the last 5 minutes, filterable by country and device, with results within minutes. Counts are used for billing, so they must be correct despite late and duplicate events."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "ad-click-event-aggregation-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify requirements and estimate the load."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Per-ad counts over last M minutes, top N in last M minutes refreshed each minute, predefined filters. Correct (billing), minutes of latency, robust, scalable. 600M/day ≈ "
+      },
+      {
+       "text": "7,000/s",
+       "strong": true
+      },
+      {
+       "text": ", peak ~"
+      },
+      {
+       "text": "35,000/s",
+       "strong": true
+      },
+      {
+       "text": "; 200 B/event ≈ "
+      },
+      {
+       "text": "120 GB/day",
+       "strong": true
+      },
+      {
+       "text": ", 3.6 TB/month."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ad-click-event-aggregation-exercise.step-2",
+   "title": "Data model and APIs",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What do you store, and what do the APIs look like?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "GET /v1/ads/{ad_id}/aggregated_count?from&to&filter",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "GET /v1/ads/popular_ads?count&window&filter",
+       "code": true
+      },
+      {
+       "text": ". Keep "
+      },
+      {
+       "text": "raw events",
+       "strong": true
+      },
+      {
+       "text": " (source of truth, columnar files in object storage) and "
+      },
+      {
+       "text": "per-minute aggregates",
+       "strong": true
+      },
+      {
+       "text": " keyed by ad, minute and "
+      },
+      {
+       "text": "predefined filter ID",
+       "strong": true
+      },
+      {
+       "text": " in a wide-column or time-series store; top-N lists per window."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ad-click-event-aggregation-exercise.step-3",
+   "title": "Pipeline",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Draw the flow from ad servers to the query service."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Log watchers → "
+      },
+      {
+       "text": "click topic",
+       "strong": true
+      },
+      {
+       "text": " (by ad_id) → raw writer and "
+      },
+      {
+       "text": "aggregation service",
+       "strong": true
+      },
+      {
+       "text": " (map routes by ad, aggregate counts in memory with min-heaps, reduce merges top N) → "
+      },
+      {
+       "text": "results topic",
+       "strong": true
+      },
+      {
+       "text": " → database writer → aggregation DB → query service. "
+      },
+      {
+       "text": "Kappa",
+       "strong": true
+      },
+      {
+       "text": ": a recalculation service replays raw data through a separate instance of the same code."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ad-click-event-aggregation-exercise.step-4",
+   "title": "Time and windows",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which clock do you use, and how do windows close?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event time",
+       "strong": true
+      },
+      {
+       "text": " for correct billing. "
+      },
+      {
+       "text": "Watermark",
+       "strong": true
+      },
+      {
+       "text": " = latest event time − allowed lateness (e.g. 15 s), chosen from measured delays; too-late events dropped, corrected or fixed by reconciliation. "
+      },
+      {
+       "text": "Tumbling",
+       "strong": true
+      },
+      {
+       "text": " 1-minute windows for counts; "
+      },
+      {
+       "text": "sliding",
+       "strong": true
+      },
+      {
+       "text": " windows built from minute counts for top N."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ad-click-event-aggregation-exercise.step-5",
+   "title": "Exactly once",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you avoid double counting?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dedupe client retries by "
+      },
+      {
+       "text": "event_id",
+       "strong": true
+      },
+      {
+       "text": ". Server-side duplicates come from crashes between publishing and committing offsets: publish results and commit the offset in "
+      },
+      {
+       "text": "one queue transaction",
+       "strong": true
+      },
+      {
+       "text": " (read-committed consumers), and have the database writer "
+      },
+      {
+       "text": "upsert",
+       "strong": true
+      },
+      {
+       "text": " by (ad, minute, filter)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ad-click-event-aggregation-exercise.step-6",
+   "title": "Scale, failures and correctness",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does the system scale, survive failures and stay trustworthy?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pre-allocate partitions",
+       "strong": true
+      },
+      {
+       "text": "; shard topics by region; scale aggregation with nodes and threads on a resource manager; "
+      },
+      {
+       "text": "split hot ads",
+       "strong": true
+      },
+      {
+       "text": " and merge partials. "
+      },
+      {
+       "text": "Snapshot",
+       "strong": true
+      },
+      {
+       "text": " state with offsets for fast recovery. "
+      },
+      {
+       "text": "Monitor",
+       "strong": true
+      },
+      {
+       "text": " latency, lag and resources. "
+      },
+      {
+       "text": "Reconcile daily",
+       "strong": true
+      },
+      {
+       "text": " from raw events by event time; bill on reconciled numbers. Alternative: warehouse plus real-time OLAP."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Explains why accuracy and freshness both matter and estimates the load",
+  "Defines both query APIs with filters",
+  "Stores raw events and aggregates, with justified database choices",
+  "Builds a queue-decoupled pipeline with map, aggregate and reduce stages and top-N merging",
+  "Chooses event time with watermarks and appropriate window types",
+  "Achieves exactly-once results with deduplication, atomic publish-and-commit and idempotent writes",
+  "Handles scaling, partitions and hot ads, and recovers state from snapshots",
+  "Adds monitoring and daily reconciliation from raw data"
+ ]
+}

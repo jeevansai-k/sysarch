@@ -4,13 +4,821 @@
  "track": "part-5",
  "module": "ad-click-event-aggregation",
  "title": "Event time, watermarks, windows",
- "summary": "",
+ "summary": "Billing needs clicks counted by when they happened, not when they arrived, so the system aggregates by event time. A watermark keeps each window open a little longer to catch late events, trading latency for accuracy; stragglers are fixed by reconciliation. Counts use one-minute tumbling windows and top-N lists use sliding windows.",
  "core": true,
  "order": 197,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 960,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "streaming-vs-batch-lambda-and-kappa",
+  "reasoning-about-time-and-windows"
+ ],
+ "sections": [
+  {
+   "id": "event-time-watermarks-windows.overview",
+   "title": "Event time, watermarks, windows",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A click at 18:31:58 belongs to the 18:31 minute. But it might reach the aggregation service at 18:32:03, or at 18:36 if the ad server's network had a hiccup. Which minute should it count towards? Lesson 5.2.7 introduced this problem in general; here it decides whether advertisers are billed correctly."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-time-watermarks-windows.two-clocks",
+   "title": "Two clocks",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 205,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event time",
+          "strong": true
+         },
+         {
+          "text": ": when the click happened, stamped by the ad server ("
+         },
+         {
+          "text": "click_timestamp",
+          "code": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Processing time",
+          "strong": true
+         },
+         {
+          "text": ": when the aggregation service handles the event, by its own clock."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They differ because of network delays, log watchers shipping in batches, queue backlogs, and consumer restarts. Most events arrive within seconds; a few arrive minutes late."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Aggregate by processing time"
+       }
+      ],
+      [
+       {
+        "text": "Aggregate by event time"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Accuracy"
+        }
+       ],
+       [
+        {
+         "text": "Late events land in the wrong minute"
+        }
+       ],
+       [
+        {
+         "text": "Events land in the minute they happened"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Latency"
+        }
+       ],
+       [
+        {
+         "text": "Emit as soon as the minute ends on the server"
+        }
+       ],
+       [
+        {
+         "text": "Must wait for late events, or miss them"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Complexity"
+        }
+       ],
+       [
+        {
+         "text": "Simple"
+        }
+       ],
+       [
+        {
+         "text": "Needs watermarks and late-event handling"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Sensitivity"
+        }
+       ],
+       [
+        {
+         "text": "Backlogs and restarts distort counts"
+        }
+       ],
+       [
+        {
+         "text": "Robust to backlogs"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a consumer restarts and processes a 4-minute backlog in 30 seconds. With processing time, a whole 4 minutes of clicks lands in one minute: a huge false spike, then a dip. With event time, each click lands where it belongs."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because accuracy matters for billing, "
+      },
+      {
+       "text": "use event time",
+       "strong": true
+      },
+      {
+       "text": ". Note that event time comes from the ad servers' clocks, which we control and keep synchronised; we don't trust timestamps from users' devices (Lesson 3.5.4)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the ad click system aggregate by event time?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Event time is always earlier than processing time"
+       }
+      ],
+      [
+       {
+        "text": "Billing needs each click counted in the minute it happened, and processing time misplaces late events and distorts counts during backlogs"
+       }
+      ],
+      [
+       {
+        "text": "Processing time requires more storage"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Event time keeps counts correct regardless of delivery delays."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-time-watermarks-windows.when-is-a-minute-finished",
+   "title": "When is a minute finished?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 204,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With event time, the aggregator can never be completely sure no more clicks for 18:31 will arrive. It has to decide "
+      },
+      {
+       "text": "when to close the window",
+       "strong": true
+      },
+      {
+       "text": " and emit the result."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "watermark",
+       "strong": true
+      },
+      {
+       "text": " is the aggregator's estimate of how far event time has progressed: \"I believe I've now seen nearly all events up to time T\". A simple implementation: take the latest event time seen and subtract an "
+      },
+      {
+       "text": "allowed lateness",
+       "strong": true
+      },
+      {
+       "text": ", say 15 seconds. When the watermark passes the end of a window, the window closes and its count is emitted."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example with 15 seconds of allowed lateness:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Event time of newest click seen"
+       }
+      ],
+      [
+       {
+        "text": "Watermark"
+       }
+      ],
+      [
+       {
+        "text": "Window 18:31"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "18:31:50"
+        }
+       ],
+       [
+        {
+         "text": "18:31:35"
+        }
+       ],
+       [
+        {
+         "text": "open"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "18:32:09"
+        }
+       ],
+       [
+        {
+         "text": "18:31:54"
+        }
+       ],
+       [
+        {
+         "text": "open; a late 18:31:58 click is still counted"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "18:32:16"
+        }
+       ],
+       [
+        {
+         "text": "18:32:01"
+        }
+       ],
+       [
+        {
+         "text": "closed and emitted"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "18:32:40"
+        }
+       ],
+       [
+        {
+         "text": "18:32:25"
+        }
+       ],
+       [
+        {
+         "text": "an 18:31:57 click arrives now: too late"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The allowed lateness is a dial:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Longer",
+          "strong": true
+         },
+         {
+          "text": ": more late clicks counted in the right window, but results appear later."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shorter",
+          "strong": true
+         },
+         {
+          "text": ": fresher results, but more clicks miss their window."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pick it from measurements: if 99.9 % of clicks arrive within 15 seconds, a 15-second watermark gives high accuracy with little delay."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-time-watermarks-windows.what-about-events-that-are-too-late",
+   "title": "What about events that are too late?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 120,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some clicks will always miss the watermark: an ad server that was cut off for ten minutes, say. Options:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Drop",
+          "strong": true
+         },
+         {
+          "text": " them. Simple, but slightly undercounts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Emit a correction",
+          "strong": true
+         },
+         {
+          "text": " for the closed window (an updated count for 18:31). Accurate, but downstream must handle updates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leave it to reconciliation",
+          "strong": true
+         },
+         {
+          "text": ": a daily batch job recomputes counts from raw data and fixes discrepancies (Lesson 5.6.6)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common combination: a modest watermark for real-time results, plus end-of-day reconciliation for billing-grade numbers."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Watermark length",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A long allowed lateness catches more delayed events and improves accuracy, but every result is delayed by that much. A short one gives fresher numbers but misses more stragglers. Measure your delay distribution, then back the real-time path with batch reconciliation."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-time-watermarks-windows.window-types",
+   "title": "Window types",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 271,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.2.7 described several kinds of window. Two matter here."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tumbling windows",
+          "strong": true
+         },
+         {
+          "text": ": fixed-size, non-overlapping intervals, one after another: 18:30–18:31, 18:31–18:32, and so on. Each click belongs to exactly one. Ideal for "
+         },
+         {
+          "text": "per-minute click counts",
+          "strong": true
+         },
+         {
+          "text": " (API 1). Longer ranges are sums of minutes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sliding windows",
+          "strong": true
+         },
+         {
+          "text": ": a fixed-length window that moves forward over time, such as \"the last 5 minutes, recomputed every minute\". Consecutive windows overlap. Ideal for "
+         },
+         {
+          "text": "top N in the last M minutes",
+          "strong": true
+         },
+         {
+          "text": " (API 2): each minute, combine the last M one-minute counts per ad and re-rank."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Other types exist (hopping windows, session windows that group activity separated by gaps), but these two cover our APIs."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Top row shows one-minute tumbling windows that don't overlap. Bottom row shows five-minute sliding windows, each starting one minute after the previous and overlapping it.",
+     "caption": "Tumbling windows for counts; sliding windows for top N over the last M minutes.",
+     "nodes": [
+      {
+       "id": "t1",
+       "label": "18:30–18:31",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "tumbling"
+      },
+      {
+       "id": "t2",
+       "label": "18:31–18:32",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "tumbling"
+      },
+      {
+       "id": "t3",
+       "label": "18:32–18:33",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "tumbling"
+      },
+      {
+       "id": "s1",
+       "label": "18:28–18:33",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "sliding, last 5 min"
+      },
+      {
+       "id": "s2",
+       "label": "18:29–18:34",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "sliding, last 5 min"
+      },
+      {
+       "id": "s3",
+       "label": "18:30–18:35",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "sliding, last 5 min"
+      }
+     ],
+     "edges": [
+      {
+       "from": "t1",
+       "to": "t2",
+       "style": "dashed"
+      },
+      {
+       "from": "t2",
+       "to": "t3",
+       "style": "dashed"
+      },
+      {
+       "from": "s1",
+       "to": "s2",
+       "style": "dashed"
+      },
+      {
+       "from": "s2",
+       "to": "s3",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A practical trick: compute "
+      },
+      {
+       "text": "one-minute tumbling counts",
+       "strong": true
+      },
+      {
+       "text": " as the basic unit, and derive the sliding 5-minute ranking by summing the latest five minutes per ad. That way, each event is counted once, and every window type is built from the same per-minute counts."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A click with event time 18:31:59 reaches the aggregator when its newest event time seen is 18:32:20, with 15 seconds of allowed lateness. Is it counted in the 18:31 window? What happens to it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The watermark is 18:32:20 minus 15 seconds = 18:32:05, which is past the end of the 18:31 window, so that window has already closed and the click is too late for the real-time count. Depending on policy it's dropped from the real-time path, emitted as a correction to the 18:31 count, or left for the end-of-day reconciliation job, which recomputes counts from raw events and fixes the 18:31 total."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-time-watermarks-windows.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event time is when the click happened; processing time is when the system handles it. Aggregate by event time for accurate billing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Processing-time aggregation misplaces late events and creates false spikes during backlogs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A watermark (latest event time minus allowed lateness) decides when a window closes; longer lateness improves accuracy but delays results."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Events past the watermark are dropped, corrected or fixed by batch reconciliation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use tumbling one-minute windows for counts and sliding windows (built from minute counts) for top N in the last M minutes."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-time-watermarks-windows.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 6 · Time; Event time vs processing time; Watermark; Aggregation window; Tumbling window; Sliding window"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

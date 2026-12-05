@@ -1,0 +1,103 @@
+summary: |
+  **Scope:** click counts drive billing (needs correctness) and real-time bidding (needs freshness). APIs: clicks for an ad over the last M minutes, top N ads in the last M minutes, both filterable. 600M clicks a day ≈ 7,000/s average, ~35,000/s peak, ~120 GB of raw events a day.
+
+  **Data and design:** keep raw events as the source of truth in cheap columnar storage, and per-minute aggregates per predefined filter in a wide-column or time-series store. Log watchers → click topic → aggregation service (map, aggregate, reduce; min-heaps for top N) → results topic → database writer. Kappa style: recompute by replaying raw events through the same code.
+
+  **Time and correctness:** aggregate by event time; watermarks trade latency for accuracy; tumbling windows for counts, sliding windows for top N. Exactly-once: dedupe by event ID, publish results and commit offsets in one transaction, upsert idempotently.
+
+  **Scale and trust:** pre-allocate partitions, shard topics by region, add aggregation nodes and threads, split hot ads and merge partial counts, snapshot state with offsets, monitor lag and latency, reconcile daily from raw data and bill on reconciled numbers.
+quiz:
+  - q: Why must ad click aggregation be both accurate and fresh?
+    options: [For nicer dashboards, Counts drive billing and real-time bidding and budget decisions, Advertisers only see yearly totals, To reduce storage]
+    answer: 1
+    why: Money needs correctness; bidding needs recency.
+    lesson: 5.6.1
+  - q: Why keep raw click events alongside aggregated counts?
+    options: [Raw queries are faster, Raw events are the source of truth for recomputation and audits, Aggregates can't be stored, Raw data is smaller]
+    answer: 1
+    why: Aggregates are lossy and can't be recomputed on their own.
+    lesson: 5.6.2
+  - q: How are attribute filters supported efficiently?
+    options: [Scanning raw events per query, Precomputing counts per predefined filter ID, Ignoring filters, Asking advertisers]
+    answer: 1
+    why: Star-schema style precomputation keeps queries fast.
+    lesson: 5.6.2
+  - q: How is the global top N computed in the aggregation service?
+    options: [One node reads every event, Aggregate nodes keep local top-N heaps and a reduce node merges them, The database sorts all ads, Random sampling]
+    answer: 1
+    why: Each ad lives on one node, so local top-N lists contain every global candidate.
+    lesson: 5.6.3
+  - q: What distinguishes kappa from lambda architecture?
+    options: [Kappa has no streaming, Kappa uses one streaming codebase and recomputes by replaying events, Kappa needs two databases, Kappa can't recompute]
+    answer: 1
+    why: Lambda maintains separate batch and streaming code.
+    lesson: 5.6.3
+  - q: Why aggregate clicks by event time rather than processing time?
+    options: [It's simpler, Late events and backlogs would otherwise land in the wrong minute, Processing time is unavailable, It removes duplicates]
+    answer: 1
+    why: Billing needs clicks counted when they happened.
+    lesson: 5.6.4
+  - q: What does a longer watermark (allowed lateness) trade?
+    options: [Storage for CPU, Higher accuracy for later results, Fewer duplicates for more loss, Nothing]
+    answer: 1
+    why: Windows stay open longer to catch stragglers.
+    lesson: 5.6.4
+  - q: What causes server-side duplicate counts in the aggregator?
+    options: [Large messages, Crashing after publishing results but before committing the offset, Using event time, Too many partitions]
+    answer: 1
+    why: The replacement reprocesses and republishes the same events.
+    lesson: 5.6.5
+  - q: How can a very hot ad be aggregated without overloading one node?
+    options: [Drop its events, Spread its events over extra workers and merge their partial counts, Store it in a separate database, Increase the watermark]
+    answer: 1
+    why: Splitting the key spreads load; merging restores the total.
+    lesson: 5.6.6
+  - q: Which numbers should be used for invoices?
+    options: [Real-time counts, Counts reconciled daily from raw events, Dashboard estimates, Sampled counts]
+    answer: 1
+    why: Reconciliation recomputes with all data present and catches errors.
+    lesson: 5.6.6
+exercise:
+  title: Design an ad click event aggregation system
+  problem: |
+    Design a system that aggregates ad clicks for an ad network with 600 million clicks a day and about 3 million active ads. Advertisers and the bidding system need the click count per ad over the last few minutes and the top 100 most-clicked ads in the last 5 minutes, filterable by country and device, with results within minutes. Counts are used for billing, so they must be correct despite late and duplicate events.
+  steps:
+    - title: Scope and estimates
+      prompt: |
+        Clarify requirements and estimate the load.
+      model: |
+        Per-ad counts over last M minutes, top N in last M minutes refreshed each minute, predefined filters. Correct (billing), minutes of latency, robust, scalable. 600M/day ≈ **7,000/s**, peak ~**35,000/s**; 200 B/event ≈ **120 GB/day**, 3.6 TB/month.
+    - title: Data model and APIs
+      prompt: |
+        What do you store, and what do the APIs look like?
+      model: |
+        `GET /v1/ads/{ad_id}/aggregated_count?from&to&filter`, `GET /v1/ads/popular_ads?count&window&filter`. Keep **raw events** (source of truth, columnar files in object storage) and **per-minute aggregates** keyed by ad, minute and **predefined filter ID** in a wide-column or time-series store; top-N lists per window.
+    - title: Pipeline
+      prompt: |
+        Draw the flow from ad servers to the query service.
+      model: |
+        Log watchers → **click topic** (by ad_id) → raw writer and **aggregation service** (map routes by ad, aggregate counts in memory with min-heaps, reduce merges top N) → **results topic** → database writer → aggregation DB → query service. **Kappa**: a recalculation service replays raw data through a separate instance of the same code.
+    - title: Time and windows
+      prompt: |
+        Which clock do you use, and how do windows close?
+      model: |
+        **Event time** for correct billing. **Watermark** = latest event time − allowed lateness (e.g. 15 s), chosen from measured delays; too-late events dropped, corrected or fixed by reconciliation. **Tumbling** 1-minute windows for counts; **sliding** windows built from minute counts for top N.
+    - title: Exactly once
+      prompt: |
+        How do you avoid double counting?
+      model: |
+        Dedupe client retries by **event_id**. Server-side duplicates come from crashes between publishing and committing offsets: publish results and commit the offset in **one queue transaction** (read-committed consumers), and have the database writer **upsert** by (ad, minute, filter).
+    - title: Scale, failures and correctness
+      prompt: |
+        How does the system scale, survive failures and stay trustworthy?
+      model: |
+        **Pre-allocate partitions**; shard topics by region; scale aggregation with nodes and threads on a resource manager; **split hot ads** and merge partials. **Snapshot** state with offsets for fast recovery. **Monitor** latency, lag and resources. **Reconcile daily** from raw events by event time; bill on reconciled numbers. Alternative: warehouse plus real-time OLAP.
+  rubric:
+    - Explains why accuracy and freshness both matter and estimates the load
+    - Defines both query APIs with filters
+    - Stores raw events and aggregates, with justified database choices
+    - Builds a queue-decoupled pipeline with map, aggregate and reduce stages and top-N merging
+    - Chooses event time with watermarks and appropriate window types
+    - Achieves exactly-once results with deduplication, atomic publish-and-commit and idempotent writes
+    - Handles scaling, partitions and hot ads, and recovers state from snapshots
+    - Adds monitoring and daily reconciliation from raw data

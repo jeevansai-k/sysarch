@@ -4,13 +4,912 @@
  "track": "part-5",
  "module": "ad-click-event-aggregation",
  "title": "Scaling, hot spots, fault tolerance, reconciliation",
- "summary": "",
+ "summary": "Each tier scales independently. Queues scale by partitions, which should be planned in advance, and can be split into topics by region or business line. Aggregation scales by more nodes or threads, and hot ads get extra workers whose partial counts are merged. In-memory state is snapshotted with offsets for recovery. Monitoring and daily reconciliation against raw data keep billing numbers honest.",
  "core": false,
  "order": 199,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1121,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "delivery-guarantees-dedup-exactly-once",
+  "scaling-producers-consumers-brokers"
+ ],
+ "sections": [
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.overview",
+   "title": "Scaling, hot spots, fault tolerance, reconciliation",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pipeline from Lessons 5.6.3 to 5.6.5 has three decoupled tiers: the queues, the aggregation service and the database. Because they're decoupled, each can scale on its own. This lesson takes them in turn, then covers hot ads, failures and how to keep the numbers trustworthy."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.scaling-the-message-queue",
+   "title": "Scaling the message queue",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 148,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Using the lessons of Module 5.4:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producers",
+          "strong": true
+         },
+         {
+          "text": " (log watchers) scale freely: add ad servers, and their watchers just publish."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumers",
+          "strong": true
+         },
+         {
+          "text": " scale through consumer groups, up to the partition count. Rebalancing pauses consumption briefly, so with hundreds of consumers it's wise to scale them during quiet hours."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Brokers",
+          "strong": true
+         },
+         {
+          "text": " add capacity for storage and throughput."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two choices need care:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partition count.",
+          "strong": true
+         },
+         {
+          "text": " Adding partitions later changes which partition an "
+         },
+         {
+          "text": "ad_id",
+          "code": true
+         },
+         {
+          "text": " maps to (Lesson 5.4.7), so a single ad's events would be split across partitions around the change, complicating per-ad aggregation. "
+         },
+         {
+          "text": "Pre-allocate",
+          "strong": true
+         },
+         {
+          "text": " enough partitions for expected growth (for example, sized for several times today's peak)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Topic sharding.",
+          "strong": true
+         },
+         {
+          "text": " One giant click topic becomes unwieldy. Split it into several topics, for example "
+         },
+         {
+          "text": "by region",
+          "strong": true
+         },
+         {
+          "text": " ("
+         },
+         {
+          "text": "clicks-europe",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "clicks-americas",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "clicks-asia",
+          "code": true
+         },
+         {
+          "text": ") or by business line. Each topic is smaller, can be operated separately, and a failure is contained. The cost is more moving parts."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.scaling-the-aggregation-service",
+   "title": "Scaling the aggregation service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The aggregation service is the map → aggregate → reduce graph. To scale it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add nodes",
+          "strong": true
+         },
+         {
+          "text": ": more aggregate nodes, each owning fewer ads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add threads",
+          "strong": true
+         },
+         {
+          "text": " within a node: assign different ads to different threads, so a node uses all its cores."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run it on a "
+         },
+         {
+          "text": "resource manager",
+          "strong": true
+         },
+         {
+          "text": " (YARN, Kubernetes and similar), which can allocate more nodes on demand."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because state is partitioned by "
+      },
+      {
+       "text": "ad_id",
+       "code": true
+      },
+      {
+       "text": ", adding nodes means moving some ads' state, done at window boundaries or through the recovery mechanism below."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.scaling-the-database",
+   "title": "Scaling the database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 47,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A wide-column store scales horizontally: add nodes and data is redistributed by consistent hashing (Module 3.3). Size it for the aggregation write rate plus query traffic."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why should the click topic's partitions be pre-allocated generously instead of increased later?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "More partitions make messages smaller"
+       }
+      ],
+      [
+       {
+        "text": "Increasing partitions changes the key-to-partition mapping, splitting an ad's events across partitions around the change and complicating per-ad aggregation"
+       }
+      ],
+      [
+       {
+        "text": "Partitions can never be changed"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stable mapping keeps each ad's events together."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.hot-spots",
+   "title": "Hot spots",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 169,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ad clicks are skewed. A big brand's campaign during a major sports final might get "
+      },
+      {
+       "text": "thousands of clicks a second",
+       "strong": true
+      },
+      {
+       "text": ", all with the same "
+      },
+      {
+       "text": "ad_id",
+       "code": true
+      },
+      {
+       "text": ", all routed to one aggregate node. That node falls behind while others sit idle."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fixes:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Split the hot ad.",
+          "strong": true
+         },
+         {
+          "text": " When a node sees an ad's rate cross a threshold, it asks the resource manager for extra workers. The ad's events are spread across those workers (for example by a random suffix on the key, "
+         },
+         {
+          "text": "4471#0",
+          "code": true
+         },
+         {
+          "text": " to "
+         },
+         {
+          "text": "4471#3",
+          "code": true
+         },
+         {
+          "text": "), each keeps a "
+         },
+         {
+          "text": "partial count",
+          "strong": true
+         },
+         {
+          "text": ", and the original node "
+         },
+         {
+          "text": "merges",
+          "strong": true
+         },
+         {
+          "text": " the partials at the window's end."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two-level aggregation.",
+          "strong": true
+         },
+         {
+          "text": " Map nodes pre-aggregate locally (per-node counts per ad), and aggregate nodes sum the much smaller pre-aggregated messages. That shrinks the load from a hot ad dramatically."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 3.2.2 discussed the same skew problem for databases; the techniques are cousins."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Know your hot keys",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Many hot spots are predictable (scheduled launches, big events). Let advertising operations flag expected hot campaigns so the system pre-splits them before the traffic arrives."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.fault-tolerance",
+   "title": "Fault tolerance",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 115,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Aggregate nodes keep their working state "
+      },
+      {
+       "text": "in memory",
+       "strong": true
+      },
+      {
+       "text": ": counts for open windows, top-N heaps, seen event IDs. If a node dies, that state is gone."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest recovery is to "
+      },
+      {
+       "text": "replay",
+       "strong": true
+      },
+      {
+       "text": " from the last committed offset (the queue keeps the data). But if a node's offset is an hour old, replaying an hour of events takes time."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Better: periodically take a "
+      },
+      {
+       "text": "snapshot",
+       "strong": true
+      },
+      {
+       "text": " of the node's state together with the "
+      },
+      {
+       "text": "offset",
+       "strong": true
+      },
+      {
+       "text": " it corresponds to, and write it to durable storage:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "snapshot for aggregate node 7, taken 18:35:00\n  offset in click partition 7: 48,201,550\n  open windows: {4471@18:34: 2,104 clicks, 9120@18:34: 3,980 clicks, …}\n  top-N heap (last 5 min): […]\n  seen event IDs for open windows: […]"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On failure, a new node loads the latest snapshot and replays only the events after that offset. Recovery takes seconds to minutes instead of an hour. This is the checkpointing idea from Lesson 5.2.9."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "An aggregate node periodically writes a snapshot of its state and offset to durable storage. After a crash, a replacement node loads the snapshot and replays only the events after the snapshot's offset from the click topic.",
+     "caption": "Snapshot state with its offset; recover by loading it and replaying the rest.",
+     "nodes": [
+      {
+       "id": "n",
+       "label": "Aggregate node",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "in-memory state"
+      },
+      {
+       "id": "s",
+       "label": "Snapshot store",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "state + offset"
+      },
+      {
+       "id": "r",
+       "label": "Replacement node",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "q",
+       "label": "Click topic",
+       "kind": "queue",
+       "row": 1,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "n",
+       "to": "s",
+       "label": "every few minutes"
+      },
+      {
+       "from": "s",
+       "to": "r",
+       "label": "load"
+      },
+      {
+       "from": "q",
+       "to": "r",
+       "label": "replay after offset"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.keeping-the-numbers-honest",
+   "title": "Keeping the numbers honest",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 176,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Continuous monitoring"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Watch the pipeline itself (Module 5.5 would do nicely):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency",
+          "strong": true
+         },
+         {
+          "text": " at each stage: time from click to emitted result. Rising latency means something is falling behind."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue lag",
+          "strong": true
+         },
+         {
+          "text": ": how far consumers trail the latest offset. Growing lag needs more aggregation capacity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Resources",
+          "strong": true
+         },
+         {
+          "text": " on aggregation nodes: CPU, memory, garbage collection pauses."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data checks",
+          "strong": true
+         },
+         {
+          "text": ": sudden drops to zero clicks for a region often mean a broken log watcher, not a quiet audience."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Reconciliation"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real-time results can be slightly off: late events beyond the watermark, a bug, a missed partition. Billing can't rely on \"slightly off\". So run a "
+      },
+      {
+       "text": "daily reconciliation",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "batch job",
+          "strong": true
+         },
+         {
+          "text": " reads the day's raw events, sorts or groups them by "
+         },
+         {
+          "text": "event time",
+          "strong": true
+         },
+         {
+          "text": " and ad, and recomputes the counts with no watermark limits (all data is present)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It compares the results with the stored real-time aggregates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Discrepancies beyond a small tolerance are investigated, and the "
+         },
+         {
+          "text": "batch",
+          "strong": true
+         },
+         {
+          "text": " numbers are used for invoices."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real-time numbers drive bidding and dashboards; reconciled numbers drive money. This is the \"trust, but verify\" approach of Lesson 5.3.7."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.an-alternative-design",
+   "title": "An alternative design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 192,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If an interviewer asks for alternatives: store raw clicks in a data warehouse (such as Hive) with an ETL path, and serve queries through a search engine or a "
+      },
+      {
+       "text": "real-time OLAP database",
+       "strong": true
+      },
+      {
+       "text": " (ClickHouse, Druid, Pinot) that ingests events directly and aggregates at query time. Simpler to build, very flexible for ad hoc filters, but harder to guarantee exactly-once billing numbers and to keep query latency low at the largest scales."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A celebrity's ad is clicked 20,000 times a second during a live final, overwhelming the aggregate node that owns it. Describe how to handle it and how recovery works if that node crashes."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Detect the hot ad when its rate crosses a threshold and spread its events over extra workers obtained from the resource manager (for example by adding a suffix to the key); each keeps a partial count and the owning node merges partials at the end of each window. Map-side pre-aggregation reduces the load further, and predictable campaigns can be pre-split. If the node crashes, a replacement loads the latest snapshot (state plus offset) and replays events from the click topic after that offset; exactly-once commits prevent double counting."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 100,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue, aggregation and database tiers scale independently; producers freely, consumers up to partitions, brokers and database nodes horizontally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pre-allocate partitions to keep each ad's mapping stable, and shard topics by region or business line."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale aggregation with more nodes and threads on a resource manager; split hot ads across extra workers and merge partial counts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Snapshot in-memory state together with offsets, so recovery replays only recent events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitor latency, queue lag, resources and data anomalies; reconcile daily from raw events and bill on reconciled numbers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alternative: warehouse plus real-time OLAP database, simpler and more flexible but harder to make billing-exact."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-hot-spots-fault-tolerance-reconciliation.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 6 · Scale the system; Scale the message queue; Producers; Consumers; Brokers; The number of partitions; Topic physical sharding; Scale the aggregation service; Scale the database; Hotspot issue; Fault tolerance; Data monitoring and correctness; Continuous monitoring; Reconciliation; Alternative design; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

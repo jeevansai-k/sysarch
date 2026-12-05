@@ -1,0 +1,816 @@
+{
+ "deck": "ad-click-event-aggregation",
+ "title": "Ad click event aggregation",
+ "cards": [
+  {
+   "id": "card-scope-and-estimates-5-6-1",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scope-and-estimates-5-6",
+   "order": 19400,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What two uses of click counts make this system demanding?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Billing, which needs exact counts, and real-time bidding and budget control, which need results within minutes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scope-and-estimates-5-6-2",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scope-and-estimates-5-6",
+   "order": 19401,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the three query capabilities in scope?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Click count per ad over the last M minutes, top N most-clicked ads in the last M minutes, and filtering by attributes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scope-and-estimates-5-6-3",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scope-and-estimates-5-6",
+   "order": 19402,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the core tension in the design?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Low latency wants to emit results quickly, while correctness wants to wait for late events and remove duplicates."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scope-and-estimates-5-6-4",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scope-and-estimates-5-6",
+   "order": 19403,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do click events enter the pipeline?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ad servers log clicks locally, and a log watcher on each server ships new events into the pipeline."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scope-and-estimates-5-6-5",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scope-and-estimates-5-6",
+   "order": 19404,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is real-time bidding?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An auction run in a fraction of a second for each ad slot, where advertisers bid and the highest bid's ad is shown."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-raw-vs-aggregated-data-query-api-1",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "raw-vs-aggregated-data-query-api",
+   "order": 19500,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the two read APIs of the ad click system?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Click count for one ad over a time range, and the top N most-clicked ads in the last M minutes, both optionally filtered."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-raw-vs-aggregated-data-query-api-2",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "raw-vs-aggregated-data-query-api",
+   "order": 19501,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the pros and cons of storing only raw click data?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Complete and recomputable, but large and slow to query."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-raw-vs-aggregated-data-query-api-3",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "raw-vs-aggregated-data-query-api",
+   "order": 19502,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the pros and cons of storing only aggregated data?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Small and fast to query, but lossy and limited to precomputed filters."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-raw-vs-aggregated-data-query-api-4",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "raw-vs-aggregated-data-query-api",
+   "order": 19503,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are filters supported efficiently?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As predefined filter IDs whose counts are precomputed per ad and minute, in a star-schema style."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-raw-vs-aggregated-data-query-api-5",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "raw-vs-aggregated-data-query-api",
+   "order": 19504,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Where should raw click events be stored?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In cheap storage such as compressed columnar files in object storage, or a wide-column store if faster access is needed."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-streaming-vs-batch-lambda-and-kappa-1",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "streaming-vs-batch-lambda-and-kappa",
+   "order": 19600,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why put a second queue between the aggregation service and the database?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To decouple aggregation from database speed and to enable exactly-once delivery of results."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-streaming-vs-batch-lambda-and-kappa-2",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "streaming-vs-batch-lambda-and-kappa",
+   "order": 19601,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What do map, aggregate and reduce nodes do in the aggregation service?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Map nodes clean and route events by ad; aggregate nodes count in memory; reduce nodes merge partial results."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-streaming-vs-batch-lambda-and-kappa-3",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "streaming-vs-batch-lambda-and-kappa",
+   "order": 19602,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How is the global top N computed?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each aggregate node keeps a local top N with a min-heap; a reduce node merges them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-streaming-vs-batch-lambda-and-kappa-4",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "streaming-vs-batch-lambda-and-kappa",
+   "order": 19603,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the difference between lambda and kappa architectures?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lambda runs separate batch and streaming codebases; kappa uses one streaming codebase and recomputes by replaying events."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-streaming-vs-batch-lambda-and-kappa-5",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "streaming-vs-batch-lambda-and-kappa",
+   "order": 19604,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does the recalculation service do?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replays raw events for a period through a dedicated aggregation instance to produce corrected results."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-event-time-watermarks-windows-1",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "event-time-watermarks-windows",
+   "order": 19700,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is the difference between event time and processing time?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event time is when the click happened; processing time is when the aggregation service handles it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-event-time-watermarks-windows-2",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "event-time-watermarks-windows",
+   "order": 19701,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why does processing-time aggregation distort counts during a backlog?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Events from many minutes are processed in a short burst and all counted in the current minute."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-event-time-watermarks-windows-3",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "event-time-watermarks-windows",
+   "order": 19702,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is a watermark?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An estimate of how far event time has progressed, often the latest event time minus an allowed lateness, used to decide when windows close."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-event-time-watermarks-windows-4",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "event-time-watermarks-windows",
+   "order": 19703,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does a longer allowed lateness trade?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Better accuracy, because more late events are counted, for higher result latency."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-event-time-watermarks-windows-5",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "event-time-watermarks-windows",
+   "order": 19704,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which window types fit per-minute counts and top N in the last M minutes?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tumbling windows for per-minute counts; sliding windows for top N."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-delivery-guarantees-dedup-exactly-once-1",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "delivery-guarantees-dedup-exactly-once",
+   "order": 19800,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why isn't at-least-once delivery acceptable for ad click counts?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Duplicated counts would overbill advertisers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-delivery-guarantees-dedup-exactly-once-2",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "delivery-guarantees-dedup-exactly-once",
+   "order": 19801,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are client-side duplicate clicks removed?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "By ignoring repeated unique event IDs within the window."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-delivery-guarantees-dedup-exactly-once-3",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "delivery-guarantees-dedup-exactly-once",
+   "order": 19802,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What crash causes server-side duplicates in the aggregator?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Crashing after publishing results but before committing the consumer offset."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-delivery-guarantees-dedup-exactly-once-4",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "delivery-guarantees-dedup-exactly-once",
+   "order": 19803,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do queue transactions give exactly-once results?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Publishing results and committing the offset happen atomically, so both happen or neither does."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-delivery-guarantees-dedup-exactly-once-5",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "delivery-guarantees-dedup-exactly-once",
+   "order": 19804,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why must the database writer upsert rather than add?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So that replayed results overwrite existing rows instead of being counted again."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scaling-hot-spots-fault-tolerance-reconciliation-1",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scaling-hot-spots-fault-tolerance-reconciliation",
+   "order": 19900,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is topic physical sharding?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Splitting one large topic into several, for example by region or business line, so each is smaller and failures are contained."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scaling-hot-spots-fault-tolerance-reconciliation-2",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scaling-hot-spots-fault-tolerance-reconciliation",
+   "order": 19901,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How can a hot ad be handled in the aggregation service?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Spread its events over extra workers by key suffix, keep partial counts and merge them at the end of the window."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scaling-hot-spots-fault-tolerance-reconciliation-3",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scaling-hot-spots-fault-tolerance-reconciliation",
+   "order": 19902,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does an aggregate node's snapshot contain?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Its in-memory state (open windows, top-N heaps, seen event IDs) and the queue offset that state corresponds to."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scaling-hot-spots-fault-tolerance-reconciliation-4",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scaling-hot-spots-fault-tolerance-reconciliation",
+   "order": 19903,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What is reconciliation in this design?"
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A daily batch recomputation from raw events by event time, compared with real-time results; the batch numbers are used for billing."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "card-scaling-hot-spots-fault-tolerance-reconciliation-5",
+   "deck": "ad-click-event-aggregation",
+   "origin": "course",
+   "topic": "scaling-hot-spots-fault-tolerance-reconciliation",
+   "order": 19904,
+   "front": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Name three things to monitor in the aggregation pipeline."
+      }
+     ]
+    }
+   ],
+   "back": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Any three of stage latency, queue lag, node resources and data anomalies such as sudden drops to zero."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -2969,9 +2969,58 @@
    "title": "Ad click event aggregation",
    "refs": "SDI-2 ch. 6, pp. 159–194",
    "order": 31,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " click counts drive billing (needs correctness) and real-time bidding (needs freshness). APIs: clicks for an ad over the last M minutes, top N ads in the last M minutes, both filterable. 600M clicks a day ≈ 7,000/s average, ~35,000/s peak, ~120 GB of raw events a day."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data and design:",
+       "strong": true
+      },
+      {
+       "text": " keep raw events as the source of truth in cheap columnar storage, and per-minute aggregates per predefined filter in a wide-column or time-series store. Log watchers → click topic → aggregation service (map, aggregate, reduce; min-heaps for top N) → results topic → database writer. Kappa style: recompute by replaying raw events through the same code."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Time and correctness:",
+       "strong": true
+      },
+      {
+       "text": " aggregate by event time; watermarks trade latency for accuracy; tumbling windows for counts, sliding windows for top N. Exactly-once: dedupe by event ID, publish results and commit offsets in one transaction, upsert idempotently."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scale and trust:",
+       "strong": true
+      },
+      {
+       "text": " pre-allocate partitions, shard topics by region, add aggregation nodes and threads, split hot ads and merge partial counts, snapshot state with offsets, monitor lag and latency, reconcile daily from raw data and bill on reconciled numbers."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-and-estimates-5-6",
     "raw-vs-aggregated-data-query-api",

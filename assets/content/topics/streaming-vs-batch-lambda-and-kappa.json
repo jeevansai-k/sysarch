@@ -4,13 +4,977 @@
  "track": "part-5",
  "module": "ad-click-event-aggregation",
  "title": "Streaming vs batch; lambda and kappa",
- "summary": "",
+ "summary": "Clicks flow from log watchers into a message queue, through an aggregation service built as a map, aggregate and reduce graph, into a second queue and then the database. Counts, top-N lists and filters all fit that graph. Streaming gives fresh results, batch gives a way to recompute; the kappa approach reuses one streaming codebase for both, instead of lambda's two.",
  "core": true,
  "order": 196,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1029,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "raw-vs-aggregated-data-query-api",
+  "distributed-filesystems-and-mapreduce",
+  "data-integration-by-deriving-data-batch-and"
+ ],
+ "sections": [
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.overview",
+   "title": "Streaming vs batch; lambda and kappa",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With events, APIs and storage decided, we can build the pipeline that turns a stream of clicks into per-minute counts and rankings."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.why-asynchronous",
+   "title": "Why asynchronous?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 184,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A naive design has log watchers write each click straight into the aggregation logic, which writes straight to the database. If traffic spikes to 35,000 clicks a second and the aggregation or database tier can't keep up, events back up in memory and get lost."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As in Lesson 5.5.4, the fix is to put "
+      },
+      {
+       "text": "message queues",
+       "strong": true
+      },
+      {
+       "text": " between stages so producers and consumers are "
+      },
+      {
+       "text": "decoupled",
+       "strong": true
+      },
+      {
+       "text": " and bursts are "
+      },
+      {
+       "text": "buffered",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Log watchers",
+          "strong": true
+         },
+         {
+          "text": " publish raw click events to a queue (call it the "
+         },
+         {
+          "text": "click topic",
+          "strong": true
+         },
+         {
+          "text": "), partitioned by "
+         },
+         {
+          "text": "ad_id",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "raw-data writer",
+          "strong": true
+         },
+         {
+          "text": " consumes the click topic and stores events in the raw store."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "aggregation service",
+          "strong": true
+         },
+         {
+          "text": " also consumes the click topic and computes per-minute counts and top-N lists."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The aggregation service publishes results to a "
+         },
+         {
+          "text": "second queue",
+          "strong": true
+         },
+         {
+          "text": ", the "
+         },
+         {
+          "text": "results topic",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "database writer",
+          "strong": true
+         },
+         {
+          "text": " consumes the results topic and writes to the aggregation database."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "query service",
+          "strong": true
+         },
+         {
+          "text": " answers the APIs from the aggregation database."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why a second queue instead of writing results directly? It decouples the aggregation service from the database's speed, and it's a key part of getting "
+      },
+      {
+       "text": "exactly-once",
+       "strong": true
+      },
+      {
+       "text": " results (Lesson 5.6.5)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Log watchers publish clicks to a click topic. A raw-data writer stores events in the raw store. The aggregation service reads the click topic and writes per-minute results to a results topic; a database writer stores them in the aggregation database, which the query service reads.",
+     "caption": "Two queues decouple ingestion, aggregation and storage.",
+     "nodes": [
+      {
+       "id": "lw",
+       "label": "Log watchers",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "q1",
+       "label": "Click topic",
+       "kind": "queue",
+       "row": 1,
+       "col": 1,
+       "note": "by ad_id"
+      },
+      {
+       "id": "raw",
+       "label": "Raw-data writer",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "rdb",
+       "label": "Raw store",
+       "kind": "store",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "agg",
+       "label": "Aggregation service",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "q2",
+       "label": "Results topic",
+       "kind": "queue",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "dbw",
+       "label": "Database writer",
+       "kind": "service",
+       "row": 1,
+       "col": 4
+      },
+      {
+       "id": "adb",
+       "label": "Aggregation DB",
+       "kind": "db",
+       "row": 2,
+       "col": 4
+      },
+      {
+       "id": "qs",
+       "label": "Query service",
+       "kind": "service",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "lw",
+       "to": "q1"
+      },
+      {
+       "from": "q1",
+       "to": "raw"
+      },
+      {
+       "from": "raw",
+       "to": "rdb"
+      },
+      {
+       "from": "q1",
+       "to": "agg"
+      },
+      {
+       "from": "agg",
+       "to": "q2"
+      },
+      {
+       "from": "q2",
+       "to": "dbw"
+      },
+      {
+       "from": "dbw",
+       "to": "adb"
+      },
+      {
+       "from": "qs",
+       "to": "adb"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.inside-the-aggregation-service",
+   "title": "Inside the aggregation service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 111,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The aggregation service is best thought of as a "
+      },
+      {
+       "text": "dataflow graph",
+       "strong": true
+      },
+      {
+       "text": " of three kinds of nodes, the MapReduce shape from Lesson 5.1.2 applied to a stream:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Map nodes",
+          "strong": true
+         },
+         {
+          "text": " read events from the queue, clean or filter them, and route each one by "
+         },
+         {
+          "text": "ad_id",
+          "code": true
+         },
+         {
+          "text": " (for example "
+         },
+         {
+          "text": "ad_id mod 4",
+          "code": true
+         },
+         {
+          "text": ") to an aggregate node. Why not have aggregate nodes read the queue directly? Map nodes can normalise messy input, and they control routing even when the queue's partitioning doesn't match what aggregation needs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregate nodes",
+          "strong": true
+         },
+         {
+          "text": " keep "
+         },
+         {
+          "text": "in-memory",
+          "strong": true
+         },
+         {
+          "text": " state: counts per ad per minute, plus per-node rankings."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reduce nodes",
+          "strong": true
+         },
+         {
+          "text": " combine the partial results of many aggregate nodes into final answers."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.use-case-1-counting-clicks",
+   "title": "Use case 1: counting clicks",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each aggregate node owns a subset of ads. For every event it increments a counter for (ad, minute, filter). When a minute closes (Lesson 5.6.4 explains when that is), the node emits one row per ad and filter, such as "
+      },
+      {
+       "text": "(4471, 18:31, filter 0, 3,018)",
+       "code": true
+      },
+      {
+       "text": ". Counting needs no reduce step because each ad lives on exactly one node."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.use-case-2-top-n-ads",
+   "title": "Use case 2: top N ads",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 129,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each aggregate node keeps a "
+      },
+      {
+       "text": "min-heap",
+       "strong": true
+      },
+      {
+       "text": " of size N over its own ads, so it knows its local top N efficiently. Every minute, each node sends its local top N to a "
+      },
+      {
+       "text": "reduce node",
+       "strong": true
+      },
+      {
+       "text": ", which merges them into the global top N. The global top N is always contained in the union of the local top-N lists, because an ad that isn't in its own node's top N can't be in the global top N."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example with N = 3 and three aggregate nodes:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Node"
+       }
+      ],
+      [
+       {
+        "text": "Local top 3 (ad: clicks)"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "A"
+        }
+       ],
+       [
+        {
+         "text": "9120: 5,400 · 4471: 3,018 · 77: 1,950"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "B"
+        }
+       ],
+       [
+        {
+         "text": "300588: 2,800 · 61: 2,100 · 8001: 900"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "C"
+        }
+       ],
+       [
+        {
+         "text": "1442: 2,950 · 5: 600 · 902: 410"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Merged global top 3: "
+      },
+      {
+       "text": "9120 (5,400), 4471 (3,018), 1442 (2,950)",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.use-case-3-filtering",
+   "title": "Use case 3: filtering",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With predefined filters (Lesson 5.6.2), aggregate nodes simply keep a counter per (ad, minute, filter). An event from a Brazilian mobile user increments the counters for filter 0 (none), filter 17 (BR, mobile) and any other matching filter."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can a reduce node compute the global top 3 from each aggregate node's local top 3?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Because every node has the same ads"
+       }
+      ],
+      [
+       {
+        "text": "Each ad lives on exactly one node, so any ad in the global top 3 must also be in its own node's top 3"
+       }
+      ],
+      [
+       {
+        "text": "Because the reduce node re-reads every event"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Partitioning by ad means local rankings contain every global candidate."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.streaming-or-batch",
+   "title": "Streaming or batch?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 81,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.1 and Lesson 5.2 compared the two styles. For this system:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Streaming"
+       }
+      ],
+      [
+       {
+        "text": "Batch"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Input"
+        }
+       ],
+       [
+        {
+         "text": "Unbounded stream"
+        }
+       ],
+       [
+        {
+         "text": "Bounded dataset"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Latency"
+        }
+       ],
+       [
+        {
+         "text": "Seconds to minutes"
+        }
+       ],
+       [
+        {
+         "text": "Hours"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Typical use here"
+        }
+       ],
+       [
+        {
+         "text": "Real-time counts and rankings"
+        }
+       ],
+       [
+        {
+         "text": "Recomputation, reconciliation, backfills"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Code complexity"
+        }
+       ],
+       [
+        {
+         "text": "Windows, late events, state"
+        }
+       ],
+       [
+        {
+         "text": "Simpler: all data is present"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "We need "
+      },
+      {
+       "text": "both",
+       "strong": true
+      },
+      {
+       "text": ": streaming for the real-time APIs, and batch to "
+      },
+      {
+       "text": "recompute",
+       "strong": true
+      },
+      {
+       "text": " from raw data when a bug is found or a new filter is added, and to "
+      },
+      {
+       "text": "reconcile",
+       "strong": true
+      },
+      {
+       "text": " results (Lesson 5.6.6)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.lambda-or-kappa",
+   "title": "Lambda or kappa?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 245,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.3.1 introduced the two ways of combining them."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lambda architecture",
+          "strong": true
+         },
+         {
+          "text": ": a streaming system and a separate batch system with "
+         },
+         {
+          "text": "two codebases",
+          "strong": true
+         },
+         {
+          "text": ", whose outputs are merged. Twice the code, twice the bugs, and the two can disagree."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Kappa architecture",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " stream-processing codebase. To recompute, replay stored events through the same code. Batch becomes \"streaming over a bounded input\"."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Our design follows the kappa idea. A "
+      },
+      {
+       "text": "recalculation service",
+       "strong": true
+      },
+      {
+       "text": " reads the raw store for the affected period and feeds events into a "
+      },
+      {
+       "text": "dedicated",
+       "strong": true
+      },
+      {
+       "text": " copy of the aggregation service (so real-time processing isn't slowed), which writes corrected results to the results topic and on to the database."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Lambda vs kappa",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Lambda lets each path use tools tuned to its job, but you maintain the same logic twice and must merge outputs. Kappa keeps one codebase and treats recomputation as a replay, but needs a stream processor that can handle large historical replays and a long-lived source of events."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A bug in the aggregation code double-counted clicks for one country between 14:00 and 16:00 yesterday. How does the design fix the numbers?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fix and deploy the aggregation code, then have the recalculation service read yesterday's raw click events for 14:00–16:00 from the raw store and replay them through a dedicated instance of the same aggregation service (kappa style). It emits corrected per-minute counts and rankings to the results topic, and the database writer overwrites the bad rows. Real-time processing continues undisturbed on its own instances."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queues between log watchers, aggregation and the database decouple stages and absorb bursts; a second results queue also supports exactly-once writes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The aggregation service is a map → aggregate → reduce graph: map routes by ad, aggregate counts in memory, reduce merges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Counts come straight from aggregate nodes; top N merges local min-heaps; filters are extra counters per predefined filter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Streaming serves real-time results; batch recomputes and reconciles."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer a kappa-style design: one codebase, with recomputation done by replaying raw events through a separate instance."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "streaming-vs-batch-lambda-and-kappa.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 6 · High-level design; Asynchronous processing; Aggregation service; Map node; Aggregate node; Reduce node; Use case 1: aggregate the number of clicks; Use case 2: return top N most clicked ads; Use case 3: data filtering; Step 3 – Design Deep Dive; Streaming vs batching"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

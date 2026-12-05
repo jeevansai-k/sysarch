@@ -4,13 +4,921 @@
  "track": "part-5",
  "module": "ad-click-event-aggregation",
  "title": "Scope and estimates",
- "summary": "",
+ "summary": "Ad platforms count clicks to bill advertisers and to steer real-time bidding, so the numbers must be correct and fresh. Scope the system to per-ad click counts over recent minutes, a top-N list of most-clicked ads, and filtering by attributes, then size it at hundreds of millions of clicks a day with peaks several times the average.",
  "core": true,
  "order": 194,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 911,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "queues-vs-event-streams-scope",
+  "what-stream-processing-is-used-for"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-estimates-5-6.overview",
+   "title": "Scope and estimates",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 5.4 built a message queue and Module 5.5 built a metrics pipeline. This module combines both ideas with the stream processing of Module 5.2 to solve a problem where "
+      },
+      {
+       "text": "every number is money",
+       "strong": true
+      },
+      {
+       "text": ": counting clicks on online ads."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-5-6.why-ad-clicks-matter-so-much",
+   "title": "Why ad clicks matter so much",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 158,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most online ads are sold through "
+      },
+      {
+       "text": "real-time bidding",
+       "strong": true
+      },
+      {
+       "text": " (RTB). When a page or app has a slot to fill, an auction runs in a fraction of a second:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The publisher's "
+         },
+         {
+          "text": "supply-side platform",
+          "strong": true
+         },
+         {
+          "text": " offers the slot (who's looking, on what page, in which country)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Advertisers' "
+         },
+         {
+          "text": "demand-side platforms",
+          "strong": true
+         },
+         {
+          "text": " bid on it, based on how well their ads have been performing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The highest bid wins, and its ad is shown."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two things depend on click counts:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Billing.",
+          "strong": true
+         },
+         {
+          "text": " Many advertisers pay per click. If the count is 2 % too high, advertisers are overcharged; if it's 2 % too low, the platform loses revenue. Both are serious."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bidding and budgets.",
+          "strong": true
+         },
+         {
+          "text": " Campaigns adjust bids, pause ads that perform badly and stop when a daily budget runs out. Those decisions need counts from the "
+         },
+         {
+          "text": "last few minutes",
+          "strong": true
+         },
+         {
+          "text": ", not yesterday's report."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the system must be "
+      },
+      {
+       "text": "accurate enough to bill on",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "fresh enough to bid on",
+       "strong": true
+      },
+      {
+       "text": ". That combination is what makes it a classic hard design."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-5-6.functional-requirements",
+   "title": "Functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Agree on a focused scope:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Count clicks per ad over the last M minutes",
+          "strong": true
+         },
+         {
+          "text": ": \"how many times was ad 4471 clicked in the last 5 minutes?\""
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Top N most-clicked ads",
+          "strong": true
+         },
+         {
+          "text": " in the last M minutes, refreshed every minute: \"the 100 most-clicked ads in the last 5 minutes\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Filter",
+          "strong": true
+         },
+         {
+          "text": " both queries by attributes such as country, device type or IP range: \"clicks on ad 4471 from Brazil on mobile\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Handle data at the scale of a large advertising platform."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Out of scope: the auction itself, ad serving, fraud detection models (we'll assume a separate system flags fraudulent clicks), and the advertiser-facing reporting UI."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-5-6.non-functional-requirements",
+   "title": "Non-functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Correctness.",
+          "strong": true
+         },
+         {
+          "text": " Results are used for billing, so the counts must be right, including when events arrive "
+         },
+         {
+          "text": "late",
+          "strong": true
+         },
+         {
+          "text": " or "
+         },
+         {
+          "text": "twice",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Freshness.",
+          "strong": true
+         },
+         {
+          "text": " End-to-end latency of a few minutes at most for the real-time numbers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Robustness.",
+          "strong": true
+         },
+         {
+          "text": " Partial failures (a crashed node, a slow broker) mustn't lose or double-count clicks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalability.",
+          "strong": true
+         },
+         {
+          "text": " Traffic grows with the business and spikes around big events."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's worth naming the tension early: "
+      },
+      {
+       "text": "latency",
+       "strong": true
+      },
+      {
+       "text": " wants to emit results quickly; "
+      },
+      {
+       "text": "correctness",
+       "strong": true
+      },
+      {
+       "text": " wants to wait for late events and check for duplicates. Much of this module is about managing that trade-off."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why must an ad click aggregation system be both accurate and fresh?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Accuracy for dashboards, freshness for archives"
+       }
+      ],
+      [
+       {
+        "text": "Counts are used for billing, which needs correctness, and for real-time bidding and budget control, which needs results within minutes"
+       }
+      ],
+      [
+       {
+        "text": "Advertisers only care about yearly totals"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Money depends on accuracy; bidding decisions depend on recency."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-5-6.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 231,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose a mid-sized ad network, so the numbers are our own:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "600 million",
+          "strong": true
+         },
+         {
+          "text": " clicks a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Average rate: 600,000,000 ÷ 86,400 s ≈ "
+         },
+         {
+          "text": "7,000 clicks a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Peak: traffic isn't flat; evenings and big sporting events bring bursts. Assume "
+         },
+         {
+          "text": "5×",
+          "strong": true
+         },
+         {
+          "text": " the average, about "
+         },
+         {
+          "text": "35,000 clicks a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each raw click event is about "
+         },
+         {
+          "text": "200 bytes",
+          "strong": true
+         },
+         {
+          "text": " (IDs, timestamp, IP, country, device and a few other attributes)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Raw storage: 600,000,000 × 200 B ≈ "
+         },
+         {
+          "text": "120 GB a day",
+          "strong": true
+         },
+         {
+          "text": ", or about "
+         },
+         {
+          "text": "3.6 TB a month",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "About "
+         },
+         {
+          "text": "3 million",
+          "strong": true
+         },
+         {
+          "text": " ads are active at any time."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Quantity"
+       }
+      ],
+      [
+       {
+        "text": "Value"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Clicks per day"
+        }
+       ],
+       [
+        {
+         "text": "600 million"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Average / peak QPS"
+        }
+       ],
+       [
+        {
+         "text": "~7,000 / ~35,000"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Raw data"
+        }
+       ],
+       [
+        {
+         "text": "~120 GB a day, ~3.6 TB a month"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Active ads"
+        }
+       ],
+       [
+        {
+         "text": "~3 million"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Takeaways from the numbers:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "35,000 events a second is comfortable for a partitioned queue (Module 5.4) but too much for one machine doing per-event database writes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The raw data is big but not enormous: keeping months of it in cheap storage is affordable, which matters later for recalculation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With millions of ads and per-minute counts, the "
+         },
+         {
+          "text": "aggregated",
+          "strong": true
+         },
+         {
+          "text": " data is still large, so the database choice matters (Lesson 5.6.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Say why it's hard",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "State the core tension up front: billing needs exact counts despite late and duplicate events, while bidding needs results within minutes. It shows you understand why this is more than \"count rows with GROUP BY\"."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-5-6.where-the-clicks-come-from",
+   "title": "Where the clicks come from",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 154,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Click events are produced by "
+      },
+      {
+       "text": "ad servers",
+       "strong": true
+      },
+      {
+       "text": " when a user clicks an ad and is redirected to the advertiser. Each server writes events to a local "
+      },
+      {
+       "text": "log file",
+       "strong": true
+      },
+      {
+       "text": ". A "
+      },
+      {
+       "text": "log watcher",
+       "strong": true
+      },
+      {
+       "text": " agent on each server tails the file and ships new events into the pipeline. That gives us the starting point: a stream of click events arriving from hundreds of servers, slightly out of order, occasionally repeated."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A user clicks an ad; the ad server records the click in a local log and redirects the user. A log watcher ships events into the aggregation pipeline, whose results feed billing and the real-time bidding system.",
+     "caption": "Clicks start as log lines on ad servers and end as numbers used for money decisions.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User clicks ad",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "as",
+       "label": "Ad server",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "writes click log"
+      },
+      {
+       "id": "lw",
+       "label": "Log watcher",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "pipe",
+       "label": "Aggregation pipeline",
+       "kind": "queue",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "bill",
+       "label": "Billing",
+       "kind": "service",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "rtb",
+       "label": "Real-time bidding",
+       "kind": "service",
+       "row": 2,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "as"
+      },
+      {
+       "from": "as",
+       "to": "lw"
+      },
+      {
+       "from": "lw",
+       "to": "pipe"
+      },
+      {
+       "from": "pipe",
+       "to": "bill"
+      },
+      {
+       "from": "pipe",
+       "to": "rtb"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Estimate the average and peak click rate and the monthly raw storage for 600 million clicks a day at 200 bytes each, assuming peaks of five times the average."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "600,000,000 ÷ 86,400 ≈ 7,000 clicks a second on average and about 35,000 at a 5× peak. Raw data is 600,000,000 × 200 bytes = 120 GB a day, about 3.6 TB over 30 days. That's affordable to keep in cheap storage, but too much write traffic for per-event database updates on one machine."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-5-6.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ad click counts drive both billing (needs correctness) and real-time bidding and budgets (needs freshness)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: per-ad counts over the last M minutes, top N most-clicked ads refreshed every minute, and filtering by attributes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Non-functional: correct despite late and duplicate events, minutes of latency, robust to partial failures, scalable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Size it explicitly: hundreds of millions of clicks a day means thousands of clicks a second on average and several times that at peak."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Events start in ad-server logs and are shipped by log watchers into the pipeline."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-5-6.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 6 · Ad Click Event Aggregation; Online advertising and real-time bidding; Step 1 – Understand the Problem and Establish Design Scope; Functional requirements; Non-functional requirements; Back-of-the-envelope estimation"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
