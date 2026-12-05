@@ -85,31 +85,41 @@ class LocalReminderScheduler implements ReminderScheduler {
     }
   }
 
-  Future<void> _init() => _ready ??= () async {
-    const darwin = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: darwin,
-        macOS: darwin,
-        linux: LinuxInitializationSettings(defaultActionName: 'Open Sysarch'),
-        windows: WindowsInitializationSettings(
-          appName: 'Sysarch',
-          appUserModelId: 'Dev.Sysarch.App',
-          guid: '4ff88e80-acab-4921-8543-0612dc533a7c',
-        ),
-      ),
-      onDidReceiveNotificationResponse: (r) => _open(r.payload),
-    );
-    final launch = await _plugin.getNotificationAppLaunchDetails();
-    if (launch?.didNotificationLaunchApp ?? false) {
-      _open(launch!.notificationResponse?.payload);
-    }
-  }();
+  Future<void> _init() => _ready ??=
+      () async {
+        const darwin = DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        );
+        await _plugin.initialize(
+          settings: const InitializationSettings(
+            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+            iOS: darwin,
+            macOS: darwin,
+            linux: LinuxInitializationSettings(
+              defaultActionName: 'Open Sysarch',
+            ),
+            windows: WindowsInitializationSettings(
+              appName: 'Sysarch',
+              appUserModelId: 'Dev.Sysarch.App',
+              guid: '4ff88e80-acab-4921-8543-0612dc533a7c',
+            ),
+          ),
+          onDidReceiveNotificationResponse: (r) => _open(r.payload),
+        );
+        try {
+          final launch = await _plugin.getNotificationAppLaunchDetails();
+          if (launch?.didNotificationLaunchApp ?? false) {
+            _open(launch!.notificationResponse?.payload);
+          }
+        } on UnimplementedError {
+          // Linux and Windows: the app is never launched by a reminder.
+        }
+      }().catchError((Object e) {
+        _ready = null; // Try again next time rather than failing forever.
+        throw e;
+      });
 
   void _open(String? route) {
     if (route == null || !route.startsWith('/')) return;

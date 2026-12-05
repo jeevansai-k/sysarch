@@ -1,19 +1,19 @@
 # Sysarch
 
-Offline-first app for learning system design, built from
-[donnemartin/system-design-primer](https://github.com/donnemartin/system-design-primer)
-(CC BY 4.0). Flutter for Android, Windows, macOS and Linux with an
+Offline-first system design course: 337 original lessons in 9 parts, built on
+*Designing Data-Intensive Applications*, *System Design Interview* Vol. 1 and
+Vol. 2 and *Software Engineering at Google* (cited by chapter; no book text is
+copied). Spaced-repetition reviews, quizzes, design exercises, notes, search,
+streaks and reminders. Flutter for Android, Windows, macOS and Linux with an
 Apple-style design system.
 
-- Plan: [plan.md](plan.md) · Rules: [claude.md](claude.md)
-- Decisions: [docs/adr](docs/adr) · Spike results: [docs/spikes](docs/spikes)
-- Content pipeline: [tool/content_pipeline](tool/content_pipeline/README.md)
+- Plan: [plan.md](plan.md) · Rules: [claude.md](claude.md) · Context: [docs/CONTEXT.md](docs/CONTEXT.md)
+- Course: [docs/CURRICULUM.md](docs/CURRICULUM.md) · Decisions: [docs/adr](docs/adr)
+- Releasing: [docs/RELEASE.md](docs/RELEASE.md) · Store text: [docs/store/listing.md](docs/store/listing.md)
 
 ## Setup
 
 ```bash
-git clone https://github.com/donnemartin/system-design-primer.git resource/system-design-primer
-git -C resource/system-design-primer checkout "$(jq -r .upstreamCommit tool/content_pipeline/config/content.lock.json)"
 flutter pub get
 ```
 
@@ -21,9 +21,9 @@ flutter pub get
 
 ```bash
 flutter analyze && flutter test
-dart run tool/content_pipeline/bin/build_content.dart
-flutter run -t lib/spikes/main_spikes.dart -d linux   # Phase 0 motion/blur prototypes
+(cd tool/content_pipeline && dart run bin/build_course.dart)   # rebuild course content
+flutter run -d linux
 ```
 
-Android: test on a physical phone or in CI only — never a local emulator
+Android: test on a physical phone or in CI only, never a local emulator
 (docs/adr/005).

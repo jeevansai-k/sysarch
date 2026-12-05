@@ -26,10 +26,10 @@ Architecture: amd64
 Installed-Size: $SIZE_KB
 Depends: libgtk-3-0t64 | libgtk-3-0, libglib2.0-0t64 | libglib2.0-0, libblkid1, liblzma5, libstdc++6
 Maintainer: Sysarch Project <noreply@users.noreply.github.com>
-Homepage: https://github.com/donnemartin/system-design-primer
+Homepage: https://github.com/jeevansai-k/sysarch
 Description: Offline system design learning app
- Lessons, spaced-repetition review cards and interview practice adapted
- from The System Design Primer by Donne Martin (CC BY 4.0).
+ A complete system design course: 337 original lessons, spaced-repetition
+ review cards, quizzes and guided design exercises. Works offline.
 CONTROL
 mkdir -p "$OUT"
 dpkg-deb --build --root-owner-group "$STAGE" "$OUT/sysarch_${VERSION}_amd64.deb"
