@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPage;
 
+import 'app/providers.dart';
 import 'design/components/controls.dart';
 import 'design/layout/app_page.dart';
 import 'design/tokens/app_metrics.dart';
 import 'features/insights/insights_screen.dart';
 import 'features/learn/learn_screen.dart';
 import 'features/notes/notes_screen.dart';
+import 'features/onboarding/onboarding_screen.dart';
 import 'features/practice/coverage_screen.dart';
 import 'features/practice/exercise_screen.dart';
 import 'features/practice/quiz_screen.dart';
@@ -136,6 +138,11 @@ GoRouter buildRouter({String initialLocation = '/today'}) => GoRouter(
           SearchScreen(initialQuery: state.uri.queryParameters['q'] ?? ''),
     ),
     GoRoute(
+      path: '/onboarding',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, _) => const OnboardingScreen(),
+    ),
+    GoRoute(
       path: '/insights',
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, _) => const InsightsScreen(),
@@ -179,7 +186,11 @@ GoRouter buildRouter({String initialLocation = '/today'}) => GoRouter(
 );
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = buildRouter();
+  // Fresh installs start with onboarding; everyone else on Today.
+  final onboarded = ref.read(initialSettingsProvider).onboarded;
+  final router = buildRouter(
+    initialLocation: onboarded ? '/today' : '/onboarding',
+  );
   ref.onDispose(router.dispose);
   return router;
 });

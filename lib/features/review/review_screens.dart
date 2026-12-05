@@ -16,6 +16,7 @@ import '../../design/layout/app_page.dart';
 import '../../design/theme/app_theme.dart';
 import '../../design/tokens/app_metrics.dart';
 import '../../domain/services/sm2.dart';
+import '../common/reminder_prompt.dart';
 import '../common/text_utils.dart';
 import '../reader/block_views.dart';
 import 'review_card.dart';
@@ -235,6 +236,12 @@ class _ReviewSessionScreenState extends ConsumerState<ReviewSessionScreen> {
       _revealed = false;
       _shownAt = DateTime.now();
     });
+    if (_card == null) {
+      unawaited(
+        trackEvent(ref, 'review_session_completed', {'cards': _done.length}),
+      );
+      await maybeAskForReminders(context, ref);
+    }
   }
 
   Future<void> _undo() async {

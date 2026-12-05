@@ -127,6 +127,15 @@ void main() {
     ),
   );
   testWidgets(
+    'onboarding · phone',
+    (t) => shot(
+      t,
+      'onboarding_phone_light',
+      location: '/onboarding',
+      settings: const AppSettings(onboarded: false),
+    ),
+  );
+  testWidgets(
     'insights · phone',
     (t) => shot(t, 'insights_phone_light', location: '/insights'),
   );

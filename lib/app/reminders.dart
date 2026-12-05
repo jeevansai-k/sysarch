@@ -18,6 +18,10 @@ import 'providers.dart';
 abstract class ReminderScheduler {
   /// Asks the OS for permission to notify; true when allowed.
   Future<bool> requestPermission();
+
+  /// Whether notifications are allowed, where the OS can say without
+  /// prompting (Android); null elsewhere.
+  Future<bool?> permissionStatus();
   Future<void> schedule(PlannedReminder reminder);
   Future<void> cancel();
 
@@ -30,7 +34,11 @@ abstract class ReminderScheduler {
 class NoopReminderScheduler implements ReminderScheduler {
   PlannedReminder? scheduled;
   bool permission = true;
+  bool? status;
   int cancels = 0;
+
+  @override
+  Future<bool?> permissionStatus() async => status;
 
   @override
   set onOpen(void Function(String route)? handler) {}
@@ -162,6 +170,17 @@ class LocalReminderScheduler implements ReminderScheduler {
       default:
         return true;
     }
+  }
+
+  @override
+  Future<bool?> permissionStatus() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    await _init();
+    return _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.areNotificationsEnabled();
   }
 
   @override
@@ -307,3 +326,8 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
   sync.request(force: true);
   return sync;
 });
+
+/// Notification permission for the Settings status row (Android only).
+final notificationPermissionProvider = FutureProvider.autoDispose<bool?>(
+  (ref) => ref.watch(reminderSchedulerProvider).permissionStatus(),
+);

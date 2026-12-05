@@ -172,6 +172,7 @@ void main() {
     tester,
   ) async {
     await start(tester, '/settings');
+    await tester.scrollUntilVisible(find.text('Dark'), 200);
     await tester.tap(find.text('Dark'));
     await settle(tester);
     expect(
@@ -286,6 +287,7 @@ void main() {
       '/search',
       '/saved',
       '/insights',
+      '/onboarding',
       '/learn/topic/$lesson1',
     ]) {
       testWidgets(

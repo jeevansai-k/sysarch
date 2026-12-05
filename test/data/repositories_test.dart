@@ -9,7 +9,8 @@ void main() {
   test('settings round-trip and clamp bad values', () async {
     final db = memoryDb();
     final repo = SettingsRepository(db);
-    expect(await repo.load(), const AppSettings());
+    // A fresh install has not been onboarded yet.
+    expect(await repo.load(), const AppSettings(onboarded: false));
     const s = AppSettings(
       appearance: AppearanceMode.dark,
       readingScale: 1.2,

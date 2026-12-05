@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/clock.dart';
 import '../data/content_import/content_importer.dart';
 import '../data/db/app_database.dart';
+import '../data/repositories/analytics_repository.dart';
 import '../data/repositories/bookmarks_repository.dart';
 import '../data/repositories/content_repository.dart';
 import '../data/repositories/notes_repository.dart';
@@ -312,3 +313,19 @@ final retentionProvider = FutureProvider<({int total, int recalled})>((
       .subtract(const Duration(days: 30));
   return ref.read(reviewRepositoryProvider).retention(since);
 });
+
+final analyticsRepositoryProvider = Provider<AnalyticsRepository>(
+  (ref) => AnalyticsRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Queues a coarse usage event if the learner opted in (plan.md §14).
+Future<void> trackEvent(
+  WidgetRef ref,
+  String name, [
+  Map<String, Object> props = const {},
+]) => ref
+    .read(analyticsRepositoryProvider)
+    .track(name, props, consent: ref.read(settingsProvider).analyticsOn);

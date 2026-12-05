@@ -116,8 +116,12 @@ class _ExerciseState extends ConsumerState<_Exercise> {
   }
 
   void _update(ExerciseState Function(ExerciseState) change) {
+    final wasDone = _state.completed;
     setState(() => _state = change(_withNotes()));
     unawaited(_repo.saveExercise(ex.id, _state));
+    if (_state.completed && !wasDone) {
+      unawaited(trackEvent(ref, 'exercise_completed', {'exercise': ex.id}));
+    }
   }
 
   @override

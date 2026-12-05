@@ -124,6 +124,46 @@ class SettingsScreen extends ConsumerWidget {
                       subtitle: formatMinutes(context, s.reminderMinutes),
                       onTap: () => _pickReminderTime(context, ref),
                     ),
+                  if (ref.watch(notificationPermissionProvider).value
+                      case final allowed?)
+                    ListRow(
+                      title: 'Notifications',
+                      subtitle: allowed
+                          ? 'Allowed'
+                          : 'Not allowed. Tap to ask again.',
+                      chevron: !allowed,
+                      leading: TintedIcon(
+                        icon: allowed
+                            ? CupertinoIcons.bell
+                            : CupertinoIcons.bell_slash,
+                        color: allowed ? c.success : c.warning,
+                      ),
+                      onTap: allowed
+                          ? null
+                          : () async {
+                              await ref
+                                  .read(reminderSchedulerProvider)
+                                  .requestPermission();
+                              ref.invalidate(notificationPermissionProvider);
+                            },
+                    ),
+                ],
+              ),
+              InsetSection(
+                header: 'Privacy',
+                footer:
+                    'Your notes and progress stay on this device. Usage '
+                    'events are coarse, such as "finished a quiz", and never '
+                    'include your notes or answers. Sysarch has no analytics '
+                    'service yet, so nothing is sent anywhere. Crash reports '
+                    'are not collected.',
+                children: [
+                  SwitchRow(
+                    title: 'Share anonymous usage',
+                    subtitle: 'Off by default',
+                    value: s.analyticsOn,
+                    onChanged: (v) => _setAnalytics(ref, v),
+                  ),
                 ],
               ),
               InsetSection(
@@ -267,6 +307,14 @@ Future<void> _setReminders(BuildContext context, WidgetRef ref, bool on) async {
   await ref
       .read(settingsProvider.notifier)
       .update((x) => x.copyWith(remindersOn: on));
+}
+
+Future<void> _setAnalytics(WidgetRef ref, bool on) async {
+  await ref
+      .read(settingsProvider.notifier)
+      .update((x) => x.copyWith(analyticsOn: on));
+  // Withdrawing consent clears the queue and the install ID.
+  if (!on) await ref.read(analyticsRepositoryProvider).withdraw();
 }
 
 void _pickReminderTime(BuildContext context, WidgetRef ref) {

@@ -120,6 +120,11 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           score: qs.isEmpty ? 0 : right / qs.length,
           answers: _answers,
         );
+    await trackEvent(ref, 'quiz_completed', {
+      'quiz': widget.scope.key,
+      // Rounded to the nearest 10% so a score is never exact.
+      'score': qs.isEmpty ? 0 : (right * 10 / qs.length).round() * 10,
+    });
   }
 
   void _restart() {

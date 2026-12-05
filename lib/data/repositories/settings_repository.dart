@@ -44,6 +44,9 @@ class AppSettings {
     this.newCardsPerDay = 15,
     this.remindersOn = false,
     this.reminderMinutes = 19 * 60,
+    this.onboarded = true,
+    this.analyticsOn = false,
+    this.reminderAsked = false,
   });
 
   final AppearanceMode appearance;
@@ -68,6 +71,16 @@ class AppSettings {
   final bool remindersOn;
   final int reminderMinutes;
 
+  /// First-launch onboarding finished. A fresh install loads `false` from
+  /// an empty settings table; the constructor default keeps tests direct.
+  final bool onboarded;
+
+  /// Consent to queue coarse usage events (plan.md §14). Off by default.
+  final bool analyticsOn;
+
+  /// The learner has been asked once whether they want reminders.
+  final bool reminderAsked;
+
   static const minReadingScale = 0.85;
   static const maxReadingScale = 1.4;
   static const goalChoices = [20, 40, 60];
@@ -82,6 +95,9 @@ class AppSettings {
     int? newCardsPerDay,
     bool? remindersOn,
     int? reminderMinutes,
+    bool? onboarded,
+    bool? analyticsOn,
+    bool? reminderAsked,
   }) => AppSettings(
     appearance: appearance ?? this.appearance,
     readingScale: readingScale ?? this.readingScale,
@@ -92,6 +108,9 @@ class AppSettings {
     newCardsPerDay: newCardsPerDay ?? this.newCardsPerDay,
     remindersOn: remindersOn ?? this.remindersOn,
     reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+    onboarded: onboarded ?? this.onboarded,
+    analyticsOn: analyticsOn ?? this.analyticsOn,
+    reminderAsked: reminderAsked ?? this.reminderAsked,
   );
 
   Map<String, String> toMap() => {
@@ -104,6 +123,9 @@ class AppSettings {
     'newCardsPerDay': '$newCardsPerDay',
     'remindersOn': '$remindersOn',
     'reminderMinutes': '$reminderMinutes',
+    'onboarded': '$onboarded',
+    'analyticsOn': '$analyticsOn',
+    'reminderAsked': '$reminderAsked',
   };
 
   factory AppSettings.fromMap(Map<String, String> m) {
@@ -131,6 +153,12 @@ class AppSettings {
       remindersOn: m['remindersOn'] == 'true',
       reminderMinutes: (int.tryParse(m['reminderMinutes'] ?? '') ?? 19 * 60)
           .clamp(0, 24 * 60 - 1),
+      // Settings saved before onboarding existed mean an existing user.
+      onboarded:
+          m['onboarded'] == 'true' ||
+          (m.isNotEmpty && !m.containsKey('onboarded')),
+      analyticsOn: m['analyticsOn'] == 'true',
+      reminderAsked: m['reminderAsked'] == 'true',
     );
   }
 
@@ -145,7 +173,10 @@ class AppSettings {
       other.studyPath == studyPath &&
       other.newCardsPerDay == newCardsPerDay &&
       other.remindersOn == remindersOn &&
-      other.reminderMinutes == reminderMinutes;
+      other.reminderMinutes == reminderMinutes &&
+      other.onboarded == onboarded &&
+      other.analyticsOn == analyticsOn &&
+      other.reminderAsked == reminderAsked;
 
   @override
   int get hashCode => Object.hash(
@@ -158,6 +189,9 @@ class AppSettings {
     newCardsPerDay,
     remindersOn,
     reminderMinutes,
+    onboarded,
+    analyticsOn,
+    reminderAsked,
   );
 }
 
