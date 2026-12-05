@@ -4,13 +4,932 @@
  "track": "part-5",
  "module": "stream-processing",
  "title": "Partitioned logs",
- "summary": "",
+ "summary": "Log-based brokers such as Kafka keep messages in an append-only, partitioned log instead of deleting them. Consumers track an offset per partition, so ordering, replay and fan-out are cheap, while parallelism is capped by the number of partitions and one slow message blocks its partition.",
  "core": true,
  "order": 164,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1250,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "messaging-systems-brokers-fan-out-acks",
+  "the-simplest-database-an-append-only-log"
+ ],
+ "sections": [
+  {
+   "id": "partitioned-logs.overview",
+   "title": "Partitioned logs",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A classic broker treats messages like letters: once delivered and acknowledged, they're gone. That has an odd consequence. Run a new consumer against a topic and it only sees messages from "
+      },
+      {
+       "text": "now on",
+       "strong": true
+      },
+      {
+       "text": "; everything before is unrecoverable. Compare a database or a file: add a new batch job and it can read all the existing data. Nothing gets destroyed by being read."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What if a broker kept messages around like a database does, but still delivered them with low latency like a broker? That's the idea behind "
+      },
+      {
+       "text": "log-based message brokers",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioned-logs.a-log-as-a-message-store",
+   "title": "A log as a message store",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 174,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 2.2.1 started with the simplest storage structure there is: a file you only ever "
+      },
+      {
+       "text": "append",
+       "strong": true
+      },
+      {
+       "text": " to. Turning it into a broker is straightforward:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Publishing",
+          "strong": true
+         },
+         {
+          "text": " a message means adding it at the tail of the log."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "consumer",
+          "strong": true
+         },
+         {
+          "text": " reads the log "
+         },
+         {
+          "text": "sequentially",
+          "strong": true
+         },
+         {
+          "text": ". When it reaches the end, it waits to be notified of new appends, much like "
+         },
+         {
+          "text": "tail -f",
+          "code": true
+         },
+         {
+          "text": " on a file."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One log on one disk has limited throughput, so the log is "
+      },
+      {
+       "text": "partitioned",
+       "strong": true
+      },
+      {
+       "text": " (Module 3.2): a topic is split into several partitions, each an independent log that can live on a different machine. Within a partition, every message gets a "
+      },
+      {
+       "text": "monotonically increasing sequence number",
+       "strong": true
+      },
+      {
+       "text": ", its "
+      },
+      {
+       "text": "offset",
+       "strong": true
+      },
+      {
+       "text": ". There's no ordering "
+      },
+      {
+       "text": "across",
+       "strong": true
+      },
+      {
+       "text": " partitions, only within one."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A topic split into three partitions. Each partition is an append-only log with offsets 0, 1, 2 and so on. Producers append to the end of a partition. Consumer group members each read their assigned partition sequentially, tracking their current offset.",
+     "caption": "Each partition is an append-only log; consumers track offsets.",
+     "nodes": [
+      {
+       "id": "p",
+       "label": "Producers",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "p0",
+       "label": "Partition 0",
+       "kind": "queue",
+       "row": 0,
+       "col": 1,
+       "note": "offsets 0…812"
+      },
+      {
+       "id": "p1",
+       "label": "Partition 1",
+       "kind": "queue",
+       "row": 1,
+       "col": 1,
+       "note": "offsets 0…790"
+      },
+      {
+       "id": "p2",
+       "label": "Partition 2",
+       "kind": "queue",
+       "row": 2,
+       "col": 1,
+       "note": "offsets 0…845"
+      },
+      {
+       "id": "c1",
+       "label": "Consumer 1",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "reading p0 @ 780"
+      },
+      {
+       "id": "c2",
+       "label": "Consumer 2",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "reading p1, p2"
+      }
+     ],
+     "edges": [
+      {
+       "from": "p",
+       "to": "p0"
+      },
+      {
+       "from": "p",
+       "to": "p1"
+      },
+      {
+       "from": "p",
+       "to": "p2"
+      },
+      {
+       "from": "p0",
+       "to": "c1"
+      },
+      {
+       "from": "p1",
+       "to": "c2"
+      },
+      {
+       "from": "p2",
+       "to": "c2"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Apache Kafka",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Amazon Kinesis Data Streams",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "Twitter's DistributedLog",
+       "strong": true
+      },
+      {
+       "text": " work this way, and "
+      },
+      {
+       "text": "Google Cloud Pub/Sub",
+       "strong": true
+      },
+      {
+       "text": " offers a similar interface with different internals. Writing everything to disk doesn't make them slow: spread over many machines, such systems handle "
+      },
+      {
+       "text": "millions of messages a second",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "replicating",
+       "strong": true
+      },
+      {
+       "text": " each partition (Module 3.1) protects against machine loss."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioned-logs.how-consumers-share-a-log",
+   "title": "How consumers share a log",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 241,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fan-out is free: any number of consumers can read the same log independently, because reading doesn't remove anything."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Load balancing works differently from a classic broker. Instead of handing out individual messages, the broker assigns "
+      },
+      {
+       "text": "whole partitions",
+       "strong": true
+      },
+      {
+       "text": " to consumers in a "
+      },
+      {
+       "text": "consumer group",
+       "strong": true
+      },
+      {
+       "text": ". Each consumer reads "
+      },
+      {
+       "text": "all",
+       "strong": true
+      },
+      {
+       "text": " messages in its assigned partitions, in order, single-threaded. That has two notable effects:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Parallelism is capped by the partition count.",
+          "strong": true
+         },
+         {
+          "text": " With 12 partitions, at most 12 consumers in one group can do useful work. Choose partition counts with growth in mind."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A slow message holds up its partition.",
+          "strong": true
+         },
+         {
+          "text": " If processing one message takes a long time, everything behind it in that partition waits (head-of-line blocking)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So which style suits which job?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When messages are "
+         },
+         {
+          "text": "expensive",
+          "strong": true
+         },
+         {
+          "text": " to process, you want to parallelise message by message, and "
+         },
+         {
+          "text": "order doesn't matter",
+          "strong": true
+         },
+         {
+          "text": ", a classic JMS/AMQP-style broker fits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When you need "
+         },
+         {
+          "text": "high throughput",
+          "strong": true
+         },
+         {
+          "text": ", each message is "
+         },
+         {
+          "text": "quick",
+          "strong": true
+         },
+         {
+          "text": " to process, and "
+         },
+         {
+          "text": "ordering matters",
+          "strong": true
+         },
+         {
+          "text": ", a log-based broker fits well."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ordering is per partition, so put events that must stay in order "
+      },
+      {
+       "text": "in the same partition",
+       "strong": true
+      },
+      {
+       "text": " by choosing the partition key carefully: all events for order #5521 keyed by order ID, all events for a user keyed by user ID."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A topic has 8 partitions and you start 12 consumers in one consumer group. How many actively process messages?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "4"
+       }
+      ],
+      [
+       {
+        "text": "8"
+       }
+      ],
+      [
+       {
+        "text": "12"
+       }
+      ],
+      [
+       {
+        "text": "1"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Partitions are the unit of assignment; with 8 partitions only 8 consumers get work, and the other 4 sit idle as standbys."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioned-logs.offsets-make-bookkeeping-cheap",
+   "title": "Offsets make bookkeeping cheap",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 135,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because a consumer reads a partition sequentially, its progress is a single number: "
+      },
+      {
+       "text": "the offset it has processed up to",
+       "strong": true
+      },
+      {
+       "text": ". Everything below that offset is done; everything above is pending. The broker doesn't need to track an acknowledgement per message; it just records each consumer group's offset "
+      },
+      {
+       "text": "periodically",
+       "strong": true
+      },
+      {
+       "text": ". Less bookkeeping, more room for batching and pipelining, higher throughput."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is exactly like the "
+      },
+      {
+       "text": "log sequence number",
+       "strong": true
+      },
+      {
+       "text": " used in single-leader replication (Lesson 3.1.2): the broker is the leader, the consumer is like a follower that remembers how far it got."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If a consumer dies, another member of the group takes over its partitions and resumes from the "
+      },
+      {
+       "text": "last recorded offset",
+       "strong": true
+      },
+      {
+       "text": ". Messages processed after that offset but before the crash will be processed "
+      },
+      {
+       "text": "again",
+       "strong": true
+      },
+      {
+       "text": ", so processing should cope with occasional duplicates (Lesson 5.2.9)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioned-logs.disk-space-and-slow-consumers",
+   "title": "Disk space and slow consumers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 211,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An append-only log would fill the disk eventually, so it's split into "
+      },
+      {
+       "text": "segments",
+       "strong": true
+      },
+      {
+       "text": ", and old segments are deleted or archived after some time or size limit. The log is therefore effectively a large "
+      },
+      {
+       "text": "bounded buffer",
+       "strong": true
+      },
+      {
+       "text": " (a circular buffer on disk) that discards the oldest messages once full."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How big is that buffer? Rough numbers: a single 6 TB drive written sequentially at 150 MB/s fills in about "
+      },
+      {
+       "text": "11 hours",
+       "strong": true
+      },
+      {
+       "text": ". Real logs rarely write at full disk bandwidth, and they span many disks, so retention of "
+      },
+      {
+       "text": "days or weeks",
+       "strong": true
+      },
+      {
+       "text": " of messages is common."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That changes what \"slow consumer\" means. A consumer that falls behind doesn't cause backpressure or dropped messages; it just reads further back in the log. Only if it falls behind by "
+      },
+      {
+       "text": "more than the retention window",
+       "strong": true
+      },
+      {
+       "text": " does it miss messages. You can "
+      },
+      {
+       "text": "monitor consumer lag",
+       "strong": true
+      },
+      {
+       "text": " (how far behind the head a consumer is) and alert long before that happens. And a slow consumer only hurts "
+      },
+      {
+       "text": "itself",
+       "strong": true
+      },
+      {
+       "text": ": other consumers aren't affected, unlike in a classic broker where a huge backlog degrades everyone."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Retention in practice",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Write rate × retention = disk needed. A topic receiving 50 MB/s with 7 days of retention needs about 50 MB/s × 604,800 s ≈ 30 TB per replica. With replication factor 3, plan for roughly 90 TB."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioned-logs.replaying-old-messages",
+   "title": "Replaying old messages",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 253,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a classic broker, processing and acknowledging a message is "
+      },
+      {
+       "text": "destructive",
+       "strong": true
+      },
+      {
+       "text": ": the message is gone. In a log-based broker, consuming is like reading a file: "
+      },
+      {
+       "text": "read-only",
+       "strong": true
+      },
+      {
+       "text": ". The only side effect is that the consumer's offset moves forward, and the consumer controls that offset."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So you can:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Start a "
+         },
+         {
+          "text": "new consumer",
+          "strong": true
+         },
+         {
+          "text": " that reads from the beginning (within retention)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rewind",
+          "strong": true
+         },
+         {
+          "text": " an existing consumer to yesterday's offset and reprocess, for example after fixing a bug in your processing code, writing the output somewhere new."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run an "
+         },
+         {
+          "text": "experiment",
+          "strong": true
+         },
+         {
+          "text": ": a second copy of a consumer with different logic, reading the same messages, compared side by side."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This brings stream processing closer to batch processing's strength (Lesson 5.1.6): derived output is separated from input by a repeatable transformation, so "
+      },
+      {
+       "text": "mistakes can be undone",
+       "strong": true
+      },
+      {
+       "text": " by reprocessing."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Log-based vs classic brokers",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Log-based brokers give strict per-partition ordering, cheap fan-out, high throughput and replay, but parallelism is limited by partitions and one slow message blocks its partition. Classic brokers parallelise per message and suit slow, independent jobs, but lose messages once acknowledged and offer weak ordering."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A bug in a consumer corrupted the output of the last two days. With a log-based broker holding 7 days of messages, how do you fix it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fix the consumer code, then reset (rewind) its offsets to a point before the bug, or start a new consumer group from that point, and reprocess the retained messages into a fresh output, swapping it in once caught up. Reading the log doesn't consume messages, so the input is still there."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioned-logs.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 113,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Log-based brokers append messages to a partitioned, replicated log on disk; consumers read sequentially like "
+         },
+         {
+          "text": "tail -f",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Order is guaranteed within a partition, not across partitions; choose partition keys so related events share a partition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumer groups get whole partitions: parallelism is capped by partition count, and a slow message blocks its partition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Progress is a per-partition offset, like a replication log sequence number; on failover, processing resumes from the last recorded offset (with possible duplicates)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Logs are bounded buffers on disk with days or weeks of retention; slow consumers only fall behind and can be monitored by lag."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reading is non-destructive, so consumers can replay history after bugs or for new uses."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "partitioned-logs.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 11 · Partitioned Logs; Using logs for message storage; Logs compared to traditional messaging; Consumer offsets; Disk space usage; When consumers cannot keep up with producers; Replaying old messages · pp. 446–452"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

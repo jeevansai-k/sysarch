@@ -4,13 +4,874 @@
  "track": "part-5",
  "module": "stream-processing",
  "title": "State, streams and immutability",
- "summary": "",
+ "summary": "Current state is the integral of a stream of changes, and the change log is the derivative of state. Treating the immutable log as the source of truth lets one dataset feed many read-optimised views (CQRS), at the cost of handling read-your-writes, concurrency and the real-world need to delete data.",
  "core": false,
  "order": 167,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1262,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "event-sourcing"
+ ],
+ "sections": [
+  {
+   "id": "state-streams-and-immutability.overview",
+   "title": "State, streams and immutability",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batch processing gained a lot from "
+      },
+      {
+       "text": "immutable inputs",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.1.6). Event sourcing and CDC bring the same idea to streams. This lesson steps back to look at what that means for databases in general."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "state-streams-and-immutability.state-and-change-are-two-sides-of-one-coin",
+   "title": "State and change are two sides of one coin",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 183,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A database is usually thought of as storing the "
+      },
+      {
+       "text": "current state",
+       "strong": true
+      },
+      {
+       "text": ": the latest values, optimised for reads. Its contents change as data is inserted, updated and deleted."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But however state changes, it changed because of "
+      },
+      {
+       "text": "events",
+       "strong": true
+      },
+      {
+       "text": " that mutated it over time. The list of ingredients in a basket is the result of every \"added\" and \"removed\" action; an account balance is the sum of every deposit and withdrawal."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mathematically, you can say:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Current state",
+          "strong": true
+         },
+         {
+          "text": " is what you get by "
+         },
+         {
+          "text": "integrating",
+          "strong": true
+         },
+         {
+          "text": " the stream of events over time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "change stream",
+          "strong": true
+         },
+         {
+          "text": " is what you get by "
+         },
+         {
+          "text": "differentiating",
+          "strong": true
+         },
+         {
+          "text": " the state over time."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "state(now)   = ∫ events(t) dt          (apply every event, from the beginning, in order)\nstream(t)    = d state(t) / dt         (each change, as it happens)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The analogy isn't perfect (state isn't a real number), but it captures the relationship. If you store the change log "
+      },
+      {
+       "text": "durably",
+       "strong": true
+      },
+      {
+       "text": ", the state becomes "
+      },
+      {
+       "text": "reproducible",
+       "strong": true
+      },
+      {
+       "text": ": you can rebuild it at any time."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On one side, an append-only log of events over time. On the other, current state tables. Applying the events in order produces the state; observing changes to the state produces the event stream.",
+     "caption": "State is the sum of its events; the event log is the history of the state.",
+     "nodes": [
+      {
+       "id": "log",
+       "label": "Change log",
+       "kind": "queue",
+       "row": 0,
+       "col": 0,
+       "note": "deposit £50 · withdraw £20 · deposit £5"
+      },
+      {
+       "id": "st",
+       "label": "Current state",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "balance £35"
+      }
+     ],
+     "edges": [
+      {
+       "from": "log",
+       "to": "st",
+       "label": "integrate (apply in order)"
+      },
+      {
+       "from": "st",
+       "to": "log",
+       "label": "differentiate (observe changes)",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From this perspective, "
+      },
+      {
+       "text": "the log is the source of truth",
+       "strong": true
+      },
+      {
+       "text": ", and the database is merely a "
+      },
+      {
+       "text": "cache",
+       "strong": true
+      },
+      {
+       "text": " of the latest value of each record in the log. Log compaction (Lesson 5.2.3) sits between the two: a log trimmed down to the newest entry per key is, in effect, a table."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "state-streams-and-immutability.why-immutability-helps",
+   "title": "Why immutability helps",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 145,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Immutability isn't a new idea. "
+      },
+      {
+       "text": "Accountants",
+       "strong": true
+      },
+      {
+       "text": " have used it for centuries. When money changes hands, a transaction is "
+      },
+      {
+       "text": "appended",
+       "strong": true
+      },
+      {
+       "text": " to a ledger, an append-only log of events. Balances and profit-and-loss statements are derived by adding up the ledger. If a mistake is made, accountants "
+      },
+      {
+       "text": "don't erase or change",
+       "strong": true
+      },
+      {
+       "text": " the incorrect entry; they add another transaction that "
+      },
+      {
+       "text": "compensates",
+       "strong": true
+      },
+      {
+       "text": " for it, such as a refund. The original entry stays in the ledger for audit."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Immutable events help software in the same ways:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recovering from bugs.",
+          "strong": true
+         },
+         {
+          "text": " If buggy code writes bad data to a mutable database, the old data may be overwritten and lost. When every event is still in the log, you can see exactly when things went wrong and replay past the mistake."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "More information.",
+          "strong": true
+         },
+         {
+          "text": " Immutable events capture more than current state (the \"added then removed\" item from Lesson 5.2.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Auditability",
+          "strong": true
+         },
+         {
+          "text": ", as in finance."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "state-streams-and-immutability.several-views-from-one-log",
+   "title": "Several views from one log",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 216,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once the log is the source of truth, nothing stops you building "
+      },
+      {
+       "text": "many different read models",
+       "strong": true
+      },
+      {
+       "text": " from it, one per consumer, exactly like fan-out (Lesson 5.2.1)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An analytic database fed by Kafka Connect, a search index fed by CDC, and a per-user cache can all derive from the same events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Want a new feature that presents existing data differently? Build a "
+         },
+         {
+          "text": "new view",
+          "strong": true
+         },
+         {
+          "text": " by replaying the log, run it "
+         },
+         {
+          "text": "alongside",
+          "strong": true
+         },
+         {
+          "text": " the old one, and switch over when ready. Remove the old view later. No risky in-place migration of the existing schema."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This separation has a name: "
+      },
+      {
+       "text": "command query responsibility segregation (CQRS)",
+       "strong": true
+      },
+      {
+       "text": ". Writes go to the log in a form that's "
+      },
+      {
+       "text": "easy to write",
+       "strong": true
+      },
+      {
+       "text": "; reads come from views in a form that's "
+      },
+      {
+       "text": "easy to read",
+       "strong": true
+      },
+      {
+       "text": ". The shape data is written in no longer has to match the shape it's read in."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Much of the traditional debate about "
+      },
+      {
+       "text": "normalisation vs denormalisation",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 2.1.2) becomes less relevant: it's fine to denormalise heavily in the "
+      },
+      {
+       "text": "read views",
+       "strong": true
+      },
+      {
+       "text": ", because the translation process keeps them consistent with the event log. Lesson 4.5.3's home-timeline cache is exactly this: a denormalised, per-reader view kept up to date by consuming events."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is CQRS?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A query language for streams"
+       }
+      ],
+      [
+       {
+        "text": "Separating the write model (an event log optimised for appends) from read models (views optimised for queries) derived from it"
+       }
+      ],
+      [
+       {
+        "text": "A consensus protocol"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Command query responsibility segregation writes events in one form and serves reads from derived views."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "state-streams-and-immutability.concurrency-control",
+   "title": "Concurrency control",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 212,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The main headache with event sourcing and CDC: consumers of the event log are usually "
+      },
+      {
+       "text": "asynchronous",
+       "strong": true
+      },
+      {
+       "text": ". A user may write to the log and then read from a derived view, and find their write "
+      },
+      {
+       "text": "isn't there yet",
+       "strong": true
+      },
+      {
+       "text": ". That's the read-your-writes problem (Lesson 3.1.4). Solutions:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Make the view update "
+         },
+         {
+          "text": "part of the same atomic write",
+          "strong": true
+         },
+         {
+          "text": " as the event: easiest if log and view live in "
+         },
+         {
+          "text": "one storage system",
+          "strong": true
+         },
+         {
+          "text": ", otherwise it takes a distributed transaction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use the total order broadcast approach from Lesson 3.6.8."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event sourcing can also make concurrency control "
+      },
+      {
+       "text": "simpler",
+       "strong": true
+      },
+      {
+       "text": ". Multi-object transactions (Lesson 3.4.2) mostly exist because one user action touches several records. An event can instead "
+      },
+      {
+       "text": "describe the whole action",
+       "strong": true
+      },
+      {
+       "text": " in one record. The action then needs only "
+      },
+      {
+       "text": "one write",
+       "strong": true
+      },
+      {
+       "text": ", appending one event, and a single append is trivially atomic."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the event log and application state are "
+      },
+      {
+       "text": "partitioned the same way",
+       "strong": true
+      },
+      {
+       "text": " (for example, all of customer 4821's events in partition 3 and their state in partition 3), a straightforward "
+      },
+      {
+       "text": "single-threaded consumer per partition",
+       "strong": true
+      },
+      {
+       "text": " needs no concurrency control for writes at all: it processes one event at a time, in a deterministic order (like actual serial execution, Lesson 3.4.7). If an event touches several partitions, more work is needed (Lesson 5.3.6)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "state-streams-and-immutability.the-limits-of-immutability",
+   "title": "The limits of immutability",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 345,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many systems that don't use event sourcing still rely on immutability: databases use immutable structures and multi-version data for snapshots (Lesson 3.4.4), and version control systems such as Git keep version history immutable."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But keeping "
+      },
+      {
+       "text": "everything forever",
+       "strong": true
+      },
+      {
+       "text": " isn't always possible:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Churn.",
+          "strong": true
+         },
+         {
+          "text": " If a small dataset is rewritten constantly, its history balloons far beyond the data itself, and compaction and garbage collection become critical to performance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Real deletion.",
+          "strong": true
+         },
+         {
+          "text": " Sometimes data must truly be "
+         },
+         {
+          "text": "deleted",
+          "strong": true
+         },
+         {
+          "text": ", for administrative or legal reasons. Privacy regulations (such as the GDPR) may require deleting a user's personal data after they close their account; data protection law may require erroneous information to be removed; sensitive information may have leaked by accident."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In these cases, appending another event saying \"this data is considered deleted\" isn't enough. You need to "
+      },
+      {
+       "text": "rewrite history",
+       "strong": true
+      },
+      {
+       "text": " and pretend the data was never written. Datomic calls this "
+      },
+      {
+       "text": "excision",
+       "strong": true
+      },
+      {
+       "text": "; Fossil's version control system has "
+      },
+      {
+       "text": "shunning",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real deletion is "
+      },
+      {
+       "text": "hard",
+       "strong": true
+      },
+      {
+       "text": " because data gets copied everywhere: replicas, derived views, storage layers that write new blocks instead of overwriting, and backups that are immutable precisely so nobody can wipe them by accident. In practice you "
+      },
+      {
+       "text": "reduce the chance",
+       "strong": true
+      },
+      {
+       "text": " of the data being found rather than guaranteeing it's gone. Even so, you sometimes have to try. Lesson 5.3.8 returns to this when discussing privacy."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Immutable log as source of truth",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An immutable log makes state reproducible, supports many views, simplifies recovery from bugs and gives an audit trail. It brings asynchronous read-your-writes issues, growing storage under heavy churn, and makes legally required deletion (excision) genuinely difficult."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user closes their account and asks for their personal data to be deleted. Why is \"append a DataDeleted event\" not enough in an event-sourced system, and what makes true deletion hard?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Appending an event leaves the original personal data in the log and in anything derived from it, so it's still stored. True deletion needs history rewriting (excision): removing the original events and rebuilding derived views. It's hard because copies exist in many places, such as replicas, derived views, caches, storage engines that don't overwrite in place, and immutable backups."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "state-streams-and-immutability.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 98,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Current state is the integral of the change stream; the change stream is the derivative of state. A durable log makes state reproducible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The immutable log can be the source of truth, with databases as caches of its latest values."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Immutability brings bug recovery, richer information and auditability, as in accounting ledgers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CQRS derives many read-optimised views from one write-optimised log, easing schema evolution and making denormalisation safe."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asynchronous views create read-your-writes issues; self-contained events and single-threaded per-partition consumers simplify concurrency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Immutability has limits: heavy churn and legal deletion requirements may force history rewriting (excision), which is hard."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "state-streams-and-immutability.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 11 · State, Streams, and Immutability; Advantages of immutable events; Deriving several views from the same event log; Concurrency control; Limitations of immutability · pp. 459–465"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

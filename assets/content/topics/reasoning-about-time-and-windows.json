@@ -4,13 +4,890 @@
  "track": "part-5",
  "module": "stream-processing",
  "title": "Reasoning about time and windows",
- "summary": "",
+ "summary": "Stream processors must decide which clock to trust. Grouping by processing time is simple but wrong whenever events arrive late or replay happens; grouping by event time is right but raises the question of when a window is complete. Device clocks need correcting, and windows come as tumbling, hopping, sliding or session windows.",
  "core": true,
  "order": 169,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1135,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "what-stream-processing-is-used-for",
+  "time-of-day-vs-monotonic-clocks-clock"
+ ],
+ "sections": [
+  {
+   "id": "reasoning-about-time-and-windows.overview",
+   "title": "Reasoning about time and windows",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 138,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Analytics jobs constantly say things like \"in the last five minutes\". It sounds trivial. It isn't, because there are "
+      },
+      {
+       "text": "two different clocks",
+       "strong": true
+      },
+      {
+       "text": " involved, and they disagree more than you'd expect."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A batch job doesn't have this problem in the same way. Processing last week's logs, it looks at the "
+      },
+      {
+       "text": "timestamps inside the events",
+       "strong": true
+      },
+      {
+       "text": "; the wall-clock time on the machine running the job is irrelevant. Process a year of data in ten minutes and the results are still about that year. That keeps batch results "
+      },
+      {
+       "text": "deterministic",
+       "strong": true
+      },
+      {
+       "text": ": running the same job on the same input gives the same answer."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many stream processing frameworks, by contrast, use the "
+      },
+      {
+       "text": "local clock of the processing machine",
+       "strong": true
+      },
+      {
+       "text": " to decide windows. That's simple, and if events reach the processor within milliseconds of happening, it's close enough. It breaks down badly whenever there's significant "
+      },
+      {
+       "text": "processing lag",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reasoning-about-time-and-windows.event-time-vs-processing-time",
+   "title": "Event time vs processing time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 170,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event time",
+          "strong": true
+         },
+         {
+          "text": ": when the event "
+         },
+         {
+          "text": "actually happened",
+          "strong": true
+         },
+         {
+          "text": ", as recorded in the event."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Processing time",
+          "strong": true
+         },
+         {
+          "text": ": when the stream processor "
+         },
+         {
+          "text": "handles",
+          "strong": true
+         },
+         {
+          "text": " it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Processing can be delayed for many reasons: queueing, network faults (Lesson 3.5.3), a slow consumer, a broker hiccup, a restart, a "
+      },
+      {
+       "text": "redeploy",
+       "strong": true
+      },
+      {
+       "text": " of the stream processor, or "
+      },
+      {
+       "text": "reprocessing",
+       "strong": true
+      },
+      {
+       "text": " old events after a bug fix (Lesson 5.2.2). Delays also "
+      },
+      {
+       "text": "reorder",
+       "strong": true
+      },
+      {
+       "text": " events: a user's two clicks may reach the processor in the opposite order."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mixing the two up gives misleading results. Suppose a job measures requests per second. It's redeployed, and it's down for a minute. When it comes back, it processes the backlog. Measured by "
+      },
+      {
+       "text": "processing time",
+       "strong": true
+      },
+      {
+       "text": ", there seems to be a sudden "
+      },
+      {
+       "text": "spike",
+       "strong": true
+      },
+      {
+       "text": " of requests. Measured by "
+      },
+      {
+       "text": "event time",
+       "strong": true
+      },
+      {
+       "text": ", request rate was perfectly steady; nothing unusual happened except the redeploy."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The same steady stream of requests, counted by event time, gives a flat line. Counted by processing time, the minute the job was down shows zero, followed by a spike when the backlog is processed.",
+     "caption": "A redeploy invents a spike if you count by processing time.",
+     "nodes": [
+      {
+       "id": "ev",
+       "label": "By event time",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "~1,000/s every second"
+      },
+      {
+       "id": "pt",
+       "label": "By processing time",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "0/s during outage, then 60,000/s"
+      },
+      {
+       "id": "rd",
+       "label": "Job redeployed (1 min down)",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "rd",
+       "to": "pt",
+       "label": "backlog burst"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A stream job counting orders per minute restarts after a 3-minute outage. Counted by processing time, what does the chart show, and is it real?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A steady line; yes"
+       }
+      ],
+      [
+       {
+        "text": "Three empty minutes followed by a large spike; no, the spike is an artefact of processing the backlog"
+       }
+      ],
+      [
+       {
+        "text": "A permanent drop; yes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Processing-time windows record when events were handled, not when orders happened."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reasoning-about-time-and-windows.when-is-a-window-complete",
+   "title": "When is a window complete?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 194,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Using event time fixes the chart, but introduces a new problem. Suppose you count events in one-minute windows, by event time. When can you "
+      },
+      {
+       "text": "emit",
+       "strong": true
+      },
+      {
+       "text": " the count for 09:14?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You can't be sure you've seen all events for 09:14. Some may still be delayed somewhere. Waiting forever isn't an option. You need a policy for "
+      },
+      {
+       "text": "stragglers",
+       "strong": true
+      },
+      {
+       "text": ": events that arrive after you decided the window was done."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two common choices:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ignore",
+          "strong": true
+         },
+         {
+          "text": " them. If stragglers are a small fraction, dropping them may be fine. But "
+         },
+         {
+          "text": "count",
+          "strong": true
+         },
+         {
+          "text": " what you drop, and alert if that number starts climbing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Send an amended result",
+          "strong": true
+         },
+         {
+          "text": " for that window once the late events are in. You may also need to "
+         },
+         {
+          "text": "retract",
+          "strong": true
+         },
+         {
+          "text": " the earlier result."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Frameworks often formalise \"I believe I've seen everything up to time T\" with a "
+      },
+      {
+       "text": "watermark",
+       "strong": true
+      },
+      {
+       "text": ": a special marker the producer or processor emits meaning \"no more events with timestamp earlier than T are expected\". Windows up to T can then close. (A producer can also emit such markers itself, but with many producers, each with its own idea of time, the consumer has to track the minimum across all of them, and new producers can appear.)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reasoning-about-time-and-windows.whose-clock-is-it-anyway",
+   "title": "Whose clock is it anyway?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 268,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Using event time assumes events carry trustworthy timestamps. Consider a "
+      },
+      {
+       "text": "mobile app",
+       "strong": true
+      },
+      {
+       "text": " that records usage events while "
+      },
+      {
+       "text": "offline",
+       "strong": true
+      },
+      {
+       "text": " and sends them in a batch when it next connects, maybe hours or days later. These events are extreme stragglers from the processor's point of view."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The timestamp must reflect when the user "
+      },
+      {
+       "text": "actually",
+       "strong": true
+      },
+      {
+       "text": " did the thing, so it must come from the "
+      },
+      {
+       "text": "device's clock",
+       "strong": true
+      },
+      {
+       "text": ". But device clocks can't be trusted (Lesson 3.5.4): a user may set their phone to the wrong time, by accident or deliberately. The server's clock is under your control, but knows only when the event "
+      },
+      {
+       "text": "arrived",
+       "strong": true
+      },
+      {
+       "text": ", not when it happened."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A practical solution is to log "
+      },
+      {
+       "text": "three timestamps",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Happened at",
+          "strong": true
+         },
+         {
+          "text": ": read from the "
+         },
+         {
+          "text": "phone's",
+          "strong": true
+         },
+         {
+          "text": " clock when the user acted."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Uploaded at",
+          "strong": true
+         },
+         {
+          "text": ": read from the "
+         },
+         {
+          "text": "phone's",
+          "strong": true
+         },
+         {
+          "text": " clock when the event was sent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Arrived at",
+          "strong": true
+         },
+         {
+          "text": ": read from the "
+         },
+         {
+          "text": "server's",
+          "strong": true
+         },
+         {
+          "text": " clock on receipt."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The gap between (3) and (2) approximates how wrong the phone's clock is, as long as network transit time is small next to that error. Apply that offset to (1) to estimate when the event "
+      },
+      {
+       "text": "really",
+       "strong": true
+      },
+      {
+       "text": " happened."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "offset          = received_server − sent_device        (≈ device clock error)\ntrue_event_time ≈ occurred_device + offset"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This isn't unique to streaming. Batch processing has the same problem with time; it's just more visible in streams because people pay closer attention to the passage of time."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A phone's clock is 2 hours fast. It records an event at 14:00 (device), sends it at 14:05 (device), and the server receives it at 12:05 (server). Estimate the real event time."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Offset = received (12:05) − sent (14:05) = −2 hours. True event time ≈ 14:00 − 2 hours = 12:00 by the server's clock."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reasoning-about-time-and-windows.types-of-windows",
+   "title": "Types of windows",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 224,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once you've decided how to assign a timestamp to each event, you decide how to define windows over time. Four common types:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Window"
+       }
+      ],
+      [
+       {
+        "text": "Definition"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Tumbling",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fixed length",
+         "strong": true
+        },
+        {
+         "text": "; every event belongs to "
+        },
+        {
+         "text": "exactly one",
+         "strong": true
+        },
+        {
+         "text": " window"
+        }
+       ],
+       [
+        {
+         "text": "1-minute windows: 10:03:00–10:03:59, 10:04:00–10:04:59, … Assign an event to a window by rounding its timestamp down to the minute"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Hopping",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Fixed length",
+         "strong": true
+        },
+        {
+         "text": ", but windows "
+        },
+        {
+         "text": "overlap",
+         "strong": true
+        },
+        {
+         "text": " to give smoothing"
+        }
+       ],
+       [
+        {
+         "text": "5-minute windows that hop every 1 minute: 10:03–10:07, 10:04–10:08, … Implemented by computing 1-minute tumbling windows and aggregating several adjacent ones"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Sliding",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Any span of the given length, wherever it starts, so events count together if they're "
+        },
+        {
+         "text": "close enough in time",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Two events at 11:02:50 and 11:06:10 fall in the same 5-minute sliding window, even though they're in different calendar minutes. Implemented by buffering events sorted by time and dropping old ones as they expire"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Session",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Variable length",
+         "strong": true
+        },
+        {
+         "text": ": one user's bursts of activity, closed after a gap with "
+        },
+        {
+         "text": "no activity",
+         "strong": true
+        },
+        {
+         "text": " (say 30 minutes)"
+        }
+       ],
+       [
+        {
+         "text": "Counting \"visits\" to a website"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Four window types on a timeline. Tumbling windows are back-to-back fixed blocks. Hopping windows are fixed blocks that overlap and start at regular steps. A sliding window moves continuously, covering any span of the given length. Session windows have variable length and end after a gap of inactivity.",
+     "caption": "Tumbling, hopping, sliding and session windows.",
+     "nodes": [
+      {
+       "id": "t",
+       "label": "Tumbling",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "[0–1) [1–2) [2–3)"
+      },
+      {
+       "id": "h",
+       "label": "Hopping",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "[0–5) [1–6) [2–7) …"
+      },
+      {
+       "id": "s",
+       "label": "Sliding",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "any 5-min span"
+      },
+      {
+       "id": "se",
+       "label": "Session",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "until 30 min idle"
+      }
+     ],
+     "edges": []
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Waiting for stragglers",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The longer a window stays open for late events, the more accurate its result, but the later it's published and the more state the processor holds. Closing early gives timely results that may need correcting. Watermarks and allowed-lateness settings let you pick the balance explicitly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reasoning-about-time-and-windows.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 114,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batch jobs use timestamps in the data and are deterministic; many stream processors default to processing time, which misleads whenever there's lag."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event time (when it happened) and processing time (when it was handled) differ due to queueing, faults, restarts and replay; processing-time windows can invent spikes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "With event time, you never know a window is complete: ignore stragglers (and monitor them) or publish corrections; watermarks express \"no earlier events expected\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Device clocks are untrustworthy: record occurred and sent times by device clock and received time by server clock, and correct by the offset."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Window types: tumbling (fixed, non-overlapping), hopping (fixed, overlapping), sliding (events within an interval of each other), session (grouped until inactivity)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reasoning-about-time-and-windows.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 11 · Reasoning About Time; Event time versus processing time; Knowing when you're ready; Whose clock are you using, anyway?; Types of windows · pp. 468–472"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

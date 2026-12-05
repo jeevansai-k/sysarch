@@ -4,13 +4,847 @@
  "track": "part-5",
  "module": "stream-processing",
  "title": "Fault tolerance: micro-batching, checkpoints, idempotence",
- "summary": "",
+ "summary": "Stream jobs can't restart from scratch, so they need other ways to give exactly-once effects. Micro-batching and checkpointing bound what's redone; atomic commits within the framework, idempotent writes and rebuildable state handle side effects and recovery.",
  "core": true,
  "order": 171,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1097,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "stream-joins",
+  "distributed-transactions-in-practice"
+ ],
+ "sections": [
+  {
+   "id": "fault-tolerance-micro-batching-checkpoints-idempotence.overview",
+   "title": "Fault tolerance: micro-batching, checkpoints, idempotence",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 107,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batch processing has an easy answer to crashes (Lesson 5.1.6). A task dies, so you run it again on the same unchanged input and throw away whatever the dead attempt wrote. Nobody downstream ever sees the duplicate work. The outcome looks as though each input record had been handled "
+      },
+      {
+       "text": "once and only once",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stream processors want that same outcome. The common names are "
+      },
+      {
+       "text": "exactly-once",
+       "strong": true
+      },
+      {
+       "text": " or, more honestly, "
+      },
+      {
+       "text": "effectively-once",
+       "strong": true
+      },
+      {
+       "text": " processing: records may be processed more than once internally, but their "
+      },
+      {
+       "text": "effects",
+       "strong": true
+      },
+      {
+       "text": " count once. The batch trick doesn't transfer directly, though. You can't hold back all output until a never-ending job \"finishes\". Four techniques fill the gap."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerance-micro-batching-checkpoints-idempotence.1-cut-the-stream-into-pieces-you-can-redo",
+   "title": "1. Cut the stream into pieces you can redo",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 234,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Micro-batching",
+       "strong": true
+      },
+      {
+       "text": ", popularised by "
+      },
+      {
+       "text": "Spark Streaming",
+       "strong": true
+      },
+      {
+       "text": ", slices the stream into tiny batches, perhaps a second long, and runs each as a small batch job. A failed micro-batch is simply rerun."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batch size is a dial. Tiny batches mean lots of per-batch scheduling overhead; big ones mean results arrive later. Note that micro-batching quietly imposes a "
+      },
+      {
+       "text": "tumbling window",
+       "strong": true
+      },
+      {
+       "text": " the size of one batch, by processing time; anything needing longer windows must carry state from batch to batch."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Flink",
+       "strong": true
+      },
+      {
+       "text": " uses "
+      },
+      {
+       "text": "checkpoints",
+       "strong": true
+      },
+      {
+       "text": " instead. Special "
+      },
+      {
+       "text": "barrier",
+       "strong": true
+      },
+      {
+       "text": " markers are injected into the input streams and travel along with the records. When an operator sees a barrier, it saves a "
+      },
+      {
+       "text": "snapshot of its state",
+       "strong": true
+      },
+      {
+       "text": " (and the input positions it has reached) to durable storage. After a crash, the whole job "
+      },
+      {
+       "text": "rolls back to the latest complete checkpoint",
+       "strong": true
+      },
+      {
+       "text": ": operators reload their saved state, input is re-read from the recorded positions, and anything emitted after that checkpoint is discarded. Barriers play a role like micro-batch boundaries, without forcing a window size on you."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Checkpoint barriers flow through the stream between records. When an operator receives a barrier, it saves its state to durable storage. After a crash, the job restarts from the last completed checkpoint and replays input from the corresponding offsets, discarding output produced after that checkpoint.",
+     "caption": "Barriers trigger state snapshots; recovery rewinds to the last one.",
+     "nodes": [
+      {
+       "id": "src",
+       "label": "Source",
+       "kind": "queue",
+       "row": 0,
+       "col": 0,
+       "note": "Kafka offsets"
+      },
+      {
+       "id": "op",
+       "label": "Operator",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "state"
+      },
+      {
+       "id": "sink",
+       "label": "Sink",
+       "kind": "store",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "ck",
+       "label": "Durable checkpoint",
+       "kind": "db",
+       "row": 1,
+       "col": 1,
+       "note": "state + input offsets"
+      }
+     ],
+     "edges": [
+      {
+       "from": "src",
+       "to": "op",
+       "label": "records | barrier | records"
+      },
+      {
+       "from": "op",
+       "to": "sink"
+      },
+      {
+       "from": "op",
+       "to": "ck",
+       "label": "on barrier: snapshot",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Both approaches work perfectly "
+      },
+      {
+       "text": "inside",
+       "strong": true
+      },
+      {
+       "text": " the framework. The trouble starts at its "
+      },
+      {
+       "text": "edges",
+       "strong": true
+      },
+      {
+       "text": ". Suppose that after the last checkpoint the job emailed a customer, charged a card or updated another database. Rolling the job back leaves all of that in place. After recovery, it does it "
+      },
+      {
+       "text": "again",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why isn't checkpointing alone enough for exactly-once results when a stream job sends emails?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Checkpoints are too slow"
+       }
+      ],
+      [
+       {
+        "text": "After a crash the job replays from the last checkpoint, and emails already sent since then would be sent again; external side effects can't be discarded"
+       }
+      ],
+      [
+       {
+        "text": "Emails can't be checkpointed"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Rewinding state doesn't un-send messages to the outside world."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerance-micro-batching-checkpoints-idempotence.2-commit-everything-together",
+   "title": "2. Commit everything together",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 128,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For effects to count exactly once, everything that results from handling an input must "
+      },
+      {
+       "text": "happen together or not at all",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "output records sent onward (to other operators, brokers, email or notification services),"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "writes to databases,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "updates to the operator's own state,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "and "
+         },
+         {
+          "text": "marking the input as consumed",
+          "strong": true
+         },
+         {
+          "text": " (advancing the consumer offset)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's an "
+      },
+      {
+       "text": "atomic commit",
+       "strong": true
+      },
+      {
+       "text": " across all of those, the problem from Lesson 3.6.9. Spanning arbitrary external systems with XA is fragile and slow (Lesson 3.6.10). But if the framework "
+      },
+      {
+       "text": "owns",
+       "strong": true
+      },
+      {
+       "text": " both the messaging and the state, it can run an efficient commit protocol "
+      },
+      {
+       "text": "internally",
+       "strong": true
+      },
+      {
+       "text": ", and amortise its cost by committing many input records per transaction. "
+      },
+      {
+       "text": "Kafka's transactions",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Google Cloud Dataflow",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "VoltDB",
+       "strong": true
+      },
+      {
+       "text": " work this way: offsets, state and output topics are committed atomically."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerance-micro-batching-checkpoints-idempotence.3-make-repeats-harmless",
+   "title": "3. Make repeats harmless",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 189,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The other route avoids transactions entirely: arrange things so that doing something twice has the "
+      },
+      {
+       "text": "same effect as doing it once",
+       "strong": true
+      },
+      {
+       "text": ". Such operations are "
+      },
+      {
+       "text": "idempotent",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"Set product 7731's stock to 12\" is idempotent: repeating it changes nothing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"Decrease stock by 1\" is not: repeating it decreases it again."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-idempotent updates can often be "
+      },
+      {
+       "text": "made",
+       "strong": true
+      },
+      {
+       "text": " idempotent with a little bookkeeping. Kafka gives each message a fixed, ever-increasing "
+      },
+      {
+       "text": "offset",
+       "strong": true
+      },
+      {
+       "text": " within its partition. When the job writes to an external database, it stores the "
+      },
+      {
+       "text": "offset of the message responsible",
+       "strong": true
+      },
+      {
+       "text": " next to the data. On replay, it sees that this offset has already been applied and skips it."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "on message m (partition p, offset o):\n    if db.last_offset(p) >= o: skip            # already applied\n    db.update(key, value, last_offset(p) = o)  # one atomic write"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is cheap, but it rests on assumptions worth stating out loud:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "After a failure, the replacement must see the "
+         },
+         {
+          "text": "same messages in the same order",
+          "strong": true
+         },
+         {
+          "text": ", which a log-based broker provides (Lesson 5.2.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Processing must be "
+         },
+         {
+          "text": "deterministic",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 5.1.8)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only one",
+          "strong": true
+         },
+         {
+          "text": " processor may be updating a given value. If a \"dead\" node is actually just paused and wakes up, it could interfere, so failover may need "
+         },
+         {
+          "text": "fencing tokens",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.5.7)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storm's Trident uses a similar scheme for its state."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerance-micro-batching-checkpoints-idempotence.4-get-state-back-after-a-crash",
+   "title": "4. Get state back after a crash",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 335,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Windowed counts, running averages, and the local tables used for enrichment joins (Lesson 5.2.8) are all "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": ", and state must survive a crash. Choices:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep it in a remote, replicated database.",
+          "strong": true
+         },
+         {
+          "text": " Durable, but a network call per message is slow."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep it local and replicate it in the background",
+          "strong": true
+         },
+         {
+          "text": ", so a replacement task can pick it up:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Flink writes periodic "
+            },
+            {
+             "text": "state snapshots",
+             "strong": true
+            },
+            {
+             "text": " to durable storage such as HDFS or S3."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Kafka Streams and Samza send every state change to a "
+            },
+            {
+             "text": "log-compacted changelog topic",
+             "strong": true
+            },
+            {
+             "text": "; a new task replays that topic to rebuild the state (CDC applied to the processor's own state)."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "VoltDB processes each input on "
+            },
+            {
+             "text": "several nodes",
+             "strong": true
+            },
+            {
+             "text": " redundantly, so a replica already has the state (Lesson 3.4.7)."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Don't save it at all; recompute it.",
+          "strong": true
+         },
+         {
+          "text": " A five-minute window can be rebuilt by replaying five minutes of input. A local copy of a database table can be rebuilt from its compacted change topic (Lesson 5.2.3)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which is best depends on the hardware. On some infrastructure, reading over the network is as fast as local disk; on others it's far slower. There's no single right answer, and the balance shifts as storage and networking change."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Exactly-once in streams",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Framework-internal transactions give clean exactly-once effects but only within systems that participate. Idempotent writes keyed by input offsets work with external stores at low cost, but need deterministic, ordered replay and protection against zombie nodes. Either way, state must be checkpointed, replicated or rebuildable."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A stream job increments per-product counters in an external database and occasionally double-counts after restarts. How can idempotence fix this?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Store, alongside each counter (or per partition), the offset of the last input message applied. When processing a message, check whether its offset has already been applied and skip it if so; otherwise apply the increment and update the stored offset in the same atomic write. Replays after a restart then have no effect, provided messages are replayed in the same order and only one node writes each key (using fencing on failover)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerance-micro-batching-checkpoints-idempotence.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The goal is effectively-once results: every record's effect counts once, despite internal retries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Micro-batching (Spark Streaming) and barrier-triggered checkpoints (Flink) let a framework roll back and redo work internally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "External side effects need more: atomic commit of outputs, state changes and offsets, run inside the framework (Kafka transactions, Dataflow, VoltDB)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Idempotent writes, keyed by input offsets, give the same result cheaply, if replay is ordered and deterministic and zombies are fenced off."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "State survives via snapshots, changelog topics, redundant processing, or recomputation from input."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fault-tolerance-micro-batching-checkpoints-idempotence.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 11 · Fault Tolerance; Microbatching and checkpointing; Atomic commit revisited; Idempotence; Rebuilding state after a failure · pp. 476–479"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
