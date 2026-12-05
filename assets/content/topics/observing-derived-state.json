@@ -4,13 +4,831 @@
  "track": "part-5",
  "module": "the-future-of-data-systems",
  "title": "Observing derived state",
- "summary": "",
+ "summary": "Every system splits work between a write path, done ahead of time, and a read path, done on request; caches, indexes and views move that boundary. Extending the write path all the way to the user's screen gives live, offline-capable apps, and treating reads as events captures causality and enables cross-partition queries.",
  "core": false,
  "order": 175,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1158,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "designing-applications-around-dataflow"
+ ],
+ "sections": [
+  {
+   "id": "observing-derived-state.overview",
+   "title": "Observing derived state",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.3.3 was about "
+      },
+      {
+       "text": "producing",
+       "strong": true
+      },
+      {
+       "text": " derived data. This one looks at the other end: "
+      },
+      {
+       "text": "reading",
+       "strong": true
+      },
+      {
+       "text": " it, and how far the dataflow idea can reach."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observing-derived-state.two-paths-one-boundary",
+   "title": "Two paths, one boundary",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 275,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a product search feature."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "write path",
+          "strong": true
+         },
+         {
+          "text": " is everything done "
+         },
+         {
+          "text": "in advance",
+          "strong": true
+         },
+         {
+          "text": ", as soon as data arrives: a new product is added, the indexer tokenises its description and updates the search index. This work happens whether or not anyone ever searches."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "read path",
+          "strong": true
+         },
+         {
+          "text": " is everything done "
+         },
+         {
+          "text": "on demand",
+          "strong": true
+         },
+         {
+          "text": ", when a shopper types a query: look up terms in the index, rank, return results."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Derived data sits exactly where the two paths "
+      },
+      {
+       "text": "meet",
+       "strong": true
+      },
+      {
+       "text": ". Where you put that meeting point is a design choice, a trade-off between work done eagerly and work done lazily."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Option"
+       }
+      ],
+      [
+       {
+        "text": "Write path does"
+       }
+      ],
+      [
+       {
+        "text": "Read path does"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "No index"
+        }
+       ],
+       [
+        {
+         "text": "Just store products"
+        }
+       ],
+       [
+        {
+         "text": "Scan every product's text on each search: cheap writes, very slow reads"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Search index"
+        }
+       ],
+       [
+        {
+         "text": "Update the inverted index"
+        }
+       ],
+       [
+        {
+         "text": "Look up a few terms, intersect lists: moderate on both"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Precomputed results"
+        }
+       ],
+       [
+        {
+         "text": "Run "
+        },
+        {
+         "text": "every possible",
+         "em": true
+        },
+        {
+         "text": " query and store the answers"
+        }
+       ],
+       [
+        {
+         "text": "Return the stored answer: instant reads, impossible writes (infinite queries)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Cache of popular queries"
+        }
+       ],
+       [
+        {
+         "text": "Keep answers for the top 10,000 queries up to date"
+        }
+       ],
+       [
+        {
+         "text": "Serve those instantly; fall back to the index for the rest"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "cache",
+       "strong": true
+      },
+      {
+       "text": ", an "
+      },
+      {
+       "text": "index",
+       "strong": true
+      },
+      {
+       "text": " and a "
+      },
+      {
+       "text": "materialised view",
+       "strong": true
+      },
+      {
+       "text": " all do the same thing: "
+      },
+      {
+       "text": "shift work from the read path to the write path",
+       "strong": true
+      },
+      {
+       "text": ", spending effort on writes to save it on reads. You saw a concrete example in Lesson 4.5.3: fan-out on write builds each reader's home timeline ahead of time; fan-out on read assembles it on request; the hybrid treats famous authors differently."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In terms of write path and read path, what do caches, indexes and materialised views have in common?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They all slow down writes and reads equally"
+       }
+      ],
+      [
+       {
+        "text": "They move work from the read path to the write path, doing work in advance so reads are cheaper"
+       }
+      ],
+      [
+       {
+        "text": "They remove the need for a database"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each precomputes something when data is written so queries do less."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observing-derived-state.taking-the-write-path-to-the-screen",
+   "title": "Taking the write path to the screen",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 295,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Traditional web apps stop the write path at the "
+      },
+      {
+       "text": "server",
+       "strong": true
+      },
+      {
+       "text": ". The browser asks; the server answers; the page shows a snapshot that goes stale the moment it's drawn. To see changes, the user (or the app) has to ask again."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Several trends push the boundary further out:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rich clients",
+          "strong": true
+         },
+         {
+          "text": " such as single-page web apps and mobile apps hold much of their "
+         },
+         {
+          "text": "data locally",
+          "strong": true
+         },
+         {
+          "text": " and redraw from it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Offline-first",
+          "strong": true
+         },
+         {
+          "text": " apps work without a network and sync later (Lesson 3.1.6). The device holds a "
+         },
+         {
+          "text": "local database",
+          "strong": true
+         },
+         {
+          "text": " that's effectively a "
+         },
+         {
+          "text": "replica",
+          "strong": true
+         },
+         {
+          "text": " of the user's part of the server's data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Server push",
+          "strong": true
+         },
+         {
+          "text": " over WebSocket or server-sent events (Lesson 4.6.2) lets servers tell clients about changes as they happen."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Combine them and the device becomes the "
+      },
+      {
+       "text": "last stage of a dataflow pipeline",
+       "strong": true
+      },
+      {
+       "text": ". The server "
+      },
+      {
+       "text": "pushes",
+       "strong": true
+      },
+      {
+       "text": " state changes to the device, which updates its local copy and re-renders. The screen is just one more "
+      },
+      {
+       "text": "materialised view",
+       "strong": true
+      },
+      {
+       "text": ", kept current by a subscription, all the way from the original write to the pixels."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A user action writes an event to the server's log. Stream processors update derived state, and the changes are pushed over a persistent connection to each subscribed device, which updates its local database and re-renders the screen.",
+     "caption": "The write path can end at the user's screen.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "User A's action",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "log",
+       "label": "Event log",
+       "kind": "queue",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "sp",
+       "label": "Stream processors",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "push",
+       "label": "Push channel",
+       "kind": "lb",
+       "row": 1,
+       "col": 2,
+       "note": "WebSocket / SSE"
+      },
+      {
+       "id": "dev",
+       "label": "User B's device",
+       "kind": "client",
+       "row": 1,
+       "col": 3,
+       "note": "local DB → UI"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "sp"
+      },
+      {
+       "from": "sp",
+       "to": "push"
+      },
+      {
+       "from": "push",
+       "to": "dev"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What happens when the device goes offline? Its consumer "
+      },
+      {
+       "text": "offset",
+       "strong": true
+      },
+      {
+       "text": " stops advancing. When it reconnects, it resumes from where it left off, exactly like a stream consumer catching up on a log (Lesson 5.2.2). Each device is a consumer that happens to be small and occasionally disconnected."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some frameworks already work this way: UI state managers such as Redux model the interface as a function of a stream of events; real-time databases such as Firebase and Meteor-style sync, and collaborative editors built on CRDTs, push changes all the way to clients. Most server infrastructure, though, still assumes request–response: databases answer queries but don't let you "
+      },
+      {
+       "text": "subscribe",
+       "strong": true
+      },
+      {
+       "text": " to changes in their results. Getting end-to-end change streams needs that kind of support throughout the stack."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observing-derived-state.reads-are-events-too",
+   "title": "Reads are events too",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 422,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So far, writes travel through logs while reads are point-in-time queries. But you can treat a "
+      },
+      {
+       "text": "read request",
+       "strong": true
+      },
+      {
+       "text": " as an "
+      },
+      {
+       "text": "event",
+       "strong": true
+      },
+      {
+       "text": " too: log it, send it through the stream processor, and let the processor reply to it. What you've built is a "
+      },
+      {
+       "text": "join",
+       "strong": true
+      },
+      {
+       "text": ": a stream of questions matched against a table of answers (Lesson 5.2.8)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why bother?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Causality and auditing.",
+          "strong": true
+         },
+         {
+          "text": " If reads are logged, you can see exactly what each user "
+         },
+         {
+          "text": "saw",
+          "strong": true
+         },
+         {
+          "text": " before they decided something. If a shopper later disputes an order, you know which price and stock level they were shown."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reproducibility",
+          "strong": true
+         },
+         {
+          "text": ", useful for debugging and for analysing what users experienced."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cost:",
+          "strong": true
+         },
+         {
+          "text": " logging every read takes storage and I/O; many systems sample instead."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Queries across partitions"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Treating queries as streams also helps when a question spans "
+      },
+      {
+       "text": "many partitions",
+       "strong": true
+      },
+      {
+       "text": ". Example: "
+      },
+      {
+       "text": "fraud screening",
+       "strong": true
+      },
+      {
+       "text": " for a card payment. To assess risk, you want the reputation scores of the card, the IP address, the device, the delivery address and the merchant, each stored in a "
+      },
+      {
+       "text": "different partition",
+       "strong": true
+      },
+      {
+       "text": " (or different store) because each is keyed differently."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Instead of a client fanning out queries and merging results, send the payment request "
+      },
+      {
+       "text": "through the dataflow",
+       "strong": true
+      },
+      {
+       "text": ": it visits each relevant partition, picks up the score there, and the partial results are "
+      },
+      {
+       "text": "combined",
+       "strong": true
+      },
+      {
+       "text": " downstream into a single verdict. Storm's distributed RPC offers something like this; it amounts to building a small query engine out of stream operators. MPP databases do the same internally for their queries (Lesson 3.2.6). It's an unusual design, but useful when the work is too custom for an off-the-shelf engine."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Where to put the boundary",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Doing more on the write path (indexes, caches, pushing to devices) makes reads fast and UIs live, but costs storage and work for data nobody may read. Doing more on the read path keeps writes cheap and data fresh, but makes every query slower. Choose based on read/write ratios and freshness needs."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A note-taking app wants changes made on a laptop to appear on the user's phone within a second, and to work offline. How do the ideas in this lesson apply?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Treat each device as a consumer at the end of the dataflow: keep a local database on the phone as a replica of the user's notes, push changes from the server over a persistent connection, and apply them to the local copy so the UI re-renders. When offline, the phone stops at its last offset and catches up from there on reconnect; local edits are sent as events and merged (e.g. with CRDTs) when back online."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observing-derived-state.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 109,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The write path does work in advance; the read path does work on request; derived data sits where they meet."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Caches, indexes and materialised views shift work from reads to writes; the right balance depends on the workload (as with fan-out on write vs read)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rich, offline-capable clients plus server push can extend the write path to the device, making the UI a continuously updated view."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Offline devices resume from their last offset like any log consumer; end-to-end change subscriptions still lack support in many databases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reads can be logged as events and joined against state, which records what users saw and enables multi-partition queries such as fraud scoring."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observing-derived-state.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 12 · Observing Derived State; Materialized views and caching; Stateful, offline-capable clients; Pushing state changes to clients; End-to-end event streams; Reads are events too; Multi-partition data processing · pp. 509–515"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,856 @@
  "track": "part-5",
  "module": "the-future-of-data-systems",
  "title": "Designing applications around dataflow",
- "summary": "",
+ "summary": "Treat application code as functions that turn one dataset into another, run by stream processors, with state kept apart in databases. Services that subscribe to the data they need, instead of querying each other per request, are faster and more fault-tolerant, and keep derived state current automatically.",
  "core": false,
  "order": 174,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1021,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "unbundling-the-database"
+ ],
+ "sections": [
+  {
+   "id": "designing-applications-around-dataflow.overview",
+   "title": "Designing applications around dataflow",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the data systems of a whole company form one big \"unbundled database\", what does "
+      },
+      {
+       "text": "application code",
+       "strong": true
+      },
+      {
+       "text": " become? This lesson suggests a way of building applications that leans into that view."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "designing-applications-around-dataflow.a-build-system-for-data",
+   "title": "A build system for data",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 188,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Think about how a build tool such as "
+      },
+      {
+       "text": "make",
+       "code": true
+      },
+      {
+       "text": " works. You declare that "
+      },
+      {
+       "text": "app.bin",
+       "code": true
+      },
+      {
+       "text": " is produced from "
+      },
+      {
+       "text": "main.o",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "util.o",
+       "code": true
+      },
+      {
+       "text": ", which are produced from "
+      },
+      {
+       "text": "main.c",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "util.c",
+       "code": true
+      },
+      {
+       "text": ". When you edit "
+      },
+      {
+       "text": "util.c",
+       "code": true
+      },
+      {
+       "text": ", the tool knows exactly which outputs are stale and rebuilds only those. You never write \"remember to recompile util.o\"; the dependency graph does it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data can work the same way. When one dataset is derived from another, there's a "
+      },
+      {
+       "text": "transformation function",
+       "strong": true
+      },
+      {
+       "text": " between them, and ideally the system "
+      },
+      {
+       "text": "re-runs it automatically",
+       "strong": true
+      },
+      {
+       "text": " whenever the input changes. Some familiar derivations:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Derived dataset"
+       }
+      ],
+      [
+       {
+        "text": "Derivation function"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "A secondary index"
+        }
+       ],
+       [
+        {
+         "text": "Pick out the indexed column, sort by it"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "A full-text search index"
+        }
+       ],
+       [
+        {
+         "text": "Tokenise, normalise (lowercase, stem, synonyms), build an inverted index"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "A recommendation model"
+        }
+       ],
+       [
+        {
+         "text": "Extract features, train, then score users"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "A cache"
+        }
+       ],
+       [
+        {
+         "text": "Aggregate data into exactly the shape a screen displays"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The first is so standard that databases build it in ("
+      },
+      {
+       "text": "CREATE INDEX",
+       "code": true
+      },
+      {
+       "text": "). The others involve "
+      },
+      {
+       "text": "application-specific logic",
+       "strong": true
+      },
+      {
+       "text": ": which language rules to use, which features matter, what the UI looks like. That's where databases' built-in machinery runs out, and where general application code must take over."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "designing-applications-around-dataflow.keep-code-and-state-apart",
+   "title": "Keep code and state apart",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Databases have long let you run code inside them: triggers, stored procedures, user-defined functions. But they're poor "
+      },
+      {
+       "text": "deployment environments",
+       "strong": true
+      },
+      {
+       "text": " for application code. Versioning, dependency management, testing, monitoring, scaling and rolling upgrades are all far easier with ordinary services than with code living inside the database server."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Today's typical arrangement splits responsibilities:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateless application code",
+          "strong": true
+         },
+         {
+          "text": " runs on general-purpose infrastructure (containers, cluster schedulers) that's good at deploying, scaling and restarting it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Durable state",
+          "strong": true
+         },
+         {
+          "text": " lives in databases, which are good at keeping it safe."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's a sound division. Its weakness is that most databases are "
+      },
+      {
+       "text": "passive",
+       "strong": true
+      },
+      {
+       "text": ": if a record changes, nobody is told unless they poll. Something has to carry changes from the state layer to the code that derives new data from it. That something is the "
+      },
+      {
+       "text": "stream",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why are databases usually a poor place to run complex application logic?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They can't execute code at all"
+       }
+      ],
+      [
+       {
+        "text": "Deploying, versioning, testing, monitoring and scaling code is much harder inside a database server than in ordinary application infrastructure"
+       }
+      ],
+      [
+       {
+        "text": "Databases are always read-only"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stored procedures and triggers lack the tooling that ordinary services enjoy."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "designing-applications-around-dataflow.dataflow-reacting-to-change",
+   "title": "Dataflow: reacting to change",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 167,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Put the pieces together:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "State changes",
+          "strong": true
+         },
+         {
+          "text": " are captured as streams (CDC from a database, or events from event sourcing)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Application code",
+          "strong": true
+         },
+         {
+          "text": " runs as "
+         },
+         {
+          "text": "stream processors",
+          "strong": true
+         },
+         {
+          "text": ": functions that consume those changes and produce outputs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Outputs",
+          "strong": true
+         },
+         {
+          "text": " are written to other stores (or further streams), which other processors consume in turn."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is "
+      },
+      {
+       "text": "dataflow",
+       "strong": true
+      },
+      {
+       "text": " programming: you describe how each piece of state derives from others, and the platform keeps everything up to date as changes flow through. Unlike traditional transactions on mutable state, it relies on a few disciplined properties:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Order matters.",
+          "strong": true
+         },
+         {
+          "text": " Changes must be applied in the order they happened, so the log needs to be ordered (per partition, at least)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Faults are expected.",
+          "strong": true
+         },
+         {
+          "text": " Losing one message would leave derived state permanently wrong, so processing must be durable and retried, and therefore idempotent (Lesson 5.2.9)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code stays deterministic,",
+          "strong": true
+         },
+         {
+          "text": " so replays give the same answers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batch reprocessing fills in the history; streams keep things current. Together they let derived state be "
+      },
+      {
+       "text": "rebuilt",
+       "strong": true
+      },
+      {
+       "text": " any time the derivation logic changes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "designing-applications-around-dataflow.subscribe-instead-of-asking",
+   "title": "Subscribe instead of asking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 365,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here's where dataflow pays off for ordinary services. Take a shop's "
+      },
+      {
+       "text": "order service",
+       "strong": true
+      },
+      {
+       "text": ". To accept an order, it must know whether the item is "
+      },
+      {
+       "text": "in stock",
+       "strong": true
+      },
+      {
+       "text": ", which the "
+      },
+      {
+       "text": "inventory service",
+       "strong": true
+      },
+      {
+       "text": " owns."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The request–response way.",
+       "strong": true
+      },
+      {
+       "text": " On every order, call the inventory service over the network: \"how many units of 7731 do you have?\". That adds a network round trip to every order, and if inventory is slow or down, ordering is slow or down too."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The dataflow way.",
+       "strong": true
+      },
+      {
+       "text": " The order service "
+      },
+      {
+       "text": "subscribes",
+       "strong": true
+      },
+      {
+       "text": " to the inventory service's change stream (stock levels by product), keeps a "
+      },
+      {
+       "text": "local copy",
+       "strong": true
+      },
+      {
+       "text": " of current stock in its own database, and checks it locally when an order arrives. That's the stream–table join from Lesson 5.2.8."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On the left, the order service calls the inventory service synchronously for every order. On the right, the inventory service publishes stock changes to a stream; the order service consumes them into a local table and checks stock locally when an order arrives.",
+     "caption": "Ask on every request, or keep a subscribed local copy.",
+     "nodes": [
+      {
+       "id": "o1",
+       "label": "Order service",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "calls per order"
+      },
+      {
+       "id": "i1",
+       "label": "Inventory service",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "i2",
+       "label": "Inventory service",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "s",
+       "label": "Stock change stream",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "o2",
+       "label": "Order service",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "local stock table"
+      }
+     ],
+     "edges": [
+      {
+       "from": "o1",
+       "to": "i1",
+       "label": "how many?",
+       "dir": "both"
+      },
+      {
+       "from": "i2",
+       "to": "s"
+      },
+      {
+       "from": "s",
+       "to": "o2"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The dataflow version is:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Faster",
+          "strong": true
+         },
+         {
+          "text": ": the check is a local lookup, not a network call."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "More robust",
+          "strong": true
+         },
+         {
+          "text": ": an inventory outage doesn't stop orders from being accepted against the latest known stock (though you must decide what to do when that stock is stale, Lesson 5.3.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Better isolated",
+          "strong": true
+         },
+         {
+          "text": ": the inventory team can redeploy freely."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It has a subtlety: the local copy is "
+      },
+      {
+       "text": "time-dependent",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.2.8). If stock changes after an order is checked but before it's processed downstream, which value counts? When reprocessing, you'd want the stock "
+      },
+      {
+       "text": "as of",
+       "strong": true
+      },
+      {
+       "text": " the order's time, which means keeping versions. These are the same questions as in stream joins, because this "
+      },
+      {
+       "text": "is",
+       "em": true
+      },
+      {
+       "text": " a stream join."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Request–response vs subscribing to changes",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Calling another service per request is simple and always current, but adds latency and couples availability. Subscribing to its change stream gives fast, local, fault-tolerant reads, at the cost of slightly stale data, storage for the local copy, and care with time-dependent joins."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A pricing service needs each product's current promotion, owned by the marketing service. Compare calling marketing per request with subscribing to its change stream."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Calling per request always gets the latest promotion but adds a network round trip to every pricing request and makes pricing fail or slow down when marketing does. Subscribing keeps a local, CDC-fed copy of promotions, so lookups are local and pricing survives marketing outages, at the cost of brief staleness, local storage, and needing versioned data if historical prices must be recomputed."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "designing-applications-around-dataflow.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Derived datasets (indexes, search, models, caches) are outputs of derivation functions, like a build system rebuilding stale outputs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Standard derivations are built into databases; application-specific ones need general code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep stateless code in application infrastructure and durable state in databases; streams connect the two by delivering changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dataflow applications consume ordered change streams with deterministic, fault-tolerant, idempotent processors, and write derived state onward."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Services that subscribe to other services' changes (keeping a local copy) are faster and more robust than per-request calls, but must handle time-dependent data."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "designing-applications-around-dataflow.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 12 · Designing Applications Around Dataflow; Application code as a derivation function; Separation of application code and state; Dataflow: Interplay between state changes and application code; Stream processors and services · pp. 504–510"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

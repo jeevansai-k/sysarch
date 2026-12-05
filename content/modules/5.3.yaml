@@ -1,0 +1,61 @@
+summary: |
+  **Integration:** no tool fits every access pattern, so derive all stores from one ordered log of truth instead of dual writes or XA. Total order is hard beyond one leader; causal order is often enough. Batch and stream are both deterministic pipelines; reprocessing enables gradual, reversible migrations; unified engines replace the lambda architecture.
+
+  **Unbundling:** a database bundles indexes, views and replication; across a company, pipelines play that role and specialised stores act as indexes. Federation unifies reads; logs unify writes and keep faults and teams decoupled. Unbundle only for breadth.
+
+  **Dataflow apps:** application code as derivation functions; stateless code apart from state; services subscribe to changes instead of calling per request. Caches and indexes move work to the write path, which can extend to devices; reads can be events.
+
+  **Correctness:** duplicates slip between layers, so use end-to-end request IDs (the end-to-end argument). Enforce constraints by partitioning on the value; split consistency into timeliness and integrity; apologise for rare violations; avoid coordination where possible. Trust, but verify: audit continuously and end to end.
+
+  **Ethics:** predictive systems can exclude, discriminate via proxies, hide accountability and create feedback loops; tracking is surveillance. Collect less, keep less, delete, protect, explain, and consider who could be harmed.
+quiz:
+  - q: What is the most robust way to keep a database, cache and search index consistent?
+    options: [Write to each from the application, Derive all of them from one ordered change log, Use last write wins, Query each on read]
+    answer: 1
+    why: A single order makes derivation deterministic and convergent.
+    lesson: 5.3.1
+  - q: What was the main drawback of the lambda architecture?
+    options: [No fault tolerance, Maintaining the same logic in separate batch and stream systems and merging their outputs, It can't reprocess, It only works offline]
+    answer: 1
+    why: Two codebases and output merging add work and complexity.
+    lesson: 5.3.1
+  - q: What does unbundling a database integrate, compared with federation?
+    options: [Reads, Writes, Indexes only, Backups]
+    answer: 1
+    why: Federation unifies querying; unbundling keeps writes in sync across stores.
+    lesson: 5.3.2
+  - q: Why might an order service subscribe to the inventory service's change stream?
+    options: [To lock inventory, To check stock locally without a network call per order and survive inventory outages, To replace the inventory service, To avoid storing data]
+    answer: 1
+    why: A local, stream-fed copy is fast and decoupled.
+    lesson: 5.3.3
+  - q: What do caches, indexes and materialised views do?
+    options: [Move work from the write path to the read path, Move work from the read path to the write path, Remove both paths, Slow reads down]
+    answer: 1
+    why: They precompute on writes to make reads cheaper.
+    lesson: 5.3.4
+  - q: What prevents a retried payment request from charging a customer twice?
+    options: [TCP retransmission, A client-generated request ID stored with the payment under a uniqueness constraint, Two-phase commit, A bigger timeout]
+    answer: 1
+    why: Only an end-to-end identifier ties retries to one intention.
+    lesson: 5.3.5
+  - q: Which matters more in most applications, timeliness or integrity?
+    options: [Timeliness, Integrity, They're the same, Neither]
+    answer: 1
+    why: Stale data fixes itself; corruption or loss doesn't.
+    lesson: 5.3.6
+  - q: How can a log-based system enforce unique usernames?
+    options: [Accept all and merge, Partition claims by the username and process each partition sequentially, Use LWW, Ask every node]
+    answer: 1
+    why: One ordered decider per value.
+    lesson: 5.3.6
+  - q: Why are event-sourced systems easier to audit?
+    options: [They're faster, Immutable events plus deterministic derivation let you trace and recompute state, They don't need storage, They encrypt everything]
+    answer: 1
+    why: Provenance is explicit and derived state can be checked.
+    lesson: 5.3.7
+  - q: How can a model discriminate even without seeing a protected attribute?
+    options: [It can't, Through proxy features correlated with it, By random chance only, Through encryption]
+    answer: 1
+    why: Postcodes or schools can stand in for protected attributes.
+    lesson: 5.3.8
