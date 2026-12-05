@@ -12,6 +12,8 @@ import 'features/practice/coverage_screen.dart';
 import 'features/practice/exercise_screen.dart';
 import 'features/practice/quiz_screen.dart';
 import 'features/review/review_screens.dart';
+import 'features/search/saved_screen.dart';
+import 'features/search/search_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/today/today_screen.dart';
@@ -125,6 +127,17 @@ GoRouter buildRouter({String initialLocation = '/today'}) => GoRouter(
           ],
         ),
       ],
+    ),
+    GoRoute(
+      path: '/search',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, state) =>
+          SearchScreen(initialQuery: state.uri.queryParameters['q'] ?? ''),
+    ),
+    GoRoute(
+      path: '/saved',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, _) => const SavedScreen(),
     ),
     GoRoute(
       path: '/settings',

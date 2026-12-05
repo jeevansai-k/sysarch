@@ -278,6 +278,8 @@ void main() {
       '/learn/module/$module01',
       '/review',
       '/settings',
+      '/search',
+      '/saved',
       '/learn/topic/$lesson1',
     ]) {
       testWidgets(

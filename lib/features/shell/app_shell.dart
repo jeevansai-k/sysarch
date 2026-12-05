@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../design/layout/adaptive_nav.dart';
 
-/// Tabs: Today, Course, Review and Notes. Keyboard: ⌘/Ctrl+1…n switches tabs, ⌘/Ctrl+, opens Settings.
+/// Tabs: Today, Course, Review and Notes. Keyboard: ⌘/Ctrl+1…n switches tabs,
+/// ⌘/Ctrl+K opens search, ⌘/Ctrl+, opens Settings.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
@@ -54,6 +55,11 @@ class AppShell extends StatelessWidget {
         settings;
     bindings[const SingleActivator(LogicalKeyboardKey.comma, control: true)] =
         settings;
+    void search() => context.push('/search');
+    bindings[const SingleActivator(LogicalKeyboardKey.keyK, meta: true)] =
+        search;
+    bindings[const SingleActivator(LogicalKeyboardKey.keyK, control: true)] =
+        search;
     return CallbackShortcuts(
       bindings: bindings,
       child: FocusScope(
@@ -63,6 +69,7 @@ class AppShell extends StatelessWidget {
           selectedIndex: shell.currentIndex,
           onSelect: _select,
           footer: [
+            (icon: CupertinoIcons.search, label: 'Search', onTap: search),
             (icon: CupertinoIcons.gear, label: 'Settings', onTap: settings),
           ],
           body: shell,

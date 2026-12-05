@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/clock.dart';
 import '../data/content_import/content_importer.dart';
 import '../data/db/app_database.dart';
+import '../data/repositories/bookmarks_repository.dart';
 import '../data/repositories/content_repository.dart';
 import '../data/repositories/notes_repository.dart';
 import '../data/repositories/practice_repository.dart';
 import '../data/repositories/progress_repository.dart';
 import '../data/repositories/review_repository.dart';
+import '../data/repositories/search_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../domain/models/content.dart';
 import '../domain/models/note.dart';
@@ -255,3 +257,29 @@ final reviewSummaryProvider = StreamProvider<ReviewSummary>((ref) async* {
     yield await repo.summary(newPerDay: perDay);
   }
 });
+
+final searchRepositoryProvider = Provider<SearchRepository>(
+  (ref) => SearchRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+final bookmarksRepositoryProvider = Provider<BookmarksRepository>(
+  (ref) => BookmarksRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Every bookmark, newest first.
+final bookmarksProvider = StreamProvider<List<Bookmark>>(
+  (ref) => ref.watch(bookmarksRepositoryProvider).watchAll(),
+);
+
+/// Whether a lesson is saved.
+final lessonSavedProvider = StreamProvider.family<bool, String>(
+  (ref, topicId) => ref
+      .watch(bookmarksRepositoryProvider)
+      .watchIsSaved(BookmarksRepository.lesson, topicId),
+);

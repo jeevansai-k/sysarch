@@ -192,6 +192,15 @@ class _CourseListState extends ConsumerState<_CourseList> {
               separatorInset: 58,
               children: [
                 ListRow(
+                  title: 'Saved lessons',
+                  subtitle: 'Lessons you bookmarked',
+                  leading: TintedIcon(
+                    icon: CupertinoIcons.bookmark,
+                    color: c.tint,
+                  ),
+                  onTap: () => context.push('/saved'),
+                ),
+                ListRow(
                   title: 'Book coverage',
                   subtitle: 'How much of each book you have studied',
                   leading: TintedIcon(icon: CupertinoIcons.book, color: c.tint),
@@ -232,6 +241,13 @@ class _CourseListState extends ConsumerState<_CourseList> {
       title: 'Course',
       controller: _scroll,
       showBack: false,
+      actions: [
+        AppIconButton(
+          icon: CupertinoIcons.search,
+          label: 'Search',
+          onPressed: () => context.push('/search'),
+        ),
+      ],
       maxContentWidth: maxWidth,
       slivers: slivers,
     );

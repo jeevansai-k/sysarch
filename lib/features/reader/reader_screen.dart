@@ -674,6 +674,7 @@ class _ReaderState extends ConsumerState<_Reader> with WidgetsBindingObserver {
                   showBack: widget.embedded ? false : null,
                   maxContentWidth: text.readingMeasure,
                   actions: [
+                    _BookmarkButton(topicId: widget.topic.id),
                     AppIconButton(
                       icon: CupertinoIcons.list_bullet,
                       label: 'Contents',
@@ -789,6 +790,33 @@ class _TextSizePanel extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Saves or unsaves the lesson, with a short confirmation.
+class _BookmarkButton extends ConsumerWidget {
+  const _BookmarkButton({required this.topicId});
+  final String topicId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saved = ref.watch(lessonSavedProvider(topicId)).value ?? false;
+    return AppIconButton(
+      icon: saved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
+      label: saved ? 'Remove from saved' : 'Save lesson',
+      onPressed: () async {
+        final now = await ref
+            .read(bookmarksRepositoryProvider)
+            .toggle('topic', topicId);
+        if (!context.mounted) return;
+        unawaited(HapticFeedback.selectionClick());
+        showToast(
+          context,
+          now ? 'Saved' : 'Removed from saved',
+          icon: now ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
+        );
+      },
     );
   }
 }
