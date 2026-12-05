@@ -1,0 +1,391 @@
+{
+ "id": "distributed-message-queue-exercise",
+ "kind": "design",
+ "title": "Design a distributed message queue",
+ "order": 29,
+ "module": "distributed-message-queue",
+ "relatedTopics": [
+  "queues-vs-event-streams-scope",
+  "messaging-models-topics-partitions-consumer-groups",
+  "storage-write-ahead-log-and-segments",
+  "message-format-batching-producer-flow",
+  "consumer-flow-push-vs-pull-rebalancing",
+  "metadata-coordination-replication-and-in-sync-replicas",
+  "scaling-producers-consumers-brokers",
+  "delivery-semantics-and-advanced-features"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a log-based distributed message queue for a company whose services exchange up to 400,000 messages a second at peak, each about 1 KB. Messages must be kept for seven days, consumed by several independent teams, delivered in order per key, and never lost once acknowledged. Different teams want different delivery guarantees."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "distributed-message-queue-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify the requirements and estimate throughput and storage."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Produce and consume, repeated consumption, "
+      },
+      {
+       "text": "7-day retention",
+       "strong": true
+      },
+      {
+       "text": ", small messages, "
+      },
+      {
+       "text": "ordering per partition",
+       "strong": true
+      },
+      {
+       "text": ", configurable "
+      },
+      {
+       "text": "at-most / at-least / exactly once",
+       "strong": true
+      },
+      {
+       "text": "; tunable for throughput or latency, scalable, durable. 400k × 1 KB ≈ "
+      },
+      {
+       "text": "410 MB/s",
+       "strong": true
+      },
+      {
+       "text": "; 7 days ≈ "
+      },
+      {
+       "text": "248 TB",
+       "strong": true
+      },
+      {
+       "text": ", ×3 replicas ≈ "
+      },
+      {
+       "text": "743 TB",
+       "strong": true
+      },
+      {
+       "text": ", so partition, replicate and keep I/O sequential."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-message-queue-exercise.step-2",
+   "title": "Model and high-level design",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do topics, partitions and consumer groups work, and what are the main components?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Topics split into "
+      },
+      {
+       "text": "partitions",
+       "strong": true
+      },
+      {
+       "text": " across "
+      },
+      {
+       "text": "brokers",
+       "strong": true
+      },
+      {
+       "text": "; key → "
+      },
+      {
+       "text": "hash(key) mod N",
+       "code": true
+      },
+      {
+       "text": " keeps a key's messages ordered. "
+      },
+      {
+       "text": "Consumer groups",
+       "strong": true
+      },
+      {
+       "text": ": each group gets every message; one consumer per partition within a group. Components: producers, consumers, brokers with "
+      },
+      {
+       "text": "data",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": " (offsets) and "
+      },
+      {
+       "text": "metadata",
+       "strong": true
+      },
+      {
+       "text": " storage, and a "
+      },
+      {
+       "text": "coordination service",
+       "strong": true
+      },
+      {
+       "text": " for discovery and controller election."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-message-queue-exercise.step-3",
+   "title": "Storage and message format",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a broker store messages, and what does a message look like?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Per-partition "
+      },
+      {
+       "text": "append-only log",
+       "strong": true
+      },
+      {
+       "text": " split into "
+      },
+      {
+       "text": "segments",
+       "strong": true
+      },
+      {
+       "text": " named by base offset, with an offset index; only the active segment is written; retention deletes whole segments. Sequential I/O and page cache keep it fast. One format on wire, memory and disk (zero-copy): key, value, topic, partition, offset, timestamp, size, CRC."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-message-queue-exercise.step-4",
+   "title": "Producer and consumer flows",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do messages reach the right broker, and how do consumers read and share partitions?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Producer library caches partition → leader metadata, partitions messages, "
+      },
+      {
+       "text": "batches",
+       "strong": true
+      },
+      {
+       "text": " per partition (batch size, linger) and sends straight to leaders. Consumers "
+      },
+      {
+       "text": "pull",
+       "strong": true
+      },
+      {
+       "text": " with long polling. A "
+      },
+      {
+       "text": "coordinator",
+       "strong": true
+      },
+      {
+       "text": " broker per group tracks members by heartbeat; a group leader computes the assignment; "
+      },
+      {
+       "text": "rebalance",
+       "strong": true
+      },
+      {
+       "text": " on join, leave, crash or partition change; resume from committed offset."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-message-queue-exercise.step-5",
+   "title": "Replication and scaling",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you avoid losing data, and how does the system grow?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replication factor 3 on separate brokers and racks; followers pull from the leader; "
+      },
+      {
+       "text": "ISR",
+       "strong": true
+      },
+      {
+       "text": "; committed when all ISR members have it; consumers read up to the high watermark; "
+      },
+      {
+       "text": "acks = all",
+       "strong": true
+      },
+      {
+       "text": " with "
+      },
+      {
+       "text": "min ISR 2",
+       "strong": true
+      },
+      {
+       "text": " for critical topics; new leaders only from the ISR. Offsets in a compacted internal topic. Scale producers freely, consumers up to partitions; replace failed replicas; add brokers by "
+      },
+      {
+       "text": "over-replicating then removing",
+       "strong": true
+      },
+      {
+       "text": "; adding partitions changes key mapping, removing one needs a retention-long drain."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-message-queue-exercise.step-6",
+   "title": "Delivery semantics and extras",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do teams get the guarantees they need, and what extra features would you add?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At most once",
+       "strong": true
+      },
+      {
+       "text": ": no retry, commit before processing. "
+      },
+      {
+       "text": "At least once",
+       "strong": true
+      },
+      {
+       "text": ": ack + retry, commit after processing, idempotent consumers. "
+      },
+      {
+       "text": "Exactly once",
+       "strong": true
+      },
+      {
+       "text": ": idempotent producer (producer ID + sequence numbers), transactions over outputs and offsets, read-committed consumers, idempotency keys for external effects. Extras: "
+      },
+      {
+       "text": "tag filtering",
+       "strong": true
+      },
+      {
+       "text": " in the broker, "
+      },
+      {
+       "text": "delayed messages",
+       "strong": true
+      },
+      {
+       "text": " via delay-level topics or a timing wheel, "
+      },
+      {
+       "text": "retry and dead-letter topics",
+       "strong": true
+      },
+      {
+       "text": ", tiered storage, quotas and access control."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Distinguishes classic queues from log-based streaming and scopes retention, ordering and semantics",
+  "Estimates throughput and storage and concludes partitioning and replication are needed",
+  "Explains topics, partitions, keys and consumer groups correctly",
+  "Chooses segmented append-only logs and justifies sequential I/O",
+  "Defines a message format and uses batching and client-side routing",
+  "Uses pull-based consumers with coordinator-managed rebalancing and committed offsets",
+  "Replicates with leaders, followers and ISR, and explains acks settings",
+  "Covers scaling brokers and partitions safely and all three delivery semantics"
+ ]
+}

@@ -4,13 +4,1060 @@
  "track": "part-5",
  "module": "distributed-message-queue",
  "title": "Delivery semantics and advanced features",
- "summary": "",
+ "summary": "At-most-once, at-least-once and exactly-once delivery come from how producers retry and acknowledge and when consumers commit offsets. Exactly once needs idempotent producers, transactions and careful consumers. On top of the core design, tags allow broker-side filtering, delay levels or timing wheels support delayed messages, and retry and dead-letter topics handle messages that keep failing.",
  "core": true,
  "order": 187,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1255,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scaling-producers-consumers-brokers",
+  "fault-tolerance-micro-batching-checkpoints-idempotence"
+ ],
+ "sections": [
+  {
+   "id": "delivery-semantics-and-advanced-features.overview",
+   "title": "Delivery semantics and advanced features",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 51,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every message queue promises some "
+      },
+      {
+       "text": "delivery semantics",
+       "strong": true
+      },
+      {
+       "text": ": how many times a message may be processed if things fail. The promise isn't a single switch. It comes from two separate choices that must line up: how the "
+      },
+      {
+       "text": "producer",
+       "strong": true
+      },
+      {
+       "text": " handles acknowledgements and retries, and "
+      },
+      {
+       "text": "when",
+       "strong": true
+      },
+      {
+       "text": " the "
+      },
+      {
+       "text": "consumer",
+       "strong": true
+      },
+      {
+       "text": " commits its offset relative to processing."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.at-most-once",
+   "title": "At most once",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 82,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A message is delivered "
+      },
+      {
+       "text": "zero or one",
+       "strong": true
+      },
+      {
+       "text": " times. It may be lost; it's never duplicated."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producer",
+          "strong": true
+         },
+         {
+          "text": ": sends without waiting for an acknowledgement (acks = 0), or doesn't retry failures."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumer",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "commits the offset first",
+          "strong": true
+         },
+         {
+          "text": ", then processes. If it crashes mid-processing, the new owner of the partition starts after that offset, and the message is never processed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fits data where an occasional gap doesn't matter and duplicates would be worse or pointless: high-frequency metrics, telemetry samples, live location pings that the next ping replaces."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.at-least-once",
+   "title": "At least once",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 98,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A message is delivered "
+      },
+      {
+       "text": "one or more",
+       "strong": true
+      },
+      {
+       "text": " times. It's never lost, but may be duplicated."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producer",
+          "strong": true
+         },
+         {
+          "text": ": waits for an acknowledgement (acks = 1 or all) and "
+         },
+         {
+          "text": "retries",
+          "strong": true
+         },
+         {
+          "text": " on timeout. If the acknowledgement was lost but the write succeeded, the retry creates a duplicate."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumer",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "processes first",
+          "strong": true
+         },
+         {
+          "text": ", then commits. If it crashes after processing but before committing, the next owner processes the message again (the scenario in Lesson 5.4.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is the most common choice. It's safe when consumers are "
+      },
+      {
+       "text": "idempotent",
+       "strong": true
+      },
+      {
+       "text": " or deduplicate, for example with a unique message ID stored alongside the effect (Lesson 5.3.5)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.exactly-once",
+   "title": "Exactly once",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 240,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each message's "
+      },
+      {
+       "text": "effect",
+       "strong": true
+      },
+      {
+       "text": " happens "
+      },
+      {
+       "text": "once",
+       "strong": true
+      },
+      {
+       "text": ", even across retries and crashes. It needs cooperation from every stage:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Idempotent producer",
+          "strong": true
+         },
+         {
+          "text": ": each producer gets an ID and numbers its messages per partition. The broker remembers the last sequence number from each producer and discards a retry it has already written. That removes producer-side duplicates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transactions",
+          "strong": true
+         },
+         {
+          "text": ": a producer can write to several partitions, and commit consumer offsets, "
+         },
+         {
+          "text": "atomically",
+          "strong": true
+         },
+         {
+          "text": ". Either all of a batch's outputs and its offset advance become visible, or none do. This is what makes \"read, process, write to another topic\" exactly once inside the queue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumers",
+          "strong": true
+         },
+         {
+          "text": " read with an isolation setting that hides messages from aborted or still-open transactions."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Exactly once "
+      },
+      {
+       "text": "within",
+       "strong": true
+      },
+      {
+       "text": " the queue doesn't extend to the outside world automatically. If a consumer sends an email or charges a card, that external effect needs its own idempotency key (Lessons 5.2.9 and 5.3.5). Exactly once also costs throughput and complexity, so reserve it for cases such as payments, billing and financial ledgers."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Semantics"
+       }
+      ],
+      [
+       {
+        "text": "Producer"
+       }
+      ],
+      [
+       {
+        "text": "Consumer commits"
+       }
+      ],
+      [
+       {
+        "text": "Risk"
+       }
+      ],
+      [
+       {
+        "text": "Typical use"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "At most once"
+        }
+       ],
+       [
+        {
+         "text": "no ack or no retry"
+        }
+       ],
+       [
+        {
+         "text": "before processing"
+        }
+       ],
+       [
+        {
+         "text": "loss"
+        }
+       ],
+       [
+        {
+         "text": "metrics, telemetry"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "At least once"
+        }
+       ],
+       [
+        {
+         "text": "ack + retry"
+        }
+       ],
+       [
+        {
+         "text": "after processing"
+        }
+       ],
+       [
+        {
+         "text": "duplicates"
+        }
+       ],
+       [
+        {
+         "text": "most systems, with idempotent consumers"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Exactly once"
+        }
+       ],
+       [
+        {
+         "text": "idempotent + transactions"
+        }
+       ],
+       [
+        {
+         "text": "atomically with outputs"
+        }
+       ],
+       [
+        {
+         "text": "complexity, lower throughput"
+        }
+       ],
+       [
+        {
+         "text": "payments, ledgers"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A consumer commits its offset and then processes the message. If it crashes in between, what delivery semantics does that give?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "At least once"
+       }
+      ],
+      [
+       {
+        "text": "At most once, because the replacement consumer resumes after the committed offset and the message is never processed"
+       }
+      ],
+      [
+       {
+        "text": "Exactly once"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Committing before processing trades possible loss for no duplicates."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.advanced-feature-message-filtering",
+   "title": "Advanced feature: message filtering",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 148,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose the "
+      },
+      {
+       "text": "orders",
+       "code": true
+      },
+      {
+       "text": " topic carries orders of every type, but the warehouse team only wants "
+      },
+      {
+       "text": "grocery",
+       "strong": true
+      },
+      {
+       "text": " orders. Options:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A topic per type.",
+          "strong": true
+         },
+         {
+          "text": " Works, but the producer must write the same message to several topics if several teams slice the data differently, and the topic count multiplies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Filter in the consumer.",
+          "strong": true
+         },
+         {
+          "text": " Simple, but every consumer downloads and decodes everything, wasting network and CPU."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Filter in the broker using tags.",
+          "strong": true
+         },
+         {
+          "text": " Producers attach small "
+         },
+         {
+          "text": "tags",
+          "strong": true
+         },
+         {
+          "text": " (or headers) to each message, such as "
+         },
+         {
+          "text": "category=grocery",
+          "code": true
+         },
+         {
+          "text": ". A consumer subscribes with a filter on tags, and the broker sends only matching messages."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The broker should filter on "
+      },
+      {
+       "text": "metadata only",
+       "strong": true
+      },
+      {
+       "text": ". Decoding payloads would cost CPU, break the zero-copy path from Lesson 5.4.4, and might expose data the broker shouldn't read (payloads can be encrypted). Simple tag matching is cheap; anything more complex belongs in the consumer or a stream processor (Module 5.2)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.advanced-feature-delayed-and-scheduled-messages",
+   "title": "Advanced feature: delayed and scheduled messages",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 184,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some messages shouldn't be delivered yet. A food-delivery app wants to check, "
+      },
+      {
+       "text": "20 minutes",
+       "strong": true
+      },
+      {
+       "text": " after an order is placed, whether a courier has been assigned, and escalate if not. A "
+      },
+      {
+       "text": "delayed message",
+       "strong": true
+      },
+      {
+       "text": " is published now but becomes visible to consumers only later; a "
+      },
+      {
+       "text": "scheduled message",
+       "strong": true
+      },
+      {
+       "text": " becomes visible at a set time."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Putting these straight into the normal topic doesn't work, because consumers would read them immediately. Instead, the broker holds them in "
+      },
+      {
+       "text": "temporary storage",
+       "strong": true
+      },
+      {
+       "text": " and moves each one to its real topic when it's due:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fixed delay levels.",
+          "strong": true
+         },
+         {
+          "text": " The system offers a set of levels (say 5 s, 30 s, 2 min, 20 min, 2 h), each backed by an internal topic. Because every message in a level has the same delay, each level is in due order and a simple process can move messages as they come due. Arbitrary delays aren't supported, which is usually fine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hierarchical timing wheel.",
+          "strong": true
+         },
+         {
+          "text": " A ring of time slots, like a clock face, with coarser wheels for longer delays. Inserting and expiring timers is constant time, so it supports arbitrary delays efficiently. It's more complex to make durable."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.advanced-feature-retries-and-dead-letters",
+   "title": "Advanced feature: retries and dead letters",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 106,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What if a consumer can't process a message, because of a bug, a malformed payload, or a downstream service that keeps failing? Retrying in place would "
+      },
+      {
+       "text": "block the partition",
+       "strong": true
+      },
+      {
+       "text": ": every message behind the failing one waits."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common pattern:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On failure, the consumer publishes the message to a "
+         },
+         {
+          "text": "retry topic",
+          "strong": true
+         },
+         {
+          "text": " (often with a delay, using the feature above) and moves on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A retry consumer tries again later, perhaps through several retry topics with growing delays."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "After a set number of attempts, the message goes to a "
+         },
+         {
+          "text": "dead-letter topic",
+          "strong": true
+         },
+         {
+          "text": " for people to inspect, fix and replay."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That keeps the main partition flowing while preserving every failed message."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Consumers read the main topic. A message that fails processing is sent to a retry topic with a delay; if it keeps failing after several attempts it moves to a dead-letter topic for inspection and replay.",
+     "caption": "Failures leave the main flow; nothing is silently dropped.",
+     "nodes": [
+      {
+       "id": "main",
+       "label": "Main topic",
+       "kind": "queue",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "c",
+       "label": "Consumer",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "retry",
+       "label": "Retry topic",
+       "kind": "queue",
+       "row": 1,
+       "col": 1,
+       "note": "delayed"
+      },
+      {
+       "id": "dlq",
+       "label": "Dead-letter topic",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "inspect, fix, replay"
+      },
+      {
+       "id": "ok",
+       "label": "Downstream effect",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "main",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "ok"
+      },
+      {
+       "from": "c",
+       "to": "retry",
+       "label": "on failure"
+      },
+      {
+       "from": "retry",
+       "to": "c",
+       "style": "dashed"
+      },
+      {
+       "from": "retry",
+       "to": "dlq",
+       "label": "after N tries"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.wrapping-up-an-interview",
+   "title": "Wrapping up an interview",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 224,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If time remains, good topics to mention:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Protocol",
+          "strong": true
+         },
+         {
+          "text": ": the wire protocol defines produce, fetch, heartbeat and commit requests. Open standards such as AMQP help interoperability; custom binary protocols allow more optimisation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Historical data",
+          "strong": true
+         },
+         {
+          "text": ": very old data can be "
+         },
+         {
+          "text": "tiered",
+          "strong": true
+         },
+         {
+          "text": " to cheaper object storage while recent segments stay on broker disks, so retention can grow without adding brokers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security and quotas",
+          "strong": true
+         },
+         {
+          "text": ": authentication, per-topic access control, encryption in transit, and per-client throughput quotas so one noisy producer can't starve others."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Tie semantics to the business",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Don't just list the three semantics. Pick one per example: metrics can be at most once, order events at least once with idempotent consumers, ledger postings exactly once with transactions and idempotency keys at the external boundary."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An e-commerce company wants to cancel unpaid orders 30 minutes after creation using the message queue. Design it, and say what delivery semantics you'd use."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When an order is created, publish a \"check payment\" message with a 30-minute delay, either into a 30-minute delay level (an internal topic moved to the real topic when due) or via a timing wheel. When it becomes visible, a consumer checks the order's payment status and cancels it if still unpaid. Use at-least-once delivery so no check is lost, and make the cancel idempotent (cancelling an already-cancelled or paid order does nothing). Failures go to a retry topic and eventually a dead-letter topic."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 99,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delivery semantics come from producer acknowledgements and retries plus when the consumer commits relative to processing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At most once: no retries, commit before processing; may lose messages. At least once: retry, commit after processing; may duplicate, so make consumers idempotent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly once needs idempotent producers, transactions over outputs and offsets, read-committed consumers, and idempotency keys for external effects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Filter on tags in the broker, never by decoding payloads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delayed messages wait in temporary storage, using fixed delay levels or a timing wheel, before moving to their topic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retry and dead-letter topics stop a failing message from blocking its partition."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery-semantics-and-advanced-features.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 4 · Delivery semantics; At-most once; At-least once; Exactly once; Advanced features; Message filtering; Delayed messages & scheduled messages; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

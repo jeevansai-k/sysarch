@@ -4,13 +4,881 @@
  "track": "part-5",
  "module": "distributed-message-queue",
  "title": "Messaging models, topics, partitions, consumer groups",
- "summary": "",
+ "summary": "Point-to-point delivery gives each message to one consumer; publish-subscribe gives it to every subscriber. Topics are split into partitions spread across brokers, a key decides a message's partition, and consumer groups combine both models. The high-level architecture adds state storage, metadata storage and a coordination service.",
  "core": true,
  "order": 181,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 851,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "queues-vs-event-streams-scope"
+ ],
+ "sections": [
+  {
+   "id": "messaging-models-topics-partitions-consumer-groups.overview",
+   "title": "Messaging models, topics, partitions, consumer groups",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every messaging system answers one question first: when a message arrives, "
+      },
+      {
+       "text": "who gets it?",
+       "strong": true
+      },
+      {
+       "text": " There are two classic answers, and a log-based queue supports both with a single mechanism."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-models-topics-partitions-consumer-groups.two-messaging-models",
+   "title": "Two messaging models",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 162,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Point-to-point.",
+       "strong": true
+      },
+      {
+       "text": " Each message goes to "
+      },
+      {
+       "text": "exactly one",
+       "strong": true
+      },
+      {
+       "text": " consumer, even if several are waiting. Think of a ticket counter with several clerks: each customer is served by one clerk, and once served, they leave the line. In a classic queue, once the consumer acknowledges the message it's removed. (In our log-based design it stays on disk for the retention period, but no other consumer "
+      },
+      {
+       "text": "in that role",
+       "strong": true
+      },
+      {
+       "text": " will be given it.)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Publish-subscribe.",
+       "strong": true
+      },
+      {
+       "text": " Messages are sent to a named "
+      },
+      {
+       "text": "topic",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " subscriber to the topic receives "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " message. Think of a radio station: each listener hears the whole broadcast. The trip-ended event from Lesson 5.4.1 is pub/sub: billing, the emailer and fraud scoring each need all of them."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A payroll system must process each \"timesheet approved\" message once, using whichever of its five workers is free. Analytics also wants every one of those messages. Which models are involved?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Point-to-point only"
+       }
+      ],
+      [
+       {
+        "text": "Point-to-point among the five payroll workers, and publish-subscribe between payroll and analytics"
+       }
+      ],
+      [
+       {
+        "text": "Publish-subscribe among the five payroll workers"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Workers share the load (one each), while separate systems each receive everything."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-models-topics-partitions-consumer-groups.topics-partitions-and-brokers",
+   "title": "Topics, partitions and brokers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 196,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "topic",
+       "strong": true
+      },
+      {
+       "text": " is a category of messages, such as "
+      },
+      {
+       "text": "trip-ended",
+       "code": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "payment-captured",
+       "code": true
+      },
+      {
+       "text": ". A busy topic can be far too large for one machine, so it's divided into "
+      },
+      {
+       "text": "partitions",
+       "strong": true
+      },
+      {
+       "text": ", the same idea as sharding a database (Module 3.2)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each partition is an "
+         },
+         {
+          "text": "append-only, ordered sequence",
+          "strong": true
+         },
+         {
+          "text": " of messages. A message's position in it is its "
+         },
+         {
+          "text": "offset",
+          "strong": true
+         },
+         {
+          "text": ": 0, 1, 2, …"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partitions are spread across the servers of the cluster, called "
+         },
+         {
+          "text": "brokers",
+          "strong": true
+         },
+         {
+          "text": ". More brokers means more disk, more network and more CPU to share out."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The partition is the "
+         },
+         {
+          "text": "unit of ordering",
+          "strong": true
+         },
+         {
+          "text": " and the "
+         },
+         {
+          "text": "unit of parallelism",
+          "strong": true
+         },
+         {
+          "text": ". Order is guaranteed "
+         },
+         {
+          "text": "within",
+          "strong": true
+         },
+         {
+          "text": " a partition, not across a topic."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a producer pick a partition? Each message may carry a "
+      },
+      {
+       "text": "key",
+       "strong": true
+      },
+      {
+       "text": ", such as a rider ID. Messages with the same key always go to the same partition (usually "
+      },
+      {
+       "text": "hash(key) mod number_of_partitions",
+       "code": true
+      },
+      {
+       "text": "), so all events for rider 8812 stay in order relative to one another. Messages without a key are spread evenly, for example round-robin."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "topic: trip-ended   (4 partitions)\n\npartition 0:  [0] rider 31   [1] rider 8812  [2] rider 31   ...\npartition 1:  [0] rider 507  [1] rider 99    ...\npartition 2:  [0] rider 6    [1] rider 6     [2] rider 6013 ...\npartition 3:  [0] rider 74   ..."
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Choosing the key is a design decision. A key with a few very hot values (a single huge corporate account, say) creates a hot partition, the skew problem from Lesson 3.2.2."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-models-topics-partitions-consumer-groups.consumer-groups",
+   "title": "Consumer groups",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 187,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "consumer group",
+       "strong": true
+      },
+      {
+       "text": " is a set of consumers that share the work of reading one or more topics. Two rules make it work:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Across groups, it's pub/sub.",
+          "strong": true
+         },
+         {
+          "text": " Every group receives every message of the topics it subscribes to, and each group keeps its own position. Billing and fraud scoring are separate groups, so each sees all trip events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Within a group, each partition is read by exactly one consumer.",
+          "strong": true
+         },
+         {
+          "text": " That's point-to-point inside the group, and it preserves per-partition order: two consumers never race on the same partition."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So a topic with four partitions can be read by up to "
+      },
+      {
+       "text": "four",
+       "strong": true
+      },
+      {
+       "text": " consumers in one group. A fifth would sit idle. A group with two consumers would give each of them two partitions. If you need more parallelism, add partitions (Lesson 5.4.7)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If every consumer in the system is in "
+      },
+      {
+       "text": "one",
+       "strong": true
+      },
+      {
+       "text": " group, you get pure point-to-point; if every consumer is in its "
+      },
+      {
+       "text": "own",
+       "strong": true
+      },
+      {
+       "text": " group, you get pure pub/sub. The same mechanism covers both models."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A topic with four partitions. Consumer group billing has two consumers, each reading two partitions. Consumer group fraud has four consumers, each reading one partition. Both groups receive every message.",
+     "caption": "Each group sees everything; inside a group, one reader per partition.",
+     "nodes": [
+      {
+       "id": "p0",
+       "label": "Partition 0",
+       "kind": "queue",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "p1",
+       "label": "Partition 1",
+       "kind": "queue",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "p2",
+       "label": "Partition 2",
+       "kind": "queue",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "p3",
+       "label": "Partition 3",
+       "kind": "queue",
+       "row": 3,
+       "col": 1
+      },
+      {
+       "id": "b1",
+       "label": "Billing consumer A",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "group billing"
+      },
+      {
+       "id": "b2",
+       "label": "Billing consumer B",
+       "kind": "service",
+       "row": 2,
+       "col": 0,
+       "note": "group billing"
+      },
+      {
+       "id": "f",
+       "label": "Fraud consumers ×4",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "group fraud"
+      }
+     ],
+     "edges": [
+      {
+       "from": "p0",
+       "to": "b1"
+      },
+      {
+       "from": "p1",
+       "to": "b1"
+      },
+      {
+       "from": "p2",
+       "to": "b2"
+      },
+      {
+       "from": "p3",
+       "to": "b2"
+      },
+      {
+       "from": "p0",
+       "to": "f"
+      },
+      {
+       "from": "p1",
+       "to": "f"
+      },
+      {
+       "from": "p2",
+       "to": "f"
+      },
+      {
+       "from": "p3",
+       "to": "f"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A topic has 6 partitions and a consumer group has 8 consumers. What happens?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Each consumer reads 6/8 of a partition"
+       }
+      ],
+      [
+       {
+        "text": "Six consumers each get one partition and two sit idle, because a partition is read by only one consumer in a group"
+       }
+      ],
+      [
+       {
+        "text": "The broker creates two extra partitions automatically"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The partition count caps a group's parallelism."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-models-topics-partitions-consumer-groups.the-high-level-architecture",
+   "title": "The high-level architecture",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 153,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Putting the pieces together, a distributed message queue has these components:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producers",
+          "strong": true
+         },
+         {
+          "text": " push messages to topics. "
+         },
+         {
+          "text": "Consumers",
+          "strong": true
+         },
+         {
+          "text": ", organised in groups, read them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Brokers",
+          "strong": true
+         },
+         {
+          "text": " hold partitions and serve reads and writes. Inside the broker tier there are three kinds of storage:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Data storage",
+             "strong": true
+            },
+            {
+             "text": ": the messages themselves, in partitions (Lesson 5.4.3)."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "State storage",
+             "strong": true
+            },
+            {
+             "text": ": each consumer group's position in each partition (Lesson 5.4.6)."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Metadata storage",
+             "strong": true
+            },
+            {
+             "text": ": topic configuration, such as partition count, retention and replica placement (Lesson 5.4.6)."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "coordination service",
+          "strong": true
+         },
+         {
+          "text": " that tracks which brokers are alive ("
+         },
+         {
+          "text": "service discovery",
+          "strong": true
+         },
+         {
+          "text": ") and elects a "
+         },
+         {
+          "text": "controller",
+          "strong": true
+         },
+         {
+          "text": " broker that assigns partitions and leaders ("
+         },
+         {
+          "text": "leader election",
+          "strong": true
+         },
+         {
+          "text": "). Apache ZooKeeper and etcd are typical choices; newer designs build this into the brokers using a consensus protocol (Lesson 3.6.11)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Producers write to a cluster of brokers; consumer groups read from them. Brokers keep data storage, state storage and metadata storage. A coordination service handles broker discovery and controller election.",
+     "caption": "Clients, brokers with three kinds of storage, and a coordination service.",
+     "nodes": [
+      {
+       "id": "prod",
+       "label": "Producers",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "brk",
+       "label": "Brokers",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "partitions"
+      },
+      {
+       "id": "cons",
+       "label": "Consumer groups",
+       "kind": "client",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "data",
+       "label": "Data storage",
+       "kind": "store",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "state",
+       "label": "State storage",
+       "kind": "db",
+       "row": 2,
+       "col": 1,
+       "note": "consumer offsets"
+      },
+      {
+       "id": "meta",
+       "label": "Metadata storage",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "topic config"
+      },
+      {
+       "id": "coord",
+       "label": "Coordination service",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "discovery, controller election"
+      }
+     ],
+     "edges": [
+      {
+       "from": "prod",
+       "to": "brk"
+      },
+      {
+       "from": "brk",
+       "to": "cons"
+      },
+      {
+       "from": "brk",
+       "to": "data"
+      },
+      {
+       "from": "brk",
+       "to": "state"
+      },
+      {
+       "from": "brk",
+       "to": "meta"
+      },
+      {
+       "from": "coord",
+       "to": "brk",
+       "dir": "both"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Draw this early",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In an interview, this diagram is the \"high-level design\" step. Name the three kinds of storage explicitly; the deep dive then goes through them one at a time."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-models-topics-partitions-consumer-groups.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Point-to-point gives each message to one consumer; publish-subscribe gives it to every subscriber."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Topics are split into partitions spread across brokers; a partition is an ordered log addressed by offset, and the unit of both ordering and parallelism."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A message's key picks its partition, keeping all messages for a key in order; hot keys create hot partitions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumer groups combine both models: every group gets everything, and each partition goes to one consumer per group, so partitions cap a group's parallelism."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The architecture: producers, consumers, brokers with data, state and metadata storage, plus a coordination service for discovery and controller election."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-models-topics-partitions-consumer-groups.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 4 · Step 2 – Propose High-level Design and Get Buy-in; Messaging models; Point-to-point; Publish-subscribe; Topics, partitions, and brokers; Consumer group; High-level architecture"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

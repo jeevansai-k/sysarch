@@ -4,13 +4,900 @@
  "track": "part-5",
  "module": "distributed-message-queue",
  "title": "Message format, batching, producer flow",
- "summary": "",
+ "summary": "Producers, brokers and consumers agree on one message format so bytes can move from network to disk to network without being rewritten. A message carries a key, a value, a topic, a partition, an offset, a timestamp, a size and a checksum. Batching trades a little latency for much higher throughput, and putting routing and buffering in the producer library removes an extra network hop.",
  "core": false,
  "order": 183,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1053,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "storage-write-ahead-log-and-segments"
+ ],
+ "sections": [
+  {
+   "id": "message-format-batching-producer-flow.overview",
+   "title": "Message format, batching, producer flow",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.4.3 decided "
+      },
+      {
+       "text": "where",
+       "strong": true
+      },
+      {
+       "text": " messages live. This lesson decides "
+      },
+      {
+       "text": "what",
+       "strong": true
+      },
+      {
+       "text": " a message looks like and "
+      },
+      {
+       "text": "how",
+       "strong": true
+      },
+      {
+       "text": " it gets from a producer to the right partition."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-format-batching-producer-flow.one-format-everywhere",
+   "title": "One format everywhere",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 120,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The message format is a "
+      },
+      {
+       "text": "contract",
+       "strong": true
+      },
+      {
+       "text": " between producers, brokers and consumers. If a broker had to decode and re-encode every message (one format on the wire, another on disk, a third when serving consumers), it would burn CPU and memory copying bytes around for no benefit."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So a well-designed queue uses the "
+      },
+      {
+       "text": "same binary format",
+       "strong": true
+      },
+      {
+       "text": " on the network, in memory and on disk. A broker can then take a batch of bytes from a producer's request, append it to the segment file as is, and later send the same bytes to a consumer, often straight from the page cache to the network socket without copying them through the application ("
+      },
+      {
+       "text": "zero-copy",
+       "strong": true
+      },
+      {
+       "text": " transfer). The broker barely needs to look inside the messages."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-format-batching-producer-flow.what-a-message-contains",
+   "title": "What a message contains",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 203,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Field"
+       }
+      ],
+      [
+       {
+        "text": "Purpose"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "key",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Optional. Chooses the partition (Lesson 5.4.2). Often a string or number such as a rider ID."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "value",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "The payload, plain text or a compressed binary encoding (Lesson 2.3.2). The broker treats it as opaque bytes."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "topic",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Which topic the message belongs to."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "partition",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Which partition it was written to."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "offset",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Its position in that partition. Together, (topic, partition, offset) identify a message uniquely."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "timestamp",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "When the message was produced or appended. Useful for retention and time-based seeks."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "size",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Length of the message, so a reader can skip to the next one."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "CRC",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A checksum of the contents, to detect corruption on disk or in transit (Lesson 5.3.7)."
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some systems add "
+      },
+      {
+       "text": "headers",
+       "strong": true
+      },
+      {
+       "text": " (small key-value pairs for routing, tracing or tags, used in Lesson 5.4.8) and "
+      },
+      {
+       "text": "schema IDs",
+       "strong": true
+      },
+      {
+       "text": " so consumers can decode the value."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Note that the "
+      },
+      {
+       "text": "key is not the partition number",
+       "strong": true
+      },
+      {
+       "text": ". The partition comes from a function of the key, usually "
+      },
+      {
+       "text": "hash(key) mod partitions",
+       "code": true
+      },
+      {
+       "text": ", so the same key always lands in the same partition while the partition count is unchanged."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why should the broker store messages in exactly the format producers send them?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It makes messages smaller"
+       }
+      ],
+      [
+       {
+        "text": "The broker can append and later serve the same bytes without decoding or copying them, saving CPU and memory"
+       }
+      ],
+      [
+       {
+        "text": "It encrypts the payload automatically"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Avoiding transformation enables cheap appends and zero-copy reads."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-format-batching-producer-flow.batching",
+   "title": "Batching",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 258,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sending messages one at a time is expensive. Each send costs a network round trip, a system call and a small disk write. "
+      },
+      {
+       "text": "Batching",
+       "strong": true
+      },
+      {
+       "text": " groups many messages into one unit at every stage:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "producer",
+          "strong": true
+         },
+         {
+          "text": " collects messages in memory and sends them as a batch."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "broker",
+          "strong": true
+         },
+         {
+          "text": " appends the whole batch in one sequential write."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "consumer",
+          "strong": true
+         },
+         {
+          "text": " fetches a batch of messages in one request."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some numbers. Suppose a producer's round trip to the broker is 2 ms. Sending one message per round trip, a single connection manages about "
+      },
+      {
+       "text": "500 messages a second",
+       "strong": true
+      },
+      {
+       "text": ". Sending batches of 250 messages, where the bigger request takes perhaps 2.5 ms, the same connection manages about "
+      },
+      {
+       "text": "100,000 messages a second",
+       "strong": true
+      },
+      {
+       "text": ". Compression also works better on a batch than on single messages, because similar messages share a lot of bytes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost is "
+      },
+      {
+       "text": "latency",
+       "strong": true
+      },
+      {
+       "text": ": a message may wait in the producer's buffer until the batch fills or a short timer fires. Producers expose both knobs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batch size",
+          "strong": true
+         },
+         {
+          "text": ": the most bytes to collect before sending."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linger time",
+          "strong": true
+         },
+         {
+          "text": ": the longest a message may wait for a batch to fill."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A log-shipping pipeline sets large batches and a generous linger for throughput; an order workflow sets small batches and near-zero linger for latency. This is how the system meets the \"tunable for throughput or latency\" requirement from Lesson 5.4.1."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Batch size",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Bigger batches mean higher throughput, better compression and fewer requests, but messages wait longer before they're sent. Smaller batches mean lower latency but more requests and lower throughput. Tune per producer, not per cluster."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-format-batching-producer-flow.the-producer-flow",
+   "title": "The producer flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 336,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A message for partition 3 must reach the broker that currently "
+      },
+      {
+       "text": "leads",
+       "strong": true
+      },
+      {
+       "text": " partition 3 (Lesson 5.4.6 explains leaders and replicas). How does the producer know which broker that is?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "First idea: a routing layer.",
+       "strong": true
+      },
+      {
+       "text": " Producers send every message to a routing service, which looks up the leader and forwards it. Simple for producers, but it adds a network hop to every message, it's another tier to scale and keep available, and it can't batch well on the producer's behalf."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Better: put routing in the producer library.",
+       "strong": true
+      },
+      {
+       "text": " The client library:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fetches "
+         },
+         {
+          "text": "metadata",
+          "strong": true
+         },
+         {
+          "text": " from any broker: the list of partitions for the topic and which broker leads each one. It caches this and refreshes it when a broker says \"I'm not the leader for that partition any more\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Picks the "
+         },
+         {
+          "text": "partition",
+          "strong": true
+         },
+         {
+          "text": " for each message (from the key, or round-robin)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Appends the message to an in-memory "
+         },
+         {
+          "text": "buffer per partition",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sends each buffer as a batch directly to that partition's "
+         },
+         {
+          "text": "leader broker",
+          "strong": true
+         },
+         {
+          "text": " when it fills or its linger time expires."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Receives an "
+         },
+         {
+          "text": "acknowledgement",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 5.4.6 covers how many replicas must have the batch first) and "
+         },
+         {
+          "text": "retries",
+          "strong": true
+         },
+         {
+          "text": " on failure."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Inside the producer, a partitioner places each message into a per-partition buffer. Batches are sent directly to the leader broker of each partition using cached metadata; leaders replicate to followers.",
+     "caption": "Partitioner, buffers and metadata live in the client library; no routing hop.",
+     "nodes": [
+      {
+       "id": "app",
+       "label": "Application",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "part",
+       "label": "Partitioner",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "hash(key) mod N"
+      },
+      {
+       "id": "buf",
+       "label": "Per-partition buffers",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "batch size, linger"
+      },
+      {
+       "id": "meta",
+       "label": "Metadata cache",
+       "kind": "cache",
+       "row": 0,
+       "col": 2,
+       "note": "partition → leader"
+      },
+      {
+       "id": "l1",
+       "label": "Leader of partition 0",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "l2",
+       "label": "Leader of partition 1",
+       "kind": "service",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "app",
+       "to": "part"
+      },
+      {
+       "from": "part",
+       "to": "buf"
+      },
+      {
+       "from": "meta",
+       "to": "buf",
+       "style": "dashed"
+      },
+      {
+       "from": "buf",
+       "to": "l1"
+      },
+      {
+       "from": "buf",
+       "to": "l2"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Benefits of this design:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One fewer network hop",
+          "strong": true
+         },
+         {
+          "text": ", so lower latency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producers can use "
+         },
+         {
+          "text": "their own partitioning logic",
+          "strong": true
+         },
+         {
+          "text": " (for example, sending a premium customer's events to a dedicated partition)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batching happens where messages originate, so throughput can be tuned per producer."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost is a smarter, heavier client library that every language needs. Most systems accept that."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A producer's messages must reach the leader broker of each partition. Compare a routing layer with routing inside the producer library."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A routing layer keeps producers simple, but adds an extra network hop per message, is another tier to scale and keep available, and makes per-producer batching harder. Putting routing in the client library means the producer caches partition-to-leader metadata, picks the partition itself (allowing custom logic), buffers per partition, and sends batches straight to the leader, giving lower latency and higher throughput at the cost of a more complex client."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-format-batching-producer-flow.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use one binary message format on the wire, in memory and on disk, so brokers can append and serve bytes without transforming them (enabling zero-copy reads)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A message has a key, value, topic, partition, offset, timestamp, size and CRC; (topic, partition, offset) identifies it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The key selects the partition through a hash; it isn't the partition number."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batching at producer, broker and consumer multiplies throughput at the cost of a little latency; batch size and linger time tune the balance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Put partitioning, buffering and leader lookup in the producer library to remove a routing hop."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "message-format-batching-producer-flow.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 4 · Message data structure; Other fields of a message; Batching; Producer flow"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

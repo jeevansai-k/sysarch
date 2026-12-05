@@ -4,13 +4,740 @@
  "track": "part-5",
  "module": "distributed-message-queue",
  "title": "Storage: write-ahead log and segments",
- "summary": "",
+ "summary": "A queue's workload is heavy appends and sequential reads, with no updates. A general database fits it poorly; an append-only log on disk fits it well. Split each partition's log into segments so old data can be dropped cheaply, and rely on sequential I/O and the OS page cache for speed.",
  "core": true,
  "order": 182,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 992,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "messaging-models-topics-partitions-consumer-groups",
+  "the-simplest-database-an-append-only-log"
+ ],
+ "sections": [
+  {
+   "id": "storage-write-ahead-log-and-segments.overview",
+   "title": "Storage: write-ahead log and segments",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 39,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The deep dive starts with the hardest question: how does a broker store hundreds of megabytes of messages a second, keep them for a week, and serve them back quickly? Start from the workload, not from a favourite tool."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-write-ahead-log-and-segments.what-the-workload-looks-like",
+   "title": "What the workload looks like",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Property"
+       }
+      ],
+      [
+       {
+        "text": "Queue workload"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Writes"
+        }
+       ],
+       [
+        {
+         "text": "Very heavy, constant"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Reads"
+        }
+       ],
+       [
+        {
+         "text": "Very heavy, often by several consumer groups"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Updates"
+        }
+       ],
+       [
+        {
+         "text": "None: a message never changes once written"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Deletes"
+        }
+       ],
+       [
+        {
+         "text": "No individual deletes; whole chunks expire by age"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Access pattern"
+        }
+       ],
+       [
+        {
+         "text": "Mostly "
+        },
+        {
+         "text": "sequential",
+         "strong": true
+        },
+        {
+         "text": ": append at the end, read forward from an offset"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That last row is the key. Almost nothing about this workload is random."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-write-ahead-log-and-segments.option-1-use-a-database",
+   "title": "Option 1: use a database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A relational database could store messages in a table with an auto-increment ID per partition, and a NoSQL store could do something similar. It would work for small volumes. At scale it struggles:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Databases are built for "
+         },
+         {
+          "text": "random",
+          "strong": true
+         },
+         {
+          "text": " reads and updates, with indexes, locks and transaction logs that this workload doesn't need but still pays for."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's hard to make one database excellent at "
+         },
+         {
+          "text": "both",
+          "strong": true
+         },
+         {
+          "text": " heavy writes and heavy reads at the same time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Expiring a week-old range means deleting billions of rows, which is expensive."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A database is the wrong shape for an append-and-scan workload."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-write-ahead-log-and-segments.option-2-an-append-only-log",
+   "title": "Option 2: an append-only log",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 266,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The natural fit is the structure you met in Lesson 2.2.1 and again in Lesson 5.2.2: an "
+      },
+      {
+       "text": "append-only log",
+       "strong": true
+      },
+      {
+       "text": " file per partition, sometimes called a write-ahead log. New messages go at the end. Each message's "
+      },
+      {
+       "text": "offset",
+       "strong": true
+      },
+      {
+       "text": " is its position in the partition. A consumer reads by saying \"give me messages starting from offset N\", which is a seek followed by a forward scan."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One giant file per partition would be awkward, though: you can't easily delete the oldest week of a file that is still being appended to. So each partition's log is split into "
+      },
+      {
+       "text": "segments",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only the newest segment, the "
+         },
+         {
+          "text": "active segment",
+          "strong": true
+         },
+         {
+          "text": ", receives appends."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When it reaches a size limit (say 1 GB) or an age limit, it's "
+         },
+         {
+          "text": "closed",
+          "strong": true
+         },
+         {
+          "text": " and becomes read-only, and a new active segment starts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retention",
+          "strong": true
+         },
+         {
+          "text": " works on whole segments: when every message in the oldest segment is past the retention period, the broker deletes the file. Deleting a file is cheap; deleting billions of rows isn't."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Segments are typically named after the "
+      },
+      {
+       "text": "first offset",
+       "strong": true
+      },
+      {
+       "text": " they contain, so finding the segment for any offset is a binary search over file names. A small "
+      },
+      {
+       "text": "index",
+       "strong": true
+      },
+      {
+       "text": " file per segment maps offsets to byte positions, so the broker can jump close to the right place rather than scanning the whole segment."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "partition 7 of topic trip-ended\n  00000000000000000000.log   offsets 0 … 1,048,575         (closed)\n  00000000000001048576.log   offsets 1,048,576 … 2,097,151 (closed)\n  00000000000002097152.log   offsets 2,097,152 …           (active)\n\nread from offset 1,500,000:\n  binary search names → second segment\n  its index → byte position near 1,500,000 → scan forward"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With 1 KB messages, a 1 GiB segment holds about "
+      },
+      {
+       "text": "1,048,576",
+       "strong": true
+      },
+      {
+       "text": " messages, which is why the base offsets above step by that amount."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A partition is stored as a series of segment files. Older segments are closed and read-only; the newest is the active segment that receives appends. Consumers read from any offset; retention deletes the oldest segments whole.",
+     "caption": "Append to the active segment; expire whole closed segments.",
+     "nodes": [
+      {
+       "id": "s0",
+       "label": "Segment 0",
+       "kind": "store",
+       "row": 0,
+       "col": 0,
+       "note": "closed, oldest"
+      },
+      {
+       "id": "s1",
+       "label": "Segment 1",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "closed"
+      },
+      {
+       "id": "s2",
+       "label": "Active segment",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "appends here"
+      },
+      {
+       "id": "prod",
+       "label": "Producer writes",
+       "kind": "client",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "cons",
+       "label": "Consumer reads from offset N",
+       "kind": "client",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ret",
+       "label": "Retention deletes oldest file",
+       "kind": "note",
+       "row": 1,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "s0",
+       "to": "s1"
+      },
+      {
+       "from": "s1",
+       "to": "s2"
+      },
+      {
+       "from": "prod",
+       "to": "s2"
+      },
+      {
+       "from": "s1",
+       "to": "cons",
+       "style": "dashed"
+      },
+      {
+       "from": "ret",
+       "to": "s0",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a partition's log split into segments rather than kept as one file?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Because file systems can't hold files bigger than 1 GB"
+       }
+      ],
+      [
+       {
+        "text": "So old data can be removed by deleting whole closed files, and offsets can be located quickly by segment name"
+       }
+      ],
+      [
+       {
+        "text": "So messages can be updated in place"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Segments make retention and lookups cheap without touching the active file."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-write-ahead-log-and-segments.isnt-disk-slow",
+   "title": "Isn't disk slow?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 263,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common worry: \"Disks are slow; shouldn't a fast queue keep everything in memory?\" The answer depends on "
+      },
+      {
+       "text": "how",
+       "strong": true
+      },
+      {
+       "text": " you use the disk."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Random",
+          "strong": true
+         },
+         {
+          "text": " access on a spinning disk is slow because the head has to seek: perhaps a hundred or so operations a second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sequential",
+          "strong": true
+         },
+         {
+          "text": " access avoids seeks. A single modern hard drive can stream a couple of hundred megabytes a second, and an array of drives (RAID) multiplies that. SSDs are faster still."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The operating system's "
+         },
+         {
+          "text": "page cache",
+          "strong": true
+         },
+         {
+          "text": " keeps recently written and recently read data in spare memory. Consumers that keep up with producers usually read messages that are still in memory, so many reads never touch the disk at all."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An append-only log turns every write into a sequential one, and consumers that read forward from an offset make reads sequential too. That's why log-based queues can sustain huge throughput on ordinary, cheap, large disks, and keep data far longer than a memory-based design could afford."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "numbers",
+     "title": "Rough disk speeds",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Random reads on a hard drive: on the order of 100 operations a second. Sequential throughput on one hard drive: roughly 100–250 MB/s. A broker with a dozen drives in RAID can stream well over 1 GB/s sequentially, which is why the design keeps access sequential."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Segment size",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Small segments mean retention frees space in fine steps and recovery scans less data, but create many files and many index lookups. Large segments mean fewer files, but space is reclaimed in big lumps and the oldest data lingers longer past its expiry. A few hundred megabytes to a gigabyte is a common middle ground."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-write-ahead-log-and-segments.beyond-time-based-retention",
+   "title": "Beyond time-based retention",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 158,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Deleting by age suits event streams. For topics that represent the "
+      },
+      {
+       "text": "latest state",
+       "strong": true
+      },
+      {
+       "text": " per key (a user's current settings, say), some systems also offer "
+      },
+      {
+       "text": "log compaction",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.2.3): closed segments are rewritten keeping only the newest message per key. That's a background job over closed segments, so it doesn't disturb the active one."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A teammate proposes storing queue messages in a relational table indexed by (partition, offset). Give two reasons the append-only log design is better here."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The workload is append and sequential scan with no updates, so the database's random-access machinery (indexes, locking, per-row transactions) is overhead the queue pays for without benefit, and it's hard to make one database excel at both heavy writes and heavy reads. Retention is also costly: expiring a week of messages means deleting billions of rows, whereas segmented logs just delete whole files. Logs keep both reads and writes sequential, which disks and the page cache handle very efficiently."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-write-ahead-log-and-segments.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 89,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The queue workload is heavy appends, heavy sequential reads, no updates, and age-based expiry."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A database is the wrong shape: it pays for random access and makes bulk expiry expensive."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store each partition as an append-only log split into segments; only the active segment is written, and retention deletes whole closed segments."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Name segments by base offset and keep a small offset index per segment for fast lookups."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sequential I/O plus the OS page cache makes disk-based logs fast, cheap and able to keep data for long periods."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "storage-write-ahead-log-and-segments.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 4 · Step 3 – Design Deep Dive; Data storage; Option 1: Database; Option 2: Write-ahead log (WAL); A note on disk performance"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

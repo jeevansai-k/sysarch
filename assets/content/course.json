@@ -2831,9 +2831,58 @@
    "title": "Distributed message queue",
    "refs": "SDI-2 ch. 4, pp. 91–130",
    "order": 29,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " a queue decouples services, scales them independently and absorbs outages. Classic queues delete on acknowledgement; event streaming platforms keep an ordered, replayable log. Design goals: repeated consumption, time-based retention, small messages, per-partition order, configurable delivery semantics, tunable throughput or latency, durable replicated storage."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Model and architecture:",
+       "strong": true
+      },
+      {
+       "text": " point-to-point vs publish-subscribe; topics split into partitions on brokers, keys pick partitions; consumer groups (every group sees everything, one consumer per partition per group). Brokers hold data, state and metadata storage; a coordination service handles discovery and controller election."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storage and flows:",
+       "strong": true
+      },
+      {
+       "text": " append-only segmented logs, retention by deleting whole segments, sequential I/O and page cache. One message format everywhere (key, value, topic, partition, offset, timestamp, size, CRC); batching; routing in the producer library. Consumers pull with long polling; a coordinator manages membership, heartbeats and rebalancing."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reliability and scale:",
+       "strong": true
+      },
+      {
+       "text": " offsets in a consistent store or compacted topic; leader and follower replicas, ISR, commit when all ISR members have a message, acks = all/1/0 with minimum ISR. Scale producers freely, consumers up to partitions; over-replicate to move replicas; partition changes affect key mapping and need draining. At-most, at-least and exactly once; tag filtering, delayed messages, retry and dead-letter topics."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "queues-vs-event-streams-scope",
     "messaging-models-topics-partitions-consumer-groups",

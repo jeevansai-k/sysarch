@@ -4,13 +4,886 @@
  "track": "part-5",
  "module": "distributed-message-queue",
  "title": "Queues vs event streams; scope",
- "summary": "",
+ "summary": "A message queue sits between services so they can work at different speeds and fail independently. Classic queues delete a message once it's handled; event streaming platforms keep an ordered, replayable log. This module designs the second kind, with configurable delivery guarantees, high throughput and durable storage.",
  "core": true,
  "order": 180,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1036,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "partitioned-logs",
+  "message-queues-logging-metrics-and-automation"
+ ],
+ "sections": [
+  {
+   "id": "queues-vs-event-streams-scope.overview",
+   "title": "Queues vs event streams; scope",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 5.2 explained what message brokers and partitioned logs "
+      },
+      {
+       "text": "do",
+       "strong": true
+      },
+      {
+       "text": " for a data system. This module goes one level down and asks how you would "
+      },
+      {
+       "text": "build",
+       "strong": true
+      },
+      {
+       "text": " one: the storage format, the producer and consumer protocols, replication, scaling and delivery guarantees. It's one of the most common deep-dive interview questions, because a good answer touches almost every idea in Parts 3 and 5."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "queues-vs-event-streams-scope.why-put-a-queue-between-services",
+   "title": "Why put a queue between services?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 162,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a ride-hailing company. When a trip ends, the trip service has to tell billing, the receipt emailer, the driver-rating prompt, fraud scoring and the analytics warehouse. If the trip service called all five synchronously, any one being slow or down would delay or break the end of every trip."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Put a queue in the middle instead, and four benefits follow:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Benefit"
+       }
+      ],
+      [
+       {
+        "text": "What it means for the trip service"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Decoupling",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "It publishes \"trip ended\" once. It doesn't know or care who listens, so new consumers can be added without changing it."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Independent scaling",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "If fraud scoring needs more machines on Friday nights, scale just that consumer."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Availability",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "If the emailer is down for ten minutes, its messages wait in the queue; nothing is lost and trips still end."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Performance",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "The trip service returns as soon as the message is stored; slow work happens asynchronously."
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You met these ideas in Lesson 1.2.10; here they become requirements for a piece of infrastructure."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "queues-vs-event-streams-scope.two-families-of-message-queue",
+   "title": "Two families of \"message queue\"",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 195,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The name covers two quite different designs."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Classic message queues",
+          "strong": true
+         },
+         {
+          "text": " (RabbitMQ, ActiveMQ, Amazon SQS and similar). The broker hands each message to a consumer, waits for an acknowledgement, then "
+         },
+         {
+          "text": "deletes",
+          "strong": true
+         },
+         {
+          "text": " it. Storage is mostly in memory with disk as an overflow. Ordering is often best effort, especially once several consumers share a queue (Lesson 5.2.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event streaming platforms",
+          "strong": true
+         },
+         {
+          "text": " (Apache Kafka, Apache Pulsar and similar). Messages are appended to an "
+         },
+         {
+          "text": "ordered log",
+          "strong": true
+         },
+         {
+          "text": " on disk and "
+         },
+         {
+          "text": "kept",
+          "strong": true
+         },
+         {
+          "text": " for a retention period, whether or not anyone has read them. Consumers track their own position and can "
+         },
+         {
+          "text": "rewind",
+          "strong": true
+         },
+         {
+          "text": " to reprocess (Lesson 5.2.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The line between them has blurred. Some classic brokers now offer append-only \"stream\" queues, and streaming platforms have added features such as delayed delivery that used to belong to classic brokers. When an interviewer says \"design a distributed message queue\", it's worth asking which family they mean. This module designs a "
+      },
+      {
+       "text": "log-based",
+       "strong": true
+      },
+      {
+       "text": " system, then adds classic-queue features on top in Lesson 5.4.8."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is the most important difference between a classic message queue and an event streaming platform?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Classic queues are always faster"
+       }
+      ],
+      [
+       {
+        "text": "Classic queues usually delete a message once it's acknowledged, while streaming platforms keep an ordered log for a retention period so messages can be read again"
+       }
+      ],
+      [
+       {
+        "text": "Streaming platforms can't be used for asynchronous work"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Retention and replay are what separate a log from a queue that forgets."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "queues-vs-event-streams-scope.pinning-down-the-scope",
+   "title": "Pinning down the scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 204,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A sensible set of functional requirements for the design:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producers",
+          "strong": true
+         },
+         {
+          "text": " send messages to the queue; "
+         },
+         {
+          "text": "consumers",
+          "strong": true
+         },
+         {
+          "text": " read them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Messages can be consumed "
+         },
+         {
+          "text": "more than once",
+          "strong": true
+         },
+         {
+          "text": ", by different consumers and by the same consumer rewinding."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Old messages are removed after a "
+         },
+         {
+          "text": "retention period",
+          "strong": true
+         },
+         {
+          "text": " (say seven days), not when they're read."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Messages are small, typically "
+         },
+         {
+          "text": "kilobytes",
+          "strong": true
+         },
+         {
+          "text": " each. (Large blobs go to object storage; the message carries a link.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Messages are delivered "
+         },
+         {
+          "text": "in the order they were produced",
+          "strong": true
+         },
+         {
+          "text": " within a partition (Lesson 5.4.2 makes this precise)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delivery semantics",
+          "strong": true
+         },
+         {
+          "text": " are configurable per use case: at most once, at least once, or exactly once (Lesson 5.4.8)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "And non-functional requirements:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Throughput or latency, by configuration.",
+          "strong": true
+         },
+         {
+          "text": " A log-shipping pipeline wants raw throughput; an order workflow wants a message to arrive in milliseconds. The same system should be tunable for either."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalable.",
+          "strong": true
+         },
+         {
+          "text": " Distributed across many machines, able to absorb sudden traffic spikes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Persistent and durable.",
+          "strong": true
+         },
+         {
+          "text": " Data is written to disk and replicated to several machines, so a single failure loses nothing."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Ask about the family first",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Before drawing anything, ask whether the interviewer wants a classic queue (delete on acknowledge, per-message routing) or a streaming log (retention, replay, ordered partitions). The answer changes the storage design, the consumer protocol and the delivery guarantees."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "queues-vs-event-streams-scope.if-you-only-need-a-classic-queue",
+   "title": "If you only need a classic queue",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the interviewer does want a classic queue, the scope shrinks:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No long retention.",
+          "strong": true
+         },
+         {
+          "text": " Messages only need to survive until they're consumed, so memory-first storage is enough, with disk used for overflow and crash safety."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Weaker ordering.",
+          "strong": true
+         },
+         {
+          "text": " Many classic designs let several consumers pull from one queue concurrently, so messages can be processed out of order. That's acceptable for independent jobs such as resizing images."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Per-message acknowledgement.",
+          "strong": true
+         },
+         {
+          "text": " The broker tracks which messages each consumer has acknowledged and redelivers unacknowledged ones after a timeout."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most of the techniques in this module still apply; you just drop the parts about rewinding and long-term storage."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "queues-vs-event-streams-scope.a-rough-size",
+   "title": "A rough size",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 198,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Interviewers often leave numbers to you. Suppose the ride-hailing company peaks at "
+      },
+      {
+       "text": "400,000 messages a second",
+       "strong": true
+      },
+      {
+       "text": ", each about "
+      },
+      {
+       "text": "1 KB",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ingest: 400,000 × 1 KB ≈ "
+         },
+         {
+          "text": "410 MB/s",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Seven days of retention: 410 MB/s × 604,800 s ≈ "
+         },
+         {
+          "text": "248 TB",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Three replicas of everything: ≈ "
+         },
+         {
+          "text": "743 TB",
+          "strong": true
+         },
+         {
+          "text": " of disk."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "No single machine handles that, so the design must "
+      },
+      {
+       "text": "partition",
+       "strong": true
+      },
+      {
+       "text": " data across many brokers, "
+      },
+      {
+       "text": "replicate",
+       "strong": true
+      },
+      {
+       "text": " each partition, and keep disks busy with "
+      },
+      {
+       "text": "sequential",
+       "strong": true
+      },
+      {
+       "text": " I/O. Those three needs drive the next five lessons."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The trip service publishes trip-ended messages to a distributed message queue. Billing, receipts, fraud scoring and analytics each consume them independently at their own pace.",
+     "caption": "One producer, many independent consumers, a durable buffer in between.",
+     "nodes": [
+      {
+       "id": "trip",
+       "label": "Trip service",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "mq",
+       "label": "Message queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 1,
+       "note": "durable, replicated"
+      },
+      {
+       "id": "bill",
+       "label": "Billing",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "mail",
+       "label": "Receipt emailer",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "fraud",
+       "label": "Fraud scoring",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "wh",
+       "label": "Analytics warehouse",
+       "kind": "db",
+       "row": 3,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "trip",
+       "to": "mq"
+      },
+      {
+       "from": "mq",
+       "to": "bill"
+      },
+      {
+       "from": "mq",
+       "to": "mail"
+      },
+      {
+       "from": "mq",
+       "to": "fraud"
+      },
+      {
+       "from": "mq",
+       "to": "wh"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "A queue isn't a database",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Don't promise ad hoc queries, updates or deletes of individual messages. The access pattern is append and scan. Promising more leads to a design that is slow at the thing a queue must do well."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "For a system that peaks at 400,000 one-kilobyte messages a second with seven days of retention and three replicas, roughly how much disk is needed, and what does that imply about the design?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "About 410 MB/s of ingest, which is roughly 248 TB for seven days and about 743 TB with three replicas. That's far beyond one machine, so data must be partitioned across many brokers, each partition replicated, and disk access kept sequential to sustain the write rate."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "queues-vs-event-streams-scope.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A queue decouples producers from consumers, letting each scale and fail independently and moving slow work off the request path."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Classic queues delete on acknowledgement and keep data mostly in memory; event streaming platforms keep an ordered, replayable log on disk for a retention period."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "This module's scope: produce and consume, repeated consumption, time-based retention, small messages, per-partition ordering and configurable delivery semantics."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Non-functional goals: tunable for throughput or latency, horizontally scalable, persistent and replicated."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Quick estimates show why partitioning, replication and sequential disk I/O are unavoidable."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "queues-vs-event-streams-scope.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 24,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 4 · Distributed Message Queue; Step 1 – Understand the Problem and Establish Design Scope; Functional requirements; Non-functional requirements; Adjustments for traditional message queues"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
