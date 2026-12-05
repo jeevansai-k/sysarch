@@ -4,13 +4,822 @@
  "track": "part-7",
  "module": "testing",
  "title": "Test size vs test scope; the test pyramid",
- "summary": "",
+ "summary": "Tests can be classified by size, meaning the resources they may use (small tests run in one process with no I/O, medium tests on one machine, large tests anywhere), and by scope, meaning how much code they validate (unit, integration, end-to-end). A healthy suite is mostly small, narrow unit tests, with fewer integration tests and a handful of end-to-end tests. Anything you want to keep working should have a test.",
  "core": true,
  "order": 291,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 895,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "why-we-test-write-run-react"
+ ],
+ "sections": [
+  {
+   "id": "test-size-vs-test-scope-the-test.overview",
+   "title": "Test size vs test scope; the test pyramid",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Unit test\" and \"integration test\" mean different things to different people. Google found it useful to separate two independent questions about any test: "
+      },
+      {
+       "text": "how many resources may it use",
+       "strong": true
+      },
+      {
+       "text": " (size) and "
+      },
+      {
+       "text": "how much code does it check",
+       "strong": true
+      },
+      {
+       "text": " (scope). Thinking about both helps design a suite that's fast, reliable and thorough."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-size-vs-test-scope-the-test.test-size-what-a-test-is-allowed-to-do",
+   "title": "Test size: what a test is allowed to do",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 150,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Size is about "
+      },
+      {
+       "text": "constraints on execution",
+       "strong": true
+      },
+      {
+       "text": ", which determine speed and determinism."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Small"
+       }
+      ],
+      [
+       {
+        "text": "Medium"
+       }
+      ],
+      [
+       {
+        "text": "Large"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Processes"
+        }
+       ],
+       [
+        {
+         "text": "One"
+        }
+       ],
+       [
+        {
+         "text": "Several, on one machine"
+        }
+       ],
+       [
+        {
+         "text": "Any"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Threads"
+        }
+       ],
+       [
+        {
+         "text": "One (ideally)"
+        }
+       ],
+       [
+        {
+         "text": "Many"
+        }
+       ],
+       [
+        {
+         "text": "Many"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Network"
+        }
+       ],
+       [
+        {
+         "text": "None"
+        }
+       ],
+       [
+        {
+         "text": "Only to localhost"
+        }
+       ],
+       [
+        {
+         "text": "Anywhere"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Disk / databases"
+        }
+       ],
+       [
+        {
+         "text": "No real I/O"
+        }
+       ],
+       [
+        {
+         "text": "Allowed locally"
+        }
+       ],
+       [
+        {
+         "text": "Allowed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Sleep / real time"
+        }
+       ],
+       [
+        {
+         "text": "No"
+        }
+       ],
+       [
+        {
+         "text": "Allowed"
+        }
+       ],
+       [
+        {
+         "text": "Allowed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Typical speed"
+        }
+       ],
+       [
+        {
+         "text": "Milliseconds"
+        }
+       ],
+       [
+        {
+         "text": "Seconds"
+        }
+       ],
+       [
+        {
+         "text": "Minutes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Determinism"
+        }
+       ],
+       [
+        {
+         "text": "Very high"
+        }
+       ],
+       [
+        {
+         "text": "Good"
+        }
+       ],
+       [
+        {
+         "text": "Lower (flakier)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Small tests",
+       "strong": true
+      },
+      {
+       "text": " run entirely in memory in a single process: no network, no disk, no waiting on clocks. They're fast and almost never flaky. Many build systems can enforce the constraints (for example by blocking network access), which keeps \"small\" honest."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Medium tests",
+       "strong": true
+      },
+      {
+       "text": " can start a local database or a second process and talk over localhost: still one machine, so still fairly reliable."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Large tests",
+       "strong": true
+      },
+      {
+       "text": " may span machines, use real external services and run for minutes (Lessons 7.7.13 to 7.7.15). They're the most realistic and the most expensive."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-size-vs-test-scope-the-test.test-scope-what-a-test-validates",
+   "title": "Test scope: what a test validates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 141,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope is about "
+      },
+      {
+       "text": "how much code",
+       "strong": true
+      },
+      {
+       "text": " a test exercises and verifies:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Narrow",
+          "strong": true
+         },
+         {
+          "text": " (unit) tests check a single class, function or small group of them, in isolation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Medium",
+          "strong": true
+         },
+         {
+          "text": " (integration) tests check how a few components work together, such as a service and its database layer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large",
+          "strong": true
+         },
+         {
+          "text": " (end-to-end or system) tests check a whole system or several systems together, as a user would experience them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Size and scope are related but independent. A test of a single class that reads a real file is narrow in scope but medium in size. A test that runs a whole in-memory workflow across many classes may be broad in scope but small in size."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A test checks a single function but writes to a real temporary file on disk. How would you classify it?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Small size, narrow scope"
+       }
+      ],
+      [
+       {
+        "text": "Medium size (it does disk I/O), narrow scope (it checks one function)"
+       }
+      ],
+      [
+       {
+        "text": "Large size, broad scope"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Size is about resources; scope is about how much code is validated."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-size-vs-test-scope-the-test.the-test-pyramid",
+   "title": "The test pyramid",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 173,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A healthy suite has a shape like a "
+      },
+      {
+       "text": "pyramid",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A wide base of "
+         },
+         {
+          "text": "narrow, small",
+          "strong": true
+         },
+         {
+          "text": " unit tests: fast, precise, run on every change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A middle layer of "
+         },
+         {
+          "text": "integration",
+          "strong": true
+         },
+         {
+          "text": " tests checking that components fit together."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A small top of "
+         },
+         {
+          "text": "end-to-end",
+          "strong": true
+         },
+         {
+          "text": " tests checking critical user journeys."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why this shape? Unit tests are cheap to run and pinpoint failures exactly. End-to-end tests are realistic but slow, flaky and hard to debug (\"checkout failed\" could mean anything). Use each for what it does best. Exact ratios vary by system; the important thing is that most tests are fast and focused."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two unhealthy shapes are common:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The ice-cream cone",
+          "strong": true
+         },
+         {
+          "text": ": few unit tests, many slow end-to-end and manual tests on top. Common in projects that started with manual QA. Feedback is slow and failures hard to diagnose."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The hourglass",
+          "strong": true
+         },
+         {
+          "text": ": thick layers of unit tests at the bottom and end-to-end tests at the top, with a thin middle where integration tests are missing, usually because components are so tightly coupled that testing a few together means starting the whole system."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A test pyramid with many fast, small unit tests at the base, fewer integration tests in the middle and a few end-to-end tests at the top. Beside it, an inverted ice-cream cone shape with few unit tests and many slow end-to-end and manual tests.",
+     "caption": "Mostly unit tests; some integration; few end-to-end.",
+     "nodes": [
+      {
+       "id": "e2e",
+       "label": "End-to-end tests",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "few: critical journeys"
+      },
+      {
+       "id": "int",
+       "label": "Integration tests",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "some: components together"
+      },
+      {
+       "id": "unit",
+       "label": "Unit tests",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "many: fast, precise"
+      },
+      {
+       "id": "cone",
+       "label": "Ice-cream cone",
+       "kind": "note",
+       "row": 1,
+       "col": 3,
+       "note": "anti-pattern: mostly slow and manual"
+      }
+     ],
+     "edges": [
+      {
+       "from": "unit",
+       "to": "int"
+      },
+      {
+       "from": "int",
+       "to": "e2e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-size-vs-test-scope-the-test.if-you-want-it-to-keep-working-test-it",
+   "title": "If you want it to keep working, test it",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 287,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.1.2 described a scaling policy: infrastructure teams may change shared code, and if a change breaks something that "
+      },
+      {
+       "text": "no test",
+       "strong": true
+      },
+      {
+       "text": " covered, the change author isn't to blame. Google gives this a memorable name, the "
+      },
+      {
+       "text": "Beyoncé Rule",
+       "strong": true
+      },
+      {
+       "text": ", borrowed from a pop lyric: if a behaviour matters to you, it was your job to protect it with a test."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In plain terms: "
+      },
+      {
+       "text": "anything you want to keep working must have a test",
+       "strong": true
+      },
+      {
+       "text": " that runs in continuous integration. That includes:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Your own features and edge cases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Performance characteristics you rely on (with benchmarks)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Behaviour of other teams' code",
+          "strong": true
+         },
+         {
+          "text": " that your code depends on, if it's not part of their documented contract (Hyrum's Law, Lesson 7.1.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Configuration: settings that must be valid."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This puts the responsibility where the knowledge is, and lets everyone change shared code confidently."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Enforce size limits in the build",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Tag tests with their size and have the build system enforce limits: small tests time out after a minute and can't use the network; medium tests can't leave the machine. Labels people can't silently violate keep the fast tests fast."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your team's suite has 50 unit tests and 400 browser-driven end-to-end tests that take two hours and often fail randomly. What shape is this, and how would you improve it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It's an ice-cream cone: few fast unit tests, many slow, flaky end-to-end tests. Improve it by writing many small, narrow unit tests for business logic and edge cases (fast, deterministic), adding integration tests for how components fit together, and reducing end-to-end tests to a small set of critical user journeys. Where code is too coupled to test in small pieces, refactor to introduce seams. Tag tests by size and run small ones on every change, larger ones less often."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-size-vs-test-scope-the-test.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 79,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test size describes allowed resources: small (one process, no I/O, no sleep), medium (one machine, localhost), large (anything); smaller is faster and more deterministic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test scope describes how much code is validated: unit, integration, end-to-end; size and scope are independent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aim for a pyramid: many unit tests, fewer integration tests, few end-to-end tests; avoid the ice-cream cone and the hourglass."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If you want something to keep working, put a test on it in continuous integration (Google's Beyoncé Rule)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-size-vs-test-scope-the-test.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 11 · Designing a Test Suite; Test Size; Test Scope; The Beyoncé Rule"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,859 @@
  "track": "part-7",
  "module": "testing",
  "title": "Larger tests: fidelity and what unit tests miss",
- "summary": "",
+ "summary": "Larger tests run bigger slices of a system, often several processes or machines, with realistic data, and may take minutes or hours. Their value is fidelity, closeness to production, which catches what unit tests miss, such as unfaithful doubles, configuration mistakes, load problems, unexpected inputs and emergent behaviour. They cost speed, reliability and clear ownership, so organisations must invest deliberately to make them useful.",
  "core": true,
  "order": 302,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 854,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "when-stubbing-and-interaction-tests-fit"
+ ],
+ "sections": [
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.overview",
+   "title": "Larger tests: fidelity and what unit tests miss",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Unit tests are the base of the testing pyramid (Lesson 7.7.2), but they can't catch everything. "
+      },
+      {
+       "text": "Larger tests",
+       "strong": true
+      },
+      {
+       "text": " run more of the system, more realistically. This lesson explains what they add and why they're hard; Lessons 7.7.14 and 7.7.15 cover how to build them and which kinds exist."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.what-are-larger-tests",
+   "title": "What are larger tests?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Larger tests typically:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run "
+         },
+         {
+          "text": "multiple processes or binaries",
+          "strong": true
+         },
+         {
+          "text": ", perhaps on several machines (large size, Lesson 7.7.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exercise "
+         },
+         {
+          "text": "broad scope",
+          "strong": true
+         },
+         {
+          "text": ": several components or whole user journeys."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use "
+         },
+         {
+          "text": "realistic data and configuration",
+          "strong": true
+         },
+         {
+          "text": ", sometimes copies of production data (with privacy safeguards)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run for "
+         },
+         {
+          "text": "minutes or hours",
+          "strong": true
+         },
+         {
+          "text": " rather than milliseconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "May be "
+         },
+         {
+          "text": "non-hermetic",
+          "strong": true
+         },
+         {
+          "text": ": depend on shared environments or external services."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Examples: starting a service with its real database and calling its API; driving a mobile app through a sign-up flow against a staging backend; replaying a day of traffic against a new version."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.fidelity",
+   "title": "Fidelity",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fidelity",
+       "strong": true
+      },
+      {
+       "text": " is how closely a test reflects the real production behaviour of the system:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A unit test with doubles has "
+         },
+         {
+          "text": "low",
+          "strong": true
+         },
+         {
+          "text": " fidelity: it checks code against assumptions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A test against a fully deployed staging environment has "
+         },
+         {
+          "text": "higher",
+          "strong": true
+         },
+         {
+          "text": " fidelity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Production itself, with real users, is the "
+         },
+         {
+          "text": "highest",
+          "strong": true
+         },
+         {
+          "text": " fidelity (which is why probers and canaries exist, Lesson 7.7.15)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Higher fidelity usually costs more: slower, more expensive, less reliable, harder to debug. Larger tests trade speed for fidelity deliberately."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is test fidelity?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "How many assertions a test contains"
+       }
+      ],
+      [
+       {
+        "text": "How closely a test reflects the real production behaviour of the system"
+       }
+      ],
+      [
+       {
+        "text": "How fast a test runs"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Higher fidelity means closer to production."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.what-unit-tests-miss",
+   "title": "What unit tests miss",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 128,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even a thorough unit test suite leaves gaps:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unfaithful doubles",
+          "strong": true
+         },
+         {
+          "text": ": a fake or stub doesn't match the real dependency (Lesson 7.7.11). The unit tests pass; the real integration fails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Configuration",
+          "strong": true
+         },
+         {
+          "text": ": flags, environment variables, deployment manifests, feature-flag settings, database schemas. Unit tests usually don't load real configuration, yet configuration changes cause a large share of production outages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Problems under load",
+          "strong": true
+         },
+         {
+          "text": ": performance, resource exhaustion, timeouts, contention, which only appear with realistic traffic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unanticipated inputs and behaviour",
+          "strong": true
+         },
+         {
+          "text": ": real users and real data do things nobody wrote a test for: unusual encodings, huge payloads, odd sequences of actions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Emergent behaviour",
+          "strong": true
+         },
+         {
+          "text": ": interactions between many components (retries amplifying load, caches serving stale data during failover) that don't exist in any single unit."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Larger tests are how you find these before customers do."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.why-not-have-more-larger-tests",
+   "title": "Why not have more larger tests?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 112,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If larger tests catch so much, why not write mostly those? Because they're hard:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Slow",
+          "strong": true
+         },
+         {
+          "text": ": minutes to hours, so they can't run on every change before merge."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flaky",
+          "strong": true
+         },
+         {
+          "text": ": many processes, networks and shared environments mean many ways to fail randomly (Lesson 7.7.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard to debug",
+          "strong": true
+         },
+         {
+          "text": ": \"checkout journey failed\" could be any of twenty services."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unclear ownership",
+          "strong": true
+         },
+         {
+          "text": ": a test spanning five teams' services often belongs to nobody, so failures go unfixed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Not standardised",
+          "strong": true
+         },
+         {
+          "text": ": unlike unit tests, there are fewer common frameworks; every team builds its own."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Expensive",
+          "strong": true
+         },
+         {
+          "text": ": environments, machines and data cost money."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So larger tests complement, rather than replace, unit tests: few and focused on what unit tests can't catch."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.larger-tests-and-time",
+   "title": "Larger tests and time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Larger tests fit into the development timeline at different points:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "When"
+       }
+      ],
+      [
+       {
+        "text": "Examples"
+       }
+      ],
+      [
+       {
+        "text": "Speed needed"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Before merge (presubmit)"
+        }
+       ],
+       [
+        {
+         "text": "Fast hermetic integration tests"
+        }
+       ],
+       [
+        {
+         "text": "Minutes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "After merge (post-submit, continuous)"
+        }
+       ],
+       [
+        {
+         "text": "Broader integration, end-to-end suites"
+        }
+       ],
+       [
+        {
+         "text": "Tens of minutes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Before release"
+        }
+       ],
+       [
+        {
+         "text": "Release-candidate suites, load tests, UAT"
+        }
+       ],
+       [
+        {
+         "text": "Hours"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "In production"
+        }
+       ],
+       [
+        {
+         "text": "Probers, canaries, chaos experiments"
+        }
+       ],
+       [
+        {
+         "text": "Continuous"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The further right, the higher the fidelity, and the later problems are found (Lesson 7.1.4). Teams push larger tests as far "
+      },
+      {
+       "text": "left",
+       "strong": true
+      },
+      {
+       "text": " as their speed and reliability allow."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.at-large-scale",
+   "title": "At large scale",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 200,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In big organisations, larger tests face extra challenges: many teams' services involved, shared test environments that teams break for each other, and huge volumes of test runs. Common responses: "
+      },
+      {
+       "text": "hermetic",
+       "strong": true
+      },
+      {
+       "text": " test environments that start just the needed services for each run (Lesson 7.13.2), shared infrastructure for running and diagnosing large tests, and clear "
+      },
+      {
+       "text": "ownership",
+       "strong": true
+      },
+      {
+       "text": " rules."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A fidelity scale from unit tests with doubles (low fidelity, fast) through integration tests with real components, end-to-end tests in staging, to canaries and probers in production (highest fidelity, slowest feedback). Larger tests catch gaps unit tests miss: unfaithful doubles, configuration, load, unexpected inputs and emergent behaviour.",
+     "caption": "More fidelity, slower feedback; larger tests fill the gaps unit tests leave.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "Unit tests",
+       "kind": "store",
+       "row": 0,
+       "col": 0,
+       "note": "low fidelity, fast"
+      },
+      {
+       "id": "i",
+       "label": "Integration tests",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "e",
+       "label": "End-to-end in staging",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "p",
+       "label": "Canaries and probers",
+       "kind": "db",
+       "row": 0,
+       "col": 3,
+       "note": "production fidelity"
+      },
+      {
+       "id": "gaps",
+       "label": "Gaps: doubles, config, load, inputs, emergent",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "i"
+      },
+      {
+       "from": "i",
+       "to": "e"
+      },
+      {
+       "from": "e",
+       "to": "p"
+      },
+      {
+       "from": "gaps",
+       "to": "e",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Fidelity vs speed",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Larger tests reveal integration, configuration and load problems unit tests can't, but they're slower, flakier, harder to debug and costlier. Keep them few, targeted at real gaps, owned, and run as early as they're reliable enough."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team's services have thorough unit tests, yet most production incidents come from configuration changes and integration mismatches. What larger tests would you add, and when would they run?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Add hermetic integration tests that start each service with its real configuration and real (or high-fidelity) dependencies and exercise key APIs, run before merge or shortly after; contract tests that check fakes against real services; deployment configuration tests that validate flags and manifests as they would be deployed; and a small end-to-end suite of critical journeys in staging after merge. Add canaries and probers in production for what only real traffic reveals. Give each test a clear owner."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Larger tests run multiple processes or machines, broad scope and realistic data, and are slower."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Their value is fidelity: closeness to production."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They catch what unit tests miss: unfaithful doubles, configuration errors, load problems, unanticipated inputs and emergent behaviour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They're slow, flaky, hard to debug, often unowned, unstandardised and expensive, so keep them targeted."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They run at different stages, from presubmit to production; push them left as far as reliability allows."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "larger-tests-fidelity-and-what-unit-tests.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 14 · What Are Larger Tests?; Fidelity; Common Gaps in Unit Tests; Why Not Have Larger Tests?; Larger Tests at Google; Larger Tests and Time; Larger Tests at Google Scale"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

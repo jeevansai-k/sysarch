@@ -4,13 +4,655 @@
  "track": "part-7",
  "module": "testing",
  "title": "Types: load, chaos, canary, A/B diff, UAT, probers",
- "summary": "",
+ "summary": "Larger tests come in many types, each targeting different risks. Functional tests of interacting binaries, browser and device tests, performance, load and stress tests, deployment configuration tests, exploratory testing, A/B diff regression tests, user acceptance tests, probers and canary analysis, disaster recovery and chaos engineering, and user evaluation together cover what unit tests can't.",
  "core": true,
  "order": 304,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 952,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "structure-of-a-large-test-sut-data"
+ ],
+ "sections": [
+  {
+   "id": "types-load-chaos-canary-a-b-diff.overview",
+   "title": "Types: load, chaos, canary, A/B diff, UAT, probers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson surveys the main types of larger test. Each targets particular risks from Lesson 7.7.13. A mature organisation uses several of them, chosen by what can go wrong in its systems."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.functional-tests-of-interacting-binaries",
+   "title": "Functional tests of interacting binaries",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 43,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Start several real services (or a service plus real dependencies) and test their behaviour together through their APIs. They catch interface mismatches, serialisation problems and wrong assumptions in doubles. Usually hermetic and automated with assertions; often the first larger tests a team adds."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.browser-and-device-tests",
+   "title": "Browser and device tests",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Drive the real user interface: a browser automation tool clicking through a web app, or a mobile app on real devices or emulators (in CI, never on a developer's overloaded laptop). They catch layout, rendering and platform-specific bugs, at the cost of being slow and prone to flakiness. Keep them focused on critical journeys."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.performance-load-and-stress-tests",
+   "title": "Performance, load and stress tests",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Performance",
+          "strong": true
+         },
+         {
+          "text": " tests measure latency and resource use for representative operations, and catch regressions (\"this change made search 30 % slower\")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load",
+          "strong": true
+         },
+         {
+          "text": " tests apply expected peak traffic and check the system meets its targets."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stress",
+          "strong": true
+         },
+         {
+          "text": " tests push "
+         },
+         {
+          "text": "beyond",
+          "strong": true
+         },
+         {
+          "text": " expected load to find breaking points and see how the system fails: gracefully (shedding load, returning errors quickly) or catastrophically."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They need realistic traffic and environments close to production in size, so they're expensive and typically run before releases or on a schedule."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What's the difference between a load test and a stress test?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They're the same"
+       }
+      ],
+      [
+       {
+        "text": "A load test checks behaviour at expected peak traffic; a stress test pushes beyond it to find breaking points and how the system fails"
+       }
+      ],
+      [
+       {
+        "text": "A stress test only measures latency"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Load validates targets; stress explores limits."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.deployment-configuration-tests",
+   "title": "Deployment configuration tests",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 57,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Start the system "
+      },
+      {
+       "text": "with its real production configuration",
+       "strong": true
+      },
+      {
+       "text": " (flags, environment variables, manifests, resource limits) and check it starts and serves basic requests. Configuration errors are a leading cause of outages, and unit tests rarely load real configuration (Lesson 7.7.13). Cheap and valuable: often just \"start it with the real config and send a health check\"."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.exploratory-testing",
+   "title": "Exploratory testing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 46,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Skilled people deliberately explore the system, trying unusual inputs, sequences and states to find problems nobody anticipated (Lesson 7.7.4). Not automated, but highly effective at finding new classes of bugs, which then become automated tests. Organised sessions (\"bug bashes\") before major launches work well."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.ab-diff-regression-testing",
+   "title": "A/B diff regression testing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Run the "
+      },
+      {
+       "text": "current",
+       "strong": true
+      },
+      {
+       "text": " version (A) and the "
+      },
+      {
+       "text": "new",
+       "strong": true
+      },
+      {
+       "text": " version (B) side by side on the "
+      },
+      {
+       "text": "same inputs",
+       "strong": true
+      },
+      {
+       "text": ", often replayed production traffic, and compare their outputs. Any difference is flagged:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Expected differences confirm the change works as intended."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unexpected differences reveal regressions, even in behaviour nobody wrote assertions for."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Very powerful for large, complex systems (search ranking, pricing, data pipelines) where specifying correct outputs is hard but \"did anything change unexpectedly?\" is easy to answer. Requires handling of legitimately non-deterministic fields (timestamps, IDs) so they don't create noise."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.user-acceptance-testing-uat",
+   "title": "User acceptance testing (UAT)",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 51,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tests that check the system meets "
+      },
+      {
+       "text": "business requirements",
+       "strong": true
+      },
+      {
+       "text": " from the user's point of view, often written with or by product owners in plain language (\"given a member with unpaid fees, when they try to borrow, then they're told to pay first\"). Can be automated (behaviour-driven frameworks) or manual sign-off before release."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.probers-and-canary-analysis",
+   "title": "Probers and canary analysis",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These run "
+      },
+      {
+       "text": "in production",
+       "strong": true
+      },
+      {
+       "text": ", the highest fidelity:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Probers",
+          "strong": true
+         },
+         {
+          "text": " are small automated tests that continuously exercise real user journeys against production (log in, search, add to cart) and alert when they fail. They catch outages before users report them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Canary analysis",
+          "strong": true
+         },
+         {
+          "text": ": a new release goes to a small fraction of servers or users first; automated analysis compares its error rates, latency and business metrics with the old version, and rolls back automatically if they're worse (Module 7.13)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.disaster-recovery-and-chaos-engineering",
+   "title": "Disaster recovery and chaos engineering",
+   "level": 1,
+   "kind": "lesson",
+   "order": 9,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Disaster recovery testing",
+          "strong": true
+         },
+         {
+          "text": ": deliberately simulate major failures, such as losing a data centre, a database or a key team member's availability, and practise recovery. Untested backups and failover plans often fail when needed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Chaos engineering",
+          "strong": true
+         },
+         {
+          "text": ": continuously inject smaller failures into production or production-like environments (killing instances, adding latency, dropping network packets) to verify the system tolerates them and to find weaknesses before real incidents do. Start small, in controlled conditions, with the ability to stop immediately."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.user-evaluation",
+   "title": "User evaluation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 10,
+   "words": 186,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some quality can only be judged by people: is the new ranking more relevant? Is the new design clearer? Techniques include "
+      },
+      {
+       "text": "live experiments",
+       "strong": true
+      },
+      {
+       "text": " (A/B tests with real users measuring behaviour), "
+      },
+      {
+       "text": "rater evaluations",
+       "strong": true
+      },
+      {
+       "text": " (trained people judging outputs side by side) and "
+      },
+      {
+       "text": "dogfooding",
+       "strong": true
+      },
+      {
+       "text": " (employees using pre-release versions daily)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Types of larger tests arranged from pre-production to production. Before release: functional tests of interacting binaries, browser and device tests, deployment configuration tests, performance and load tests, A/B diff tests, exploratory testing and UAT. In production: probers, canary analysis, chaos engineering, disaster recovery tests and user evaluation.",
+     "caption": "Many kinds of larger tests, each for different risks.",
+     "nodes": [
+      {
+       "id": "pre",
+       "label": "Before release",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "functional, browser, config, load, A/B diff, exploratory, UAT"
+      },
+      {
+       "id": "prod",
+       "label": "In production",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "probers, canaries, chaos, DR, user evaluation"
+      },
+      {
+       "id": "risks",
+       "label": "Risks: integration, config, load, unknowns, real-world failures",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "pre",
+       "to": "prod"
+      },
+      {
+       "from": "risks",
+       "to": "pre",
+       "style": "dashed"
+      },
+      {
+       "from": "risks",
+       "to": "prod",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Pick tests by risk",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "List the ways your system has failed or could fail (integration, configuration, load, UI, data, regional outages) and choose the larger test types that target each. Don't build every type; build the ones your risks call for."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A search team changes its ranking algorithm. Which types of larger tests would give confidence before and after launch?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Before launch: an A/B diff regression test replaying a sample of real queries through the old and new versions, reviewing unexpected differences; rater evaluations judging old versus new results side by side; performance and load tests to check latency at peak traffic; and a deployment configuration test with the real production config. At launch: canary analysis on a small fraction of traffic comparing errors, latency and engagement, with automatic rollback; then a live experiment with real users and probers exercising search continuously."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 11,
+   "words": 98,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Functional tests of interacting binaries catch interface and integration problems; browser and device tests catch UI and platform issues."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Performance, load and stress tests measure speed, check targets at peak, and find breaking points."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deployment configuration tests start the system with real configuration; exploratory testing finds unknown bugs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A/B diff tests compare old and new versions on the same inputs, catching unexpected changes without predefined expectations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "UAT checks business requirements; probers and canaries test in production; disaster recovery and chaos engineering verify resilience; user evaluation judges subjective quality."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Choose test types by the risks your system faces."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-load-chaos-canary-a-b-diff.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 12,
+   "words": 47,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 14 · Types of Larger Tests; Functional Testing of One or More Interacting Binaries; Browser and Device Testing; Performance, Load, and Stress testing; Deployment Configuration Testing; Exploratory Testing; A/B Diff Regression Testing; UAT; Probers and Canary Analysis; Disaster Recovery and Chaos Engineering; User Evaluation"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

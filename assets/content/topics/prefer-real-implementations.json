@@ -4,13 +4,636 @@
  "track": "part-7",
  "module": "testing",
  "title": "Prefer real implementations",
- "summary": "",
+ "summary": "Use the real implementation of a dependency in tests whenever practical, because tests with real code catch more real bugs and are less brittle. Choose a double only when the real thing is too slow, non-deterministic or hard to construct. Weigh execution time, determinism and construction effort, and remember that a slightly slower test that catches real bugs often beats a fast one that doesn't.",
  "core": false,
  "order": 299,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 755,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "test-doubles-seams-fakes-stubs-mocks"
+ ],
+ "sections": [
+  {
+   "id": "prefer-real-implementations.overview",
+   "title": "Prefer real implementations",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 49,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a unit has dependencies, a common reflex is to replace every one of them with a double, so that the unit is tested \"in isolation\". That reflex is often wrong. This lesson argues for the opposite default: "
+      },
+      {
+       "text": "use the real implementation unless there's a good reason not to",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prefer-real-implementations.prefer-realism-over-isolation",
+   "title": "Prefer realism over isolation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 225,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tests with real dependencies have big advantages:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They catch more bugs.",
+          "strong": true
+         },
+         {
+          "text": " Bugs often live in how components work "
+         },
+         {
+          "text": "together",
+          "strong": true
+         },
+         {
+          "text": ": a date-calculation helper that rounds differently than expected, a validator stricter than the caller assumed. A double would hide them, because it behaves exactly as the test author imagined."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They're less brittle.",
+          "strong": true
+         },
+         {
+          "text": " A double encodes assumptions about the dependency's behaviour and often about "
+         },
+         {
+          "text": "how",
+          "strong": true
+         },
+         {
+          "text": " it's called. When the dependency or its usage changes, tests with doubles break or, worse, keep passing while production breaks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They're simpler.",
+          "strong": true
+         },
+         {
+          "text": " Constructing real objects is often less code than setting up stubs and verifications."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They give confidence",
+          "strong": true
+         },
+         {
+          "text": " that the code works as it will in production."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Isolation\" sounds rigorous, but what matters is whether a test catches regressions in the behaviour users depend on. Code that's only ever tested against imagined dependencies isn't really tested."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For example, a "
+      },
+      {
+       "text": "RenewalPolicy",
+       "code": true
+      },
+      {
+       "text": " class decides whether a loan can be renewed, using a "
+      },
+      {
+       "text": "Calendar",
+       "code": true
+      },
+      {
+       "text": " helper that knows about library closing days. Stubbing "
+      },
+      {
+       "text": "Calendar",
+       "code": true
+      },
+      {
+       "text": " means the test only checks the policy against whatever closing days the test author typed in. Using the "
+      },
+      {
+       "text": "real",
+       "strong": true
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "Calendar",
+       "code": true
+      },
+      {
+       "text": " means the test also catches a bug where, say, bank holidays are miscounted, which is exactly the kind of bug that reaches users."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can tests that replace every dependency with a double miss real bugs?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Doubles run too slowly"
+       }
+      ],
+      [
+       {
+        "text": "Doubles behave as the test author imagined, so bugs in how components actually work together go unnoticed"
+       }
+      ],
+      [
+       {
+        "text": "Real implementations are always buggy"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Integration bugs hide behind idealised doubles."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prefer-real-implementations.when-to-use-a-real-implementation",
+   "title": "When to use a real implementation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 185,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ask three questions about the dependency:"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. Execution time"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Is the real implementation fast enough? A pure in-memory library (a calendar, a parser, a money-arithmetic class) runs in microseconds: "
+      },
+      {
+       "text": "use it",
+       "strong": true
+      },
+      {
+       "text": ". A dependency that makes network calls, reads large files or waits on timers may make tests too slow. \"Too slow\" is relative: adding a few milliseconds to a test is fine; seconds per test across thousands of tests is not."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. Determinism"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Does the real implementation produce the same result every time? Dependencies involving "
+      },
+      {
+       "text": "time",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "randomness",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "concurrency",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "network",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "external services",
+       "strong": true
+      },
+      {
+       "text": " can make tests flaky (Lesson 7.7.3). Non-determinism is a strong reason for a double, or for making the source of non-determinism injectable (an injected clock or random seed), keeping everything else real."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. Construction"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How hard is it to create the real thing? If constructing it requires a dozen collaborators, configuration files and a running server, a double (ideally a fake) may be justified. But if construction is hard, that may be a "
+      },
+      {
+       "text": "design",
+       "strong": true
+      },
+      {
+       "text": " smell: consider whether the dependency should be simpler to build, or offer a test-friendly constructor or factory."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A decision guide for each dependency. If the real implementation is fast, deterministic and easy to construct, use it. If it's slow, non-deterministic or hard to build, prefer a fake; use stubs or interaction checks only when no fake fits.",
+     "caption": "Real by default; fakes when needed; stubs and mocks last.",
+     "nodes": [
+      {
+       "id": "dep",
+       "label": "Dependency",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "q",
+       "label": "Fast? Deterministic? Easy to build?",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "real",
+       "label": "Use real implementation",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "fake",
+       "label": "Use a fake",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "stub",
+       "label": "Stub or interaction check",
+       "kind": "note",
+       "row": 2,
+       "col": 2,
+       "note": "last resort"
+      }
+     ],
+     "edges": [
+      {
+       "from": "dep",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "real",
+       "label": "yes"
+      },
+      {
+       "from": "q",
+       "to": "fake",
+       "label": "no"
+      },
+      {
+       "from": "q",
+       "to": "stub",
+       "label": "no fake fits",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prefer-real-implementations.partial-realism",
+   "title": "Partial realism",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 215,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The choice isn't all or nothing:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use real "
+         },
+         {
+          "text": "value objects and libraries",
+          "strong": true
+         },
+         {
+          "text": ", and replace only the "
+         },
+         {
+          "text": "slow or external",
+          "strong": true
+         },
+         {
+          "text": " edge (database, network service) with a fake."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inject a "
+         },
+         {
+          "text": "fixed clock",
+          "strong": true
+         },
+         {
+          "text": " or "
+         },
+         {
+          "text": "seeded random generator",
+          "strong": true
+         },
+         {
+          "text": " to make a real implementation deterministic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use a "
+         },
+         {
+          "text": "real database engine",
+          "strong": true
+         },
+         {
+          "text": " in-memory or in a lightweight local mode for medium tests (Lesson 7.7.2), if it's fast enough."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The aim is the "
+      },
+      {
+       "text": "most realistic",
+       "strong": true
+      },
+      {
+       "text": " test that is still fast and deterministic."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Realism vs isolation",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Real dependencies catch more bugs and keep tests simple and robust, but can be slow, flaky or hard to construct. Doubles make tests fast and isolated, but can hide integration bugs and couple tests to assumptions. Choose real by default and isolate only what genuinely needs it."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A PricingService depends on a TaxRules library (pure, in-memory), a CurrencyConverter that fetches live rates over the network, and a Clock. Which should be real in unit tests and which replaced, and how?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Use the real TaxRules library, since it's fast, deterministic and in-memory, so tests catch real tax-calculation bugs. Replace the network-based CurrencyConverter with a fake that returns configured rates (fast and deterministic), ideally one maintained by its owners. Inject a fixed Clock instead of the system clock, so time-dependent pricing is deterministic while the rest of the logic stays real."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prefer-real-implementations.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer realism over isolation: real dependencies catch more bugs, are less brittle and are often simpler."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use a double only when the real implementation is too slow, non-deterministic or hard to construct."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard-to-construct dependencies may signal a design problem worth fixing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Be partially realistic: keep libraries and value objects real, replace only slow or external edges, and inject clocks and random seeds."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prefer-real-implementations.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 13 · Real Implementations; Prefer Realism Over Isolation; How to Decide When to Use a Real Implementation"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

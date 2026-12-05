@@ -4,13 +4,1043 @@
  "track": "part-7",
  "module": "testing",
  "title": "Clear tests: behaviours, no logic, good failure messages",
- "summary": "",
+ "summary": "A clear test lets a reader understand what's being checked and why it failed without digging through other code. Make each test complete and concise, showing exactly the details that matter; organise tests around behaviours rather than methods, with descriptive names and a given-when-then shape; keep logic such as loops and computed expectations out of tests; and write failure messages that explain what went wrong.",
  "core": false,
  "order": 296,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 761,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "test-via-public-apis-state-over-interactions"
+ ],
+ "sections": [
+  {
+   "id": "clear-tests-behaviours-no-logic-good-failure.overview",
+   "title": "Clear tests: behaviours, no logic, good failure messages",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A failing test is a message to a future engineer, often someone who's never seen the code: \"something you did broke this behaviour\". If the test is hard to understand, that message is lost, and the engineer may \"fix\" the test instead of the bug. Clear tests are as important as correct ones."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clear-tests-behaviours-no-logic-good-failure.complete-and-concise",
+   "title": "Complete and concise",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A test should contain "
+      },
+      {
+       "text": "everything a reader needs",
+       "strong": true
+      },
+      {
+       "text": " to understand it, and "
+      },
+      {
+       "text": "nothing they don't",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Complete",
+          "strong": true
+         },
+         {
+          "text": ": the values that affect the outcome are visible in the test itself, not hidden in distant setup or helper defaults."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concise",
+          "strong": true
+         },
+         {
+          "text": ": irrelevant details (unrelated fields, boilerplate construction) are left out or handled by helpers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "# Unclear: why should this fail? Which values matter?\ndef test_checkout():\n    member = make_member()\n    book = make_book()\n    result = desk.checkout(member, book)\n    assert not result.ok\n\n# Clear: the relevant facts are visible\ndef test_checkout_is_refused_when_member_has_unpaid_fees():\n    member = make_member(unpaid_fees=Decimal(\"4.50\"))\n    result = desk.checkout(member, make_book())\n    assert result.refusal_reason == \"UNPAID_FEES\"",
+     "tokens": [
+      {
+       "text": "# Unclear: why should this fail? Which values matter?",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_checkout",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    member = make_member()\n    book = make_book()\n    result = desk.checkout(member, book)\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "not",
+       "kind": "keyword"
+      },
+      {
+       "text": " result.ok\n\n"
+      },
+      {
+       "text": "# Clear: the relevant facts are visible",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_checkout_is_refused_when_member_has_unpaid_fees",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    member = make_member(unpaid_fees=Decimal("
+      },
+      {
+       "text": "\"4.50\"",
+       "kind": "string"
+      },
+      {
+       "text": "))\n    result = desk.checkout(member, make_book())\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " result.refusal_reason == "
+      },
+      {
+       "text": "\"UNPAID_FEES\"",
+       "kind": "string"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The second test shows the one fact that matters (unpaid fees) and hides the rest behind a helper with sensible defaults."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clear-tests-behaviours-no-logic-good-failure.test-behaviours-not-methods",
+   "title": "Test behaviours, not methods",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common habit is one test per method: "
+      },
+      {
+       "text": "test_checkout()",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "test_return()",
+       "code": true
+      },
+      {
+       "text": ". But a method often has several "
+      },
+      {
+       "text": "behaviours",
+       "strong": true
+      },
+      {
+       "text": ": checkout succeeds normally, is refused for unpaid fees, is refused when the member has too many loans, reserves a held book for the right member. Cramming them into one test makes it long and its failures vague."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Instead, write "
+      },
+      {
+       "text": "one test per behaviour",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Name",
+          "strong": true
+         },
+         {
+          "text": " it after the behaviour: "
+         },
+         {
+          "text": "test_checkout_is_refused_when_member_has_ten_loans",
+          "code": true
+         },
+         {
+          "text": ". The name alone should tell a reader what broke."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Structure the body as "
+         },
+         {
+          "text": "given / when / then",
+          "strong": true
+         },
+         {
+          "text": " (also called arrange / act / assert): set up the situation, perform one action, check the outcome. Blank lines between the parts help readability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep "
+         },
+         {
+          "text": "one action",
+          "strong": true
+         },
+         {
+          "text": " per test; multiple when-then pairs usually mean multiple behaviours."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "def test_returning_a_held_book_notifies_the_next_member_in_queue():\n    # given\n    desk = make_desk(holds={\"b-402\": [\"m-31\"]})\n    desk.checkout(make_member(\"m-17\"), make_book(\"b-402\"))\n    # when\n    desk.return_book(\"b-402\")\n    # then\n    assert desk.notifications_for(\"m-31\") == [\"b-402 is ready to collect\"]",
+     "tokens": [
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_returning_a_held_book_notifies_the_next_member_in_queue",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "# given",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    desk = make_desk(holds={"
+      },
+      {
+       "text": "\"b-402\"",
+       "kind": "string"
+      },
+      {
+       "text": ": ["
+      },
+      {
+       "text": "\"m-31\"",
+       "kind": "string"
+      },
+      {
+       "text": "]})\n    desk.checkout(make_member("
+      },
+      {
+       "text": "\"m-17\"",
+       "kind": "string"
+      },
+      {
+       "text": "), make_book("
+      },
+      {
+       "text": "\"b-402\"",
+       "kind": "string"
+      },
+      {
+       "text": "))\n    "
+      },
+      {
+       "text": "# when",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    desk.return_book("
+      },
+      {
+       "text": "\"b-402\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    "
+      },
+      {
+       "text": "# then",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " desk.notifications_for("
+      },
+      {
+       "text": "\"m-31\"",
+       "kind": "string"
+      },
+      {
+       "text": ") == ["
+      },
+      {
+       "text": "\"b-402 is ready to collect\"",
+       "kind": "string"
+      },
+      {
+       "text": "]"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why write one test per behaviour rather than one test per method?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It makes the suite shorter"
+       }
+      ],
+      [
+       {
+        "text": "Each test stays short and focused, and its name tells you exactly which behaviour broke when it fails"
+       }
+      ],
+      [
+       {
+        "text": "Methods can't be tested directly"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Behaviour-named tests produce precise, readable failures."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clear-tests-behaviours-no-logic-good-failure.naming-tests-consistently",
+   "title": "Naming tests consistently",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 125,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Across a large codebase, a consistent naming pattern makes test lists read like a specification of the system. Common patterns:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "test_<action>_<expected outcome>_when_<condition>",
+          "code": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "test_checkout_is_refused_when_member_has_unpaid_fees",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "<unit>_<scenario>_<expectation>",
+          "code": true
+         },
+         {
+          "text": " in languages where names can't be sentences."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Frameworks that allow free-text descriptions: \"refuses checkout when the member has unpaid fees\"."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whatever the pattern, the name should state the "
+      },
+      {
+       "text": "condition",
+       "strong": true
+      },
+      {
+       "text": " and the "
+      },
+      {
+       "text": "expected outcome",
+       "strong": true
+      },
+      {
+       "text": ", not the method being called. A reader scanning a list of test names for a class should learn what the class does, and a failing test's name alone should point to the broken behaviour. Teams usually record their chosen pattern in the style guide (Lesson 7.5.1), so tests across projects look alike."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clear-tests-behaviours-no-logic-good-failure.dont-put-logic-in-tests",
+   "title": "Don't put logic in tests",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Logic in tests (loops, conditionals, string building, arithmetic) feels efficient but is dangerous:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It can contain "
+         },
+         {
+          "text": "bugs",
+          "strong": true
+         },
+         {
+          "text": " that mirror the code's bugs, so both are wrong in the same way."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It makes the test "
+         },
+         {
+          "text": "harder to verify by eye",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "# Risky: the expected URL is computed with the same mistake the code might make\ndef test_cover_url():\n    book = make_book(isbn=\"9780000000002\")\n    assert book.cover_url == BASE_URL + \"/\" + book.isbn + \".jpg\"\n\n# Clear: the expectation is written out literally\ndef test_cover_url_uses_isbn_filename():\n    book = make_book(isbn=\"9780000000002\")\n    assert book.cover_url == \"https://covers.example.org/9780000000002.jpg\"",
+     "tokens": [
+      {
+       "text": "# Risky: the expected URL is computed with the same mistake the code might make",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_cover_url",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    book = make_book(isbn="
+      },
+      {
+       "text": "\"9780000000002\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " book.cover_url == BASE_URL + "
+      },
+      {
+       "text": "\"/\"",
+       "kind": "string"
+      },
+      {
+       "text": " + book.isbn + "
+      },
+      {
+       "text": "\".jpg\"",
+       "kind": "string"
+      },
+      {
+       "text": "\n\n"
+      },
+      {
+       "text": "# Clear: the expectation is written out literally",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_cover_url_uses_isbn_filename",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    book = make_book(isbn="
+      },
+      {
+       "text": "\"9780000000002\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " book.cover_url == "
+      },
+      {
+       "text": "\"https://covers.example.org/9780000000002.jpg\"",
+       "kind": "string"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The literal version reveals immediately if, say, a missing slash or wrong host would be produced. Prefer "
+      },
+      {
+       "text": "obvious, literal expectations",
+       "strong": true
+      },
+      {
+       "text": " even if it means some repetition (Lesson 7.7.8)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clear-tests-behaviours-no-logic-good-failure.write-clear-failure-messages",
+   "title": "Write clear failure messages",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 211,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a test fails, the output should explain the problem without the reader opening the test:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "Bad:   AssertionError: False is not True\nGood:  Expected checkout to be refused for member m-17 with £4.50 unpaid fees,\n       but it succeeded and created loan l-88."
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ways to get there:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use assertion libraries that print "
+         },
+         {
+          "text": "expected vs actual",
+          "strong": true
+         },
+         {
+          "text": " values and "
+         },
+         {
+          "text": "diffs",
+          "strong": true
+         },
+         {
+          "text": " of collections."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer specific assertions ("
+         },
+         {
+          "text": "assert_equal(expected, actual)",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "assert_contains",
+          "code": true
+         },
+         {
+          "text": ") over generic "
+         },
+         {
+          "text": "assert_true(x == y)",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add a short message for non-obvious checks."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The anatomy of a clear test. A descriptive name states the behaviour. The body has given, when and then sections with only relevant details visible. Expected values are literal, with no logic. A failure prints a message explaining expected versus actual.",
+     "caption": "Name the behaviour; given, when, then; literal expectations; helpful failures.",
+     "nodes": [
+      {
+       "id": "n",
+       "label": "Behaviour name",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "test_checkout_is_refused_when…"
+      },
+      {
+       "id": "g",
+       "label": "Given",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "only relevant details"
+      },
+      {
+       "id": "w",
+       "label": "When",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "one action"
+      },
+      {
+       "id": "t",
+       "label": "Then",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "literal expectations"
+      },
+      {
+       "id": "f",
+       "label": "Failure message",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "expected vs actual"
+      }
+     ],
+     "edges": [
+      {
+       "from": "g",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "t"
+      },
+      {
+       "from": "t",
+       "to": "f",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Read your test as a stranger would",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Before submitting, read each test as if you'd never seen the code. Can you tell what behaviour it checks and why it would fail? If not, rename it, move relevant values into it, or simplify."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A test named test_process() sets up data in a shared helper, loops over five inputs computing expected values with string formatting, and asserts with assertTrue. List the problems and how to fix them."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The name doesn't describe a behaviour, so failures are vague; important values are hidden in a shared helper, so the test isn't complete; the loop and string formatting are logic that can share the code's bugs and hide which input failed; and assertTrue gives useless failure messages. Fix it by splitting it into one test per behaviour with descriptive names, putting the relevant values in each test with helpers only for irrelevant defaults, writing expected values as literals, and using specific assertions that print expected versus actual."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clear-tests-behaviours-no-logic-good-failure.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clear tests let future engineers understand failures quickly; unclear ones get \"fixed\" instead of the bug."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Make tests complete (relevant values visible) and concise (irrelevant details hidden)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test behaviours, not methods: one behaviour per test, named after it, structured as given / when / then."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoid logic in tests; prefer literal, obvious expectations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write failure messages that show expected versus actual, using specific assertions."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clear-tests-behaviours-no-logic-good-failure.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 12 · Writing Clear Tests; Make Your Tests Complete and Concise; Test Behaviors, Not Methods; Don’t Put Logic in Tests; Write Clear Failure Messages"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

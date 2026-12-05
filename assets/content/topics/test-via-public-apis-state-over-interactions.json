@@ -4,13 +4,1130 @@
  "track": "part-7",
  "module": "testing",
  "title": "Test via public APIs; state over interactions",
- "summary": "",
+ "summary": "Test code the way its users call it, through its public API, so tests check behaviour that matters and survive refactoring; private helpers are covered through the public behaviour they support. Prefer checking the resulting state, what the system returns or stores, over checking which methods it called along the way, because interaction checks tie tests to implementation.",
  "core": true,
  "order": 295,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 817,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "maintainable-unit-tests-avoiding-brittleness"
+ ],
+ "sections": [
+  {
+   "id": "test-via-public-apis-state-over-interactions.overview",
+   "title": "Test via public APIs; state over interactions",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.7.5 showed that brittle tests come mostly from coupling to implementation details. Two habits prevent most of that coupling: test through "
+      },
+      {
+       "text": "public APIs",
+       "strong": true
+      },
+      {
+       "text": ", and verify "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": " rather than "
+      },
+      {
+       "text": "interactions",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-via-public-apis-state-over-interactions.test-via-public-apis",
+   "title": "Test via public APIs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 226,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Write tests that use the code "
+      },
+      {
+       "text": "the way its callers do",
+       "strong": true
+      },
+      {
+       "text": ": through its public classes, functions and endpoints, not through private methods or internal fields."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The public API is what callers depend on, so it's what must keep working."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Internals change freely during refactoring; tests that reach into them break needlessly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A test that uses the public API is also an "
+         },
+         {
+          "text": "example",
+          "strong": true
+         },
+         {
+          "text": " of how to use it (Lesson 7.7.1)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What about private methods?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Private helpers are tested "
+      },
+      {
+       "text": "indirectly",
+       "strong": true
+      },
+      {
+       "text": ", through the public behaviour that uses them. If a private helper is so complex that you feel it needs its own tests, that's often a sign it should be its own small public unit (a separate class or module with its own API), which you can then test directly."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "What counts as \"public\"?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It depends on the scope of the unit:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For a "
+         },
+         {
+          "text": "utility function",
+          "strong": true
+         },
+         {
+          "text": " used across the codebase, its signature is the API."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For a "
+         },
+         {
+          "text": "class",
+          "strong": true
+         },
+         {
+          "text": " used only inside one module, the module's interface may be the right boundary: test the module, not each class separately."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For a "
+         },
+         {
+          "text": "service",
+          "strong": true
+         },
+         {
+          "text": ", the API is its requests and responses."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A good rule: the boundary is wherever "
+      },
+      {
+       "text": "other people's code",
+       "strong": true
+      },
+      {
+       "text": " depends on yours. Test at that boundary."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "class LateFeeCalculator:\n    def fee_for(self, loan, returned_on):          # public\n        days = self._days_late(loan, returned_on)\n        return self._apply_cap(days * Decimal(\"0.25\"))\n\n    def _days_late(self, loan, returned_on): ...   # private\n    def _apply_cap(self, fee): ...                 # private\n\n# Good: tests public behaviour, covers both helpers indirectly\ndef test_fee_is_capped_at_ten_pounds_for_very_late_returns():\n    loan = Loan(due=date(2027, 1, 1))\n    fee = LateFeeCalculator().fee_for(loan, returned_on=date(2027, 6, 1))\n    assert fee == Decimal(\"10.00\")",
+     "tokens": [
+      {
+       "text": "class",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "LateFeeCalculator",
+       "kind": "title"
+      },
+      {
+       "text": ":",
+       "kind": "class"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "fee_for",
+       "kind": "title"
+      },
+      {
+       "text": "(self, loan, returned_on)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "          "
+      },
+      {
+       "text": "# public",
+       "kind": "comment"
+      },
+      {
+       "text": "\n        days = self._days_late(loan, returned_on)\n        "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " self._apply_cap(days * Decimal("
+      },
+      {
+       "text": "\"0.25\"",
+       "kind": "string"
+      },
+      {
+       "text": "))\n\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "_days_late",
+       "kind": "title"
+      },
+      {
+       "text": "(self, loan, returned_on)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": " ...   "
+      },
+      {
+       "text": "# private",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "_apply_cap",
+       "kind": "title"
+      },
+      {
+       "text": "(self, fee)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": " ...                 "
+      },
+      {
+       "text": "# private",
+       "kind": "comment"
+      },
+      {
+       "text": "\n\n"
+      },
+      {
+       "text": "# Good: tests public behaviour, covers both helpers indirectly",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_fee_is_capped_at_ten_pounds_for_very_late_returns",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    loan = Loan(due=date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": "))\n    fee = LateFeeCalculator().fee_for(loan, returned_on=date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "6",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": "))\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " fee == Decimal("
+      },
+      {
+       "text": "\"10.00\"",
+       "kind": "string"
+      },
+      {
+       "text": ")"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How should a complicated private helper method be tested?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Make it public just for the test"
+       }
+      ],
+      [
+       {
+        "text": "Through the public behaviour that uses it, or by extracting it into its own small unit with a public API if it deserves direct tests"
+       }
+      ],
+      [
+       {
+        "text": "It doesn't need testing"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Tests should use public APIs; complex logic may deserve its own unit."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-via-public-apis-state-over-interactions.when-the-public-api-is-awkward-to-test",
+   "title": "When the public API is awkward to test",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 147,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sometimes testing through the public API feels hard: reaching an edge case needs a long sequence of calls, or the API hides the result you want to check. Before reaching for private access, consider what the difficulty is telling you:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If a behaviour is hard to trigger through the API, real callers will struggle to trigger it too, so it may not matter, or the API may be missing something callers need."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If results are invisible through the API, callers can't observe them either; check the effects callers "
+         },
+         {
+          "text": "can",
+          "strong": true
+         },
+         {
+          "text": " observe, such as stored data, returned values or messages sent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If setup is long, a small test helper that builds the starting state through public calls keeps each test short."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Opening up internals \"just for tests\" usually creates a second, unofficial API that tests then depend on, which is exactly the coupling this lesson is trying to avoid."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-via-public-apis-state-over-interactions.test-state-not-interactions",
+   "title": "Test state, not interactions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 327,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are two ways to verify that code did the right thing:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "State testing",
+          "strong": true
+         },
+         {
+          "text": ": check the "
+         },
+         {
+          "text": "result",
+          "strong": true
+         },
+         {
+          "text": ". What did the function return? What's in the database now? What does the object report afterwards?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Interaction testing",
+          "strong": true
+         },
+         {
+          "text": ": check "
+         },
+         {
+          "text": "how",
+          "strong": true
+         },
+         {
+          "text": " the code did it. Did it call "
+         },
+         {
+          "text": "repository.save()",
+          "code": true
+         },
+         {
+          "text": " once? Did it call the email service with these arguments, in this order?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Interaction checks are usually done with mocking frameworks (Lesson 7.7.9). They're tempting because they're easy to write, but they couple the test to the implementation:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "# Interaction test: brittle\ndef test_renew_calls_save():\n    repo = Mock()\n    service = LoanService(FixedClock(date(2027, 3, 10)), repo)\n    service.renew(loan_id=\"l-9\")\n    repo.save.assert_called_once()        # passes even if the saved due date is wrong\n\n# State test: robust\ndef test_renew_extends_due_date_by_two_weeks():\n    repo = InMemoryLoanRepository([Loan(\"l-9\", due=date(2027, 3, 12))])\n    service = LoanService(FixedClock(date(2027, 3, 10)), repo)\n    service.renew(loan_id=\"l-9\")\n    assert repo.get(\"l-9\").due == date(2027, 3, 26)",
+     "tokens": [
+      {
+       "text": "# Interaction test: brittle",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_renew_calls_save",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    repo = Mock()\n    service = LoanService(FixedClock(date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "10",
+       "kind": "number"
+      },
+      {
+       "text": ")), repo)\n    service.renew(loan_id="
+      },
+      {
+       "text": "\"l-9\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    repo.save.assert_called_once()        "
+      },
+      {
+       "text": "# passes even if the saved due date is wrong",
+       "kind": "comment"
+      },
+      {
+       "text": "\n\n"
+      },
+      {
+       "text": "# State test: robust",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_renew_extends_due_date_by_two_weeks",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    repo = InMemoryLoanRepository([Loan("
+      },
+      {
+       "text": "\"l-9\"",
+       "kind": "string"
+      },
+      {
+       "text": ", due=date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "12",
+       "kind": "number"
+      },
+      {
+       "text": "))])\n    service = LoanService(FixedClock(date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "10",
+       "kind": "number"
+      },
+      {
+       "text": ")), repo)\n    service.renew(loan_id="
+      },
+      {
+       "text": "\"l-9\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " repo.get("
+      },
+      {
+       "text": "\"l-9\"",
+       "kind": "string"
+      },
+      {
+       "text": ").due == date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "26",
+       "kind": "number"
+      },
+      {
+       "text": ")"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The interaction test has two problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's "
+         },
+         {
+          "text": "brittle",
+          "strong": true
+         },
+         {
+          "text": ": if "
+         },
+         {
+          "text": "renew",
+          "code": true
+         },
+         {
+          "text": " is refactored to save through a batch method, or to skip saving when nothing changed, it fails though behaviour is fine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's "
+         },
+         {
+          "text": "weak",
+          "strong": true
+         },
+         {
+          "text": ": it passes even if the code saves the "
+         },
+         {
+          "text": "wrong",
+          "strong": true
+         },
+         {
+          "text": " due date. Calling "
+         },
+         {
+          "text": "save",
+          "code": true
+         },
+         {
+          "text": " doesn't mean saving the right thing."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The state test checks what matters (the loan's new due date) and doesn't care how the service achieved it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Interaction testing still has its place, for example when there's no observable state to check (Lesson 7.7.12), but "
+      },
+      {
+       "text": "state testing should be the default",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two ways to verify a renew operation. Interaction testing checks that the repository's save method was called, which is brittle and passes even if the saved data is wrong. State testing reads the loan back and checks the new due date, which verifies the actual result and survives refactoring.",
+     "caption": "Check what happened, not how.",
+     "nodes": [
+      {
+       "id": "t",
+       "label": "renew(l-9)",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "i",
+       "label": "Interaction check",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "was save() called?"
+      },
+      {
+       "id": "s",
+       "label": "State check",
+       "kind": "service",
+       "row": 2,
+       "col": 1,
+       "note": "is due date now 26 March?"
+      },
+      {
+       "id": "ib",
+       "label": "Brittle and weak",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "sb",
+       "label": "Robust and meaningful",
+       "kind": "note",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "t",
+       "to": "i"
+      },
+      {
+       "from": "t",
+       "to": "s"
+      },
+      {
+       "from": "i",
+       "to": "ib"
+      },
+      {
+       "from": "s",
+       "to": "sb"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Use realistic stand-ins for state checks",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "State tests need somewhere to look for results. In-memory fakes of repositories and services (Lesson 7.7.11) make this easy and fast, without mocks."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A test for an order service mocks the inventory client and asserts that reserve() was called with the item ID. Why might this test miss a real bug, and how would you rewrite it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It only checks that reserve() was called with the item ID, not that the right quantity was reserved or that the order ended in the correct state, so a bug that reserves the wrong quantity or leaves the order unconfirmed would still pass. It's also brittle to refactorings of how reservation happens. Rewrite it to use an in-memory fake inventory, place the order through the service's public API, and assert on resulting state: the order's status and the fake inventory's reserved quantity for that item."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-via-public-apis-state-over-interactions.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test through public APIs, the way callers use the code; it checks what matters and survives refactoring."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Private helpers are tested through public behaviour; complex ones may deserve to become their own public unit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The right boundary is where other code depends on yours."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer state testing (results, stored data) over interaction testing (which calls were made); interaction tests are brittle and can pass despite wrong results."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In-memory fakes make state testing easy."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-via-public-apis-state-over-interactions.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 12 · Test via Public APIs; Test State, Not Interactions"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

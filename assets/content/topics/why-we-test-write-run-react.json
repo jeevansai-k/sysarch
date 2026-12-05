@@ -4,13 +4,598 @@
  "track": "part-7",
  "module": "testing",
  "title": "Why we test; write, run, react",
- "summary": "",
+ "summary": "Automated tests let teams change code quickly and safely, which manual testing can't keep up with once releases happen daily or faster. A testing practice has three parts, writing tests, running them continuously and reacting to failures quickly. Beyond catching bugs, tests reduce debugging, give confidence to change code, document behaviour, simplify reviews and improve design.",
  "core": true,
  "order": 290,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 792,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "reviews-structure-deprecating-docs-technical-writers",
+  "shifting-left-revisiting-decisions"
+ ],
+ "sections": [
+  {
+   "id": "why-we-test-write-run-react.overview",
+   "title": "Why we test; write, run, react",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This module covers testing: why it matters, how to design a test suite, how to write unit tests that stay useful for years, when to use test doubles, and what larger tests add. It's the longest module in Part 7, because testing is where long-lived software (Lesson 7.1.1) most clearly separates healthy codebases from fragile ones."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-we-test-write-run-react.a-story-about-a-team-without-tests",
+   "title": "A story about a team without tests",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 176,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a small team running a popular mobile banking app's backend. Early on, they relied on a QA engineer clicking through the app before each weekly release. As the product grew:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each release took longer to check by hand, and still bugs slipped through: a transfer screen that broke for one currency, a statement export that failed on months with 31 days."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Engineers became afraid to change older code, because nobody knew what might break."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Releases slipped from weekly to monthly, bundling more changes and making each one riskier."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A large share of engineering time went into fixing regressions found by customers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The team decided that every change must come with automated tests, and that tests would run on every change before merge. Within a year, regressions reaching customers dropped sharply, releases returned to weekly and then daily, and engineers refactored old code with confidence. Nothing about the team's talent changed; their "
+      },
+      {
+       "text": "feedback loop",
+       "strong": true
+      },
+      {
+       "text": " did."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many organisations have a version of this story. Testing isn't overhead added to \"real\" work; it's what makes sustained speed possible."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-we-test-write-run-react.testing-at-the-speed-of-modern-development",
+   "title": "Testing at the speed of modern development",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Modern software changes constantly: many deployments a day, many engineers changing shared code. Manual testing can't keep up:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A human can't re-check thousands of behaviours after every change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Manual checks are inconsistent: tired people miss things."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The cost grows with every feature, while automated tests, once written, run for nearly free."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Automated tests",
+       "strong": true
+      },
+      {
+       "text": " are code that checks code: they exercise the system and verify the results, automatically, every time."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can't manual testing keep up with modern development?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Testers are not skilled enough"
+       }
+      ],
+      [
+       {
+        "text": "Frequent changes would require re-checking thousands of behaviours each time, which is slow, inconsistent and grows more expensive with every feature"
+       }
+      ],
+      [
+       {
+        "text": "Manual testing is illegal"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Automation scales with change frequency; people don't."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-we-test-write-run-react.write-run-react",
+   "title": "Write, run, react",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 106,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A testing practice has three parts, and all three matter:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write",
+          "strong": true
+         },
+         {
+          "text": " tests: engineers write tests alongside the code they change, as part of the same change (Lesson 7.5.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run",
+          "strong": true
+         },
+         {
+          "text": " tests: automatically, often, and early: on the engineer's machine, before merge (presubmit), and continuously after (Module 7.13). Tests that aren't run don't help."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "React",
+          "strong": true
+         },
+         {
+          "text": " to failures: a failing test is fixed or the offending change rolled back "
+         },
+         {
+          "text": "quickly",
+          "strong": true
+         },
+         {
+          "text": ". A suite that's often red, or full of flaky tests everyone ignores (Lesson 7.7.3), gives no signal."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A team that writes good tests but ignores failures has the cost of testing without the benefit."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-we-test-write-run-react.benefits-of-testing",
+   "title": "Benefits of testing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 277,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Catching bugs is only the start:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Less debugging",
+          "strong": true
+         },
+         {
+          "text": ": bugs caught by a test minutes after they're written are easy to understand and fix; the same bug found in production weeks later is expensive (Lesson 7.1.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Confidence to change code",
+          "strong": true
+         },
+         {
+          "text": ": with good tests, engineers can refactor, upgrade dependencies (Lesson 7.1.2) and make large-scale changes without fear."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Documentation",
+          "strong": true
+         },
+         {
+          "text": ": tests show exactly how code is meant to be used and what it does in edge cases, and unlike prose, they fail when they go out of date."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simpler reviews",
+          "strong": true
+         },
+         {
+          "text": ": reviewers can read tests to understand intended behaviour, and trust that it works."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Better design",
+          "strong": true
+         },
+         {
+          "text": ": code that's hard to test is usually too tightly coupled. Writing tests pushes towards clear interfaces and injected dependencies (Lesson 7.7.9)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast, frequent releases",
+          "strong": true
+         },
+         {
+          "text": ": confidence from tests is what allows small, frequent deployments."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The write, run, react loop. Engineers write tests with each change; tests run automatically locally, before merge and continuously; failures trigger a quick fix or rollback. The loop produces fewer bugs, confidence to change code, living documentation and faster releases.",
+     "caption": "Write tests, run them constantly, react to failures fast.",
+     "nodes": [
+      {
+       "id": "w",
+       "label": "Write",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "tests with every change"
+      },
+      {
+       "id": "r",
+       "label": "Run",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "locally, presubmit, continuously"
+      },
+      {
+       "id": "re",
+       "label": "React",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "fix or roll back quickly"
+      },
+      {
+       "id": "b",
+       "label": "Confidence, docs, faster releases",
+       "kind": "note",
+       "row": 0,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "w",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "re"
+      },
+      {
+       "from": "re",
+       "to": "w",
+       "style": "dashed"
+      },
+      {
+       "from": "r",
+       "to": "b",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Tests that nobody runs or fixes",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A test suite that runs only occasionally, or that's always partly red, quickly loses all value: engineers stop looking at results. Running tests automatically on every change and treating failures as urgent are as important as writing the tests."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team writes many tests but runs them only before monthly releases, and failures are often left for weeks. What's wrong, and what should change?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "They've invested in writing tests but neglected running and reacting. Running tests rarely means bugs are found long after they were introduced, when they're harder to trace, and leaving failures unfixed means the suite gives no reliable signal, so people ignore it. They should run tests automatically on every change before merge and continuously after, and treat failures as urgent, fixing or rolling back the responsible change quickly and dealing with flaky tests."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-we-test-write-run-react.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automated tests make sustained speed possible; manual testing can't keep up with frequent changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A testing practice has three parts: write tests with every change, run them constantly, react to failures quickly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Benefits include less debugging, confidence to change code, living documentation, simpler reviews, better design and faster releases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tests that aren't run, or failures that aren't fixed, provide no value."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-we-test-write-run-react.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 11 · Why Do We Write Tests?; The Story of Google Web Server; Testing at the Speed of Modern Development; Write, Run, React; Benefits of Testing Code"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

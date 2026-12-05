@@ -4,13 +4,938 @@
  "track": "part-7",
  "module": "testing",
  "title": "Writing good fakes",
- "summary": "",
+ "summary": "When a real dependency can't be used, a fake is usually the best double, because it behaves realistically and keeps tests fast. Fakes are worth writing for widely used, slow or external dependencies, ideally by the dependency's owners. A fake needs fidelity to the real contract, not its internals, and should be verified by running the same contract tests against both. If no fake exists, ask the owners, wrap the dependency behind your own small interface, or use the real thing.",
  "core": false,
  "order": 300,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 798,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "prefer-real-implementations"
+ ],
+ "sections": [
+  {
+   "id": "writing-good-fakes.overview",
+   "title": "Writing good fakes",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 46,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.7.10 said to use real implementations by default. When that's not practical, because a dependency is slow, remote or non-deterministic, the next best option is usually a "
+      },
+      {
+       "text": "fake",
+       "strong": true
+      },
+      {
+       "text": ": a lightweight implementation of the same API that "
+      },
+      {
+       "text": "really works",
+       "strong": true
+      },
+      {
+       "text": ", just not at production scale."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-good-fakes.why-fakes-are-valuable",
+   "title": "Why fakes are valuable",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compared with stubs and interaction checks (Lesson 7.7.12), fakes:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Behave realistically",
+          "strong": true
+         },
+         {
+          "text": ": storing data and reading it back, enforcing the same rules and returning the same errors as the real thing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Let tests check "
+         },
+         {
+          "text": "state",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 7.7.6): \"after placing the order, the inventory shows one fewer item\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Are "
+         },
+         {
+          "text": "reused",
+          "strong": true
+         },
+         {
+          "text": " across many tests and teams, instead of every test re-stubbing behaviour slightly differently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep tests "
+         },
+         {
+          "text": "fast and deterministic",
+          "strong": true
+         },
+         {
+          "text": ", because they run in memory."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Common examples: an in-memory key-value store standing in for a cloud database; a fake payment gateway that tracks charges and simulates declined cards; a fake clock; a fake file system."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-good-fakes.when-should-fakes-be-written",
+   "title": "When should fakes be written?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing and maintaining a fake costs effort, so be selective:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Worth it for dependencies used by "
+         },
+         {
+          "text": "many",
+          "strong": true
+         },
+         {
+          "text": " tests or teams, especially "
+         },
+         {
+          "text": "slow, external or expensive",
+          "strong": true
+         },
+         {
+          "text": " ones (cloud services, payment providers, other teams' backends)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Best written and maintained by the "
+         },
+         {
+          "text": "owners of the real implementation",
+          "strong": true
+         },
+         {
+          "text": ". They understand the real behaviour, and when they change it, they update the fake in the same change. A fake written by each consumer drifts and multiplies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Not worth it for a dependency used by one test that could use the real thing."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-good-fakes.fidelity",
+   "title": "Fidelity",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 117,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fidelity",
+       "strong": true
+      },
+      {
+       "text": " is how closely the fake's behaviour matches the real implementation. Perfect fidelity is impossible and unnecessary. A fake should match the real implementation's "
+      },
+      {
+       "text": "contract",
+       "strong": true
+      },
+      {
+       "text": " as seen by callers:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Same results for the same valid inputs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Same "
+         },
+         {
+          "text": "errors",
+          "strong": true
+         },
+         {
+          "text": " for invalid inputs or conditions (not found, already exists, quota exceeded)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Same important "
+         },
+         {
+          "text": "semantics",
+          "strong": true
+         },
+         {
+          "text": " (for example, whether a read immediately sees a previous write)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It need "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " match internals, performance or scale. If the real service has a size limit of 1 MB per item that callers might hit, the fake should enforce it too; whether it uses the same storage engine doesn't matter."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What should a fake's fidelity focus on?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Reproducing the real implementation's internal algorithms and performance"
+       }
+      ],
+      [
+       {
+        "text": "{Matching the contract callers rely on: same results, same errors and the same important semantics}"
+       }
+      ],
+      [
+       {
+        "text": "Being as simple as possible regardless of behaviour"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Callers depend on the contract, not the internals."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-good-fakes.fakes-should-be-tested",
+   "title": "Fakes should be tested",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A fake that behaves differently from the real thing is dangerous: tests pass against the fake while production fails. The standard defence is "
+      },
+      {
+       "text": "contract tests",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write one suite of tests that describes the API's expected behaviour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run it against "
+         },
+         {
+          "text": "both",
+          "strong": true
+         },
+         {
+          "text": " the real implementation (perhaps less often, as a medium or large test) and the fake."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the real implementation's behaviour changes, the contract tests catch any divergence in the fake."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "class InventoryContract:                       # shared behaviour tests\n    def make_inventory(self): raise NotImplementedError\n\n    def test_reserving_more_than_available_fails(self):\n        inv = self.make_inventory()\n        inv.add_stock(\"sku-7\", 2)\n        with pytest.raises(InsufficientStock):\n            inv.reserve(\"sku-7\", 3)\n\nclass TestFakeInventory(InventoryContract):    # fast, runs on every change\n    def make_inventory(self): return FakeInventory()\n\nclass TestRealInventory(InventoryContract):    # slower, against a test instance\n    def make_inventory(self): return RealInventoryClient(test_endpoint())",
+     "tokens": [
+      {
+       "text": "class",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "InventoryContract",
+       "kind": "title"
+      },
+      {
+       "text": ":",
+       "kind": "class"
+      },
+      {
+       "text": "                       "
+      },
+      {
+       "text": "# shared behaviour tests",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "make_inventory",
+       "kind": "title"
+      },
+      {
+       "text": "(self)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "raise",
+       "kind": "keyword"
+      },
+      {
+       "text": " NotImplementedError\n\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_reserving_more_than_available_fails",
+       "kind": "title"
+      },
+      {
+       "text": "(self)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n        inv = self.make_inventory()\n        inv.add_stock("
+      },
+      {
+       "text": "\"sku-7\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "2",
+       "kind": "number"
+      },
+      {
+       "text": ")\n        "
+      },
+      {
+       "text": "with",
+       "kind": "keyword"
+      },
+      {
+       "text": " pytest.raises(InsufficientStock):\n            inv.reserve("
+      },
+      {
+       "text": "\"sku-7\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ")\n\n"
+      },
+      {
+       "text": "class",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "TestFakeInventory",
+       "kind": "title"
+      },
+      {
+       "text": "(InventoryContract)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "class"
+      },
+      {
+       "text": "    "
+      },
+      {
+       "text": "# fast, runs on every change",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "make_inventory",
+       "kind": "title"
+      },
+      {
+       "text": "(self)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " FakeInventory()\n\n"
+      },
+      {
+       "text": "class",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "TestRealInventory",
+       "kind": "title"
+      },
+      {
+       "text": "(InventoryContract)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "class"
+      },
+      {
+       "text": "    "
+      },
+      {
+       "text": "# slower, against a test instance",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "make_inventory",
+       "kind": "title"
+      },
+      {
+       "text": "(self)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " RealInventoryClient(test_endpoint())"
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A single suite of contract tests is executed against the fake and, separately, against the real implementation. The owners of the real implementation maintain the fake. Consumer tests use the fake for speed, confident that it matches the real behaviour.",
+     "caption": "Same contract tests for real and fake keep the fake honest.",
+     "nodes": [
+      {
+       "id": "ct",
+       "label": "Contract tests",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "expected API behaviour"
+      },
+      {
+       "id": "real",
+       "label": "Real implementation",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "fake",
+       "label": "Fake",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "maintained by owners"
+      },
+      {
+       "id": "users",
+       "label": "Consumer tests",
+       "kind": "client",
+       "row": 2,
+       "col": 2,
+       "note": "fast, use the fake"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ct",
+       "to": "real"
+      },
+      {
+       "from": "ct",
+       "to": "fake"
+      },
+      {
+       "from": "fake",
+       "to": "users"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-good-fakes.when-no-fake-is-available",
+   "title": "When no fake is available",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 254,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If you need a fake and the owners don't provide one:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ask the owners",
+          "strong": true
+         },
+         {
+          "text": " to provide one. It benefits all their users; it may already be on their roadmap."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wrap the dependency",
+          "strong": true
+         },
+         {
+          "text": " behind your own small interface that exposes only what your code uses, and fake "
+         },
+         {
+          "text": "that",
+          "strong": true
+         },
+         {
+          "text": ". A narrow interface is easier to fake faithfully, and it isolates your code from the dependency's full API."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use the real implementation",
+          "strong": true
+         },
+         {
+          "text": " in medium tests, if a test instance is available and fast enough."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "As a last resort, use "
+         },
+         {
+          "text": "stubs",
+          "strong": true
+         },
+         {
+          "text": " carefully for the few calls you need (Lesson 7.7.12)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Ship a fake with your API",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If you own a service or library that others call, publish an official fake alongside it, tested with the same contract tests. Your users' tests become faster and more accurate, and you avoid dozens of divergent home-made fakes."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your team calls another team's object storage service in many tests, each stubbing it differently, and production bugs keep slipping through. What would you propose?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ask the owning team to provide an official in-memory fake of the storage client, maintained alongside the real client and verified by a shared contract test suite that runs against both, so it matches real behaviour, including errors and size limits. Replace the scattered stubs with the fake and make tests check state, such as stored objects. If the owners can't provide one soon, wrap the storage client behind a narrow interface your code uses, write and contract-test a fake of that interface, and run some medium tests against a real test instance."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-good-fakes.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fakes are working, lightweight implementations; they behave realistically, support state testing, are reusable, and keep tests fast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write fakes for widely used, slow or external dependencies, ideally maintained by the real implementation's owners."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fidelity means matching the contract callers rely on (results, errors, semantics), not internals or performance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Verify fakes with contract tests run against both the fake and the real implementation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Without a fake: ask owners, wrap the dependency behind a narrow interface and fake that, use the real thing, or carefully stub as a last resort."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-good-fakes.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 13 · Faking; Why Are Fakes Important?; When Should Fakes Be Written?; The Fidelity of Fakes; Fakes Should Be Tested; What to Do If a Fake Is Not Available"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

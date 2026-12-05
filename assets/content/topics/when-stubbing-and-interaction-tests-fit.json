@@ -4,13 +4,813 @@
  "track": "part-7",
  "module": "testing",
  "title": "When stubbing and interaction tests fit",
- "summary": "",
+ "summary": "Stubbing and interaction checks are easy to write but, overused, make tests unclear, brittle and ineffective, since they test the author's assumptions rather than real behaviour. Stub only when you need a dependency to return a specific value to put the code into a state. Prefer state tests; use interaction checks when there's no state to observe or when the call itself matters, verify only state-changing calls, and avoid over-specifying.",
  "core": false,
  "order": 301,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 767,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "writing-good-fakes"
+ ],
+ "sections": [
+  {
+   "id": "when-stubbing-and-interaction-tests-fit.overview",
+   "title": "When stubbing and interaction tests fit",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 43,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lessons 7.7.10 and 7.7.11 recommended real implementations first and fakes second. Stubbing and interaction testing come last, not because they're always wrong, but because they're so easy to overuse. This lesson explains their dangers and where they genuinely fit."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-stubbing-and-interaction-tests-fit.the-dangers-of-overusing-stubbing",
+   "title": "The dangers of overusing stubbing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 167,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stubbing",
+       "strong": true
+      },
+      {
+       "text": " tells a double what to return: \"when "
+      },
+      {
+       "text": "get_member(\"m-17\")",
+       "code": true
+      },
+      {
+       "text": " is called, return this member\". A test with many stubs has problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unclear",
+          "strong": true
+         },
+         {
+          "text": ": the reader must mentally simulate all the stubbed behaviour to see what's being tested. Often the stubs are longer than the actual test."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Brittle",
+          "strong": true
+         },
+         {
+          "text": ": stubs encode "
+         },
+         {
+          "text": "how",
+          "strong": true
+         },
+         {
+          "text": " the code calls its dependencies. Refactor the code to call "
+         },
+         {
+          "text": "get_members([...])",
+          "code": true
+         },
+         {
+          "text": " in a batch instead, and every stub must change, though behaviour didn't (Lesson 7.7.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ineffective",
+          "strong": true
+         },
+         {
+          "text": ": stubs return whatever the author believed the real dependency returns. If that belief is wrong (the real method returns "
+         },
+         {
+          "text": "None",
+          "code": true
+         },
+         {
+          "text": " for missing members, not an exception), the test passes and production fails. The test verifies the author's assumptions, not the system."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "# Over-stubbed: what does this actually test?\ndef test_fine_payment():\n    members = Mock(); members.get.return_value = Member(\"m-17\", fees=Decimal(\"3\"))\n    payments = Mock(); payments.charge.return_value = ChargeResult(ok=True, id=\"c-1\")\n    ledger = Mock(); ledger.record.return_value = None\n    clock = Mock(); clock.now.return_value = datetime(2027, 3, 10, 9, 0)\n    FineService(members, payments, ledger, clock).pay(\"m-17\")\n    payments.charge.assert_called_once_with(\"m-17\", Decimal(\"3\"))",
+     "tokens": [
+      {
+       "text": "# Over-stubbed: what does this actually test?",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_fine_payment",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    members = Mock(); members.get.return_value = Member("
+      },
+      {
+       "text": "\"m-17\"",
+       "kind": "string"
+      },
+      {
+       "text": ", fees=Decimal("
+      },
+      {
+       "text": "\"3\"",
+       "kind": "string"
+      },
+      {
+       "text": "))\n    payments = Mock(); payments.charge.return_value = ChargeResult(ok="
+      },
+      {
+       "text": "True",
+       "kind": "literal"
+      },
+      {
+       "text": ", id="
+      },
+      {
+       "text": "\"c-1\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    ledger = Mock(); ledger.record.return_value = "
+      },
+      {
+       "text": "None",
+       "kind": "literal"
+      },
+      {
+       "text": "\n    clock = Mock(); clock.now.return_value = datetime("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "10",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "9",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "0",
+       "kind": "number"
+      },
+      {
+       "text": ")\n    FineService(members, payments, ledger, clock).pay("
+      },
+      {
+       "text": "\"m-17\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    payments.charge.assert_called_once_with("
+      },
+      {
+       "text": "\"m-17\"",
+       "kind": "string"
+      },
+      {
+       "text": ", Decimal("
+      },
+      {
+       "text": "\"3\"",
+       "kind": "string"
+      },
+      {
+       "text": "))"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Versus a test with fakes that checks state: after paying, the member owes nothing and the fake ledger contains one entry for £3. Shorter, clearer, more robust."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can a heavily stubbed test pass while production fails?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Stubs run faster than real code"
+       }
+      ],
+      [
+       {
+        "text": "Stubs return what the author assumed the dependency returns, so if that assumption is wrong, the test still passes"
+       }
+      ],
+      [
+       {
+        "text": "Stubs disable assertions"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stubs test beliefs about dependencies, not their real behaviour."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-stubbing-and-interaction-tests-fit.when-stubbing-is-appropriate",
+   "title": "When stubbing is appropriate",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stubbing is the right tool when you need a dependency to return a "
+      },
+      {
+       "text": "specific value",
+       "strong": true
+      },
+      {
+       "text": " to put the code under test into a particular state, especially one that's hard to produce with a real implementation or fake:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simulating a "
+         },
+         {
+          "text": "rare error",
+          "strong": true
+         },
+         {
+          "text": ": the payment provider times out; the disk is full."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Returning a specific "
+         },
+         {
+          "text": "edge-case value",
+          "strong": true
+         },
+         {
+          "text": " from a dependency that has no fake."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keep stubbing "
+      },
+      {
+       "text": "minimal and focused",
+       "strong": true
+      },
+      {
+       "text": ": stub only the calls relevant to the behaviour being tested, and make each stubbed value obviously relevant (Lesson 7.7.7)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-stubbing-and-interaction-tests-fit.prefer-state-testing",
+   "title": "Prefer state testing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As Lesson 7.7.6 explained, checking "
+      },
+      {
+       "text": "results",
+       "strong": true
+      },
+      {
+       "text": " beats checking "
+      },
+      {
+       "text": "calls",
+       "strong": true
+      },
+      {
+       "text": ". State tests verify what users care about and survive refactoring; interaction tests break on harmless changes and can pass despite wrong results."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-stubbing-and-interaction-tests-fit.when-interaction-testing-is-appropriate",
+   "title": "When interaction testing is appropriate",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 92,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Interaction testing still has legitimate uses:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No state to check.",
+          "strong": true
+         },
+         {
+          "text": " If the only effect of the code is a call to a dependency with no observable state (and no fake that records it), verifying the call may be the only option. Example: a fire-and-forget metrics call."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The interaction itself matters.",
+          "strong": true
+         },
+         {
+          "text": " Sometimes "
+         },
+         {
+          "text": "how often",
+          "strong": true
+         },
+         {
+          "text": " or "
+         },
+         {
+          "text": "whether",
+          "strong": true
+         },
+         {
+          "text": " a call happens is the behaviour: a cache must not call the slow backend on a hit; a retry policy must stop after three attempts; an expensive API must be called once per batch, not per item."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "def test_cached_price_lookup_does_not_call_backend_twice():\n    backend = Mock(wraps=FakePriceBackend({\"b-402\": Decimal(\"12.99\")}))\n    prices = CachedPrices(backend)\n    prices.get(\"b-402\"); prices.get(\"b-402\")\n    assert backend.get.call_count == 1          # the interaction IS the behaviour",
+     "tokens": [
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_cached_price_lookup_does_not_call_backend_twice",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    backend = Mock(wraps=FakePriceBackend({"
+      },
+      {
+       "text": "\"b-402\"",
+       "kind": "string"
+      },
+      {
+       "text": ": Decimal("
+      },
+      {
+       "text": "\"12.99\"",
+       "kind": "string"
+      },
+      {
+       "text": ")}))\n    prices = CachedPrices(backend)\n    prices.get("
+      },
+      {
+       "text": "\"b-402\"",
+       "kind": "string"
+      },
+      {
+       "text": "); prices.get("
+      },
+      {
+       "text": "\"b-402\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " backend.get.call_count == "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": "          "
+      },
+      {
+       "text": "# the interaction IS the behaviour",
+       "kind": "comment"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-stubbing-and-interaction-tests-fit.best-practices-for-interaction-testing",
+   "title": "Best practices for interaction testing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 250,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Verify only state-changing calls.",
+          "strong": true
+         },
+         {
+          "text": " Calls that just read data ("
+         },
+         {
+          "text": "get_member",
+          "code": true
+         },
+         {
+          "text": ") usually don't need verifying; if the code didn't read the data, the result would be wrong and a state check would catch it. Verify calls that "
+         },
+         {
+          "text": "change",
+          "strong": true
+         },
+         {
+          "text": " something (send, charge, delete) when you must."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Don't over-specify.",
+          "strong": true
+         },
+         {
+          "text": " Verify the arguments and counts that matter for the behaviour, not every argument, call order and unrelated call. Over-specified checks break on every refactoring."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer "
+         },
+         {
+          "text": "fakes that record",
+          "strong": true
+         },
+         {
+          "text": " what happened (like the fake email gateway in Lesson 7.7.9) over mocking-framework verification, so the test reads as state."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A guide to choosing verification. Prefer checking state through real implementations or fakes. Use stubs only to force specific return values for hard-to-reach states. Use interaction checks only when there is no observable state or the call itself is the behaviour, verifying only state-changing calls without over-specifying.",
+     "caption": "State first; stubs for hard-to-reach states; interactions only when the call is the behaviour.",
+     "nodes": [
+      {
+       "id": "s",
+       "label": "Check state",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "default"
+      },
+      {
+       "id": "st",
+       "label": "Stub",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "force rare errors or edge values"
+      },
+      {
+       "id": "i",
+       "label": "Interaction check",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "no state, or the call matters"
+      },
+      {
+       "id": "bp",
+       "label": "Verify state-changing calls only; don't over-specify",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "st"
+      },
+      {
+       "from": "st",
+       "to": "i"
+      },
+      {
+       "from": "i",
+       "to": "bp",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "When the stubs are longer than the test",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If setting up stubs takes more lines than the action and assertions, the test is probably testing the stubs. Look for a real implementation or a fake, and check state instead."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Write down when each technique fits: a test of a retry policy that must call a flaky service at most three times; a test that a successful checkout reduces available stock; a test that checkout shows a specific message when the payment provider times out."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The retry policy test is a valid interaction test: how many times the service is called is the behaviour, so verify the call count (ideally with a recording fake). The stock test should check state: use a real or fake inventory, perform the checkout through the public API, and assert the stock level afterwards. The timeout test is a good use of stubbing: make the payment double raise a timeout (a hard-to-produce state) and check the resulting message."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-stubbing-and-interaction-tests-fit.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Overused stubbing makes tests unclear, brittle and ineffective, because it tests the author's assumptions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stub only to force specific values or rare errors needed to reach a state; keep stubs minimal."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prefer state testing; use interaction testing when there's no observable state or the call itself is the behaviour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In interaction tests, verify only state-changing calls, avoid over-specifying, and prefer recording fakes."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when-stubbing-and-interaction-tests-fit.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 13 · Stubbing; The Dangers of Overusing Stubbing; When Is Stubbing Appropriate?; Interaction Testing; Prefer State Testing Over Interaction Testing; When Is Interaction Testing Appropriate?; Best Practices for Interaction Testing"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

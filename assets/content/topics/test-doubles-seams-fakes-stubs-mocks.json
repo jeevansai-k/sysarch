@@ -4,13 +4,1046 @@
  "track": "part-7",
  "module": "testing",
  "title": "Test doubles: seams, fakes, stubs, mocks",
- "summary": "",
+ "summary": "A test double stands in for a real dependency in a test. Code must have seams, usually dependencies passed in rather than created inside, for doubles to be substituted. Three techniques dominate, fakes (lightweight working implementations), stubbing (returning canned values) and interaction testing (verifying calls). Mocking frameworks make doubles easy to create and therefore easy to overuse.",
  "core": true,
  "order": 298,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 745,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "damp-over-dry-in-tests"
+ ],
+ "sections": [
+  {
+   "id": "test-doubles-seams-fakes-stubs-mocks.overview",
+   "title": "Test doubles: seams, fakes, stubs, mocks",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most code depends on other code: databases, payment providers, email services, clocks, other teams' libraries. Using the real thing in every unit test can be slow, flaky, expensive or impossible. A "
+      },
+      {
+       "text": "test double",
+       "strong": true
+      },
+      {
+       "text": " stands in for a real dependency during a test, the way a stunt double stands in for an actor."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Test doubles are powerful and widely misused. This lesson introduces the concepts; Lessons 7.7.10 to 7.7.12 explain when to use which."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-doubles-seams-fakes-stubs-mocks.why-doubles-matter",
+   "title": "Why doubles matter",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 125,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Doubles shape how code and tests are written:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Testability",
+          "strong": true
+         },
+         {
+          "text": ": if code can't accept a double, its dependencies can only be tested for real, which pushes tests towards being large and slow (Lesson 7.7.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Applicability",
+          "strong": true
+         },
+         {
+          "text": ": the right double makes tests fast and deterministic; the wrong one makes them brittle or meaningless."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fidelity",
+          "strong": true
+         },
+         {
+          "text": ": a double that behaves differently from the real dependency can make tests pass while production fails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Speed and reliability",
+          "strong": true
+         },
+         {
+          "text": ": replacing a remote service with an in-memory double turns a slow, flaky test into a fast, deterministic one."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Large organisations have learned the hard way that heavy reliance on mocking frameworks led to brittle tests that rarely caught bugs. The trend has been back towards "
+      },
+      {
+       "text": "real implementations",
+       "strong": true
+      },
+      {
+       "text": " where possible and "
+      },
+      {
+       "text": "fakes",
+       "strong": true
+      },
+      {
+       "text": " where not."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-doubles-seams-fakes-stubs-mocks.seams",
+   "title": "Seams",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To substitute a double, code needs a "
+      },
+      {
+       "text": "seam",
+       "strong": true
+      },
+      {
+       "text": ": a place where a dependency can be swapped without changing the code under test. The most common seam is "
+      },
+      {
+       "text": "dependency injection",
+       "strong": true
+      },
+      {
+       "text": ": pass dependencies in rather than creating them inside."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "# No seam: impossible to test without sending real emails\nclass OverdueReminder:\n    def run(self, today):\n        gateway = SmtpEmailGateway(\"smtp.example.org\")\n        for loan in LoanDatabase().overdue_on(today):\n            gateway.send(loan.member_email, \"Your book is overdue\")\n\n# Seam: dependencies are injected\nclass OverdueReminder:\n    def __init__(self, loans, email_gateway):\n        self._loans = loans\n        self._email = email_gateway\n\n    def run(self, today):\n        for loan in self._loans.overdue_on(today):\n            self._email.send(loan.member_email, \"Your book is overdue\")",
+     "tokens": [
+      {
+       "text": "# No seam: impossible to test without sending real emails",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "class",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "OverdueReminder",
+       "kind": "title"
+      },
+      {
+       "text": ":",
+       "kind": "class"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "run",
+       "kind": "title"
+      },
+      {
+       "text": "(self, today)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n        gateway = SmtpEmailGateway("
+      },
+      {
+       "text": "\"smtp.example.org\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n        "
+      },
+      {
+       "text": "for",
+       "kind": "keyword"
+      },
+      {
+       "text": " loan "
+      },
+      {
+       "text": "in",
+       "kind": "keyword"
+      },
+      {
+       "text": " LoanDatabase().overdue_on(today):\n            gateway.send(loan.member_email, "
+      },
+      {
+       "text": "\"Your book is overdue\"",
+       "kind": "string"
+      },
+      {
+       "text": ")\n\n"
+      },
+      {
+       "text": "# Seam: dependencies are injected",
+       "kind": "comment"
+      },
+      {
+       "text": "\n"
+      },
+      {
+       "text": "class",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "OverdueReminder",
+       "kind": "title"
+      },
+      {
+       "text": ":",
+       "kind": "class"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "__init__",
+       "kind": "title"
+      },
+      {
+       "text": "(self, loans, email_gateway)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n        self._loans = loans\n        self._email = email_gateway\n\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "run",
+       "kind": "title"
+      },
+      {
+       "text": "(self, today)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n        "
+      },
+      {
+       "text": "for",
+       "kind": "keyword"
+      },
+      {
+       "text": " loan "
+      },
+      {
+       "text": "in",
+       "kind": "keyword"
+      },
+      {
+       "text": " self._loans.overdue_on(today):\n            self._email.send(loan.member_email, "
+      },
+      {
+       "text": "\"Your book is overdue\"",
+       "kind": "string"
+      },
+      {
+       "text": ")"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In production, the real database and SMTP gateway are passed in; in tests, doubles are. Writing code with seams from the start is much easier than adding them later, which is one way that testing improves design (Lesson 7.7.1)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-doubles-seams-fakes-stubs-mocks.kinds-of-test-doubles",
+   "title": "Kinds of test doubles",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Technique"
+       }
+      ],
+      [
+       {
+        "text": "What it does"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Fake",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A lightweight, "
+        },
+        {
+         "text": "working",
+         "strong": true
+        },
+        {
+         "text": " implementation of the API, unsuitable for production but behaving realistically"
+        }
+       ],
+       [
+        {
+         "text": "An in-memory email gateway that stores sent messages in a list"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Stubbing",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Gives a double "
+        },
+        {
+         "text": "canned return values",
+         "strong": true
+        },
+        {
+         "text": " for specific calls"
+        }
+       ],
+       [
+        {
+         "text": "loans.overdue_on(today)",
+         "code": true
+        },
+        {
+         "text": " returns two prepared loans"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Interaction testing",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Verifies "
+        },
+        {
+         "text": "how",
+         "strong": true
+        },
+        {
+         "text": " a dependency was called: which methods, with which arguments, how many times"
+        }
+       ],
+       [
+        {
+         "text": "Assert that "
+        },
+        {
+         "text": "send",
+         "code": true
+        },
+        {
+         "text": " was called with \"Your book is overdue\" for each member"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(Terminology varies: \"mock\", \"stub\", \"spy\" and \"fake\" are used loosely. The techniques above are what matter.)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-doubles-seams-fakes-stubs-mocks.an-example-with-a-fake",
+   "title": "An example with a fake",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "class FakeEmailGateway:\n    def __init__(self):\n        self.sent = []\n    def send(self, to, body):\n        self.sent.append((to, body))\n\ndef test_overdue_members_receive_one_reminder_each():\n    loans = InMemoryLoans([\n        Loan(member_email=\"ana@example.org\", due=date(2027, 3, 1)),\n        Loan(member_email=\"raj@example.org\", due=date(2027, 3, 3)),\n    ])\n    email = FakeEmailGateway()\n\n    OverdueReminder(loans, email).run(today=date(2027, 3, 10))\n\n    assert email.sent == [\n        (\"ana@example.org\", \"Your book is overdue\"),\n        (\"raj@example.org\", \"Your book is overdue\"),\n    ]",
+     "tokens": [
+      {
+       "text": "class",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "class"
+      },
+      {
+       "text": "FakeEmailGateway",
+       "kind": "title"
+      },
+      {
+       "text": ":",
+       "kind": "class"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "__init__",
+       "kind": "title"
+      },
+      {
+       "text": "(self)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n        self.sent = []\n    "
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "send",
+       "kind": "title"
+      },
+      {
+       "text": "(self, to, body)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n        self.sent.append((to, body))\n\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_overdue_members_receive_one_reminder_each",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    loans = InMemoryLoans([\n        Loan(member_email="
+      },
+      {
+       "text": "\"ana@example.org\"",
+       "kind": "string"
+      },
+      {
+       "text": ", due=date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "1",
+       "kind": "number"
+      },
+      {
+       "text": ")),\n        Loan(member_email="
+      },
+      {
+       "text": "\"raj@example.org\"",
+       "kind": "string"
+      },
+      {
+       "text": ", due=date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ")),\n    ])\n    email = FakeEmailGateway()\n\n    OverdueReminder(loans, email).run(today=date("
+      },
+      {
+       "text": "2027",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "10",
+       "kind": "number"
+      },
+      {
+       "text": "))\n\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " email.sent == [\n        ("
+      },
+      {
+       "text": "\"ana@example.org\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"Your book is overdue\"",
+       "kind": "string"
+      },
+      {
+       "text": "),\n        ("
+      },
+      {
+       "text": "\"raj@example.org\"",
+       "kind": "string"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "\"Your book is overdue\"",
+       "kind": "string"
+      },
+      {
+       "text": "),\n    ]"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fast, deterministic, no real emails, and it checks "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": " (what ended up sent), not interactions (Lesson 7.7.6)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is a seam in the context of testing?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A crack in the test framework"
+       }
+      ],
+      [
+       {
+        "text": "A place where a dependency can be substituted, most often by passing it in through the constructor or a parameter"
+       }
+      ],
+      [
+       {
+        "text": "A large integration test"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Seams such as dependency injection let tests use doubles."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-doubles-seams-fakes-stubs-mocks.mocking-frameworks",
+   "title": "Mocking frameworks",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 241,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Libraries such as Mockito (Java), "
+      },
+      {
+       "text": "unittest.mock",
+       "code": true
+      },
+      {
+       "text": " (Python), gomock (Go) or mocktail (Dart) let you create doubles in a line or two, stub return values and verify interactions."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They're convenient, which is exactly the danger. Because creating a mock is easy, engineers mock everything, producing tests that:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stub many calls, so the test mostly checks that the stubs return what they were told to (Lesson 7.7.12)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Verify interactions, so they break on refactoring (Lesson 7.7.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Encode assumptions about how dependencies behave that may be wrong."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mocking frameworks are useful tools; they shouldn't be the "
+      },
+      {
+       "text": "default",
+       "strong": true
+      },
+      {
+       "text": " way to deal with dependencies."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Code under test receives its dependencies through seams. In production, real implementations are injected. In tests, one of three test double techniques is injected: a fake (working lightweight implementation), stubs (canned return values) or interaction checks (verifying calls).",
+     "caption": "Seams let tests choose real implementations or doubles.",
+     "nodes": [
+      {
+       "id": "cut",
+       "label": "Code under test",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "real",
+       "label": "Real implementation",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "production"
+      },
+      {
+       "id": "fake",
+       "label": "Fake",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "working, in memory"
+      },
+      {
+       "id": "stub",
+       "label": "Stub",
+       "kind": "note",
+       "row": 2,
+       "col": 0,
+       "note": "canned values"
+      },
+      {
+       "id": "mock",
+       "label": "Interaction check",
+       "kind": "note",
+       "row": 2,
+       "col": 2,
+       "note": "verify calls"
+      }
+     ],
+     "edges": [
+      {
+       "from": "real",
+       "to": "cut",
+       "style": "dashed"
+      },
+      {
+       "from": "fake",
+       "to": "cut",
+       "style": "dashed"
+      },
+      {
+       "from": "stub",
+       "to": "cut",
+       "style": "dashed"
+      },
+      {
+       "from": "mock",
+       "to": "cut",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Inject at construction",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Pass dependencies through constructors (or factory functions) rather than reaching for globals or creating them inside methods. It costs almost nothing when writing code and makes every later test easier."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A class creates its own database connection and HTTP client inside its methods, and its tests are slow and flaky. What change would make it easier to test, and which kinds of doubles could the tests then use?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Introduce seams by injecting the database and HTTP client (for example through the constructor) instead of creating them inside methods, with production code passing the real implementations. Tests can then use the real database where it's fast enough, an in-memory fake of the database or the HTTP API (realistic and fast), stubs for specific canned responses where needed, and interaction checks only when there's no observable state to verify."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-doubles-seams-fakes-stubs-mocks.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A test double replaces a real dependency in a test; doubles affect testability, fidelity, speed and reliability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code needs seams, usually dependency injection, to substitute doubles; designing for them improves code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Three techniques: fakes (working lightweight implementations), stubbing (canned return values) and interaction testing (verifying calls)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mocking frameworks make doubles easy, which makes overuse easy; they shouldn't be the default."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "test-doubles-seams-fakes-stubs-mocks.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 13 · The Impact of Test Doubles on Software Development; Test Doubles at Google; Basic Concepts; An Example Test Double; Seams; Mocking Frameworks; Techniques for Using Test Doubles; Faking; Stubbing; Interaction Testing"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,738 @@
  "track": "part-7",
  "module": "testing",
  "title": "Code coverage; large-suite pitfalls",
- "summary": "",
+ "summary": "Code coverage shows which lines tests execute, not whether tests check the right behaviour, so use it to find untested code, not as a target. At scale, test suites suffer from flaky tests that randomly fail, slow tests that delay feedback and brittle tests that break for irrelevant reasons; left unchecked, engineers stop trusting results. Keep suites fast, deterministic and well maintained.",
  "core": false,
  "order": 292,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 760,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "test-size-vs-test-scope-the-test"
+ ],
+ "sections": [
+  {
+   "id": "code-coverage-large-suite-pitfalls.overview",
+   "title": "Code coverage; large-suite pitfalls",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 41,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once a team writes tests regularly, two questions follow: "
+      },
+      {
+       "text": "how do we know we have enough?",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "how do we keep a growing suite healthy?",
+       "strong": true
+      },
+      {
+       "text": " This lesson looks at code coverage and at what goes wrong as test suites grow large."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "code-coverage-large-suite-pitfalls.code-coverage",
+   "title": "Code coverage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 184,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Code coverage",
+       "strong": true
+      },
+      {
+       "text": " measures which lines (or branches) of code are executed when the tests run. It's easy to compute and tempting to use as a quality score: \"we have 85 % coverage\"."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But coverage measures "
+      },
+      {
+       "text": "execution, not verification",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "def apply_discount(price, percent):\n    return price - price * percent / 100\n\ndef test_apply_discount_runs():\n    apply_discount(80, 25)        # executes every line… and checks nothing",
+     "tokens": [
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "apply_discount",
+       "kind": "title"
+      },
+      {
+       "text": "(price, percent)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " price - price * percent / "
+      },
+      {
+       "text": "100",
+       "kind": "number"
+      },
+      {
+       "text": "\n\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_apply_discount_runs",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    apply_discount("
+      },
+      {
+       "text": "80",
+       "kind": "number"
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "25",
+       "kind": "number"
+      },
+      {
+       "text": ")        "
+      },
+      {
+       "text": "# executes every line… and checks nothing",
+       "kind": "comment"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This test gives 100 % line coverage of "
+      },
+      {
+       "text": "apply_discount",
+       "code": true
+      },
+      {
+       "text": " and would still pass if the function returned nonsense. Coverage also says nothing about "
+      },
+      {
+       "text": "which inputs",
+       "strong": true
+      },
+      {
+       "text": " were tried: edge cases like zero, negative or over-100 percentages may be completely untested."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Used as a "
+      },
+      {
+       "text": "target",
+       "strong": true
+      },
+      {
+       "text": ", coverage invites gaming (Goodhart's law, Lesson 7.4.1): tests that execute code without asserting anything, or tests for trivial getters while complex logic stays thin."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Coverage is most useful as a "
+      },
+      {
+       "text": "signal",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Find untested code",
+          "strong": true
+         },
+         {
+          "text": ": a module at 10 % coverage clearly needs attention."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Review changes",
+          "strong": true
+         },
+         {
+          "text": ": show which "
+         },
+         {
+          "text": "new lines",
+          "strong": true
+         },
+         {
+          "text": " a change leaves uncovered (Lesson 7.5.8), so the author and reviewer can decide whether tests are missing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Think in terms of "
+         },
+         {
+          "text": "behaviours",
+          "strong": true
+         },
+         {
+          "text": ": \"are all the important behaviours and edge cases tested?\" is the real question."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a high code coverage percentage not proof that code is well tested?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Coverage tools are always wrong"
+       }
+      ],
+      [
+       {
+        "text": "Coverage shows code was executed, not that tests checked the results or tried important inputs and edge cases"
+       }
+      ],
+      [
+       {
+        "text": "High coverage slows tests down"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Execution isn't verification."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "code-coverage-large-suite-pitfalls.testing-at-scale",
+   "title": "Testing at scale",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a large organisation, a single repository may contain millions of tests, and every change triggers the subset that could be affected (Module 7.13). Some consequences:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test "
+         },
+         {
+          "text": "infrastructure",
+          "strong": true
+         },
+         {
+          "text": " becomes critical: distributed execution, caching of results for unchanged code, dashboards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every engineer's change depends on "
+         },
+         {
+          "text": "other teams' tests",
+          "strong": true
+         },
+         {
+          "text": " being reliable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Small inefficiencies multiply: a test that wastes 10 seconds, run thousands of times a day, costs hours of machine time and delays everyone."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "code-coverage-large-suite-pitfalls.pitfalls-of-large-test-suites",
+   "title": "Pitfalls of large test suites",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 374,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Flaky tests"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "flaky",
+       "strong": true
+      },
+      {
+       "text": " test sometimes passes and sometimes fails "
+      },
+      {
+       "text": "without any code change",
+       "strong": true
+      },
+      {
+       "text": ". Common causes: timing and race conditions, reliance on real clocks or sleeps, test order dependence, shared state between tests, network calls, randomness."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Flakiness is corrosive:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Engineers learn to "
+         },
+         {
+          "text": "rerun",
+          "strong": true
+         },
+         {
+          "text": " failures instead of investigating, and real bugs hide among the noise."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At scale, even a tiny flake rate in each test means many changes see a spurious failure."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Defences: prefer "
+      },
+      {
+       "text": "small",
+       "strong": true
+      },
+      {
+       "text": " tests (Lesson 7.7.2); avoid real time and sleeps; isolate state; "
+      },
+      {
+       "text": "detect",
+       "strong": true
+      },
+      {
+       "text": " flakes automatically (rerun failures and track tests that pass on retry); "
+      },
+      {
+       "text": "quarantine",
+       "strong": true
+      },
+      {
+       "text": " flaky tests (stop them blocking changes) and assign owners to fix them quickly."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Slow tests"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Slow tests delay feedback. If tests take an hour, engineers batch changes, switch context and stop running tests locally. Keep the presubmit set fast: small tests, parallel execution, result caching, and running only affected tests. Push genuinely slow tests to later stages."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Brittle tests"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Brittle",
+       "strong": true
+      },
+      {
+       "text": " tests fail when code changes in ways that don't matter: a refactoring, a reordered field, a changed log message. Engineers then spend time fixing tests that weren't catching bugs, and start to see tests as a burden. Lessons 7.7.5 to 7.7.8 cover how to write tests that don't break this way."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The result: lost trust"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All three problems lead to the same place: engineers stop trusting the suite. Once a red result is assumed to be \"probably just a flake\", the suite no longer protects anyone."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A healthy suite gives trusted signals. Three pitfalls erode trust: flaky tests that fail randomly, slow tests that delay feedback, and brittle tests that fail on harmless changes. Engineers then ignore failures and real bugs slip through. Defences include small tests, flake detection and quarantine, fast presubmits and tests written against behaviour.",
+     "caption": "Flaky, slow and brittle tests all lead to ignored failures.",
+     "nodes": [
+      {
+       "id": "f",
+       "label": "Flaky tests",
+       "kind": "note",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "s",
+       "label": "Slow tests",
+       "kind": "note",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "Brittle tests",
+       "kind": "note",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "t",
+       "label": "Lost trust",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "failures ignored"
+      },
+      {
+       "id": "bug",
+       "label": "Real bugs slip through",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "f",
+       "to": "t"
+      },
+      {
+       "from": "s",
+       "to": "t"
+      },
+      {
+       "from": "b",
+       "to": "t"
+      },
+      {
+       "from": "t",
+       "to": "bug"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Treat flakes as bugs",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Track every flaky test with an owner and a deadline. Quarantining stops it blocking others, but a quarantined test protects nothing, so it must be fixed or deleted, not left forever."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your CI shows about one spurious failure in every five changes, and engineers routinely click \"rerun\". What would you do?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Measure flakiness: automatically rerun failing tests and record which pass on retry, so flaky tests are identified with data. Quarantine the worst offenders so they stop blocking merges, assign owners with deadlines to fix them (common causes are real time, sleeps, order dependence, shared state and network calls), and delete tests nobody will fix. Shift tests towards small, hermetic ones, and make flake rates visible on a dashboard so the suite becomes trustworthy again."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "code-coverage-large-suite-pitfalls.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code coverage shows execution, not verification; use it to find untested code and review changes, not as a target."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ask whether all important behaviours and edge cases are tested."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At scale, every change relies on other teams' tests; infrastructure and small inefficiencies matter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flaky, slow and brittle tests erode trust until failures are ignored; prevent them with small tests, flake detection and quarantine, fast presubmits, and behaviour-focused tests."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "code-coverage-large-suite-pitfalls.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 11 · A Note on Code Coverage; Testing at Google Scale; The Pitfalls of a Large Test Suite"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

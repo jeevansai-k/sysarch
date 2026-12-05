@@ -4,13 +4,780 @@
  "track": "part-7",
  "module": "testing",
  "title": "Structure of a large test: SUT, data, verification",
- "summary": "",
+ "summary": "Every large test has a system under test, test data and a way to verify results. The system can range from one process to a shared staging environment, trading hermeticity for fidelity; data can be seeded, generated, sampled from production or replayed as traffic; verification can be manual, by assertions or by comparing two versions. Large tests need deliberate support in authoring, fast and reliable running, and clear ownership.",
  "core": false,
  "order": 303,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 896,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "larger-tests-fidelity-and-what-unit-tests"
+ ],
+ "sections": [
+  {
+   "id": "structure-of-a-large-test-sut-data.overview",
+   "title": "Structure of a large test: SUT, data, verification",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 47,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Larger tests vary enormously, from a two-process integration test to a replay of production traffic against a whole fleet. But they share a common structure: "
+      },
+      {
+       "text": "what",
+       "strong": true
+      },
+      {
+       "text": " is being tested, "
+      },
+      {
+       "text": "with what data",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "how",
+       "strong": true
+      },
+      {
+       "text": " results are checked. Thinking about each part separately helps design larger tests deliberately."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "structure-of-a-large-test-sut-data.what-the-test-runs-the-sut",
+   "title": "What the test runs (the SUT)",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 208,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "system under test",
+       "strong": true
+      },
+      {
+       "text": " is the set of components the test runs. Two forces pull against each other:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fidelity",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 7.7.13): the more of the real system, the more realistic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hermeticity",
+          "strong": true
+         },
+         {
+          "text": ": how self-contained and isolated the test is. A hermetic test starts everything it needs and depends on nothing shared, so it's reliable and repeatable (Lesson 7.13.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Common shapes, from most hermetic to most realistic:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "SUT shape"
+       }
+      ],
+      [
+       {
+        "text": "Description"
+       }
+      ],
+      [
+       {
+        "text": "Trade-off"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Single process",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "The whole system (or part) runs in one process, with in-memory fakes for the rest"
+        }
+       ],
+       [
+        {
+         "text": "Very fast and hermetic, low fidelity"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Single machine",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Several real binaries on one machine, talking over localhost"
+        }
+       ],
+       [
+        {
+         "text": "Fast, hermetic, more realistic"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Multiple machines",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A dedicated, isolated cluster started for the test"
+        }
+       ],
+       [
+        {
+         "text": "Realistic, slower, more expensive"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Shared environment",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A long-lived staging environment used by many teams"
+        }
+       ],
+       [
+        {
+         "text": "Realistic but not hermetic: others' changes cause failures"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Hybrid",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Some components local and hermetic, others real shared services"
+        }
+       ],
+       [
+        {
+         "text": "Flexible, but non-hermetic parts bring flakiness"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A useful technique to keep tests hermetic while depending on real external services is "
+      },
+      {
+       "text": "record and replay",
+       "strong": true
+      },
+      {
+       "text": ": record real responses once, then replay them in tests, refreshing recordings periodically."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is the main drawback of running larger tests against a shared staging environment?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It's too hermetic"
+       }
+      ],
+      [
+       {
+        "text": "{It's not hermetic: other teams' changes and tests can cause failures unrelated to your change}"
+       }
+      ],
+      [
+       {
+        "text": "It has no real components"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Shared environments trade isolation for realism."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "structure-of-a-large-test-sut-data.data-for-the-test",
+   "title": "Data for the test",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Larger tests need realistic data. Sources:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Seeded data",
+          "strong": true
+         },
+         {
+          "text": ": a fixed set loaded at the start: simple and repeatable, but small and perhaps unrealistic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Generated data",
+          "strong": true
+         },
+         {
+          "text": ": programmatically created, including edge cases and large volumes for load tests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Domain data",
+          "strong": true
+         },
+         {
+          "text": ": copies or samples of production data, "
+         },
+         {
+          "text": "with privacy protections",
+          "strong": true
+         },
+         {
+          "text": " (anonymisation, removal of personal data, access controls; Lesson 5.3.8)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test traffic",
+          "strong": true
+         },
+         {
+          "text": ": realistic request streams, synthesised or "
+         },
+         {
+          "text": "recorded from production",
+          "strong": true
+         },
+         {
+          "text": " (sampled and scrubbed) and replayed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data should be realistic enough to trigger real behaviour (variety of sizes, languages, edge cases) and controlled enough that tests are repeatable."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "structure-of-a-large-test-sut-data.verification",
+   "title": "Verification",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a larger test decide pass or fail?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Manual",
+          "strong": true
+         },
+         {
+          "text": ": a person examines the results: exploratory testing, UI checks. Flexible but unscalable (Lesson 7.7.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Assertions",
+          "strong": true
+         },
+         {
+          "text": ": the test checks explicit expectations, as in unit tests: \"the order API returns status CONFIRMED\". Precise, but requires knowing the expected outcome."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A/B comparison",
+          "strong": true
+         },
+         {
+          "text": ": run the "
+         },
+         {
+          "text": "old",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "new",
+          "strong": true
+         },
+         {
+          "text": " versions on the same inputs and compare outputs (Lesson 7.7.15). No need to know the right answer in advance; any "
+         },
+         {
+          "text": "difference",
+          "strong": true
+         },
+         {
+          "text": " is flagged for review. Powerful for large systems where expected results are hard to specify."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The structure of a large test. A system under test, ranging from a single process to a shared environment, receives test data from seeded, generated, scrubbed production or replayed traffic sources. Results are verified manually, by assertions, or by comparing outputs from old and new versions.",
+     "caption": "System under test + test data + verification.",
+     "nodes": [
+      {
+       "id": "data",
+       "label": "Test data",
+       "kind": "store",
+       "row": 1,
+       "col": 0,
+       "note": "seeded, generated, scrubbed prod, replayed traffic"
+      },
+      {
+       "id": "sut",
+       "label": "System under test",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "process → machine → cluster → shared env"
+      },
+      {
+       "id": "v",
+       "label": "Verification",
+       "kind": "note",
+       "row": 1,
+       "col": 2,
+       "note": "manual, assertions, A/B comparison"
+      }
+     ],
+     "edges": [
+      {
+       "from": "data",
+       "to": "sut"
+      },
+      {
+       "from": "sut",
+       "to": "v"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "structure-of-a-large-test-sut-data.large-tests-in-the-developer-workflow",
+   "title": "Large tests in the developer workflow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 347,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Larger tests often fail because nobody invested in their place in everyday work. Three areas need attention:"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Authoring"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing a larger test should be "
+      },
+      {
+       "text": "easy",
+       "strong": true
+      },
+      {
+       "text": ": shared frameworks to start services, load data, inject faults and verify results. When every team builds its own scripts, tests are fragile and few. Common libraries and templates make large tests a normal part of engineering."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Running"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Speed",
+          "strong": true
+         },
+         {
+          "text": ": run in parallel, start only what's needed, reuse expensive setup where safe, and choose the right stage (presubmit, post-submit, pre-release; Lesson 7.7.13)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability",
+          "strong": true
+         },
+         {
+          "text": ": hermetic environments, retries only for known infrastructure issues, and flake tracking (Lesson 7.7.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Understandable failures",
+          "strong": true
+         },
+         {
+          "text": ": collect logs from all components, link them in the test result, and make it easy to reproduce a failure locally."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Ownership"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every larger test needs a clear "
+      },
+      {
+       "text": "owner",
+       "strong": true
+      },
+      {
+       "text": " who keeps it working, triages failures and deletes it when it's no longer useful. Tests spanning many teams' services should still have one owning team (often the one whose user journey it protects). Unowned large tests rot: they fail, get ignored, and eventually provide no protection while still costing resources."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "The orphaned end-to-end suite",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A big end-to-end suite created by one engineer years ago, now owned by nobody, failing a third of the time, is common. Either assign an owner and fix it, or delete it; keeping it running just teaches people to ignore red results."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Design a larger test for a new checkout flow spanning cart, pricing and payment services. Describe the SUT, data, verification and ownership."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "SUT: start the cart, pricing and payment services in a hermetic, dedicated environment (single machine or isolated cluster), with a fake payment provider maintained by the payment team and a real database per service. Data: seeded catalogue and test accounts plus generated edge cases (multiple currencies, discounts, empty and large carts). Verification: assertions on order status, charged amounts and inventory, plus an A/B comparison of the pricing service's outputs against the current version on a replay of scrubbed checkout traffic. Ownership: the checkout team owns the test, triages failures, and collects logs from all services to make failures debuggable."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "structure-of-a-large-test-sut-data.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large tests consist of a system under test, test data and verification."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SUT shapes range from a single hermetic process to shared environments, trading hermeticity for fidelity; record and replay helps."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test data can be seeded, generated, sampled from production with privacy protections, or replayed traffic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Verification can be manual, assertion-based or by A/B comparison of versions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large tests need easy authoring, fast and reliable running with debuggable failures, and clear ownership."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "structure-of-a-large-test-sut-data.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 14 · Structure of a Large Test; The System Under Test; Test Data; Verification; Large Tests and the Developer Workflow; Authoring Large Tests; Running Large Tests; Owning Large Tests"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

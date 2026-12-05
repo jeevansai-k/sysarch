@@ -4,13 +4,794 @@
  "track": "part-7",
  "module": "testing",
  "title": "DAMP over DRY in tests",
- "summary": "",
+ "summary": "In production code, removing duplication (DRY) is usually good. In tests, clarity matters more, so prefer descriptive and meaningful phrases (DAMP), accepting some repetition so each test reads on its own. Avoid shared constants and heavy shared setup that hide important values; use helper builders with explicit overrides; keep validation helpers focused on single facts; and treat shared test infrastructure as production code with its own tests.",
  "core": false,
  "order": 297,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 741,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "clear-tests-behaviours-no-logic-good-failure"
+ ],
+ "sections": [
+  {
+   "id": "damp-over-dry-in-tests.overview",
+   "title": "DAMP over DRY in tests",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 40,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Engineers are taught \"don't repeat yourself\" (DRY): if code appears twice, extract it. That's good advice for production code, where duplication means bugs fixed in one place but not the other. In "
+      },
+      {
+       "text": "tests",
+       "strong": true
+      },
+      {
+       "text": ", applying DRY aggressively often makes things worse."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "damp-over-dry-in-tests.why-tests-are-different",
+   "title": "Why tests are different",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Production code is read as a system: you follow calls, understand abstractions, and the abstractions reduce complexity. Tests are read "
+      },
+      {
+       "text": "one at a time",
+       "strong": true
+      },
+      {
+       "text": ", usually when one fails. The reader wants to understand "
+      },
+      {
+       "text": "this test",
+       "strong": true
+      },
+      {
+       "text": " quickly, without jumping between helper files and shared setup."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So tests follow a different principle: "
+      },
+      {
+       "text": "DAMP",
+       "strong": true
+      },
+      {
+       "text": ", \"descriptive and meaningful phrases\". Each test should read clearly on its own, even if that means some repetition. A little duplication is a fair price for tests that are obvious."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That doesn't mean \"never share code in tests\". It means sharing in ways that keep each test's "
+      },
+      {
+       "text": "important details visible",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "damp-over-dry-in-tests.shared-values",
+   "title": "Shared values",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common DRY move is to define constants used by many tests:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "MEMBER = Member(id=\"m-1\", name=\"Ana\", loans=3, unpaid_fees=Decimal(\"0\"))\nBOOK = Book(id=\"b-1\", title=\"Rivers\", restricted=False)\n\ndef test_checkout_is_refused_for_restricted_books():\n    result = desk.checkout(MEMBER, BOOK)   # …why would this be refused?\n    assert result.refused",
+     "tokens": [
+      {
+       "text": "MEMBER = Member(id="
+      },
+      {
+       "text": "\"m-1\"",
+       "kind": "string"
+      },
+      {
+       "text": ", name="
+      },
+      {
+       "text": "\"Ana\"",
+       "kind": "string"
+      },
+      {
+       "text": ", loans="
+      },
+      {
+       "text": "3",
+       "kind": "number"
+      },
+      {
+       "text": ", unpaid_fees=Decimal("
+      },
+      {
+       "text": "\"0\"",
+       "kind": "string"
+      },
+      {
+       "text": "))\nBOOK = Book(id="
+      },
+      {
+       "text": "\"b-1\"",
+       "kind": "string"
+      },
+      {
+       "text": ", title="
+      },
+      {
+       "text": "\"Rivers\"",
+       "kind": "string"
+      },
+      {
+       "text": ", restricted="
+      },
+      {
+       "text": "False",
+       "kind": "literal"
+      },
+      {
+       "text": ")\n\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_checkout_is_refused_for_restricted_books",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    result = desk.checkout(MEMBER, BOOK)   "
+      },
+      {
+       "text": "# …why would this be refused?",
+       "kind": "comment"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " result.refused"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The test can't be understood without scrolling up, and here it's actually wrong: "
+      },
+      {
+       "text": "BOOK",
+       "code": true
+      },
+      {
+       "text": " isn't restricted. Shared constants also tempt people to tweak them for one test, breaking others."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Better: "
+      },
+      {
+       "text": "helper builders",
+       "strong": true
+      },
+      {
+       "text": " with sensible defaults, and "
+      },
+      {
+       "text": "explicit overrides",
+       "strong": true
+      },
+      {
+       "text": " for the values the test cares about:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "def make_book(**overrides):\n    fields = dict(id=\"b-1\", title=\"Rivers\", restricted=False)\n    fields.update(overrides)\n    return Book(**fields)\n\ndef test_checkout_is_refused_for_restricted_books():\n    result = desk.checkout(make_member(), make_book(restricted=True))\n    assert result.refusal_reason == \"RESTRICTED\"",
+     "tokens": [
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "make_book",
+       "kind": "title"
+      },
+      {
+       "text": "(**overrides)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    fields = dict(id="
+      },
+      {
+       "text": "\"b-1\"",
+       "kind": "string"
+      },
+      {
+       "text": ", title="
+      },
+      {
+       "text": "\"Rivers\"",
+       "kind": "string"
+      },
+      {
+       "text": ", restricted="
+      },
+      {
+       "text": "False",
+       "kind": "literal"
+      },
+      {
+       "text": ")\n    fields.update(overrides)\n    "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " Book(**fields)\n\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "test_checkout_is_refused_for_restricted_books",
+       "kind": "title"
+      },
+      {
+       "text": "()",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    result = desk.checkout(make_member(), make_book(restricted="
+      },
+      {
+       "text": "True",
+       "kind": "literal"
+      },
+      {
+       "text": "))\n    "
+      },
+      {
+       "text": "assert",
+       "kind": "keyword"
+      },
+      {
+       "text": " result.refusal_reason == "
+      },
+      {
+       "text": "\"RESTRICTED\"",
+       "kind": "string"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Now the one relevant fact, "
+      },
+      {
+       "text": "restricted=True",
+       "code": true
+      },
+      {
+       "text": ", is in the test, and irrelevant fields are defaulted."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why are helper builders with explicit overrides better than shared constants in tests?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They run faster"
+       }
+      ],
+      [
+       {
+        "text": "The values that matter to each test are written in the test itself, while irrelevant fields get defaults, so tests are readable and independent"
+       }
+      ],
+      [
+       {
+        "text": "Constants can't be used in Python"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Visible relevant values keep tests complete and concise."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "damp-over-dry-in-tests.shared-setup",
+   "title": "Shared setup",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Test frameworks offer setup methods that run before each test. They're useful for "
+      },
+      {
+       "text": "boilerplate",
+       "strong": true
+      },
+      {
+       "text": " that no test cares about (creating the object under test with default collaborators). They become a problem when they set up "
+      },
+      {
+       "text": "specific values",
+       "strong": true
+      },
+      {
+       "text": " that tests silently rely on:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A reader of a test can't see why it expects what it expects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Changing the setup for one new test can break many others in surprising ways."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Guideline: shared setup is fine for creating things; values a test's outcome "
+      },
+      {
+       "text": "depends on",
+       "strong": true
+      },
+      {
+       "text": " should be visible in the test, or passed explicitly to helpers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "damp-over-dry-in-tests.shared-helpers-and-validation",
+   "title": "Shared helpers and validation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 74,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Construction helpers",
+       "strong": true
+      },
+      {
+       "text": " ("
+      },
+      {
+       "text": "make_member",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "make_desk(holds=…)",
+       "code": true
+      },
+      {
+       "text": ") are generally good: they hide noise."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Validation helpers",
+       "strong": true
+      },
+      {
+       "text": " need care. A helper like "
+      },
+      {
+       "text": "assert_loan_is_valid(loan)",
+       "code": true
+      },
+      {
+       "text": " that checks ten things at once hides which behaviour a test verifies and produces vague failures. Prefer helpers that check "
+      },
+      {
+       "text": "one conceptual fact",
+       "strong": true
+      },
+      {
+       "text": " with a clear failure message, for example "
+      },
+      {
+       "text": "assert_due_in_days(loan, 21)",
+       "code": true
+      },
+      {
+       "text": ", and keep each test's assertions about its own behaviour (Lesson 7.7.7)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "damp-over-dry-in-tests.test-infrastructure",
+   "title": "Test infrastructure",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 245,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some shared test code is substantial: in-memory fakes (Lesson 7.7.11), test servers, data generators, custom assertion libraries. Once it's used by many teams, it's "
+      },
+      {
+       "text": "infrastructure",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Give it "
+         },
+         {
+          "text": "owners",
+          "strong": true
+         },
+         {
+          "text": ", documentation and a stable API, like any library."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test it.",
+          "strong": true
+         },
+         {
+          "text": " Broken test infrastructure silently makes many tests meaningless (a fake that always returns success hides real failures)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep it "
+         },
+         {
+          "text": "general",
+          "strong": true
+         },
+         {
+          "text": ": shared libraries shouldn't contain one team's special cases."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A spectrum of sharing in tests. Visible values written in each test and helper builders with overrides keep tests readable. Hidden shared constants and setup that tests rely on make tests unclear and fragile. Large shared fakes and test servers are infrastructure, which needs owners and its own tests.",
+     "caption": "Share boilerplate, not meaning.",
+     "nodes": [
+      {
+       "id": "good",
+       "label": "Builders with explicit overrides",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "relevant values visible"
+      },
+      {
+       "id": "bad",
+       "label": "Shared constants and hidden setup values",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "unclear, fragile"
+      },
+      {
+       "id": "infra",
+       "label": "Shared fakes and test servers",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "infrastructure: owners and tests"
+      }
+     ],
+     "edges": []
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "DRY vs DAMP in tests",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "DRY tests are shorter and easier to change in bulk, but hide important details and couple tests together. DAMP tests repeat some setup, but each one can be understood and debugged on its own. In tests, prefer DAMP and share only what's irrelevant to the outcome."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A test file defines a setUp method that creates a member with 9 loans and £2 of fees, and 30 tests depend on these values in different ways. A new test needs a member with 0 loans. What's the problem, and how would you restructure it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The tests depend on hidden values in shared setup, so readers can't see why each test expects its result, and changing the setup for the new test would break others unpredictably. Restructure by keeping setUp only for neutral boilerplate (creating the desk with default collaborators), adding a make_member builder with neutral defaults, and having each test pass the values it depends on explicitly, for example make_member(loans=9) or make_member(unpaid_fees=Decimal(\"2.00\")), so every test is self-explanatory and independent."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "damp-over-dry-in-tests.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Production code favours DRY; tests favour DAMP: each test should read clearly on its own, even with some repetition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoid shared constants that hide relevant values; use helper builders with defaults and explicit overrides."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use shared setup for boilerplate only, not for values tests depend on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Construction helpers are good; validation helpers should check single facts with clear messages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Substantial shared test code is infrastructure: owned, documented, general and tested itself."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "damp-over-dry-in-tests.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 12 · Tests and Code Sharing: DAMP, Not DRY; Shared Values; Shared Setup; Shared Helpers and Validation; Defining Test Infrastructure"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
