@@ -4,13 +4,1002 @@
  "track": "part-7",
  "module": "version-control-and-code-search",
  "title": "Building code search at scale: index, ranking, trade-offs",
- "summary": "",
+ "summary": "Code search at scale must answer queries fast and reflect new code quickly. It typically uses an n-gram index to support substring and regular-expression queries, and ranks results by query-independent signals such as file importance and query-dependent signals such as matches in definitions or file names. Key trade-offs include indexing only the head of the main branch, showing the most relevant results rather than all, supporting engineers' unsubmitted workspaces, and choosing between token, substring and regex matching.",
  "core": false,
  "order": 311,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 943,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "code-search-how-and-why-engineers-use",
+  "fuzzy-indexes-and-in-memory-databases"
+ ],
+ "sections": [
+  {
+   "id": "building-code-search-at-scale-index-ranking.overview",
+   "title": "Building code search at scale: index, ranking, trade-offs",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.9.4 explained why engineers want a central code search. This lesson looks at the system behind it: a search engine specialised for source code. Many ideas echo Module 4.7 (search autocomplete) and the inverted indexes of Lesson 2.2.6."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "building-code-search-at-scale-index-ranking.two-latencies-that-matter",
+   "title": "Two latencies that matter",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Query latency"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Engineers search constantly, often several times a minute while investigating something. Results must appear "
+      },
+      {
+       "text": "fast",
+       "strong": true
+      },
+      {
+       "text": ": well under a second, ideally a couple of hundred milliseconds, or people fall back to slower habits and lose their train of thought. Fast search also enables "
+      },
+      {
+       "text": "search-as-you-type",
+       "strong": true
+      },
+      {
+       "text": " and quick iteration on queries."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Index latency"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How long after a commit does the new code become searchable? If someone renames a function and another engineer searches for callers ten minutes later, stale results mislead them. Index latency should be "
+      },
+      {
+       "text": "minutes or less",
+       "strong": true
+      },
+      {
+       "text": ", which means "
+      },
+      {
+       "text": "incremental",
+       "strong": true
+      },
+      {
+       "text": " indexing of changed files rather than rebuilding the whole index."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "building-code-search-at-scale-index-ranking.the-index",
+   "title": "The index",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 203,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A simple word index (like a book's index) supports searching for whole identifiers, but engineers also search for "
+      },
+      {
+       "text": "substrings",
+       "strong": true
+      },
+      {
+       "text": " ("
+      },
+      {
+       "text": "retryPol",
+       "code": true
+      },
+      {
+       "text": " to find "
+      },
+      {
+       "text": "RetryPolicy",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "newRetryPolicyBuilder",
+       "code": true
+      },
+      {
+       "text": ") and "
+      },
+      {
+       "text": "regular expressions",
+       "strong": true
+      },
+      {
+       "text": " ("
+      },
+      {
+       "text": "log\\.(warn|error)\\(.*timeout",
+       "code": true
+      },
+      {
+       "text": ")."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common technique is an "
+      },
+      {
+       "text": "n-gram index",
+       "strong": true
+      },
+      {
+       "text": ", usually "
+      },
+      {
+       "text": "trigrams",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every file is broken into all overlapping 3-character sequences: "
+         },
+         {
+          "text": "retry",
+          "code": true
+         },
+         {
+          "text": " → "
+         },
+         {
+          "text": "ret",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "etr",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "try",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The index maps each trigram to the files containing it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A query is converted into the trigrams it "
+         },
+         {
+          "text": "must",
+          "strong": true
+         },
+         {
+          "text": " contain; the index quickly finds candidate files containing all of them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Candidates are then checked with the actual substring or regular expression to remove false matches."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For a regex, the engine derives required trigrams from the literal parts (for "
+      },
+      {
+       "text": "log\\.(warn|error)",
+       "code": true
+      },
+      {
+       "text": " it needs "
+      },
+      {
+       "text": "log",
+       "code": true
+      },
+      {
+       "text": " and either "
+      },
+      {
+       "text": "war",
+       "code": true
+      },
+      {
+       "text": "/"
+      },
+      {
+       "text": "arn",
+       "code": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "err",
+       "code": true
+      },
+      {
+       "text": "/"
+      },
+      {
+       "text": "rro",
+       "code": true
+      },
+      {
+       "text": "/"
+      },
+      {
+       "text": "ror",
+       "code": true
+      },
+      {
+       "text": "), narrowing billions of lines to a manageable set before running the regex."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Other structures, such as "
+      },
+      {
+       "text": "suffix arrays",
+       "strong": true
+      },
+      {
+       "text": ", also support fast substring search with different memory and update trade-offs."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The index is "
+      },
+      {
+       "text": "sharded",
+       "strong": true
+      },
+      {
+       "text": " across many servers (Module 3.2) and replicated for load and availability; a query fans out to the shards and merges results (as in Lesson 4.7.4)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How does a trigram index support substring search?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It stores every possible substring of every file"
+       }
+      ],
+      [
+       {
+        "text": "It maps each 3-character sequence to files containing it, finds files containing all the query's trigrams, then verifies the actual match"
+       }
+      ],
+      [
+       {
+        "text": "It searches files one by one"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Trigrams narrow candidates quickly; verification removes false matches."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "building-code-search-at-scale-index-ranking.ranking",
+   "title": "Ranking",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 143,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A query like "
+      },
+      {
+       "text": "parseDate",
+       "code": true
+      },
+      {
+       "text": " may match thousands of files. Order matters: engineers usually look at the first few results."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Query-independent signals",
+       "strong": true
+      },
+      {
+       "text": " (properties of a file regardless of the query):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Importance",
+          "strong": true
+         },
+         {
+          "text": ": how many other files depend on it, how often it's viewed, whether it's in a core library."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Freshness and status",
+          "strong": true
+         },
+         {
+          "text": ": active code before deprecated or test-only code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location",
+          "strong": true
+         },
+         {
+          "text": ": main code before generated files or third-party copies."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Query-dependent signals",
+       "strong": true
+      },
+      {
+       "text": " (how well a file matches this query):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The match is a "
+         },
+         {
+          "text": "definition",
+          "strong": true
+         },
+         {
+          "text": " ("
+         },
+         {
+          "text": "def parseDate",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "class ParseDate",
+          "code": true
+         },
+         {
+          "text": ") rather than a usage or comment."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The query matches the "
+         },
+         {
+          "text": "file name",
+          "strong": true
+         },
+         {
+          "text": " or path."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Matches are "
+         },
+         {
+          "text": "exact case",
+          "strong": true
+         },
+         {
+          "text": ", at word boundaries, or many in the same file."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The match is in the user's "
+         },
+         {
+          "text": "own",
+          "strong": true
+         },
+         {
+          "text": " project or recently viewed files."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Combining these puts \"the definition of "
+      },
+      {
+       "text": "parseDate",
+       "code": true
+      },
+      {
+       "text": " in the core date library\" first, which is usually what the engineer wanted."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "building-code-search-at-scale-index-ranking.trade-offs",
+   "title": "Trade-offs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 337,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Completeness: head of the repository"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Indexing "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " version of every file in history would be enormous. Most searches care about the "
+      },
+      {
+       "text": "current",
+       "strong": true
+      },
+      {
+       "text": " code, so the main index covers the "
+      },
+      {
+       "text": "head",
+       "strong": true
+      },
+      {
+       "text": " of the main branch, with history available through separate views (blame, change history). Searching old versions is possible but less central."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Completeness: all results versus the most relevant"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Returning "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " match for a common term (millions of lines) is slow and rarely useful. Many tools return the "
+      },
+      {
+       "text": "most relevant",
+       "strong": true
+      },
+      {
+       "text": " results quickly and offer exhaustive search separately, for example via an API used by refactoring tools (Lesson 7.9.4), where completeness matters more than speed."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Workspaces"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Engineers' "
+      },
+      {
+       "text": "unsubmitted",
+       "strong": true
+      },
+      {
+       "text": " changes aren't in the main index. Searching them requires indexing personal workspaces too, or merging a small local search with the central one. Useful, but adds cost and complexity."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Expressiveness: token, substring or regex"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Query style"
+       }
+      ],
+      [
+       {
+        "text": "Matches"
+       }
+      ],
+      [
+       {
+        "text": "Speed"
+       }
+      ],
+      [
+       {
+        "text": "Index needs"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Token"
+        }
+       ],
+       [
+        {
+         "text": "Whole identifiers or words"
+        }
+       ],
+       [
+        {
+         "text": "Fastest"
+        }
+       ],
+       [
+        {
+         "text": "Simple inverted index"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Substring"
+        }
+       ],
+       [
+        {
+         "text": "Any part of text"
+        }
+       ],
+       [
+        {
+         "text": "Fast"
+        }
+       ],
+       [
+        {
+         "text": "n-gram or suffix index"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Regex"
+        }
+       ],
+       [
+        {
+         "text": "Patterns"
+        }
+       ],
+       [
+        {
+         "text": "Slower for complex patterns"
+        }
+       ],
+       [
+        {
+         "text": "n-gram index plus verification"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "More expressive queries need more index space and computation. Most tools support all three, optimising the common cases."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Commits flow into incremental indexing that updates a sharded trigram index within minutes. A query is converted into required trigrams, sent to all shards, which return candidate files; these are verified against the query and ranked by query-independent signals (importance, freshness) and query-dependent signals (definitions, file names) before results return in under a second.",
+     "caption": "Incremental trigram index, fan-out, verify, rank.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "New commits",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "ix",
+       "label": "Incremental indexer",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "minutes of index latency"
+      },
+      {
+       "id": "sh",
+       "label": "Sharded trigram index",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "q",
+       "label": "Query",
+       "kind": "client",
+       "row": 2,
+       "col": 0,
+       "note": "→ required trigrams"
+      },
+      {
+       "id": "v",
+       "label": "Verify and rank",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "importance, definitions, file names"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "ix"
+      },
+      {
+       "from": "ix",
+       "to": "sh"
+      },
+      {
+       "from": "q",
+       "to": "sh"
+      },
+      {
+       "from": "sh",
+       "to": "v"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Fast and relevant vs complete",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Returning the top-ranked results quickly suits people; exhaustive results suit tools making automated changes. Serving both from one system means optimising the interactive path and offering a slower, complete path through an API."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Engineers complain that a newly renamed function still shows its old name in code search for hours, and that regex searches are slow. What would you change?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Reduce index latency with incremental indexing: process each new commit's changed files and update the affected shards within minutes, instead of periodic full rebuilds. For regex speed, use or improve a trigram (n-gram) index so the engine extracts required trigrams from the regex's literal parts to narrow candidate files before running the full regex, shard and replicate the index so queries fan out in parallel, and encourage more specific patterns. Rank definitions and important files first so the useful results appear immediately."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "building-code-search-at-scale-index-ranking.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code search needs low query latency (sub-second) and low index latency (minutes), via incremental indexing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "N-gram (trigram) indexes support substring and regex search: find candidates by required trigrams, then verify; indexes are sharded and replicated."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ranking combines query-independent signals (importance, freshness, location) with query-dependent ones (definitions, file names, exactness)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trade-offs: index the head of the main branch, return the most relevant results interactively and complete results via API, optionally index workspaces, and balance token, substring and regex expressiveness."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "building-code-search-at-scale-index-ranking.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 17 · Impact of Scale on Design; Search Query Latency; Index Latency; Google’s Implementation; Search Index; Ranking; Selected Trade-Offs; Completeness: Repository at Head; Completeness: All Versus Most-Relevant Results; Workspaces; Expressiveness: Token Versus Substring Versus Regex"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

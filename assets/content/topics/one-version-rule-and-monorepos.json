@@ -4,13 +4,787 @@
  "track": "part-7",
  "module": "version-control-and-code-search",
  "title": "One-version rule and monorepos",
- "summary": "",
+ "summary": "When several versions of the same library or component are available, engineers must choose between them and dependency conflicts follow. The one-version rule says that for each dependency there should be exactly one version available, combined with nearly no long-lived branches. A monorepo, one repository for everything, makes this easy and allows atomic changes across the codebase, but needs serious tooling; multiple repositories can follow the same ideas with discipline.",
  "core": true,
  "order": 309,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 938,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "branches-dev-release-trunk-based",
+  "scale-and-efficiency-policies-that-scale"
+ ],
+ "sections": [
+  {
+   "id": "one-version-rule-and-monorepos.overview",
+   "title": "One-version rule and monorepos",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 38,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Google keeps almost all its source code in "
+      },
+      {
+       "text": "one",
+       "strong": true
+      },
+      {
+       "text": " repository, with "
+      },
+      {
+       "text": "one",
+       "strong": true
+      },
+      {
+       "text": " version of each component, and almost no long-lived branches. That sounds extreme, but the reasoning behind it is useful for any organisation, whatever its repository layout."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-version-rule-and-monorepos.the-problem-with-multiple-versions",
+   "title": "The problem with multiple versions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 146,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine a company where a widely used library, "
+      },
+      {
+       "text": "geo-utils",
+       "code": true
+      },
+      {
+       "text": ", exists in three versions: v2 (old), v3 (current) and a v3-fork maintained by one team for a special feature."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An engineer starting a new service must ask:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Which version should I use? The latest? The one my neighbour uses?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If my service uses v3, and I depend on another team's library that uses v2, which version ends up in my binary? Can both coexist?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a security fix lands in v3, is it also in v2 and the fork?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each available version is a "
+      },
+      {
+       "text": "choice",
+       "strong": true
+      },
+      {
+       "text": " that every engineer must make, and choices multiply into "
+      },
+      {
+       "text": "dependency conflicts",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 7.12.1): component A needs v2, component B needs v3, and your program needs both A and B."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Over time, upgrades become harder, because each version has its own users, and the organisation ends up maintaining all of them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-version-rule-and-monorepos.the-one-version-rule",
+   "title": "The one-version rule",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Google's response is the "
+      },
+      {
+       "text": "one-version rule",
+       "strong": true
+      },
+      {
+       "text": ": for any dependency, there should be "
+      },
+      {
+       "text": "exactly one version",
+       "strong": true
+      },
+      {
+       "text": " in the repository that developers can use."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No choice about which version of "
+         },
+         {
+          "text": "geo-utils",
+          "code": true
+         },
+         {
+          "text": " to use: there is one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When "
+         },
+         {
+          "text": "geo-utils",
+          "code": true
+         },
+         {
+          "text": " changes, "
+         },
+         {
+          "text": "everyone",
+          "strong": true
+         },
+         {
+          "text": " gets the change, and its owners are responsible for keeping all callers working (Lesson 7.1.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Conflicts between versions can't arise inside the codebase."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security fixes apply everywhere at once."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost: changing a widely used component means updating every caller, which requires "
+      },
+      {
+       "text": "atomic, large-scale changes",
+       "strong": true
+      },
+      {
+       "text": " (Module 7.12) and excellent tests (Module 7.7). That's work, but done once by experts with tools, rather than repeatedly by everyone."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The same applies to third-party code: one version of each open-source library is imported into the repository and shared."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does the one-version rule require?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Only one programming language"
+       }
+      ],
+      [
+       {
+        "text": "For each dependency, exactly one version is available in the codebase for everyone to use"
+       }
+      ],
+      [
+       {
+        "text": "One commit per day"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Removing version choice removes version conflicts."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-version-rule-and-monorepos.nearly-no-long-lived-branches",
+   "title": "(Nearly) no long-lived branches",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Long-lived branches are, in effect, "
+      },
+      {
+       "text": "another version",
+       "strong": true
+      },
+      {
+       "text": " of the code (Lesson 7.9.2). A team that keeps a branch for months is running a fork, with all the problems above. So the one-version rule goes hand in hand with "
+      },
+      {
+       "text": "trunk-based development",
+       "strong": true
+      },
+      {
+       "text": ": changes land on trunk, unfinished work hides behind flags, and release branches are short-lived and fixes-only."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-version-rule-and-monorepos.monorepos",
+   "title": "Monorepos",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 210,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "monorepo",
+       "strong": true
+      },
+      {
+       "text": " is a single repository containing code for many projects, often the whole organisation's. Google, Meta and several other large companies use them; many smaller ones do too."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Advantages",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One version",
+          "strong": true
+         },
+         {
+          "text": " is natural: there's one copy of each library."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Atomic changes",
+          "strong": true
+         },
+         {
+          "text": " across projects: rename a function and update all its callers in a single commit, reviewed and tested together."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Visibility",
+          "strong": true
+         },
+         {
+          "text": ": anyone can find and read code, see who uses an API (Lesson 7.9.4) and learn from other teams."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shared tooling and standards",
+          "strong": true
+         },
+         {
+          "text": ": one build system (Module 7.10), one CI, one style."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simpler dependency management",
+          "strong": true
+         },
+         {
+          "text": " for internal code: no publishing and versioning of internal packages."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Costs",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tooling at scale",
+          "strong": true
+         },
+         {
+          "text": ": ordinary tools struggle with huge repositories. Large monorepos need specialised version control, virtual file systems, build systems that build only what changed, and distributed testing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Access control and boundaries",
+          "strong": true
+         },
+         {
+          "text": " need explicit mechanisms (ownership files, visibility rules in the build)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Culture",
+          "strong": true
+         },
+         {
+          "text": ": everyone must accept that their code can be changed by others' large-scale changes, and that they must keep trunk healthy."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Multiple repositories",
+       "strong": true
+      },
+      {
+       "text": " (polyrepo) can work well too, especially with good dependency management and automation that keeps versions converged. What matters most is the "
+      },
+      {
+       "text": "principle",
+       "strong": true
+      },
+      {
+       "text": ": minimise the number of versions in use, integrate continuously, and make cross-project changes feasible."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A monorepo holds many projects with one version of each library, including third-party code. A change to a shared library and all its callers lands as one atomic commit, tested together. Shared build, CI and code search cover everything.",
+     "caption": "One repository, one version, atomic cross-project changes.",
+     "nodes": [
+      {
+       "id": "repo",
+       "label": "Monorepo",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "one version of everything"
+      },
+      {
+       "id": "lib",
+       "label": "Shared library",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "p1",
+       "label": "Project A",
+       "kind": "client",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "p2",
+       "label": "Project B",
+       "kind": "client",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "tp",
+       "label": "Third-party code",
+       "kind": "external",
+       "row": 2,
+       "col": 0,
+       "note": "single imported version"
+      },
+      {
+       "id": "tools",
+       "label": "Build",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "lib",
+       "to": "repo"
+      },
+      {
+       "from": "tp",
+       "to": "repo"
+      },
+      {
+       "from": "repo",
+       "to": "p1"
+      },
+      {
+       "from": "repo",
+       "to": "p2"
+      },
+      {
+       "from": "repo",
+       "to": "tools"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-version-rule-and-monorepos.the-future-of-version-control",
+   "title": "The future of version control",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 238,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Repository size keeps growing, and distributed systems like Git, designed for full local copies, have added features to cope: "
+      },
+      {
+       "text": "partial clones",
+       "strong": true
+      },
+      {
+       "text": " (fetch only needed history), "
+      },
+      {
+       "text": "sparse checkouts",
+       "strong": true
+      },
+      {
+       "text": " (only needed directories) and "
+      },
+      {
+       "text": "virtual file systems",
+       "strong": true
+      },
+      {
+       "text": " (load files on demand). The line between centralised and distributed is blurring towards a model with a "
+      },
+      {
+       "text": "central source of truth",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "lightweight local views",
+       "strong": true
+      },
+      {
+       "text": ", which is what large monorepos need."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Monorepo vs many repositories",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A monorepo makes one version and atomic cross-project changes natural and gives everyone visibility, but requires heavy investment in tooling and a culture of shared ownership. Many repositories are simpler to start with and isolate teams, but make cross-project changes and version convergence harder."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A company has 200 repositories, and services often depend on different versions of the same internal libraries, causing conflicts and slow security upgrades. Propose an approach based on the one-version principle, whether or not they move to a monorepo."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Adopt the one-version principle: for each internal and third-party library, define a single supported version that all services use, with library owners responsible for upgrading callers via automated changes and good tests. Either consolidate into a monorepo, which makes one version and atomic cross-project changes natural but needs investment in build, CI and version control tooling, or keep multiple repositories with automation that bumps dependency versions everywhere, CI that tests consumers against the latest version, and policies that limit how far a service may lag. Avoid long-lived forks and branches."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-version-rule-and-monorepos.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple available versions of a dependency force choices on every engineer and create conflicts and slow upgrades."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The one-version rule: one available version of each dependency, kept working for all callers by its owners."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Long-lived branches are effectively extra versions; pair one-version with trunk-based development."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monorepos make one version and atomic cross-project changes natural and give visibility, but need serious tooling and a shared-ownership culture."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version control is evolving towards central truth with lightweight local views (partial clones, sparse checkouts, virtual file systems)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-version-rule-and-monorepos.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 16 · Version Control at Google; One Version; Scenario: Multiple Available Versions; The “One-Version” Rule; (Nearly) No Long-Lived Branches; Monorepos; Future of Version Control"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

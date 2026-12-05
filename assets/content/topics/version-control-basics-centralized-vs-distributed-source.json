@@ -4,13 +4,865 @@
  "track": "part-7",
  "module": "version-control-and-code-search",
  "title": "Version control basics; centralized vs distributed; source of truth",
- "summary": "",
+ "summary": "Version control records every change to files over time, letting engineers collaborate, review, undo and understand history. Centralised systems keep one server as the authority; distributed systems give every copy full history, though teams still agree on one central source of truth. Version control tracks your own code; dependency management handles code from elsewhere, and the two are often confused.",
  "core": true,
  "order": 307,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 855,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "advisory-vs-compulsory-running-a-deprecation"
+ ],
+ "sections": [
+  {
+   "id": "version-control-basics-centralized-vs-distributed-source.overview",
+   "title": "Version control basics; centralized vs distributed; source of truth",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 51,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Version control is so basic to modern engineering that it's easy to forget how much depends on it. This module looks at what it does, how branching strategies affect teams, why some organisations keep all code in one repository with one version of everything, and how searching code at scale works."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "version-control-basics-centralized-vs-distributed-source.what-version-control-does",
+   "title": "What version control does",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "version control system",
+       "strong": true
+      },
+      {
+       "text": " (VCS) tracks changes to a set of files over time:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every change is recorded as a "
+         },
+         {
+          "text": "commit",
+          "strong": true
+         },
+         {
+          "text": " with an author, timestamp, description and the exact differences."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Any previous state can be "
+         },
+         {
+          "text": "retrieved",
+          "strong": true
+         },
+         {
+          "text": "; any change can be "
+         },
+         {
+          "text": "reverted",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Several people can work on the same files and "
+         },
+         {
+          "text": "merge",
+          "strong": true
+         },
+         {
+          "text": " their work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "History",
+          "strong": true
+         },
+         {
+          "text": " shows who changed what, when and (with good descriptions, Lesson 7.5.4) why."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Without version control, teams share files by copying, overwriting each other's work, keeping folders named "
+      },
+      {
+       "text": "final_v2_really_final",
+       "code": true
+      },
+      {
+       "text": ", and losing track of what changed when something breaks."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "version-control-basics-centralized-vs-distributed-source.why-it-matters-for-software-engineering",
+   "title": "Why it matters for software engineering",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Version control is the foundation for most practices in Part 7:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code review",
+          "strong": true
+         },
+         {
+          "text": " (Module 7.5) reviews proposed changes against a known base."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Testing and CI",
+          "strong": true
+         },
+         {
+          "text": " (Modules 7.7 and 7.13) run against specific versions; failures are traced to specific commits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Releases",
+          "strong": true
+         },
+         {
+          "text": " are built from identifiable versions; rollbacks restore earlier ones."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Auditing",
+          "strong": true
+         },
+         {
+          "text": ": knowing exactly what code was running at any time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large-scale changes",
+          "strong": true
+         },
+         {
+          "text": " (Module 7.12) rely on atomic commits across many files."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "And it reflects time (Lesson 7.1.1): software engineering is programming over time, and version control is the record of that time."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which practice depends directly on version control?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Choosing a programming language"
+       }
+      ],
+      [
+       {
+        "text": "Code review, CI and rollbacks, which all operate on identifiable versions and changes"
+       }
+      ],
+      [
+       {
+        "text": "Writing design docs by hand"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "These practices need precise, recorded versions."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "version-control-basics-centralized-vs-distributed-source.centralised-versus-distributed",
+   "title": "Centralised versus distributed",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 175,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Centralised",
+       "strong": true
+      },
+      {
+       "text": " VCS (Subversion, Perforce, and Google's in-house system Piper):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One "
+         },
+         {
+          "text": "central server",
+          "strong": true
+         },
+         {
+          "text": " holds the repository and its history."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Engineers check out a working copy and commit changes "
+         },
+         {
+          "text": "to the server",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The server is the authority: what's on it is \"the code\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple model; works well with very large repositories, since engineers don't need all history locally. Fine-grained access control is easy."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Distributed",
+       "strong": true
+      },
+      {
+       "text": " VCS (Git, Mercurial):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every clone contains the "
+         },
+         {
+          "text": "full history",
+          "strong": true
+         },
+         {
+          "text": " and can commit locally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Engineers share changes by "
+         },
+         {
+          "text": "pushing",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "pulling",
+          "strong": true
+         },
+         {
+          "text": " between repositories."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Works offline; branching and merging are cheap; no single server is technically special."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In practice the difference is smaller than it looks: almost every team using a distributed VCS still designates "
+      },
+      {
+       "text": "one central repository",
+       "strong": true
+      },
+      {
+       "text": " (on GitHub, GitLab or an internal server) as the place where \"real\" code lives."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Centralised"
+       }
+      ],
+      [
+       {
+        "text": "Distributed"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "History"
+        }
+       ],
+       [
+        {
+         "text": "On the server"
+        }
+       ],
+       [
+        {
+         "text": "In every clone"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Committing"
+        }
+       ],
+       [
+        {
+         "text": "To the server"
+        }
+       ],
+       [
+        {
+         "text": "Locally, then push"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Offline work"
+        }
+       ],
+       [
+        {
+         "text": "Limited"
+        }
+       ],
+       [
+        {
+         "text": "Full"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Very large repos"
+        }
+       ],
+       [
+        {
+         "text": "Handles well"
+        }
+       ],
+       [
+        {
+         "text": "Needs extensions (partial clones, virtual file systems)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Source of truth"
+        }
+       ],
+       [
+        {
+         "text": "The server"
+        }
+       ],
+       [
+        {
+         "text": "By agreement (usually one hosted repository)"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "version-control-basics-centralized-vs-distributed-source.source-of-truth",
+   "title": "Source of truth",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whichever tool is used, an organisation needs a clear "
+      },
+      {
+       "text": "source of truth",
+       "strong": true
+      },
+      {
+       "text": ": the one place that defines what the current code is. Questions like \"is this fix released?\", \"what does the main branch contain?\" and \"which version is in production?\" must have unambiguous answers."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A distributed VCS lets every engineer have their own copy, but if three teams each consider a different fork authoritative, nobody knows which code is real. Healthy organisations agree on a central repository and, usually, a single main branch (trunk, Lesson 7.9.2) as the source of truth."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "version-control-basics-centralized-vs-distributed-source.your-code-versus-other-peoples-code",
+   "title": "Your code versus other people's code",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 240,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two related problems are often confused:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version control",
+          "strong": true
+         },
+         {
+          "text": " manages "
+         },
+         {
+          "text": "your own",
+          "strong": true
+         },
+         {
+          "text": " code: changes over time within your repositories."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dependency management",
+          "strong": true
+         },
+         {
+          "text": " manages "
+         },
+         {
+          "text": "other people's",
+          "strong": true
+         },
+         {
+          "text": " code that you use: libraries, frameworks, other teams' packages, with their own versions and release cycles (Module 7.12)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When code is in "
+      },
+      {
+       "text": "your",
+       "strong": true
+      },
+      {
+       "text": " repository, changing it and its callers can be one atomic commit. When it's an external dependency, you choose "
+      },
+      {
+       "text": "which version",
+       "strong": true
+      },
+      {
+       "text": " to use, and upgrades happen separately, with all the compatibility problems that brings. Moving code from \"dependency\" to \"in the repository\" (or the reverse) changes which set of problems you have, which is one argument for monorepos (Lesson 7.9.3)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Engineers' working copies or clones exchange changes with a central repository that serves as the source of truth. Code review, CI, releases and audits all operate on versions from that central repository. External libraries are managed separately as versioned dependencies.",
+     "caption": "One agreed source of truth; dependencies managed separately.",
+     "nodes": [
+      {
+       "id": "e1",
+       "label": "Engineer clones",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "c",
+       "label": "Central repository",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "source of truth, main branch"
+      },
+      {
+       "id": "tools",
+       "label": "Review, CI, releases, audits",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "deps",
+       "label": "External dependencies",
+       "kind": "external",
+       "row": 2,
+       "col": 2,
+       "note": "versioned separately"
+      }
+     ],
+     "edges": [
+      {
+       "from": "e1",
+       "to": "c",
+       "dir": "both"
+      },
+      {
+       "from": "c",
+       "to": "tools"
+      },
+      {
+       "from": "deps",
+       "to": "c",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Same principles, any tool",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Git, Mercurial, Perforce or an in-house system: the important decisions are organisational, such as what the source of truth is, how branches are used, and what's a dependency versus in-repository code."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Three teams use Git and each works on its own long-lived fork of a shared service, treating it as the real version. What problem does this create, and how should it be fixed?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "There's no single source of truth: nobody can say definitively which code is current, whether a fix has shipped, or what's running in production, and changes diverge, making later merges painful. Fix it by agreeing on one central repository and main branch as the source of truth, merging changes into it frequently through review, and building releases only from it, while engineers keep personal clones for local work."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "version-control-basics-centralized-vs-distributed-source.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version control records every change with author, time and description, enabling collaboration, review, rollback and history."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It underpins code review, testing and CI, releases, auditing and large-scale changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Centralised VCS keeps history on a server; distributed VCS gives every clone full history; both need an agreed central source of truth."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version control manages your own code; dependency management handles others' code with separate versions."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "version-control-basics-centralized-vs-distributed-source.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 16 · What Is Version Control?; Why Is Version Control Important?; Centralized VCS Versus Distributed VCS; Source of Truth; Version Control Versus Dependency Management"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
