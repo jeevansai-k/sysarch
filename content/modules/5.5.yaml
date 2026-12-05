@@ -1,0 +1,103 @@
+summary: |
+  **Scope and data:** operational metrics for a large fleet (not logs, traces or business analytics); five parts: collection, transmission, storage, alerting, visualization. A time series is a metric name plus labels holding (timestamp, value) points; keep label cardinality bounded. Writes are heavy, constant appends; reads are bursty, aggregating and mostly recent.
+
+  **Storage:** relational databases struggle; wide-column stores need expert schemas; time-series databases use an in-memory head with WAL, immutable compressed time blocks and an inverted label index. Choose on throughput, cardinality, clustering, query language and operations.
+
+  **Collection and transmission:** pull (scrape endpoints, service discovery, consistent hashing; easy debugging and health signals) vs push (agents aggregate and buffer, auto-scaling collectors behind a load balancer; short jobs and firewalls). A partitioned queue buffers outages and decouples scaling. Aggregate in the agent, pipeline or at query time.
+
+  **Query, space, alerting:** use the TSDB's query language and a cache; delta-of-delta and XOR encoding, downsampling tiers and cold storage. Alerts as config, scheduled evaluation, pending/firing/resolved states, dedupe and grouping, queued delivery with retries; page on actionable symptoms; buy alerting and dashboards.
+quiz:
+  - q: Which question is answered by a metrics monitoring system rather than logs or tracing?
+    options: [What error message did one request hit?, What is the checkout service's p99 latency over the last hour?, Which downstream call slowed one request?, What did a user type?]
+    answer: 1
+    why: Numeric signals over time are metrics.
+    lesson: 5.5.1
+  - q: Why is a label such as user_id dangerous on a metric?
+    options: [It's too long, It creates a separate series per user and explodes cardinality, It breaks compression, It can't be queried]
+    answer: 1
+    why: Every label-value combination is a new series.
+    lesson: 5.5.1
+  - q: How does a time-series database find series matching label filters quickly?
+    options: [Full scan of all blocks, An inverted index from label values to series, Hashing the timestamp, Asking the collectors]
+    answer: 1
+    why: Lists per label value are intersected.
+    lesson: 5.5.2
+  - q: What is a key advantage of the pull model?
+    options: [It handles short-lived jobs naturally, A failed scrape immediately shows a target is down or unreachable, It works behind any firewall, It needs no service discovery]
+    answer: 1
+    why: The collector learns about dead targets as part of collecting.
+    lesson: 5.5.3
+  - q: How are scrape targets split across a pool of collectors with minimal movement when collectors change?
+    options: [Round-robin reshuffle, Consistent hashing, Alphabetical ranges, Random choice each scrape]
+    answer: 1
+    why: Only targets adjacent to the changed collector move.
+    lesson: 5.5.3
+  - q: Why put a message queue between collectors and the TSDB?
+    options: [To compress data, To buffer points durably when storage is slow or down and decouple scaling, To replace the TSDB, To run alert rules]
+    answer: 1
+    why: Collectors can't hold hours of data themselves.
+    lesson: 5.5.4
+  - q: What is lost when aggregating in the ingestion pipeline before storage?
+    options: [Nothing, The raw per-source data, The metric names, The alert rules]
+    answer: 1
+    why: Only the aggregated result is stored.
+    lesson: 5.5.4
+  - q: Why do regularly spaced timestamps compress so well?
+    options: [They are all zero, Their delta-of-deltas are mostly zero and need about one bit each, They're stored as text, They're dropped]
+    answer: 1
+    why: Regular intervals leave nothing to record but small jitters.
+    lesson: 5.5.5
+  - q: Why should rollups keep minimum and maximum, not just the average?
+    options: [To save space, Averages hide short spikes, Dashboards can't draw averages, Maximums are required by law]
+    answer: 1
+    why: A brief spike disappears into an hourly average.
+    lesson: 5.5.5
+  - q: What stops one outage across 40 hosts from sending 40 pages?
+    options: [Longer retention, Deduplicating and grouping alerts by labels, Faster queries, Downsampling]
+    answer: 1
+    why: Grouping sends one notification covering all affected hosts.
+    lesson: 5.5.6
+exercise:
+  title: Design a metrics monitoring and alerting system
+  problem: |
+    Design an in-house metrics monitoring and alerting system for a company with about 80,000 hosts, each reporting around 120 metrics every 10 seconds. Engineers need dashboards with sub-second queries, alerts by email, phone, paging and webhooks, and one year of history. Some workloads are short batch jobs, and some hosts sit behind firewalls.
+  steps:
+    - title: Scope, data model and access pattern
+      prompt: |
+        Clarify scope, estimate load and describe the data model and access pattern.
+      model: |
+        Operational metrics only (not logs, traces, analytics). 80,000 × 120 ≈ **9.6M series**; every 10 s ≈ **960k points/s**. Retention: raw 7 days, 1-min 30 days, 1-hour 1 year. Time series = **metric name + labels**, points (timestamp, value); bounded cardinality. Writes heavy, constant, append-only; reads bursty, aggregating, mostly recent.
+    - title: Storage and high-level design
+      prompt: |
+        Where do metrics live, and what are the main components?
+      model: |
+        Not a relational DB (insert rate, window queries, bulk expiry). A **time-series DB**: in-memory head + WAL, immutable compressed time blocks, inverted label index, block-level retention; chosen on throughput, cardinality, clustering and query language. Components: sources → collectors → TSDB → query layer → alerting and visualization.
+    - title: Collection
+      prompt: |
+        How are metrics collected from services, batch jobs and firewalled hosts?
+      model: |
+        **Pull** for reachable long-lived services: /metrics endpoints, **service discovery** with watches, collectors split targets by **consistent hashing**; failed scrapes signal down targets. **Push** for short jobs (push gateway) and firewalled hosts: agents aggregate and buffer, send to an **auto-scaling collector cluster behind a load balancer** with authentication and heartbeats.
+    - title: Transmission and aggregation
+      prompt: |
+        How do you avoid losing data when storage struggles, and where do you aggregate?
+      model: |
+        Collectors write to a **partitioned message queue** (by metric name and labels, critical metrics separate); stream processors write to the TSDB. Buffers outages, decouples scaling, allows extra consumers. Aggregate cheaply in **agents** (counters, histograms), optionally in the **pipeline** (loses raw data, late points), otherwise at **query time**.
+    - title: Query and space efficiency
+      prompt: |
+        How are queries served fast, and how do you afford a year of data?
+      model: |
+        Use the TSDB's **query language** and dashboard integrations, plus a **cache**; skip a separate query service unless federating or enforcing custom access. **Delta-of-delta** timestamps and **XOR** values: ~16 → ~1.4 bytes a point (~116 GB/day). **Downsample** to 1-min and 1-hour rollups keeping min, max, sum, count; move rarely read data to **cold storage**.
+    - title: Alerting and visualization
+      prompt: |
+        How do alerts work end to end, and what about dashboards?
+      model: |
+        Rules as **version-controlled config**, cached, evaluated every ~30 s; states **inactive → pending → firing → resolved** in a durable store; **dedupe and group**, silences, inhibition; notifications via a **queue** to email, phone, paging, webhooks with retries. Page on actionable symptoms. **Buy or adopt** alerting and dashboards (e.g. Grafana) integrated with the TSDB.
+  rubric:
+    - Scopes to operational metrics and estimates series and points per second
+    - Defines the time-series data model and warns about label cardinality
+    - Describes the write-heavy, recent-focused read pattern and chooses a TSDB with reasons
+    - Compares pull and push collection, with service discovery and consistent hashing for pull
+    - Adds a partitioned queue to buffer outages and discusses where to aggregate
+    - Uses the TSDB query language and caching appropriately
+    - Applies compression, downsampling and cold storage to meet retention cost-effectively
+    - Designs stateful alerting with deduplication, queued delivery and retries, and discusses build vs buy

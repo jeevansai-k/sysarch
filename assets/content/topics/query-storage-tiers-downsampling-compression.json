@@ -4,13 +4,797 @@
  "track": "part-5",
  "module": "metrics-monitoring-and-alerting",
  "title": "Query, storage tiers, downsampling, compression",
- "summary": "",
+ "summary": "Most time-series databases already offer a query language and integrate with dashboards and alerting, so a separate query service is often unnecessary; a cache helps. Data that is mostly read while recent suits tiered storage. Delta and delta-of-delta encoding plus XOR compression shrink each point to a byte or two, downsampling keeps long-term data small, and cold storage holds what's rarely read.",
  "core": false,
  "order": 192,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 989,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scaling-the-pipeline-with-a-queue-aggregation",
+  "column-oriented-storage-compression-sort-order"
+ ],
+ "sections": [
+  {
+   "id": "query-storage-tiers-downsampling-compression.overview",
+   "title": "Query, storage tiers, downsampling, compression",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data is now flowing into the time-series database. This lesson asks two questions: how do dashboards and alerts "
+      },
+      {
+       "text": "read",
+       "strong": true
+      },
+      {
+       "text": " it, and how do we keep "
+      },
+      {
+       "text": "storage",
+       "strong": true
+      },
+      {
+       "text": " affordable when a year of history is required?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "query-storage-tiers-downsampling-compression.do-you-need-a-separate-query-service",
+   "title": "Do you need a separate query service?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the high-level design (Lesson 5.5.2), a "
+      },
+      {
+       "text": "query service",
+       "strong": true
+      },
+      {
+       "text": " sits between storage and its clients. It could translate client requests into TSDB queries, combine results from several storage clusters, and enforce permissions. A "
+      },
+      {
+       "text": "cache",
+       "strong": true
+      },
+      {
+       "text": " in front of storage can hold recent query results, which helps a lot when dozens of engineers open the same dashboard during an incident."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But consider what popular time-series databases already provide:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "query language",
+          "strong": true
+         },
+         {
+          "text": " designed for metrics."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Integrations",
+          "strong": true
+         },
+         {
+          "text": " with widely used visualization tools (dashboards connect straight to the TSDB) and alerting tools."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Often their own "
+         },
+         {
+          "text": "query caching",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So in many designs a separate query service adds latency and code for little benefit. Keep one only if there's a real reason: federating several storage systems, a custom access-control model, or hiding a migration between storage engines. Otherwise point dashboards and alerting at the TSDB, perhaps with a cache."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "query-storage-tiers-downsampling-compression.why-a-metrics-query-language",
+   "title": "Why a metrics query language?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 122,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Metrics questions are about "
+      },
+      {
+       "text": "time windows",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "label groups",
+       "strong": true
+      },
+      {
+       "text": ". General-purpose SQL can express them, but awkwardly. Consider \"the per-second rate of HTTP 500 errors over the last five minutes, summed by service\". In a metrics language it's a single expression:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "sum by (service) (rate(http_requests_total{status=\"500\"}[5m]))"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The equivalent SQL needs window functions over a table of counter samples, handling of counter resets, grouping by a label column and time bucketing, all of which run to many lines and are easy to get subtly wrong. Built-in functions such as "
+      },
+      {
+       "text": "rate",
+       "code": true
+      },
+      {
+       "text": ", moving averages and percentiles over histograms are a large part of why teams choose a TSDB."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When is a separate query service in front of the time-series database worth having?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Always; dashboards can't talk to a TSDB directly"
+       }
+      ],
+      [
+       {
+        "text": "Only when there's a specific need such as federating several storage systems or custom access control, since TSDBs already provide query languages and dashboard integrations"
+       }
+      ],
+      [
+       {
+        "text": "Never; caches are pointless for metrics"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Otherwise it adds latency and code for little gain."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "query-storage-tiers-downsampling-compression.storage-most-reads-are-recent",
+   "title": "Storage: most reads are recent",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 573,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.5.1 noted that nearly all queries ask about the last day or so. Old data is read rarely and almost always at coarse resolution (\"CPU usage per hour across last year\"). That suggests "
+      },
+      {
+       "text": "tiering",
+       "strong": true
+      },
+      {
+       "text": ": keep recent data fast and detailed, and older data slower, smaller and cheaper. Three techniques get us there."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. Encoding and compression"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A point is a timestamp and a value. Stored naively, that's 8 + 8 = "
+      },
+      {
+       "text": "16 bytes",
+       "strong": true
+      },
+      {
+       "text": ". But consecutive points of one series are extremely predictable."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Timestamps",
+       "strong": true
+      },
+      {
+       "text": " arrive at nearly regular intervals. Take four scrapes of one series:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "timestamps:          1764921600  1764921610  1764921620  1764921631\ndelta:                           10          10          11\ndelta of delta:                              0           1"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Store the first timestamp in full, then the "
+      },
+      {
+       "text": "delta",
+       "strong": true
+      },
+      {
+       "text": " (10), then only the "
+      },
+      {
+       "text": "delta of deltas",
+       "strong": true
+      },
+      {
+       "text": " (0, 1, …). Most delta-of-deltas are "
+      },
+      {
+       "text": "zero",
+       "strong": true
+      },
+      {
+       "text": ", which can be stored in a single bit. A whole run of perfectly regular timestamps costs about a bit each."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Values",
+       "strong": true
+      },
+      {
+       "text": " change slowly too. A common trick, popularised by Facebook's Gorilla paper, is to "
+      },
+      {
+       "text": "XOR",
+       "strong": true
+      },
+      {
+       "text": " each floating-point value with the previous one. If the value didn't change, the result is all zeros (one bit to record). If it changed slightly, the XOR has a run of leading and trailing zeros, and only the few meaningful bits in the middle need storing."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Together, these techniques bring a typical point down from 16 bytes to around "
+      },
+      {
+       "text": "1.4 bytes",
+       "strong": true
+      },
+      {
+       "text": ". For our 960,000 points a second:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Per day"
+       }
+      ],
+      [
+       {
+        "text": "7 days"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Raw, 16 bytes a point"
+        }
+       ],
+       [
+        {
+         "text": "~1.33 TB"
+        }
+       ],
+       [
+        {
+         "text": "~9.3 TB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Compressed, ~1.4 bytes a point"
+        }
+       ],
+       [
+        {
+         "text": "~116 GB"
+        }
+       ],
+       [
+        {
+         "text": "~813 GB"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's roughly a "
+      },
+      {
+       "text": "tenfold",
+       "strong": true
+      },
+      {
+       "text": " saving before we've thrown any data away. (Column stores use related ideas, Lesson 2.2.9.)"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. Downsampling"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Downsampling",
+       "strong": true
+      },
+      {
+       "text": " replaces many detailed points with fewer summary points for older data. A typical policy for our system:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Age"
+       }
+      ],
+      [
+       {
+        "text": "Resolution"
+       }
+      ],
+      [
+       {
+        "text": "Points per series per day"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Up to 7 days"
+        }
+       ],
+       [
+        {
+         "text": "10 seconds (raw)"
+        }
+       ],
+       [
+        {
+         "text": "8,640"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "7 to 30 days"
+        }
+       ],
+       [
+        {
+         "text": "1 minute"
+        }
+       ],
+       [
+        {
+         "text": "1,440"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "30 days to 1 year"
+        }
+       ],
+       [
+        {
+         "text": "1 hour"
+        }
+       ],
+       [
+        {
+         "text": "24"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each rollup keeps a few aggregates per window (for example minimum, maximum, sum and count, from which the average follows) so dashboards can still show spikes and averages. For our 9.6 million series, compressed, the 1-minute tier needs about "
+      },
+      {
+       "text": "19 GB a day",
+       "strong": true
+      },
+      {
+       "text": " (about 580 GB for 30 days), and the hourly tier about "
+      },
+      {
+       "text": "118 GB for the whole year",
+       "strong": true
+      },
+      {
+       "text": ". A year of history costs less than a week of raw data."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Averages hide spikes",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If a rollup keeps only the average, a one-minute CPU spike to 100 % disappears into an hourly average of 30 %. Keep minimum and maximum (and ideally a histogram for latencies) alongside the average. Never average percentiles: the average of p99s isn't the p99 of the combined data."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. Cold storage"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data that's needed only occasionally (for audits, yearly capacity reviews) can move from the TSDB's disks to "
+      },
+      {
+       "text": "cold storage",
+       "strong": true
+      },
+      {
+       "text": ": cheap object storage or archive tiers, perhaps a tenth of the price or less, with slower access. Queries over it are rare and can tolerate seconds or minutes of latency."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Recent raw data lives in the time-series database at full resolution. A downsampling job writes one-minute and one-hour rollups for older data. Data rarely read moves to cheap cold object storage.",
+     "caption": "Hot and detailed when recent; summarised and cheap when old.",
+     "nodes": [
+      {
+       "id": "raw",
+       "label": "Raw 10-second data",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "last 7 days"
+      },
+      {
+       "id": "ds",
+       "label": "Downsampling job",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "m1",
+       "label": "1-minute rollups",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "up to 30 days"
+      },
+      {
+       "id": "h1",
+       "label": "1-hour rollups",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "up to 1 year"
+      },
+      {
+       "id": "cold",
+       "label": "Cold object storage",
+       "kind": "store",
+       "row": 1,
+       "col": 3,
+       "note": "rarely read"
+      }
+     ],
+     "edges": [
+      {
+       "from": "raw",
+       "to": "ds"
+      },
+      {
+       "from": "ds",
+       "to": "m1"
+      },
+      {
+       "from": "ds",
+       "to": "h1"
+      },
+      {
+       "from": "h1",
+       "to": "cold",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Using delta-of-delta encoding, why do regularly spaced timestamps compress so well? Illustrate with timestamps 1000, 1015, 1030, 1045, 1061."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The deltas are 15, 15, 15, 16, and the delta-of-deltas after the first delta are 0, 0, 1. Regular intervals give delta-of-deltas of zero, which can be stored in about one bit each, while small jitters need only a few bits. Only the first timestamp and first delta are stored in full, so most timestamps cost a bit or two instead of eight bytes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "query-storage-tiers-downsampling-compression.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 89,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TSDBs already offer metrics query languages and dashboard and alerting integrations; add a separate query service only for a specific need, and use a cache for popular dashboards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metrics languages express window, rate and label-group queries far more simply than SQL."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Most reads are recent, so tier storage by age."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delta-of-delta timestamps and XOR-encoded values cut a point from 16 bytes to around 1–2 bytes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Downsample older data to coarser resolutions, keeping min, max, sum and count; never average percentiles."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Move rarely read data to cheap cold storage."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "query-storage-tiers-downsampling-compression.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 5 · Query service; Cache layer; The case against query service; Time-series database query language; Storage layer; Space optimization; Data encoding and compression; Downsampling; Cold storage"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

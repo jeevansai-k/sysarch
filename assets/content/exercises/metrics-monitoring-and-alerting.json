@@ -1,0 +1,347 @@
+{
+ "id": "metrics-monitoring-and-alerting-exercise",
+ "kind": "design",
+ "title": "Design a metrics monitoring and alerting system",
+ "order": 30,
+ "module": "metrics-monitoring-and-alerting",
+ "relatedTopics": [
+  "scope-data-model-access-patterns",
+  "time-series-storage",
+  "collecting-metrics-pull-vs-push",
+  "scaling-the-pipeline-with-a-queue-aggregation",
+  "query-storage-tiers-downsampling-compression",
+  "alerting-and-visualization"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design an in-house metrics monitoring and alerting system for a company with about 80,000 hosts, each reporting around 120 metrics every 10 seconds. Engineers need dashboards with sub-second queries, alerts by email, phone, paging and webhooks, and one year of history. Some workloads are short batch jobs, and some hosts sit behind firewalls."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "metrics-monitoring-and-alerting-exercise.step-1",
+   "title": "Scope, data model and access pattern",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify scope, estimate load and describe the data model and access pattern."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Operational metrics only (not logs, traces, analytics). 80,000 × 120 ≈ "
+      },
+      {
+       "text": "9.6M series",
+       "strong": true
+      },
+      {
+       "text": "; every 10 s ≈ "
+      },
+      {
+       "text": "960k points/s",
+       "strong": true
+      },
+      {
+       "text": ". Retention: raw 7 days, 1-min 30 days, 1-hour 1 year. Time series = "
+      },
+      {
+       "text": "metric name + labels",
+       "strong": true
+      },
+      {
+       "text": ", points (timestamp, value); bounded cardinality. Writes heavy, constant, append-only; reads bursty, aggregating, mostly recent."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metrics-monitoring-and-alerting-exercise.step-2",
+   "title": "Storage and high-level design",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Where do metrics live, and what are the main components?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not a relational DB (insert rate, window queries, bulk expiry). A "
+      },
+      {
+       "text": "time-series DB",
+       "strong": true
+      },
+      {
+       "text": ": in-memory head + WAL, immutable compressed time blocks, inverted label index, block-level retention; chosen on throughput, cardinality, clustering and query language. Components: sources → collectors → TSDB → query layer → alerting and visualization."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metrics-monitoring-and-alerting-exercise.step-3",
+   "title": "Collection",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are metrics collected from services, batch jobs and firewalled hosts?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pull",
+       "strong": true
+      },
+      {
+       "text": " for reachable long-lived services: /metrics endpoints, "
+      },
+      {
+       "text": "service discovery",
+       "strong": true
+      },
+      {
+       "text": " with watches, collectors split targets by "
+      },
+      {
+       "text": "consistent hashing",
+       "strong": true
+      },
+      {
+       "text": "; failed scrapes signal down targets. "
+      },
+      {
+       "text": "Push",
+       "strong": true
+      },
+      {
+       "text": " for short jobs (push gateway) and firewalled hosts: agents aggregate and buffer, send to an "
+      },
+      {
+       "text": "auto-scaling collector cluster behind a load balancer",
+       "strong": true
+      },
+      {
+       "text": " with authentication and heartbeats."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metrics-monitoring-and-alerting-exercise.step-4",
+   "title": "Transmission and aggregation",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you avoid losing data when storage struggles, and where do you aggregate?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Collectors write to a "
+      },
+      {
+       "text": "partitioned message queue",
+       "strong": true
+      },
+      {
+       "text": " (by metric name and labels, critical metrics separate); stream processors write to the TSDB. Buffers outages, decouples scaling, allows extra consumers. Aggregate cheaply in "
+      },
+      {
+       "text": "agents",
+       "strong": true
+      },
+      {
+       "text": " (counters, histograms), optionally in the "
+      },
+      {
+       "text": "pipeline",
+       "strong": true
+      },
+      {
+       "text": " (loses raw data, late points), otherwise at "
+      },
+      {
+       "text": "query time",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metrics-monitoring-and-alerting-exercise.step-5",
+   "title": "Query and space efficiency",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are queries served fast, and how do you afford a year of data?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Use the TSDB's "
+      },
+      {
+       "text": "query language",
+       "strong": true
+      },
+      {
+       "text": " and dashboard integrations, plus a "
+      },
+      {
+       "text": "cache",
+       "strong": true
+      },
+      {
+       "text": "; skip a separate query service unless federating or enforcing custom access. "
+      },
+      {
+       "text": "Delta-of-delta",
+       "strong": true
+      },
+      {
+       "text": " timestamps and "
+      },
+      {
+       "text": "XOR",
+       "strong": true
+      },
+      {
+       "text": " values: ~16 → ~1.4 bytes a point (~116 GB/day). "
+      },
+      {
+       "text": "Downsample",
+       "strong": true
+      },
+      {
+       "text": " to 1-min and 1-hour rollups keeping min, max, sum, count; move rarely read data to "
+      },
+      {
+       "text": "cold storage",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metrics-monitoring-and-alerting-exercise.step-6",
+   "title": "Alerting and visualization",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do alerts work end to end, and what about dashboards?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rules as "
+      },
+      {
+       "text": "version-controlled config",
+       "strong": true
+      },
+      {
+       "text": ", cached, evaluated every ~30 s; states "
+      },
+      {
+       "text": "inactive → pending → firing → resolved",
+       "strong": true
+      },
+      {
+       "text": " in a durable store; "
+      },
+      {
+       "text": "dedupe and group",
+       "strong": true
+      },
+      {
+       "text": ", silences, inhibition; notifications via a "
+      },
+      {
+       "text": "queue",
+       "strong": true
+      },
+      {
+       "text": " to email, phone, paging, webhooks with retries. Page on actionable symptoms. "
+      },
+      {
+       "text": "Buy or adopt",
+       "strong": true
+      },
+      {
+       "text": " alerting and dashboards (e.g. Grafana) integrated with the TSDB."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Scopes to operational metrics and estimates series and points per second",
+  "Defines the time-series data model and warns about label cardinality",
+  "Describes the write-heavy, recent-focused read pattern and chooses a TSDB with reasons",
+  "Compares pull and push collection, with service discovery and consistent hashing for pull",
+  "Adds a partitioned queue to buffer outages and discusses where to aggregate",
+  "Uses the TSDB query language and caching appropriately",
+  "Applies compression, downsampling and cold storage to meet retention cost-effectively",
+  "Designs stateful alerting with deduplication, queued delivery and retries, and discusses build vs buy"
+ ]
+}

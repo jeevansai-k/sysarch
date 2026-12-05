@@ -4,13 +4,975 @@
  "track": "part-5",
  "module": "metrics-monitoring-and-alerting",
  "title": "Collecting metrics: pull vs push",
- "summary": "",
+ "summary": "In the pull model, collectors fetch metrics from an endpoint on each service, using service discovery to find targets and consistent hashing to split them across collectors. In the push model, an agent on each host sends metrics to a collector cluster behind a load balancer. Pull makes health checks and debugging easy; push suits short-lived jobs and complex networks.",
  "core": true,
  "order": 190,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1048,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "time-series-storage",
+  "the-rehashing-problem-and-the-hash-ring"
+ ],
+ "sections": [
+  {
+   "id": "collecting-metrics-pull-vs-push.overview",
+   "title": "Collecting metrics: pull vs push",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Collection is where the monitoring system meets the 80,000 hosts it watches. Slightly late or occasionally missing metric points are usually acceptable: a dashboard with one gap is still useful, unlike a bank ledger with one missing row. What isn't acceptable is a collection design that collapses under the load or silently stops seeing a whole service. There are two broad ways to collect, and real systems use both."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collecting-metrics-pull-vs-push.the-pull-model",
+   "title": "The pull model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 372,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the "
+      },
+      {
+       "text": "pull",
+       "strong": true
+      },
+      {
+       "text": " model, every service exposes its current metric values over HTTP, typically at a path such as "
+      },
+      {
+       "text": "/metrics",
+       "code": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "Collectors",
+       "strong": true
+      },
+      {
+       "text": " visit each endpoint on a schedule (every 10 seconds, say), read the values and write them to storage. This visit is often called a "
+      },
+      {
+       "text": "scrape",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To do that, collectors need to know "
+      },
+      {
+       "text": "what to scrape",
+       "strong": true
+      },
+      {
+       "text": ". With thousands of services starting, stopping and moving all day, a static list won't do. Instead, collectors use "
+      },
+      {
+       "text": "service discovery",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Services register in a discovery system: a coordination service such as etcd or ZooKeeper (Lesson 3.6.12), or the container platform's own registry."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The registry holds, for each target, its address and "
+         },
+         {
+          "text": "scrape settings",
+          "strong": true
+         },
+         {
+          "text": ": interval, path, timeout."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collectors "
+         },
+         {
+          "text": "watch",
+          "strong": true
+         },
+         {
+          "text": " the registry and receive updates when targets appear or disappear, rather than polling for changes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One collector can't scrape 80,000 hosts every 10 seconds, so there's a "
+      },
+      {
+       "text": "pool",
+       "strong": true
+      },
+      {
+       "text": " of collectors. They must split the targets without gaps or duplicates. A neat solution is "
+      },
+      {
+       "text": "consistent hashing",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.3.1): place collectors on a hash ring, hash each target's name onto the same ring, and give each target to the next collector clockwise. When a collector is added or removed, only the targets next to it move."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Services register in a service-discovery store. Collectors arranged on a consistent-hash ring watch discovery for changes. Each collector scrapes the metrics endpoints of the targets it owns and writes points to the time-series database.",
+     "caption": "Discover targets, split them by hash ring, scrape on a schedule.",
+     "nodes": [
+      {
+       "id": "sd",
+       "label": "Service discovery",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "targets + scrape config"
+      },
+      {
+       "id": "s1",
+       "label": "Service A /metrics",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "s2",
+       "label": "Service B /metrics",
+       "kind": "service",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "c",
+       "label": "Collector pool",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "consistent-hash ring"
+      },
+      {
+       "id": "db",
+       "label": "Time-series DB",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "sd",
+       "to": "c",
+       "label": "watch changes",
+       "style": "dashed"
+      },
+      {
+       "from": "c",
+       "to": "s1",
+       "label": "scrape"
+      },
+      {
+       "from": "c",
+       "to": "s2",
+       "label": "scrape"
+      },
+      {
+       "from": "c",
+       "to": "db"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Strengths of pull:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Easy debugging",
+          "strong": true
+         },
+         {
+          "text": ": an engineer can open a service's "
+         },
+         {
+          "text": "/metrics",
+          "code": true
+         },
+         {
+          "text": " endpoint in a browser and see exactly what it reports, right now."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Built-in health checks",
+          "strong": true
+         },
+         {
+          "text": ": if a scrape fails, the collector knows immediately that the target is down or unreachable. \"No data\" is itself a signal."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Authenticity",
+          "strong": true
+         },
+         {
+          "text": ": collectors only accept data from targets they chose to scrape, so nobody can inject fake metrics by simply sending them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load control",
+          "strong": true
+         },
+         {
+          "text": ": the monitoring system decides how often it collects, so a misbehaving service can't flood it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Weaknesses:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Short-lived jobs",
+          "strong": true
+         },
+         {
+          "text": " (a five-second batch task) may finish before anyone scrapes them. A workaround is a small "
+         },
+         {
+          "text": "push gateway",
+          "strong": true
+         },
+         {
+          "text": " they push to, which is then scraped."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Networking",
+          "strong": true
+         },
+         {
+          "text": ": collectors must be able to reach every target. Hosts behind firewalls, in other networks or on customer premises may not be reachable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a pull-based system, how do collectors split 80,000 targets so that adding a collector moves as few targets as possible?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Each collector scrapes every target"
+       }
+      ],
+      [
+       {
+        "text": "Targets are assigned with consistent hashing on a ring, so a new collector only takes over targets adjacent to it"
+       }
+      ],
+      [
+       {
+        "text": "Targets are assigned alphabetically and reshuffled on every change"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Consistent hashing limits reassignment to a small slice of the ring."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collecting-metrics-pull-vs-push.the-push-model",
+   "title": "The push model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 228,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In the "
+      },
+      {
+       "text": "push",
+       "strong": true
+      },
+      {
+       "text": " model, each host runs a small "
+      },
+      {
+       "text": "collection agent",
+       "strong": true
+      },
+      {
+       "text": ". Services send their metrics to the local agent (or the agent reads them from the host), and the agent "
+      },
+      {
+       "text": "pushes",
+       "strong": true
+      },
+      {
+       "text": " them to the monitoring system on a schedule."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The agent can "
+         },
+         {
+          "text": "aggregate",
+          "strong": true
+         },
+         {
+          "text": " locally before sending: for example, summing a counter that's incremented thousands of times a second into one value per 10-second interval. That cuts the traffic dramatically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On the receiving side, a "
+         },
+         {
+          "text": "collector cluster",
+          "strong": true
+         },
+         {
+          "text": " sits behind a "
+         },
+         {
+          "text": "load balancer",
+          "strong": true
+         },
+         {
+          "text": ". It's stateless, so it can "
+         },
+         {
+          "text": "auto-scale",
+          "strong": true
+         },
+         {
+          "text": " with the incoming load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the collector rejects data (overloaded, or down), the agent keeps a small "
+         },
+         {
+          "text": "buffer",
+          "strong": true
+         },
+         {
+          "text": " and retries. The buffer is usually in memory, so a host that's replaced loses what it held; persisting to local disk helps on long-lived hosts."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On each host, services report to a local agent that aggregates and buffers. Agents push to a load balancer in front of an auto-scaling collector cluster, which writes to the time-series database.",
+     "caption": "Agents aggregate and push; a stateless collector cluster scales behind a load balancer.",
+     "nodes": [
+      {
+       "id": "h1",
+       "label": "Host agent",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "aggregate + buffer"
+      },
+      {
+       "id": "h2",
+       "label": "Host agent",
+       "kind": "client",
+       "row": 2,
+       "col": 0,
+       "note": "aggregate + buffer"
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "col",
+       "label": "Collector cluster",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "auto-scaling"
+      },
+      {
+       "id": "db",
+       "label": "Time-series DB",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "h1",
+       "to": "lb"
+      },
+      {
+       "from": "h2",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "col"
+      },
+      {
+       "from": "col",
+       "to": "db"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Strengths of push:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Short-lived jobs",
+          "strong": true
+         },
+         {
+          "text": " push before they exit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Complex networks",
+          "strong": true
+         },
+         {
+          "text": " are fine: hosts only need outbound access to the load balancer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Potentially lower latency",
+          "strong": true
+         },
+         {
+          "text": ": data arrives as soon as the agent sends it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Weaknesses:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Silence is ambiguous",
+          "strong": true
+         },
+         {
+          "text": ": if a host stops sending, is it dead, or is the network broken, or is it just idle? You need separate heartbeats or \"expected sources\" lists."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Authenticity",
+          "strong": true
+         },
+         {
+          "text": ": anyone who can reach the endpoint can send metrics, so you need authentication or allow-lists."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load control",
+          "strong": true
+         },
+         {
+          "text": ": a buggy agent or a sudden fleet-wide restart can flood collectors, so collectors need rate limits."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collecting-metrics-pull-vs-push.pull-or-push",
+   "title": "Pull or push?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 273,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Pull"
+       }
+      ],
+      [
+       {
+        "text": "Push"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Short-lived jobs"
+        }
+       ],
+       [
+        {
+         "text": "Needs a push gateway"
+        }
+       ],
+       [
+        {
+         "text": "Natural"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Firewalls and complex networks"
+        }
+       ],
+       [
+        {
+         "text": "Collectors must reach every target"
+        }
+       ],
+       [
+        {
+         "text": "Only outbound access needed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Detecting dead targets"
+        }
+       ],
+       [
+        {
+         "text": "Failed scrape = down"
+        }
+       ],
+       [
+        {
+         "text": "Needs heartbeats"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Debugging"
+        }
+       ],
+       [
+        {
+         "text": "Visit the endpoint"
+        }
+       ],
+       [
+        {
+         "text": "Inspect the agent"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Fake data"
+        }
+       ],
+       [
+        {
+         "text": "Only chosen targets are read"
+        }
+       ],
+       [
+        {
+         "text": "Needs authentication"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Who controls rate"
+        }
+       ],
+       [
+        {
+         "text": "The monitoring system"
+        }
+       ],
+       [
+        {
+         "text": "The sources"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's no universal winner. Prometheus is the best-known pull system; many hosted monitoring services and older tools are push-based. A large organisation often runs "
+      },
+      {
+       "text": "both",
+       "strong": true
+      },
+      {
+       "text": ": pull for long-running services inside the data centre, push for batch jobs, edge devices and hosts in other networks. In an interview, state the trade-offs and choose for the stated environment."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Don't just pick one",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Say which model you'd use for which sources and why: pull for long-lived services you can reach, push for short jobs and hosts behind firewalls. Mention service discovery and consistent hashing for pull, and an auto-scaling collector cluster behind a load balancer for push."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A company runs long-lived microservices in its data centres and thousands of nightly batch jobs that last under a minute, plus monitoring agents on retail-store servers behind firewalls. How would you collect metrics?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Pull from the long-lived microservices: they expose /metrics, register in service discovery, and a pool of collectors splits targets with consistent hashing, giving easy debugging and failed-scrape health signals. Have batch jobs push their final metrics (directly or via a push gateway) before they exit, since they may finish between scrapes. Have the store servers run agents that aggregate locally and push outbound to a load-balanced, auto-scaling collector cluster with authentication, since collectors can't reach behind the firewalls; use heartbeats to detect stores that go silent."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collecting-metrics-pull-vs-push.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pull: collectors scrape each service's metrics endpoint on a schedule, using service discovery to find targets and consistent hashing to split them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pull gives easy debugging, failed-scrape health checks, protection from injected data and central rate control; it struggles with short-lived jobs and unreachable networks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Push: host agents aggregate and buffer locally, then send to an auto-scaling collector cluster behind a load balancer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Push suits short-lived jobs and firewalled networks, but makes dead sources ambiguous and needs authentication and rate limits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many organisations use both, choosing per source."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collecting-metrics-pull-vs-push.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 5 · Step 3 – Design Deep Dive; Metrics collection; Pull model; Push model; Pull or push?"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

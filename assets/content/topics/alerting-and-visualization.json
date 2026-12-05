@@ -4,13 +4,946 @@
  "track": "part-5",
  "module": "metrics-monitoring-and-alerting",
  "title": "Alerting and visualization",
- "summary": "",
+ "summary": "An alerting system loads rules from config, evaluates them on a schedule against the time-series data, tracks each alert's state, deduplicates and groups firing alerts, and hands notifications to a queue that delivers to email, phone, paging and webhooks with retries. Good alerts are few, actionable and tied to symptoms. Buy off-the-shelf alerting and dashboards unless you have an unusual need.",
  "core": true,
  "order": 193,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 946,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "query-storage-tiers-downsampling-compression"
+ ],
+ "sections": [
+  {
+   "id": "alerting-and-visualization.overview",
+   "title": "Alerting and visualization",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 40,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data in storage is only half the job. Someone has to be told when it shows a problem, and engineers need to see it to diagnose the problem. This lesson covers "
+      },
+      {
+       "text": "alerting",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "visualization",
+       "strong": true
+      },
+      {
+       "text": ", then pulls the whole module together."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alerting-and-visualization.how-alerting-works",
+   "title": "How alerting works",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 277,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A typical flow:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rules as config.",
+          "strong": true
+         },
+         {
+          "text": " Alert rules are written as files, often YAML, and kept in version control so changes are reviewed like code. A rule names a query, a condition, how long the condition must hold, and who to notify:"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "- name: checkout_error_rate_high\n  expr: sum(rate(http_requests_total{service=\"checkout\", status=~\"5..\"}[5m]))\n        / sum(rate(http_requests_total{service=\"checkout\"}[5m])) > 0.02\n  for: 5m\n  severity: page\n  labels: {team: payments}\n  annotations:\n    summary: \"Checkout is failing more than 2% of requests\""
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "start": 2,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load into a cache.",
+          "strong": true
+         },
+         {
+          "text": " The alert manager loads rules into memory (and reloads on change) instead of reading files on every evaluation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Evaluate on a schedule.",
+          "strong": true
+         },
+         {
+          "text": " Every evaluation interval (for example 30 seconds), the alert manager runs each rule's query against the TSDB or query service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Track state.",
+          "strong": true
+         },
+         {
+          "text": " Each alert moves through states, stored in a durable key-value store so a restart doesn't forget them:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "inactive",
+             "strong": true
+            },
+            {
+             "text": ": condition false;"
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "pending",
+             "strong": true
+            },
+            {
+             "text": ": condition true, but not yet for the required duration (the "
+            },
+            {
+             "text": "for: 5m",
+             "code": true
+            },
+            {
+             "text": ");"
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "firing",
+             "strong": true
+            },
+            {
+             "text": ": condition held long enough, notify;"
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "resolved",
+             "strong": true
+            },
+            {
+             "text": ": condition became false again, send an \"all clear\"."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deduplicate and group.",
+          "strong": true
+         },
+         {
+          "text": " If the same problem triggers on 40 hosts at once, send "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " notification listing 40 hosts, not 40 pages. Grouping by labels (service, cluster) and suppressing repeats within a time window prevents alert storms."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue notifications.",
+          "strong": true
+         },
+         {
+          "text": " Firing alerts are put on a message queue (Module 5.4). Consumers deliver them to "
+         },
+         {
+          "text": "email",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "SMS or phone",
+          "strong": true
+         },
+         {
+          "text": ", an "
+         },
+         {
+          "text": "on-call paging service",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "chat",
+          "strong": true
+         },
+         {
+          "text": ", or "
+         },
+         {
+          "text": "webhooks",
+          "strong": true
+         },
+         {
+          "text": ", with "
+         },
+         {
+          "text": "retries",
+          "strong": true
+         },
+         {
+          "text": " until delivery succeeds. The queue means a slow email provider can't delay a page."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Other features worth naming: "
+      },
+      {
+       "text": "access control",
+       "strong": true
+      },
+      {
+       "text": " (only owners edit a team's rules), "
+      },
+      {
+       "text": "silences",
+       "strong": true
+      },
+      {
+       "text": " during planned maintenance, and "
+      },
+      {
+       "text": "inhibition",
+       "strong": true
+      },
+      {
+       "text": " (if the whole data centre is down, don't also page for every service in it)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Alert rules from version-controlled config are loaded into a rule cache. The alert manager evaluates them against the time-series database, records alert state in a key-value store, deduplicates and groups, and puts notifications on a queue. Notification consumers deliver to email, phone, paging and webhooks with retries.",
+     "caption": "Rules → evaluate → state → dedupe and group → queue → deliver with retries.",
+     "nodes": [
+      {
+       "id": "cfg",
+       "label": "Rule config files",
+       "kind": "store",
+       "row": 0,
+       "col": 0,
+       "note": "version controlled"
+      },
+      {
+       "id": "am",
+       "label": "Alert manager",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "rule cache, evaluate"
+      },
+      {
+       "id": "db",
+       "label": "Time-series DB",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "st",
+       "label": "Alert state store",
+       "kind": "db",
+       "row": 2,
+       "col": 1,
+       "note": "pending, firing, resolved"
+      },
+      {
+       "id": "q",
+       "label": "Notification queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "n",
+       "label": "Email, phone, paging, webhooks",
+       "kind": "external",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "cfg",
+       "to": "am"
+      },
+      {
+       "from": "am",
+       "to": "db",
+       "label": "query",
+       "dir": "both"
+      },
+      {
+       "from": "am",
+       "to": "st"
+      },
+      {
+       "from": "am",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "n",
+       "label": "deliver + retry"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does an alert rule usually require its condition to hold for some minutes before it fires?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To save storage"
+       }
+      ],
+      [
+       {
+        "text": "To avoid paging people for brief blips that resolve on their own, which would cause alert fatigue"
+       }
+      ],
+      [
+       {
+        "text": "Because the database can't answer faster"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The pending state filters out short, harmless spikes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alerting-and-visualization.writing-alerts-people-trust",
+   "title": "Writing alerts people trust",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 165,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The mechanics are the easy part. The hard part is having alerts that people act on. An alerting system that pages constantly for things that don't matter teaches on-call engineers to ignore it, and then the one page that matters gets ignored too."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Guidelines that work well:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Page only for things that need a human now.",
+          "strong": true
+         },
+         {
+          "text": " Everything else becomes a ticket or a dashboard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alert on symptoms users feel",
+          "strong": true
+         },
+         {
+          "text": ": error rates, latency, failed checkouts. Causes (high CPU, a full queue) are better as dashboards and lower-severity warnings, because high CPU with happy users isn't an emergency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Make every alert actionable",
+          "strong": true
+         },
+         {
+          "text": ": include what's wrong, the likely impact, and a link to a runbook."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Review alerts regularly.",
+          "strong": true
+         },
+         {
+          "text": " If an alert fired and nobody needed to do anything, change or delete it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "A quick page test",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Before adding a paging alert, ask: if this fires at 3 a.m., will the on-call engineer know what to do, and will waiting until morning hurt users? If either answer is no, it shouldn't page."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alerting-and-visualization.build-or-buy",
+   "title": "Build or buy?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many mature alerting tools exist, open source and commercial, with integrations for every common notification channel, silences, grouping and routing. Building your own is rarely justified: you'd spend months recreating features, and an alerting system needs to be "
+      },
+      {
+       "text": "more",
+       "strong": true
+      },
+      {
+       "text": " reliable than the systems it watches. In an interview, it's reasonable to say you'd "
+      },
+      {
+       "text": "buy or adopt",
+       "strong": true
+      },
+      {
+       "text": " one, and explain how it plugs into your TSDB, unless the interviewer wants the internals."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alerting-and-visualization.visualization",
+   "title": "Visualization",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dashboards show metrics over time: request rates, error rates, latency percentiles, saturation of CPU, memory, disk and queues. A good visualization system:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "queries the TSDB (or the query cache) directly,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "supports variables (pick a service or region and every panel updates),"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "links dashboards to alerts, so a page opens straight to the relevant graphs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As with alerting, mature tools (Grafana is the best-known open-source example) do this well and integrate with common TSDBs. Building a quality graphing system is hard; buying or adopting is the default."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alerting-and-visualization.the-whole-design",
+   "title": "The whole design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 197,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Putting the module together:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collection",
+          "strong": true
+         },
+         {
+          "text": ": pull from reachable long-lived services using service discovery and consistent hashing; push from agents for short-lived jobs and firewalled hosts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transmission",
+          "strong": true
+         },
+         {
+          "text": ": a partitioned message queue buffers and decouples collection from storage; optional stream-processing aggregation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Storage",
+          "strong": true
+         },
+         {
+          "text": ": a carefully chosen TSDB with compression, plus downsampling tiers and cold storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Query",
+          "strong": true
+         },
+         {
+          "text": ": the TSDB's own language, with a cache for popular dashboards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alerting and visualization",
+          "strong": true
+         },
+         {
+          "text": ": rules as code, stateful evaluation, deduplication, queued delivery with retries; dashboards on top. Buy or adopt these."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Metrics sources are collected by pull and push collectors, written to a message queue, processed and stored in a time-series database with downsampling and cold storage. A cache sits in front for queries. Alerting and visualization read from it; alerting delivers notifications.",
+     "caption": "The complete metrics monitoring and alerting design.",
+     "nodes": [
+      {
+       "id": "src",
+       "label": "Metrics sources",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "col",
+       "label": "Collectors",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "pull + push"
+      },
+      {
+       "id": "q",
+       "label": "Message queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "sp",
+       "label": "Stream processors",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "db",
+       "label": "Time-series DB",
+       "kind": "db",
+       "row": 1,
+       "col": 4,
+       "note": "tiers + cold storage"
+      },
+      {
+       "id": "c",
+       "label": "Query cache",
+       "kind": "cache",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "al",
+       "label": "Alerting",
+       "kind": "service",
+       "row": 0,
+       "col": 5
+      },
+      {
+       "id": "vis",
+       "label": "Dashboards",
+       "kind": "service",
+       "row": 2,
+       "col": 5
+      }
+     ],
+     "edges": [
+      {
+       "from": "src",
+       "to": "col"
+      },
+      {
+       "from": "col",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "sp"
+      },
+      {
+       "from": "sp",
+       "to": "db"
+      },
+      {
+       "from": "db",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "al"
+      },
+      {
+       "from": "c",
+       "to": "vis"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The on-call team complains they're paged dozens of times a night, mostly for brief CPU spikes and for the same outage across many hosts. What changes would you make to the alerting system and rules?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Require conditions to hold for a few minutes (a pending state) so brief spikes don't fire; downgrade cause-based alerts such as high CPU to dashboards or low-severity tickets and page on user-facing symptoms like error rate and latency; group and deduplicate alerts by service or cluster so one outage across many hosts sends one notification; add inhibition so a data-centre-wide failure suppresses dependent alerts; use silences during planned maintenance; and review alerts regularly, deleting those that never needed action."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alerting-and-visualization.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alert rules live in version-controlled config, are cached, and are evaluated against the TSDB on a schedule."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alerts move through inactive, pending, firing and resolved states, stored durably."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deduplicate and group alerts, then deliver through a queue to email, phone, paging and webhooks with retries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Page only for actionable, user-facing symptoms; review and prune alerts to prevent fatigue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Buy or adopt mature alerting and dashboard tools unless you have an unusual need."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The full design: pull and push collection, a queue, stream aggregation, a compressed and tiered TSDB, a query cache, alerting and visualization."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alerting-and-visualization.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 5 · Alerting system; Alerting system - build vs buy; Visualization system; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,1047 @@
  "track": "part-5",
  "module": "metrics-monitoring-and-alerting",
  "title": "Scope, data model, access patterns",
- "summary": "",
+ "summary": "A metrics system watches the health of infrastructure, not business analytics, logs or traces. It has five parts, collection, transmission, storage, alerting and visualization, and stores time series identified by a metric name and labels. The workload is a constant, heavy stream of writes and bursty reads that mostly ask about recent data.",
  "core": true,
  "order": 188,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 998,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "describing-performance-percentiles-tail-latency",
+  "message-queues-logging-metrics-and-automation"
+ ],
+ "sections": [
+  {
+   "id": "scope-data-model-access-patterns.overview",
+   "title": "Scope, data model, access patterns",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every large system in this course has a hidden companion: the system that tells its operators whether it's healthy. When a disk fills, a queue backs up or request latency creeps up at 3 a.m., someone has to find out before customers do. This module designs that companion: a "
+      },
+      {
+       "text": "metrics monitoring and alerting system",
+       "strong": true
+      },
+      {
+       "text": ", the kind of thing Datadog, Prometheus with Grafana, or an in-house platform provides."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-data-model-access-patterns.pin-down-what-monitoring-means",
+   "title": "Pin down what \"monitoring\" means",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 276,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The word covers several different products, so scope it first. Monitoring systems usually fall into three families:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Family"
+       }
+      ],
+      [
+       {
+        "text": "Data"
+       }
+      ],
+      [
+       {
+        "text": "Example question"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Metrics",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Numbers sampled over time"
+        }
+       ],
+       [
+        {
+         "text": "\"What's the p99 latency of the checkout service in the last hour?\""
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Logs",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Text records of events"
+        }
+       ],
+       [
+        {
+         "text": "\"What error did request 7f3a hit?\""
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Traces",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "The path of one request through many services"
+        }
+       ],
+       [
+        {
+         "text": "\"Which downstream call made this request slow?\""
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This design covers "
+      },
+      {
+       "text": "metrics",
+       "strong": true
+      },
+      {
+       "text": " for "
+      },
+      {
+       "text": "infrastructure and services",
+       "strong": true
+      },
+      {
+       "text": ": CPU, memory, disk, request rates, error rates, latency percentiles (Lesson 1.1.5), queue depths. It does "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " cover business analytics such as daily sign-ups (that's a data warehouse, Lesson 2.2.7), log search, or distributed tracing."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A reasonable set of assumptions for an interview, using a large streaming-music company as the example:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale",
+          "strong": true
+         },
+         {
+          "text": ": about "
+         },
+         {
+          "text": "80,000 hosts",
+          "strong": true
+         },
+         {
+          "text": ", each reporting around "
+         },
+         {
+          "text": "120 metrics",
+          "strong": true
+         },
+         {
+          "text": ". That's roughly "
+         },
+         {
+          "text": "9.6 million",
+          "strong": true
+         },
+         {
+          "text": " active time series."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Resolution",
+          "strong": true
+         },
+         {
+          "text": ": a new value for each series every "
+         },
+         {
+          "text": "10 seconds",
+          "strong": true
+         },
+         {
+          "text": ", so about "
+         },
+         {
+          "text": "960,000 data points a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retention",
+          "strong": true
+         },
+         {
+          "text": ": raw data for 7 days, 1-minute rollups for 30 days, 1-hour rollups for a year."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alerting",
+          "strong": true
+         },
+         {
+          "text": ": notify by email, phone or SMS, an on-call paging service, and webhooks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Visualization",
+          "strong": true
+         },
+         {
+          "text": ": dashboards and ad hoc graphs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-functional requirements:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalable",
+          "strong": true
+         },
+         {
+          "text": ": hosts and metrics keep growing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low query latency",
+          "strong": true
+         },
+         {
+          "text": ": dashboards and alert rules must get answers in well under a second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliable",
+          "strong": true
+         },
+         {
+          "text": ": missing an important alert defeats the purpose of the whole system."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flexible",
+          "strong": true
+         },
+         {
+          "text": ": easy to plug in new data sources, storage or notification channels."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which of these belongs in the scope of a metrics monitoring system as designed here?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Searching error messages for one failed request"
+       }
+      ],
+      [
+       {
+        "text": "Tracking each service's error rate and p99 latency over time and alerting when they cross thresholds"
+       }
+      ],
+      [
+       {
+        "text": "Reporting weekly revenue by country"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Numeric operational signals over time are metrics; text search is logs and revenue reports are analytics."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-data-model-access-patterns.the-five-parts",
+   "title": "The five parts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Any metrics system, whatever its scale, does five things:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collection",
+          "strong": true
+         },
+         {
+          "text": ": gather metric values from many sources (hosts, services, databases, queues)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transmission",
+          "strong": true
+         },
+         {
+          "text": ": move them to the monitoring system reliably."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Storage",
+          "strong": true
+         },
+         {
+          "text": ": organise and keep the incoming data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alerting",
+          "strong": true
+         },
+         {
+          "text": ": evaluate rules against the data and notify people when something is wrong."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Visualization",
+          "strong": true
+         },
+         {
+          "text": ": show the data as graphs and dashboards."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The rest of the module follows that order: storage (5.5.2), collection (5.5.3), transmission (5.5.4), querying and storage efficiency (5.5.5), then alerting and visualization (5.5.6)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Metric sources feed collection, which feeds transmission to storage. Alerting and visualization both read from storage.",
+     "caption": "Collect, transmit, store, then alert and visualize.",
+     "nodes": [
+      {
+       "id": "src",
+       "label": "Metric sources",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "hosts, services, DBs"
+      },
+      {
+       "id": "col",
+       "label": "Collection",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "tx",
+       "label": "Transmission",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "st",
+       "label": "Storage",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "al",
+       "label": "Alerting",
+       "kind": "service",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "vis",
+       "label": "Visualization",
+       "kind": "service",
+       "row": 2,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "src",
+       "to": "col"
+      },
+      {
+       "from": "col",
+       "to": "tx"
+      },
+      {
+       "from": "tx",
+       "to": "st"
+      },
+      {
+       "from": "st",
+       "to": "al"
+      },
+      {
+       "from": "st",
+       "to": "vis"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-data-model-access-patterns.the-data-model-time-series",
+   "title": "The data model: time series",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 195,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Metrics are stored as "
+      },
+      {
+       "text": "time series",
+       "strong": true
+      },
+      {
+       "text": ". A time series is a sequence of values, each with a timestamp, identified by:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a "
+         },
+         {
+          "text": "metric name",
+          "strong": true
+         },
+         {
+          "text": ", such as "
+         },
+         {
+          "text": "http_requests_total",
+          "code": true
+         },
+         {
+          "text": " or "
+         },
+         {
+          "text": "disk_free_bytes",
+          "code": true
+         },
+         {
+          "text": ", and"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a set of "
+         },
+         {
+          "text": "labels",
+          "strong": true
+         },
+         {
+          "text": " (also called tags): key-value pairs such as "
+         },
+         {
+          "text": "service=playlist",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "region=eu-west",
+          "code": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "host=pl-0417",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The name plus the full set of labels identifies exactly one series. Change any label value and it's a different series."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Here is one series and a few of its points, in a common text format:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "http_requests_total{service=\"playlist\", region=\"eu-west\", status=\"500\"}\n  1764921600  1,204\n  1764921610  1,219\n  1764921620  1,233"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "And the same idea as a single line per point, as many push-based agents send it:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "http_requests_total,service=playlist,region=eu-west,status=500 value=1233 1764921620"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every point is just "
+      },
+      {
+       "text": "(series ID, timestamp, value)",
+       "strong": true
+      },
+      {
+       "text": ". The value is usually a 64-bit float or integer. Labels let you "
+      },
+      {
+       "text": "slice",
+       "strong": true
+      },
+      {
+       "text": " data: \"500 errors for the playlist service in eu-west\" picks out one series; \"500 errors for all services\" sums many."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Cardinality",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Every distinct combination of label values is a new series. A label such as "
+        },
+        {
+         "text": "user_id",
+         "code": true
+        },
+        {
+         "text": " or "
+        },
+        {
+         "text": "request_id",
+         "code": true
+        },
+        {
+         "text": " can turn one metric into millions of series overnight and overload storage and indexes. Keep labels to values with a small, bounded set of possibilities, such as service, region, status code or host."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-data-model-access-patterns.the-access-pattern",
+   "title": "The access pattern",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 255,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The shape of the workload decides the storage design in the next lesson."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writes",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Heavy and constant",
+          "strong": true
+         },
+         {
+          "text": ": about 960,000 points a second in our example, every second of every day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Append-only",
+          "strong": true
+         },
+         {
+          "text": ": new points for the current time; old points are almost never changed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Predictable",
+          "strong": true
+         },
+         {
+          "text": ": the load grows with hosts and metrics, not with user traffic spikes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reads",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bursty",
+          "strong": true
+         },
+         {
+          "text": ": dashboards refresh when people look at them; an incident brings many engineers to the same dashboards at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alert rules",
+          "strong": true
+         },
+         {
+          "text": " run on a schedule, perhaps every 30 seconds to a minute, each a small query."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mostly recent",
+          "strong": true
+         },
+         {
+          "text": ": the overwhelming majority of queries ask about the last few hours or the last day. Year-old data is read rarely, usually for capacity planning."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregating",
+          "strong": true
+         },
+         {
+          "text": ": queries rarely want individual points; they want sums, rates, averages or percentiles over time windows and across labels."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the system is "
+      },
+      {
+       "text": "write-heavy with spiky, recent-focused, aggregating reads",
+       "strong": true
+      },
+      {
+       "text": ": very different from a typical web application database."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Describe the read and write patterns of a metrics system, and say how they differ from a typical web application's database."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Writes are a constant, very heavy stream of small appends for the current time (around a million points a second here), with almost no updates. Reads are bursty (dashboards, incidents) plus a steady stream of small alert-rule queries, they mostly concern the last few hours, and they aggregate over time windows and labels rather than fetching single records. A typical web app database sees far more reads than writes, random updates of individual rows and point lookups."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-data-model-access-patterns.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 79,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope the system to operational metrics; logs, traces and business analytics are separate products."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Assume scale explicitly: hosts × metrics per host gives active series; series ÷ interval gives points per second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The five parts are collection, transmission, storage, alerting and visualization."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A time series is identified by a metric name plus labels and holds (timestamp, value) points."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep label cardinality bounded; unbounded labels explode the number of series."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The workload is heavy, constant, append-only writes and bursty, recent-focused, aggregating reads."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-data-model-access-patterns.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 5 · Metrics Monitoring and Alerting System; Step 1 – Understand the Problem and Establish Design Scope; High-level requirements and assumptions; Step 2 – Propose High-level Design and Get Buy-in; Fundamentals; Data model; Data access pattern"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
