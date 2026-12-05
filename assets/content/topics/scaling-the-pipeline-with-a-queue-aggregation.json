@@ -4,13 +4,803 @@
  "track": "part-5",
  "module": "metrics-monitoring-and-alerting",
  "title": "Scaling the pipeline with a queue; aggregation points",
- "summary": "",
+ "summary": "Putting a message queue between collectors and the time-series database decouples them and buffers data when storage is slow or down. Partition by metric name and labels so related series stay together, and consider priorities. Aggregation can happen in the agent, in a stream processor before storage, or at query time, trading volume against flexibility and precision.",
  "core": false,
  "order": 191,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 992,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "collecting-metrics-pull-vs-push",
+  "messaging-models-topics-partitions-consumer-groups"
+ ],
+ "sections": [
+  {
+   "id": "scaling-the-pipeline-with-a-queue-aggregation.overview",
+   "title": "Scaling the pipeline with a queue; aggregation points",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Collectors gather about 960,000 points a second. In the simple design, they write directly to the time-series database. That works until the database has a bad day."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-pipeline-with-a-queue-aggregation.the-problem-with-writing-directly",
+   "title": "The problem with writing directly",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose the TSDB slows down for ten minutes: a compaction storm, a node replacement, a bad upgrade. Collectors now have nowhere to put data. They can hold a little in memory, but ten minutes at 960,000 points a second is nearly "
+      },
+      {
+       "text": "600 million",
+       "strong": true
+      },
+      {
+       "text": " points. Either collectors run out of memory and drop data, or they slow down scraping and the gaps appear anyway."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Worse, those ten minutes are exactly when engineers most want data, because something is going wrong."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-pipeline-with-a-queue-aggregation.add-a-queue-in-the-middle",
+   "title": "Add a queue in the middle",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 186,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Insert a distributed message queue such as Kafka (Module 5.4) between collection and storage:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collectors",
+          "strong": true
+         },
+         {
+          "text": " write points to the queue. Appending to a log is fast and the queue is built to absorb bursts."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumers",
+          "strong": true
+         },
+         {
+          "text": " (often a stream-processing framework such as Flink, Spark Streaming or a lightweight custom service) read from the queue, optionally aggregate or transform the data, and write it to the TSDB."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Collectors write metric points into a partitioned message queue. Stream-processing consumers read from the queue, aggregate where useful, and write to the time-series database. If the database is slow, data waits in the queue.",
+     "caption": "The queue absorbs bursts and outages between collection and storage.",
+     "nodes": [
+      {
+       "id": "col",
+       "label": "Metrics collectors",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "q",
+       "label": "Message queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 1,
+       "note": "partitioned by metric"
+      },
+      {
+       "id": "sp",
+       "label": "Stream processors",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "aggregate, transform"
+      },
+      {
+       "id": "db",
+       "label": "Time-series DB",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "col",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "sp"
+      },
+      {
+       "from": "sp",
+       "to": "db"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Benefits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decoupling",
+          "strong": true
+         },
+         {
+          "text": ": collection and storage scale independently. You can add TSDB nodes without touching collectors and vice versa."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Buffering",
+          "strong": true
+         },
+         {
+          "text": ": if storage is slow or down, data waits in the queue (with days of retention, Lesson 5.4.3) and is written when storage recovers. Nothing is lost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fan-out",
+          "strong": true
+         },
+         {
+          "text": ": other systems, such as an anomaly detector or a long-term archive, can consume the same stream in their own consumer groups (Lesson 5.4.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost is real: another distributed system to deploy, operate and monitor, more end-to-end latency, and more hardware."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is the main reliability benefit of placing a message queue between metrics collectors and the time-series database?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It makes the database faster"
+       }
+      ],
+      [
+       {
+        "text": "If the database is slow or down, points wait durably in the queue instead of being dropped by collectors"
+       }
+      ],
+      [
+       {
+        "text": "It removes the need for collectors"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The queue decouples the two sides and buffers data through outages."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-pipeline-with-a-queue-aggregation.partitioning-the-queue",
+   "title": "Partitioning the queue",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 99,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A topic for metrics will have many partitions. How should points be assigned?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "By metric name",
+          "strong": true
+         },
+         {
+          "text": " (or a hash of name plus labels): all points for a series go to the same partition, so a consumer sees a series in order and can aggregate it without coordinating with other consumers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Further by labels",
+          "strong": true
+         },
+         {
+          "text": " when one metric is huge: "
+         },
+         {
+          "text": "http_requests_total",
+          "code": true
+         },
+         {
+          "text": " might be split by service or region so no single partition becomes a hotspot."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "By priority",
+          "strong": true
+         },
+         {
+          "text": ": put critical metrics (those driving production alerts) in their own topic, so a flood of low-value debug metrics can never delay them."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-pipeline-with-a-queue-aggregation.do-you-need-the-queue-at-all",
+   "title": "Do you need the queue at all?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A message queue isn't the only route to reliability. Some very large in-house systems skip it and instead make the "
+      },
+      {
+       "text": "storage layer itself",
+       "strong": true
+      },
+      {
+       "text": " resilient: an in-memory TSDB that keeps data in several replicas and tolerates the loss of nodes, sometimes across regions. Collectors write straight to it, and the replicated storage plays the buffering role."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That removes a moving part but demands a storage layer engineered for that level of availability. For most teams, a well-understood queue in the middle is the simpler way to get the same safety."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Queue or no queue?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A queue between collectors and storage buffers outages, decouples scaling and lets other consumers read the stream, but adds operational load, hardware and latency. Writing directly to a highly available, replicated storage tier is simpler to run end to end, but puts all the reliability burden on that one system."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-pipeline-with-a-queue-aggregation.where-can-aggregation-happen",
+   "title": "Where can aggregation happen?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 355,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Raw points every 10 seconds are often more detail than anyone needs. "
+      },
+      {
+       "text": "Aggregating",
+       "strong": true
+      },
+      {
+       "text": ", combining many points into fewer, reduces volume. There are three places to do it."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. In the collection agent"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The agent on each host combines values before sending: a counter incremented 40,000 times a second becomes one total per interval; latency samples become a histogram."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cuts network traffic and storage the most."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only works for simple aggregations of "
+         },
+         {
+          "text": "one host's",
+          "strong": true
+         },
+         {
+          "text": " data. The agent can't compute, say, the 99th percentile across all hosts of a service."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. In the ingestion pipeline"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A stream processor between the queue and storage aggregates across many sources before writing: for example, summing request counts across every host of a service into one series per minute (Lesson 5.2.7 covers windows)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writes far fewer points to storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Loses the "
+         },
+         {
+          "text": "raw data",
+          "strong": true
+         },
+         {
+          "text": ": if you later want per-host detail, it's gone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Late-arriving points",
+          "strong": true
+         },
+         {
+          "text": " are tricky: when do you close a window and write its result? Points that arrive after are dropped or need corrections."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. At query time"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Store raw points and aggregate when someone queries."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No information is lost; any question can be asked later."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queries scan more data, so dashboards over long ranges or many series can be slow, which Lesson 5.5.5 addresses with downsampling and caching."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Where"
+       }
+      ],
+      [
+       {
+        "text": "Volume saved"
+       }
+      ],
+      [
+       {
+        "text": "Flexibility"
+       }
+      ],
+      [
+       {
+        "text": "Risk"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Agent"
+        }
+       ],
+       [
+        {
+         "text": "Most"
+        }
+       ],
+       [
+        {
+         "text": "Low, single host only"
+        }
+       ],
+       [
+        {
+         "text": "Can't compute fleet-wide statistics"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Pipeline"
+        }
+       ],
+       [
+        {
+         "text": "High"
+        }
+       ],
+       [
+        {
+         "text": "Medium"
+        }
+       ],
+       [
+        {
+         "text": "Raw data lost; late data"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Query time"
+        }
+       ],
+       [
+        {
+         "text": "None"
+        }
+       ],
+       [
+        {
+         "text": "Highest"
+        }
+       ],
+       [
+        {
+         "text": "Slower queries"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most designs combine them: agents do cheap per-host pre-aggregation of counters and histograms, raw points are kept for a short period, and rollups are computed for long-term storage."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your stream processor computes per-service request rates per minute and writes only those to storage. Name one benefit and two drawbacks."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Benefit: far fewer points are written and stored, and dashboards read pre-computed series quickly. Drawbacks: per-host raw data is lost, so you can't later drill down into a single misbehaving host; and points that arrive late (after the minute's window was written) are dropped or require corrections, making results slightly inaccurate. Window logic also adds complexity to the pipeline."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-pipeline-with-a-queue-aggregation.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Writing directly from collectors to storage loses data when storage is slow or down."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A message queue between them decouples scaling, buffers outages and lets other consumers read the stream, at extra operational cost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partition by metric name and labels so each series stays in one partition; isolate critical metrics by priority."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some large systems instead rely on highly available, replicated in-memory storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Aggregation can happen in the agent (cheap, per host), the pipeline (big savings, loses raw data, late data) or at query time (flexible, slower)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-pipeline-with-a-queue-aggregation.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 5 · Scale the metrics transmission pipeline; Scale through Kafka; Alternative to Kafka; Where aggregations can happen"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
