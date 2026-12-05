@@ -4,13 +4,781 @@
  "track": "part-7",
  "module": "static-analysis",
  "title": "Analysis platforms: fixes, presubmits, compiler integration",
- "summary": "",
+ "summary": "A static analysis platform runs many independent analysers on each code change and shows results in code review, with feedback buttons to report unhelpful findings, suggested fixes that apply with one click, and per-project settings. The most certain checks become presubmit blocks or compiler errors, while editors and code browsers show findings as engineers write and read code.",
  "core": false,
  "order": 316,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 871,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "what-makes-static-analysis-effective"
+ ],
+ "sections": [
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.overview",
+   "title": "Analysis platforms: fixes, presubmits, compiler integration",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.11.1 described what makes static analysis effective. This lesson looks at how a "
+      },
+      {
+       "text": "platform",
+       "strong": true
+      },
+      {
+       "text": " puts those principles into practice. Google's is called "
+      },
+      {
+       "text": "Tricorder",
+       "strong": true
+      },
+      {
+       "text": "; open-source and commercial tools such as SonarQube, Semgrep, CodeQL and the code-scanning features of hosting platforms follow similar designs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.a-platform-not-a-tool",
+   "title": "A platform, not a tool",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rather than one big analyser, a platform runs "
+      },
+      {
+       "text": "many",
+       "strong": true
+      },
+      {
+       "text": " independent analysers:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linters for each language."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bug-pattern checkers (null dereferences, resource leaks, misused APIs)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security analysers (injection, unsafe deserialisation)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Domain-specific checks written by library owners (Lesson 7.11.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Checks for deprecated APIs and style rules."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The platform handles what they all need: running them on each change, in parallel and incrementally; collecting results in one format; showing them in the review tool; gathering feedback; and tracking metrics. Analyser authors focus only on detecting problems."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "When an engineer creates a code change, the analysis platform runs many independent analysers in parallel on the changed files. It collects findings and posts them as inline review comments with suggested fixes. Engineers' feedback on findings returns to analyser owners. The most certain checks also run as presubmit blocks and compiler errors, and editors show findings while typing.",
+     "caption": "Many analysers, one platform, results where engineers work.",
+     "nodes": [
+      {
+       "id": "ch",
+       "label": "Code change",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "pl",
+       "label": "Analysis platform",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "runs analysers incrementally"
+      },
+      {
+       "id": "an",
+       "label": "Analysers",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "linters, bug patterns, security, domain checks"
+      },
+      {
+       "id": "rv",
+       "label": "Review comments",
+       "kind": "client",
+       "row": 1,
+       "col": 2,
+       "note": "with suggested fixes"
+      },
+      {
+       "id": "fb",
+       "label": "Feedback",
+       "kind": "note",
+       "row": 2,
+       "col": 2,
+       "note": "not useful / please fix"
+      },
+      {
+       "id": "own",
+       "label": "Analyser owners",
+       "kind": "client",
+       "row": 2,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "ch",
+       "to": "pl"
+      },
+      {
+       "from": "pl",
+       "to": "an",
+       "dir": "both"
+      },
+      {
+       "from": "pl",
+       "to": "rv"
+      },
+      {
+       "from": "rv",
+       "to": "fb"
+      },
+      {
+       "from": "fb",
+       "to": "own"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.integrated-feedback-channels",
+   "title": "Integrated feedback channels",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every finding shown in review carries feedback controls:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"Not useful\"",
+          "strong": true
+         },
+         {
+          "text": ": the finding was wrong, irrelevant or unclear. The platform tracks this rate per check."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"Please fix\"",
+          "strong": true
+         },
+         {
+          "text": ": a reviewer endorses the finding, asking the author to address it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Analyser owners watch their checks' \"not useful\" rates. A check with a high rate is improved quickly or disabled. This feedback loop is what keeps the effective false positive rate low over time (Lesson 7.11.1), and it gives engineers a voice, which builds trust."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.suggested-fixes",
+   "title": "Suggested fixes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Where possible, a finding comes with a "
+      },
+      {
+       "text": "suggested fix",
+       "strong": true
+      },
+      {
+       "text": ": the exact code change that resolves it, shown as a diff, applied with one click."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "LoanService.java:88  [StringEquality] Strings compared with ==; use equals().\n  -  if (status == \"OVERDUE\") {\n  +  if (\"OVERDUE\".equals(status)) {\n  [Apply fix]  [Not useful]"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Fixes dramatically increase the share of findings that get acted on: accepting a fix costs a click, while working out the change costs minutes. Suggested fixes from analysers also power "
+      },
+      {
+       "text": "large-scale cleanups",
+       "strong": true
+      },
+      {
+       "text": ": the same fix can be applied across the whole codebase automatically (Module 7.12)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do suggested fixes increase how often findings are resolved?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They hide the finding"
+       }
+      ],
+      [
+       {
+        "text": "Applying a ready-made fix costs one click, while working out the change takes time and thought"
+       }
+      ],
+      [
+       {
+        "text": "They disable the analyser"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Lower effort means more findings acted on."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.per-project-customisation",
+   "title": "Per-project customisation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not every check suits every project. A check that matters for a security-sensitive service may be noise for a prototype; a team may adopt stricter rules than the company default. Platforms let projects:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Enable optional",
+          "strong": true
+         },
+         {
+          "text": " analysers relevant to them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Disable",
+          "strong": true
+         },
+         {
+          "text": " checks that don't apply, ideally with a reason."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Set "
+         },
+         {
+          "text": "severity",
+          "strong": true
+         },
+         {
+          "text": ": some findings block submission, others are informational."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Customisation should be limited for checks that protect the whole organisation (security, correctness), but flexible elsewhere."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.presubmits",
+   "title": "Presubmits",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some problems are serious and certain enough that they should "
+      },
+      {
+       "text": "block",
+       "strong": true
+      },
+      {
+       "text": " a change from merging. Presubmit checks (Module 7.13) run analysers whose findings must be fixed before submit, for example a new use of a banned, unsafe API, or a change that breaks a project's required rules. Because they block work, presubmit checks need near-zero false positives and clear messages."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.compiler-integration",
+   "title": "Compiler integration",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The strongest form of analysis is a "
+      },
+      {
+       "text": "compiler error",
+       "strong": true
+      },
+      {
+       "text": ": code with the problem doesn't build at all."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only for checks that are "
+         },
+         {
+          "text": "always",
+          "strong": true
+         },
+         {
+          "text": " right and whose fixes are clear: if a check is ever wrong, it blocks everyone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Before turning a check into an error, the existing violations across the codebase must be "
+         },
+         {
+          "text": "fixed",
+          "strong": true
+         },
+         {
+          "text": " first (often automatically, with suggested fixes), so nobody's build suddenly breaks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some checks start as warnings in review, then graduate to compiler errors once they've proven reliable and the codebase is clean."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.analysis-while-editing-and-browsing",
+   "title": "Analysis while editing and browsing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 237,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Earlier still: findings can appear "
+      },
+      {
+       "text": "in the editor",
+       "strong": true
+      },
+      {
+       "text": " as engineers type (through language servers and IDE plugins), and in "
+      },
+      {
+       "text": "code search",
+       "strong": true
+      },
+      {
+       "text": " as engineers read code (Lesson 7.9.4). This is the furthest left analysis can go: problems are fixed before the change even exists."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Where"
+       }
+      ],
+      [
+       {
+        "text": "What belongs there"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Editor"
+        }
+       ],
+       [
+        {
+         "text": "Fast checks, instant feedback while typing"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Code review"
+        }
+       ],
+       [
+        {
+         "text": "Broad set of analysers, with fixes and feedback"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Presubmit"
+        }
+       ],
+       [
+        {
+         "text": "Serious, near-certain issues that must block merging"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Compiler"
+        }
+       ],
+       [
+        {
+         "text": "Checks that are always right, with a clean codebase"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Code search / browsing"
+        }
+       ],
+       [
+        {
+         "text": "Context while reading code"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Graduate checks gradually",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Introduce a new check as an informational review comment, watch its \"not useful\" rate, fix existing violations with automated fixes, then promote it to presubmit or compiler error once it's proven trustworthy."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "You've written a check that detects a dangerous call pattern with a database client. Describe how to roll it out using a static analysis platform."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Start by running it on code changes in review as an informational finding with a clear explanation, documentation link and a suggested fix, and monitor its \"not useful\" rate, improving the check until false positives are rare. Use the suggested fix to clean up existing occurrences across the codebase with an automated large-scale change. Once it's reliable and the codebase is clean, promote it to a presubmit block (or a compiler error if it's always right), and optionally surface it in the editor so engineers see it while typing."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A static analysis platform runs many independent analysers incrementally on each change and shows results in one place."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inline \"not useful\" and \"please fix\" feedback lets analyser owners fix or disable noisy checks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Suggested fixes, applied with a click, greatly increase how many findings are resolved and enable codebase-wide cleanups."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Projects can customise which checks run and how severe they are, within organisation-wide limits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The most certain checks block in presubmit or become compiler errors after the codebase is cleaned; editors and code search show findings even earlier."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analysis-platforms-fixes-presubmits-compiler-integration.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 20 · Tricorder: Google’s Static Analysis Platform; Integrated Tools; Integrated Feedback Channels; Suggested Fixes; Per-Project Customization; Presubmits; Compiler Integration; Analysis While Editing and Browsing Code"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

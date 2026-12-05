@@ -4,13 +4,844 @@
  "track": "part-7",
  "module": "static-analysis",
  "title": "What makes static analysis effective",
- "summary": "",
+ "summary": "Static analysis examines code without running it to find bugs, risky patterns and style problems. To work in a large organisation it must scale, analysing changes incrementally rather than whole codebases, and be usable, with findings that are understandable, actionable and rarely wrong. The lessons that make it succeed are to put developer happiness first, build it into the everyday workflow, and let engineers write their own checks.",
  "core": false,
  "order": 315,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 907,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "modules-visibility-and-dependency-management-in-builds",
+  "applying-rules-error-checkers-and-formatters"
+ ],
+ "sections": [
+  {
+   "id": "what-makes-static-analysis-effective.overview",
+   "title": "What makes static analysis effective",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 114,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Static analysis",
+       "strong": true
+      },
+      {
+       "text": " means examining source code "
+      },
+      {
+       "text": "without running it",
+       "strong": true
+      },
+      {
+       "text": " to find problems: likely bugs, security vulnerabilities, performance traps, misuse of APIs, style violations. Linters and error checkers (Lesson 7.5.2) are static analysers; so are type checkers, and more sophisticated tools that trace data flow through a program."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Static analysis is one of the clearest examples of "
+      },
+      {
+       "text": "shifting left",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 7.1.4): a problem flagged while the engineer is typing costs seconds to fix, where the same problem found in production costs an incident. But many organisations have tried static analysis and abandoned it, because engineers ignored the results. This lesson is about what separates analysis that helps from analysis that's ignored."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-makes-static-analysis-effective.examples-of-what-it-finds",
+   "title": "Examples of what it finds",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 38,
+   "blocks": [
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "def charge_late_fees(members):\n    for m in members:\n        if m.fees > 0:\n            try:\n                payments.charge(m.id, m.fees)\n            except PaymentError:\n                pass                          # finding: error silently swallowed\n\ndef find_member(members, name):\n    return [m for m in members if m.name is name]   # finding: 'is' compares identity, not equality",
+     "tokens": [
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "charge_late_fees",
+       "kind": "title"
+      },
+      {
+       "text": "(members)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "for",
+       "kind": "keyword"
+      },
+      {
+       "text": " m "
+      },
+      {
+       "text": "in",
+       "kind": "keyword"
+      },
+      {
+       "text": " members:\n        "
+      },
+      {
+       "text": "if",
+       "kind": "keyword"
+      },
+      {
+       "text": " m.fees > "
+      },
+      {
+       "text": "0",
+       "kind": "number"
+      },
+      {
+       "text": ":\n            "
+      },
+      {
+       "text": "try",
+       "kind": "keyword"
+      },
+      {
+       "text": ":\n                payments.charge(m.id, m.fees)\n            "
+      },
+      {
+       "text": "except",
+       "kind": "keyword"
+      },
+      {
+       "text": " PaymentError:\n                "
+      },
+      {
+       "text": "pass",
+       "kind": "keyword"
+      },
+      {
+       "text": "                          "
+      },
+      {
+       "text": "# finding: error silently swallowed",
+       "kind": "comment"
+      },
+      {
+       "text": "\n\n"
+      },
+      {
+       "text": "def",
+       "kind": "keyword"
+      },
+      {
+       "text": " ",
+       "kind": "function"
+      },
+      {
+       "text": "find_member",
+       "kind": "title"
+      },
+      {
+       "text": "(members, name)",
+       "kind": "params"
+      },
+      {
+       "text": ":",
+       "kind": "function"
+      },
+      {
+       "text": "\n    "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " [m "
+      },
+      {
+       "text": "for",
+       "kind": "keyword"
+      },
+      {
+       "text": " m "
+      },
+      {
+       "text": "in",
+       "kind": "keyword"
+      },
+      {
+       "text": " members "
+      },
+      {
+       "text": "if",
+       "kind": "keyword"
+      },
+      {
+       "text": " m.name "
+      },
+      {
+       "text": "is",
+       "kind": "keyword"
+      },
+      {
+       "text": " name]   "
+      },
+      {
+       "text": "# finding: 'is' compares identity, not equality",
+       "kind": "comment"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Other typical findings: a resource that's opened but never closed, a format string whose arguments don't match, user input passed into a SQL query unescaped, a deprecated API (Lesson 7.8.2), a comparison that is always true."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-makes-static-analysis-effective.characteristic-1-scalability",
+   "title": "Characteristic 1: scalability",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 114,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a large codebase, analysis must keep up with constant change:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Analyse changes, not everything.",
+          "strong": true
+         },
+         {
+          "text": " Running a deep analysis over billions of lines on every commit is impossible. Effective systems analyse the "
+         },
+         {
+          "text": "files touched by a change",
+          "strong": true
+         },
+         {
+          "text": " (and perhaps their close dependents) and show results on that change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Be fast.",
+          "strong": true
+         },
+         {
+          "text": " Analysis that runs during code review must finish in minutes; analysis in the editor in seconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale the organisation, too.",
+          "strong": true
+         },
+         {
+          "text": " One central team can't write every useful check for every language and library. The platform must let many teams contribute checks (characteristic 3 below)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some expensive whole-program analyses still have a place, run periodically or on demand, but the everyday path must be incremental."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-makes-static-analysis-effective.characteristic-2-usability",
+   "title": "Characteristic 2: usability",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An analysis result is only useful if an engineer "
+      },
+      {
+       "text": "acts on it",
+       "strong": true
+      },
+      {
+       "text": ". That depends on:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low false positives.",
+          "strong": true
+         },
+         {
+          "text": " If findings are often wrong, engineers stop reading them, and then miss the real ones (the same \"cry wolf\" problem as noisy alerts, Lesson 5.5.6). What matters is the "
+         },
+         {
+          "text": "effective",
+          "strong": true
+         },
+         {
+          "text": " false positive rate: findings the engineer "
+         },
+         {
+          "text": "didn't act on",
+          "strong": true
+         },
+         {
+          "text": ", whether technically correct or not. A correct finding that's irrelevant or unclear is, in practice, a false positive."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Understandable messages.",
+          "strong": true
+         },
+         {
+          "text": " Explain what's wrong, why it matters, and link to documentation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Actionable fixes.",
+          "strong": true
+         },
+         {
+          "text": " Say what to do; ideally offer an automatic fix (Lesson 7.11.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Right time and place.",
+          "strong": true
+         },
+         {
+          "text": " Show findings where the engineer is already working, on the lines they changed, not in a separate report nobody opens."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is an \"effective\" false positive in static analysis?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A finding that crashes the analyser"
+       }
+      ],
+      [
+       {
+        "text": "Any finding the engineer doesn't act on, whether technically wrong, irrelevant or too unclear to act on"
+       }
+      ],
+      [
+       {
+        "text": "A finding on generated code only"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Usefulness is judged by whether engineers act, not by technical correctness alone."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-makes-static-analysis-effective.lesson-1-focus-on-developer-happiness",
+   "title": "Lesson 1: focus on developer happiness",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The audience of static analysis is engineers, and they have limited patience. Successful platforms:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Measure",
+          "strong": true
+         },
+         {
+          "text": " how engineers respond: how often findings are fixed, ignored or marked \"not useful\" (Lesson 7.5.8)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Turn off or fix",
+          "strong": true
+         },
+         {
+          "text": " checks that annoy people or produce noise, quickly, even if they occasionally catch something."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Treat the analysis team's "
+         },
+         {
+          "text": "reputation",
+          "strong": true
+         },
+         {
+          "text": " as precious: one noisy check makes engineers distrust all the others."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A check that catches a rare bug but irritates thousands of engineers daily is a net loss."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-makes-static-analysis-effective.lesson-2-make-it-part-of-the-core-workflow",
+   "title": "Lesson 2: make it part of the core workflow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Analysis that requires engineers to visit a separate dashboard or run a special command is ignored. Successful analysis appears "
+      },
+      {
+       "text": "inside",
+       "strong": true
+      },
+      {
+       "text": " tools engineers already use:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In "
+         },
+         {
+          "text": "code review",
+          "strong": true
+         },
+         {
+          "text": ", as comments on the changed lines (Lesson 7.11.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In the "
+         },
+         {
+          "text": "compiler",
+          "strong": true
+         },
+         {
+          "text": ", as errors for problems certain enough to block the build."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In the "
+         },
+         {
+          "text": "editor",
+          "strong": true
+         },
+         {
+          "text": ", as you type."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "And it shows findings for "
+      },
+      {
+       "text": "new or changed code",
+       "strong": true
+      },
+      {
+       "text": ". Engineers fix problems in code they're actively working on; they rarely fix hundreds of old warnings in code they've never seen."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-makes-static-analysis-effective.lesson-3-empower-users-to-contribute",
+   "title": "Lesson 3: empower users to contribute",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 224,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Domain experts know the pitfalls of their own libraries and systems best. A team that owns a database client knows exactly which call patterns cause outages. Successful platforms make it easy for "
+      },
+      {
+       "text": "any",
+       "strong": true
+      },
+      {
+       "text": " team to write and deploy checks for their domain, with the platform providing distribution, presentation and feedback. Checks for a deprecated API can be written by the team deprecating it (Lesson 7.8.2)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Effective static analysis rests on scalability (incremental, fast analysis of changed code, with many teams contributing checks) and usability (low effective false positives, clear messages, fixes, shown in context). Three lessons support it: focus on developer happiness, integrate into the core workflow, and empower users to contribute checks.",
+     "caption": "Scalable, usable, liked, integrated and extensible.",
+     "nodes": [
+      {
+       "id": "sa",
+       "label": "Effective static analysis",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "sc",
+       "label": "Scalable",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "incremental, fast"
+      },
+      {
+       "id": "us",
+       "label": "Usable",
+       "kind": "note",
+       "row": 2,
+       "col": 0,
+       "note": "few false positives, fixes"
+      },
+      {
+       "id": "h",
+       "label": "Developer happiness",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "w",
+       "label": "In the core workflow",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "c",
+       "label": "Users contribute checks",
+       "kind": "note",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "sc",
+       "to": "sa"
+      },
+      {
+       "from": "us",
+       "to": "sa"
+      },
+      {
+       "from": "h",
+       "to": "sa"
+      },
+      {
+       "from": "w",
+       "to": "sa"
+      },
+      {
+       "from": "c",
+       "to": "sa"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "The 10,000-warning report",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Running an analyser over a large legacy codebase and emailing teams thousands of findings almost never works. Nobody owns them, most are in code nobody is touching, and the noise teaches people to ignore the tool. Start with new and changed code."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A security team adds a new analyser that reports 6,000 potential issues across the codebase in a weekly email. Few get fixed, and engineers complain. How should they redesign the rollout?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Show findings where engineers work, as code review comments on changed lines (and in the editor), only for new or modified code, rather than a weekly bulk email. Tune the checks to keep effective false positives low, with clear explanations, links and suggested fixes, and add \"not useful\" feedback to measure and fix noisy checks. For the existing backlog, prioritise the highest-severity confirmed issues and route them to owners individually, possibly fixing common patterns automatically, and promote only near-certain checks to compiler errors."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-makes-static-analysis-effective.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Static analysis finds problems without running code; it's a key shift-left tool."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It must scale: analyse changes incrementally, run fast, and let many teams contribute checks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It must be usable: low effective false positives, clear and actionable messages, fixes, shown in context."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Successful platforms prioritise developer happiness, integrate into review, compiler and editor, focus on new code, and let domain experts write checks."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-makes-static-analysis-effective.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 20 · Characteristics of Effective Static Analysis; Scalability; Usability; Key Lessons in Making Static Analysis Work; Focus on Developer Happiness; Make Static Analysis a Part of the Core Developer Workflow; Empower Users to Contribute"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
