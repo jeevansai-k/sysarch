@@ -4,13 +4,851 @@
  "track": "part-5",
  "module": "the-future-of-data-systems",
  "title": "Unbundling the database",
- "summary": "",
+ "summary": "A database bundles storage, indexing, replication and views behind one interface. Data systems as a whole can be seen the same way, unbundled into specialised stores connected by ordered logs, which acts like a giant secondary-index builder. That composes better than federation or distributed transactions, though tooling is still young.",
  "core": false,
  "order": 173,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1173,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "data-integration-by-deriving-data-batch-and"
+ ],
+ "sections": [
+  {
+   "id": "unbundling-the-database.overview",
+   "title": "Unbundling the database",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Strip away the marketing and a database, a Hadoop cluster and an operating system do the same basic job: "
+      },
+      {
+       "text": "keep data, and let you work with it",
+       "strong": true
+      },
+      {
+       "text": ". They just make opposite bets. Unix hands programmers thin, sharp primitives (bytes in files, pipes) and lets them build. A relational database hands them a sealed appliance (tables and SQL) and handles layout, concurrency and recovery out of sight."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson borrows the appliance's internal design and asks what it looks like spread across an "
+      },
+      {
+       "text": "entire company's",
+       "strong": true
+      },
+      {
+       "text": " systems."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unbundling-the-database.open-the-appliance",
+   "title": "Open the appliance",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 200,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Look inside a typical relational database and you'll find several jobs that are really about "
+      },
+      {
+       "text": "deriving",
+       "strong": true
+      },
+      {
+       "text": " one representation of data from another:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Secondary indexes",
+          "strong": true
+         },
+         {
+          "text": ": alternative lookup structures for columns (Lesson 2.2.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Materialised views",
+          "strong": true
+         },
+         {
+          "text": ": saved query results, kept current (Lesson 2.2.10)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replication",
+          "strong": true
+         },
+         {
+          "text": ": copies on other machines, fed by the log (Module 3.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Full-text indexes",
+          "strong": true
+         },
+         {
+          "text": ": inverted indexes over text columns."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each one watches the table change and updates a derived structure to match. That's precisely what the batch and stream jobs of Modules 5.1 and 5.2 do, just inside one product."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Watch "
+      },
+      {
+       "text": "CREATE INDEX",
+       "code": true
+      },
+      {
+       "text": " closely"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When you add an index to a live table, the database:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "takes a "
+         },
+         {
+          "text": "consistent snapshot",
+          "strong": true
+         },
+         {
+          "text": " of the table,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "reads it, pulls out the indexed column, "
+         },
+         {
+          "text": "sorts",
+          "strong": true
+         },
+         {
+          "text": " the values and writes the index,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "replays",
+          "strong": true
+         },
+         {
+          "text": " the writes that landed while it was busy (it can't freeze the table for an hour),"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "and from then on "
+         },
+         {
+          "text": "folds in every new write",
+          "strong": true
+         },
+         {
+          "text": " as it commits."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Snapshot, build, catch up, follow. You've seen that recipe twice before: adding a new replica (Lesson 3.1.2) and bootstrapping a new CDC consumer (Lesson 5.2.3). An index is just another "
+      },
+      {
+       "text": "derived view",
+       "strong": true
+      },
+      {
+       "text": " produced by reprocessing."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unbundling-the-database.the-company-as-one-big-database",
+   "title": "The company as one big database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 245,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Zoom out. In a typical company:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Inside one database"
+       }
+      ],
+      [
+       {
+        "text": "Across the company"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "The table"
+        }
+       ],
+       [
+        {
+         "text": "The "
+        },
+        {
+         "text": "system of record",
+         "strong": true
+        },
+        {
+         "text": " and its change log"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Index maintenance code"
+        }
+       ],
+       [
+        {
+         "text": "Batch jobs, stream processors and ETL pipelines",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Triggers and view-refresh routines"
+        }
+       ],
+       [
+        {
+         "text": "Those same pipelines, reacting to changes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "B-tree index, hash index, full-text index"
+        }
+       ],
+       [
+        {
+         "text": "A "
+        },
+        {
+         "text": "cache",
+         "strong": true
+        },
+        {
+         "text": ", a "
+        },
+        {
+         "text": "search cluster",
+         "strong": true
+        },
+        {
+         "text": ", a "
+        },
+        {
+         "text": "column-store warehouse",
+         "strong": true
+        },
+        {
+         "text": ", a "
+        },
+        {
+         "text": "graph store",
+         "strong": true
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The difference is that, instead of one vendor shipping every index type in one binary, each \"index\" is a separate product, on separate machines, often owned by a separate team."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A single relational database contains a table, B-tree indexes, a full-text index and materialised views, all kept in sync internally. Next to it, an unbundled architecture: a system-of-record database emits a change log, and separate systems act as its indexes: a search engine, a cache, a warehouse and a graph store.",
+     "caption": "The same roles, bundled in one product or unbundled across many.",
+     "nodes": [
+      {
+       "id": "db",
+       "label": "One database",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "table + B-tree + full-text + views"
+      },
+      {
+       "id": "sor",
+       "label": "System of record",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "log",
+       "label": "Change log",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "s",
+       "label": "Search engine (≈ full-text index)",
+       "kind": "store",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "c",
+       "label": "Cache (≈ materialised view)",
+       "kind": "cache",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "w",
+       "label": "Warehouse (≈ column index)",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "sor",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "s"
+      },
+      {
+       "from": "log",
+       "to": "c"
+      },
+      {
+       "from": "log",
+       "to": "w"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Two ways to glue the pieces together"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Federation glues the read side.",
+       "strong": true
+      },
+      {
+       "text": " Put a single query layer over many stores, so a user can write one query that touches data in, say, PostgreSQL, a document store and a CSV in object storage. These are called "
+      },
+      {
+       "text": "federated databases",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "polystores",
+       "strong": true
+      },
+      {
+       "text": "; PostgreSQL's foreign data wrappers are a familiar example. It keeps the relational dream of one language over everything. What it doesn't do is make sure the stores "
+      },
+      {
+       "text": "agree",
+       "strong": true
+      },
+      {
+       "text": " after writes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Unbundling glues the write side.",
+       "strong": true
+      },
+      {
+       "text": " Take the database's internal job of keeping indexes consistent with the table, and run it "
+      },
+      {
+       "text": "between",
+       "strong": true
+      },
+      {
+       "text": " systems: every change goes into an ordered log, and every derived store follows it. This is the Unix spirit applied to data: specialised components, a simple shared interface (the log), and composition on top."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is the key difference between a federated database and an unbundled database?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Federated databases are faster"
+       }
+      ],
+      [
+       {
+        "text": "Federation unifies reads with one query interface over many stores; unbundling unifies writes, keeping many stores in sync through a shared change log"
+       }
+      ],
+      [
+       {
+        "text": "Unbundled databases use SQL only"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Federation integrates querying; unbundling integrates the propagation of writes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unbundling-the-database.why-logs-beat-transactions-here",
+   "title": "Why logs beat transactions here",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 173,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keeping writes consistent across systems is the hard part. One could try cross-system transactions (XA, Lesson 3.6.10), but they need every product to speak the same commit protocol, and they make the slowest or flakiest participant everyone's problem."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An "
+      },
+      {
+       "text": "ordered event log consumed by idempotent processors",
+       "strong": true
+      },
+      {
+       "text": " works better in practice, for two kinds of reasons."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Technical decoupling.",
+       "strong": true
+      },
+      {
+       "text": " Suppose the search cluster is down for an upgrade. The log simply holds its share of changes; the database keeps accepting orders, the cache keeps updating, and when search comes back it works through its backlog and catches up. A transaction-based design would instead have blocked or failed writes for as long as search was unavailable. Logs keep failures "
+      },
+      {
+       "text": "local",
+       "strong": true
+      },
+      {
+       "text": "; synchronous coordination spreads them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Organisational decoupling.",
+       "strong": true
+      },
+      {
+       "text": " The team running search can change its indexing, upgrade its cluster or rebuild from scratch without negotiating with the database team. The log is a stable, general-purpose contract: durable, ordered, and able to carry almost any kind of record. Each team can specialise in doing its piece well."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unbundling-the-database.dont-unbundle-for-the-sake-of-it",
+   "title": "Don't unbundle for the sake of it",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 339,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "None of this means the integrated database is obsolete. Databases still hold the state that stream processors maintain and serve the results of batch jobs; MPP warehouses still beat anything home-built for ad-hoc analytics."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every extra system also brings its own failure modes, settings and learning curve. A single product tuned for your workload often performs "
+      },
+      {
+       "text": "better and more predictably",
+       "strong": true
+      },
+      {
+       "text": " than a hand-assembled combination. Splitting things up for scale you don't have yet is "
+      },
+      {
+       "text": "premature optimisation",
+       "strong": true
+      },
+      {
+       "text": " that can lock you into a complicated design."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The case for unbundling is "
+      },
+      {
+       "text": "breadth",
+       "strong": true
+      },
+      {
+       "text": ": handling a wider mix of workloads than any one product can. Depth on a single workload is what integrated products are for. If one system already does everything you need, use it."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The missing piece"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What the unbundled world still lacks is a good "
+      },
+      {
+       "text": "composition language",
+       "strong": true
+      },
+      {
+       "text": ", something that plays the role the shell plays for Unix tools. Imagine writing a single line such as "
+      },
+      {
+       "text": "orders_db → search_cluster",
+       "code": true
+      },
+      {
+       "text": " and having the platform snapshot the orders table, build the search index, and then keep it current from the change stream forever, with no bespoke pipeline code. The same declaration style could set up caches, aggregates or ML feature stores. Research systems such as differential dataflow explore this; mainstream tooling isn't there yet."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Integrated product vs unbundled system",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "One integrated database is simpler to run and often faster for its target workload. An unbundled set of specialised stores linked by logs covers a much broader range of workloads and lets teams evolve independently, at the cost of more moving parts and less mature tooling. Unbundle only when no single product meets your needs."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A small startup is considering an event log plus separate search, cache and warehouse systems from day one. What's your advice?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Probably not yet. Each extra system adds operational complexity, and a single integrated database (perhaps with built-in full-text search) likely covers their needs with better, more predictable performance. Unbundling pays off when no single product meets the requirements; design so the database's change stream can be tapped later if they outgrow it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unbundling-the-database.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 103,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Databases bundle secondary indexes, materialised views, replication and full-text search, all forms of derived data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Building an index is snapshot, build, catch up, follow: the same recipe as a new replica or CDC consumer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Across a company, pipelines play the role of index maintenance, and caches, search clusters and warehouses play the role of index types."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Federation unifies reads behind one query layer; unbundling unifies writes through an ordered log with idempotent consumers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Logs keep failures local and let teams evolve independently; distributed transactions do the opposite."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unbundle for breadth only when no single product suffices; a declarative composition language is still missing."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "unbundling-the-database.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 12 · Unbundling Databases; Composing Data Storage Technologies; Creating an index; The meta-database of everything; Making unbundling work; Unbundled versus integrated systems; What's missing? · pp. 499–505"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

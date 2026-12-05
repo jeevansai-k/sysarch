@@ -4,13 +4,1088 @@
  "track": "part-5",
  "module": "the-future-of-data-systems",
  "title": "Enforcing constraints; timeliness vs integrity",
- "summary": "",
+ "summary": "Uniqueness and similar constraints can be enforced in a stream processor by routing all requests for a value to one partition and processing them in order. Splitting consistency into timeliness and integrity shows that most applications can tolerate lag, and even apologise for occasional violations, as long as data is never corrupted.",
  "core": false,
  "order": 177,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1418,
+ "estMinutes": 9,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "end-to-end-correctness-and-exactly-once",
+  "where-you-need-it"
+ ],
+ "sections": [
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.overview",
+   "title": "Enforcing constraints; timeliness vs integrity",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.3.5 used a database's "
+      },
+      {
+       "text": "uniqueness constraint",
+       "strong": true
+      },
+      {
+       "text": " to stop duplicate payments. Other constraints are just as common: a username belongs to one person, an account balance stays non-negative, a seat is sold once. How do you enforce constraints like these in the log-based, unbundled world of this module?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.uniqueness-needs-one-decider",
+   "title": "Uniqueness needs one decider",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 120,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A uniqueness constraint needs "
+      },
+      {
+       "text": "consensus",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.6.11): if two requests for username \"alva\" arrive concurrently, the system must decide which one wins and reject the other. The usual way is to funnel every request for a given value through "
+      },
+      {
+       "text": "one node",
+       "strong": true
+      },
+      {
+       "text": " (a leader) that decides in order. That node can be made fault-tolerant with consensus."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Can it scale? Yes, by "
+      },
+      {
+       "text": "partitioning on the value",
+       "strong": true
+      },
+      {
+       "text": " that must be unique. All requests for \"alva\" go to one partition; requests for \"bo\" may go to another. Each partition decides independently. What you can't do is let several nodes accept writes for the same value concurrently, as in multi-leader or leaderless replication (Module 3.1); that's asynchronous replication, which can't enforce uniqueness."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.uniqueness-with-a-log",
+   "title": "Uniqueness with a log",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 187,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A log-based system does exactly this naturally:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every request to claim a username is appended to a "
+         },
+         {
+          "text": "log partition",
+          "strong": true
+         },
+         {
+          "text": " chosen by "
+         },
+         {
+          "text": "hashing the username",
+          "strong": true
+         },
+         {
+          "text": ". All claims for \"alva\" land in the same partition, in a defined order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "stream processor",
+          "strong": true
+         },
+         {
+          "text": " reads that partition "
+         },
+         {
+          "text": "sequentially",
+          "strong": true
+         },
+         {
+          "text": ", keeping a local table of names already taken."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For each request: if the name is free, record it as taken and emit "
+         },
+         {
+          "text": "success",
+          "strong": true
+         },
+         {
+          "text": "; if taken, emit "
+         },
+         {
+          "text": "rejection",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client watches the output stream for the result for "
+         },
+         {
+          "text": "its",
+          "strong": true
+         },
+         {
+          "text": " request (matched by request ID, Lesson 5.3.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Username claims are partitioned by hash of the requested name, so all claims for the same name go to one log partition. A single-threaded processor per partition checks a local table of taken names and emits success or rejection events, which the requesting clients receive.",
+     "caption": "Partition by the unique value; one sequential processor decides.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Clients",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "claim 'alva'"
+      },
+      {
+       "id": "p",
+       "label": "Partition = hash(name)",
+       "kind": "queue",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "sp",
+       "label": "Processor",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "taken-names table"
+      },
+      {
+       "id": "ok",
+       "label": "Success / rejected",
+       "kind": "queue",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "sp"
+      },
+      {
+       "from": "sp",
+       "to": "ok"
+      },
+      {
+       "from": "ok",
+       "to": "c",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because there's one log order per partition and the processor is deterministic, every replica of the processor reaches the "
+      },
+      {
+       "text": "same",
+       "strong": true
+      },
+      {
+       "text": " decisions. It's the total order broadcast construction of Lesson 3.6.8, in action. Throughput scales with the number of partitions, since each partition is independent."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The same technique works for many constraints: one seat sold once, an account's balance never negative (all of an account's requests in one partition), and so on."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How does a log-based system enforce unique usernames without a central database lock?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It accepts all claims and merges later"
+       }
+      ],
+      [
+       {
+        "text": "It partitions claims by hash of the username so each name's claims are ordered in one partition, and a sequential processor accepts the first and rejects the rest"
+       }
+      ],
+      [
+       {
+        "text": "It uses last write wins"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "One ordered partition per value gives a single deterministic decider."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.requests-that-touch-several-partitions",
+   "title": "Requests that touch several partitions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 194,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What about a transfer of £50 from account A to account B, where A and B live on "
+      },
+      {
+       "text": "different partitions",
+       "strong": true
+      },
+      {
+       "text": "? A traditional system would use an atomic transaction across both. With logs, it can be done without one:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client gives the transfer a "
+         },
+         {
+          "text": "unique request ID",
+          "strong": true
+         },
+         {
+          "text": " and appends it to a log partition chosen by that "
+         },
+         {
+          "text": "request ID",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A processor reads it and emits "
+         },
+         {
+          "text": "two messages",
+          "strong": true
+         },
+         {
+          "text": ": a "
+         },
+         {
+          "text": "debit",
+          "strong": true
+         },
+         {
+          "text": " instruction to A's partition and a "
+         },
+         {
+          "text": "credit",
+          "strong": true
+         },
+         {
+          "text": " instruction to B's partition, both carrying the request ID."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Downstream processors for A and B apply those instructions, "
+         },
+         {
+          "text": "deduplicating by request ID",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 5.3.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the processor crashes, it replays from its last checkpoint and may emit the instructions "
+      },
+      {
+       "text": "again",
+       "strong": true
+      },
+      {
+       "text": ", but deduplication makes that harmless. Because the original request was durably logged "
+      },
+      {
+       "text": "once",
+       "strong": true
+      },
+      {
+       "text": ", both halves eventually happen exactly once. No atomic commit across partitions is needed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What about checking that A has enough money? Put a "
+      },
+      {
+       "text": "validation step",
+       "strong": true
+      },
+      {
+       "text": " before the split: a processor on A's partition checks the balance as part of its ordered processing, and only then emits the debit and credit. Requests are processed in order per account, so no overdraft race is possible."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.timeliness-and-integrity",
+   "title": "Timeliness and integrity",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 353,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's a catch. In the log-based design, the client doesn't get an immediate \"yes\" from a transaction; it "
+      },
+      {
+       "text": "waits for an output event",
+       "strong": true
+      },
+      {
+       "text": ". Reads of derived views can be "
+      },
+      {
+       "text": "behind",
+       "strong": true
+      },
+      {
+       "text": ". That's a different kind of \"consistency\" from what transactions give, and it's worth separating two ideas that the word lumps together:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Timeliness",
+          "strong": true
+         },
+         {
+          "text": ": what users see is "
+         },
+         {
+          "text": "current",
+          "strong": true
+         },
+         {
+          "text": ". If you read from a lagging replica, you may see stale data, but that's "
+         },
+         {
+          "text": "temporary",
+          "strong": true
+         },
+         {
+          "text": ": wait and read again, and it's fixed. Linearizability is a strong form of timeliness (Lesson 3.6.2); read-your-writes is a weaker one (Lesson 3.1.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Integrity",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "absence of corruption",
+          "strong": true
+         },
+         {
+          "text": ". No data loss, no contradictory or false data. If a derived view is computed from a source, the derivation must be "
+         },
+         {
+          "text": "correct",
+          "strong": true
+         },
+         {
+          "text": ": an index must match the data it indexes. If integrity is violated, waiting "
+         },
+         {
+          "text": "doesn't fix it",
+          "strong": true
+         },
+         {
+          "text": ": the inconsistency is permanent until someone repairs it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A quick test: a "
+      },
+      {
+       "text": "timeliness",
+       "strong": true
+      },
+      {
+       "text": " problem "
+      },
+      {
+       "text": "heals itself",
+       "strong": true
+      },
+      {
+       "text": " if you wait; an "
+      },
+      {
+       "text": "integrity",
+       "strong": true
+      },
+      {
+       "text": " problem "
+      },
+      {
+       "text": "stays",
+       "strong": true
+      },
+      {
+       "text": " until someone repairs it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In most applications, "
+      },
+      {
+       "text": "integrity matters much more",
+       "strong": true
+      },
+      {
+       "text": ". A bank statement that doesn't yet show a payment from an hour ago is mildly annoying. A statement whose transactions don't add up to the balance, or a payment that vanished, is a disaster."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Log-based dataflow systems "
+      },
+      {
+       "text": "decouple",
+       "strong": true
+      },
+      {
+       "text": " the two:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They "
+         },
+         {
+          "text": "don't guarantee timeliness",
+          "strong": true
+         },
+         {
+          "text": " by default: consumers are asynchronous and may lag (unless you explicitly wait for a consumer to catch up)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "But they can give "
+         },
+         {
+          "text": "strong integrity",
+          "strong": true
+         },
+         {
+          "text": " guarantees, through mechanisms we've covered: representing each write as a "
+         },
+         {
+          "text": "single immutable message",
+          "strong": true
+         },
+         {
+          "text": " appended atomically; deriving all other state with "
+         },
+         {
+          "text": "deterministic",
+          "strong": true
+         },
+         {
+          "text": " functions; "
+         },
+         {
+          "text": "end-to-end request IDs",
+          "strong": true
+         },
+         {
+          "text": " for deduplication; and "
+         },
+         {
+          "text": "immutable messages",
+          "strong": true
+         },
+         {
+          "text": " that allow reprocessing to recover from bugs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "ACID transactions give "
+      },
+      {
+       "text": "both",
+       "strong": true
+      },
+      {
+       "text": " timeliness and integrity, which is convenient, but they couple them, which is why they need coordination. Separating them lets you keep integrity strict while relaxing timeliness where it's affordable."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Timeliness vs integrity",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Timeliness: users see up-to-date data; violations are temporary and fix themselves with time. Integrity: data isn't corrupted or lost and derived data matches its source; violations are permanent until repaired. Most applications can relax timeliness but must not relax integrity."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.loosely-interpreted-constraints",
+   "title": "Loosely interpreted constraints",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 148,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Do constraints really need to be checked "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " a write is accepted? Often, real businesses work differently:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An airline "
+         },
+         {
+          "text": "overbooks",
+          "strong": true
+         },
+         {
+          "text": " flights expecting some no-shows, and compensates passengers if too many turn up."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A shop accepts an order for an item that turns out to be "
+         },
+         {
+          "text": "out of stock",
+          "strong": true
+         },
+         {
+          "text": ", apologises, and offers a discount or a later delivery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A bank lets an account go briefly "
+         },
+         {
+          "text": "overdrawn",
+          "strong": true
+         },
+         {
+          "text": " and charges a fee, rather than rejecting a payment that crosses a timing boundary."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These are "
+      },
+      {
+       "text": "compensating transactions",
+       "strong": true
+      },
+      {
+       "text": " (apologies) rather than prevention. If the cost of an apology is acceptable, and violations are rare, it's fine to write optimistically and "
+      },
+      {
+       "text": "check the constraint after the fact",
+       "strong": true
+      },
+      {
+       "text": ", as long as "
+      },
+      {
+       "text": "integrity",
+       "strong": true
+      },
+      {
+       "text": " is preserved: the record of what happened is correct and nothing is lost. Many constraints are business rules that tolerate a small rate of violations; they don't need linearizable checks on every write."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.coordination-avoiding-systems",
+   "title": "Coordination-avoiding systems",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 231,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Putting these together:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Log-based dataflow can keep derived data "
+         },
+         {
+          "text": "correct",
+          "strong": true
+         },
+         {
+          "text": " without cross-partition atomic commit or linearizable coordination on every write."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many applications tolerate "
+         },
+         {
+          "text": "temporary",
+          "strong": true
+         },
+         {
+          "text": " constraint violations, fixed by apologies."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So many applications can be built as "
+      },
+      {
+       "text": "coordination-avoiding",
+       "strong": true
+      },
+      {
+       "text": " data systems: they still guarantee integrity, but avoid coordination on the critical path. That gives better "
+      },
+      {
+       "text": "performance",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "fault tolerance",
+       "strong": true
+      },
+      {
+       "text": ", and they can work across "
+      },
+      {
+       "text": "multiple data centres",
+       "strong": true
+      },
+      {
+       "text": " in a multi-leader style, asynchronously, while each region keeps working independently."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Coordination doesn't disappear entirely. You might still use serializable transactions for the small part of state that needs them (the uniqueness of usernames, for example), but "
+      },
+      {
+       "text": "not for everything",
+       "strong": true
+      },
+      {
+       "text": ". And there's a trade-off curve: "
+      },
+      {
+       "text": "too little",
+       "strong": true
+      },
+      {
+       "text": " coordination means more apologies; "
+      },
+      {
+       "text": "too much",
+       "strong": true
+      },
+      {
+       "text": " means poor performance and availability. The right point depends on the business."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An online shop sells limited-edition sneakers. Explain how it could avoid strict coordination for most orders while preserving integrity."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Accept orders optimistically into a durable, ordered log with request IDs (no lost or duplicated orders), and have a per-product processor allocate stock in order. If more orders than stock get through due to lag, the processor detects it and the shop sends apologies with refunds or vouchers for the excess. Timeliness is relaxed (customers may wait for confirmation, and some get apologies), but integrity holds: every order and refund is recorded correctly. Use strict coordination only where an apology is unacceptable."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 103,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Uniqueness needs a single decider per value; scale it by partitioning on that value."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Log-based systems enforce constraints by routing all requests for a value to one partition and processing them sequentially and deterministically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-partition operations (transfers) can be split into deduplicated messages derived from one logged request, avoiding atomic commit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistency splits into timeliness (fixable lag) and integrity (no corruption); integrity matters more."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dataflow systems relax timeliness but can give strong integrity via atomic appends, deterministic derivation, request IDs and immutability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many constraints can be checked after the fact with apologies (compensating transactions), enabling coordination-avoiding systems that use coordination only where essential."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enforcing-constraints-timeliness-vs-integrity.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 12 · Enforcing Constraints; Uniqueness constraints require consensus; Uniqueness in log-based messaging; Multi-partition request processing; Timeliness and Integrity; Correctness of dataflow systems; Loosely interpreted constraints; Coordination-avoiding data systems · pp. 517–526"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,1394 @@
  "track": "part-5",
  "module": "the-future-of-data-systems",
  "title": "Data integration by deriving data; batch and stream together",
- "summary": "",
+ "summary": "No single tool serves every access pattern, so real systems combine several and must keep them in agreement. The robust way is a single ordered log of truth from which every other store is derived, using batch and stream processing together, including for safe, gradual schema migrations.",
  "core": true,
  "order": 172,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1802,
+ "estMinutes": 11,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "fault-tolerance-micro-batching-checkpoints-idempotence"
+ ],
+ "sections": [
+  {
+   "id": "data-integration-by-deriving-data-batch-and.overview",
+   "title": "Data integration by deriving data; batch and stream together",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most of this course has described how things "
+      },
+      {
+       "text": "are",
+       "strong": true
+      },
+      {
+       "text": ". This final module of Part 5 is more opinionated: given everything we've learned about storage, replication, transactions, batch and streams, how "
+      },
+      {
+       "text": "should",
+       "strong": true
+      },
+      {
+       "text": " data systems be put together? Treat it as a set of well-argued ideas rather than settled fact."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-integration-by-deriving-data-batch-and.every-tool-has-a-sweet-spot",
+   "title": "Every tool has a sweet spot",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 145,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ask \"which database should I use?\" and the honest answer is \"for what?\". Every product is a bundle of trade-offs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A relational OLTP database is great for transactions, poor at full-text search."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A search engine ranks text superbly but isn't a durable system of record."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A columnar warehouse scans billions of rows fast but updates single rows slowly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A cache answers in microseconds but forgets everything on restart."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So any non-trivial application ends up "
+      },
+      {
+       "text": "combining several systems",
+       "strong": true
+      },
+      {
+       "text": ", each serving the access pattern it's good at. Often teams don't realise how many until they draw it: the same customer record may live in the main database, a cache, a search index, an analytics warehouse, a recommendations store and several log files."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Vendors and enthusiasts sometimes insist their product makes others unnecessary. Be sceptical: what's unnecessary for one company is essential for another, because their needs differ."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-integration-by-deriving-data-batch-and.whos-the-source-of-truth",
+   "title": "Who's the source of truth?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 623,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once data lives in several places, you need clear answers to two questions:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Where is the system of record?",
+          "strong": true
+         },
+         {
+          "text": " Exactly one place where each piece of data is first written."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How do derived copies follow it, and in what order?",
+          "strong": true
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.2.3 showed what goes wrong when the application writes to every store itself (dual writes): races leave systems permanently different. The fix was to "
+      },
+      {
+       "text": "funnel all writes through one ordered log",
+       "strong": true
+      },
+      {
+       "text": ", such as a database's change stream or an event log, and let every other system follow that log. Once writes have a single order, deriving the other representations is "
+      },
+      {
+       "text": "deterministic and repeatable",
+       "strong": true
+      },
+      {
+       "text": ", and they converge."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "All user input is written to a single ordered log of events, the system of record. Stream and batch processors read the log and derive a search index, a cache, a warehouse table and a recommendation model, each updated in the log's order.",
+     "caption": "One ordered log of truth; everything else is derived from it.",
+     "nodes": [
+      {
+       "id": "in",
+       "label": "User input",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "log",
+       "label": "Ordered event log",
+       "kind": "queue",
+       "row": 1,
+       "col": 1,
+       "note": "system of record"
+      },
+      {
+       "id": "si",
+       "label": "Search index",
+       "kind": "store",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "c",
+       "label": "Cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "dw",
+       "label": "Warehouse",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "ml",
+       "label": "Recommendation model",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "in",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "si"
+      },
+      {
+       "from": "log",
+       "to": "c"
+      },
+      {
+       "from": "log",
+       "to": "dw"
+      },
+      {
+       "from": "dw",
+       "to": "ml",
+       "label": "batch",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Derived data vs distributed transactions"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are two broad ways to keep different stores consistent:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Distributed transactions (2PC/XA)"
+       }
+      ],
+      [
+       {
+        "text": "Derived data from an ordered log"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "How order is decided"
+        }
+       ],
+       [
+        {
+         "text": "Locks",
+         "strong": true
+        },
+        {
+         "text": " (two-phase locking)"
+        }
+       ],
+       [
+        {
+         "text": "The "
+        },
+        {
+         "text": "log's order",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How \"exactly once\" is achieved"
+        }
+       ],
+       [
+        {
+         "text": "Atomic commit",
+         "strong": true
+        },
+        {
+         "text": " across systems"
+        }
+       ],
+       [
+        {
+         "text": "Deterministic retry",
+         "strong": true
+        },
+        {
+         "text": " plus "
+        },
+        {
+         "text": "idempotence",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Consistency"
+        }
+       ],
+       [
+        {
+         "text": "Linearizable; you can read your own writes immediately"
+        }
+       ],
+       [
+        {
+         "text": "Asynchronous; derived views lag, so no read-your-writes by default"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Fault behaviour"
+        }
+       ],
+       [
+        {
+         "text": "Amplifies failures; any participant down blocks progress (Lesson 3.6.10)"
+        }
+       ],
+       [
+        {
+         "text": "Fault-tolerant; slow consumers just fall behind"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Neither is free. But given how poorly XA copes with faults, and how much it hurts performance, "
+      },
+      {
+       "text": "log-based derived data",
+       "strong": true
+      },
+      {
+       "text": " is the more promising approach for integrating "
+      },
+      {
+       "text": "different",
+       "strong": true
+      },
+      {
+       "text": " data systems. Read-your-writes can be added for specific cases (Lesson 5.3.4)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a single ordered log a better way to keep a database, cache and search index consistent than having the application write to each?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Logs are faster than databases"
+       }
+      ],
+      [
+       {
+        "text": "All derived systems apply the same changes in the same order, so they converge, avoiding races and partial failures from dual writes"
+       }
+      ],
+      [
+       {
+        "text": "It removes the need for a database"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A single order makes derivation deterministic; dual writes can apply concurrent changes in different orders."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Where a total order stops scaling"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A single, totally ordered log is easy on a small system. At scale it gets harder:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Throughput.",
+          "strong": true
+         },
+         {
+          "text": " A total order needs all events to pass through "
+         },
+         {
+          "text": "one leader",
+          "strong": true
+         },
+         {
+          "text": ". Beyond one machine's capacity, you must "
+         },
+         {
+          "text": "partition",
+          "strong": true
+         },
+         {
+          "text": " the log, and order across partitions becomes ambiguous."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Geography.",
+          "strong": true
+         },
+         {
+          "text": " With data centres on several continents, you usually want a leader in "
+         },
+         {
+          "text": "each",
+          "strong": true
+         },
+         {
+          "text": ", to avoid cross-continent latency on every write. Events from two data centres then have no defined order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Microservices.",
+          "strong": true
+         },
+         {
+          "text": " When each service owns its own storage and state (Lesson 1.2.11), there's no shared log at all."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Offline clients.",
+          "strong": true
+         },
+         {
+          "text": " Apps that work offline (Lesson 3.1.6) produce events that the server sees only later, in a different order from what the device saw."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Deciding a total order of events is "
+      },
+      {
+       "text": "total order broadcast",
+       "strong": true
+      },
+      {
+       "text": ", equivalent to "
+      },
+      {
+       "text": "consensus",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.6.8). Most consensus algorithms assume one node can handle the whole throughput, and don't scale across data centres well. Scalable ordering beyond that is still an open research problem."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Capturing causality instead"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Often what you really need isn't a total order, but "
+      },
+      {
+       "text": "causal",
+       "strong": true
+      },
+      {
+       "text": " order (Lesson 3.6.6). Example: a team lead "
+      },
+      {
+       "text": "removes a contractor",
+       "strong": true
+      },
+      {
+       "text": " from a shared project folder, then "
+      },
+      {
+       "text": "uploads a confidential budget",
+       "strong": true
+      },
+      {
+       "text": " to it. The upload was made on the understanding that the contractor no longer has access. If the access change and the upload are stored in different systems, and the notification service happens to process the upload first, the contractor gets a \"new file in your project\" email for a document they must never see."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some starting points:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Logical timestamps",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.6.7) can give total order without coordination, which helps when there's no shared log, but still require recipients to handle out-of-order events and carry extra metadata."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If you "
+         },
+         {
+          "text": "log an event",
+          "strong": true
+         },
+         {
+          "text": " recording the state the user "
+         },
+         {
+          "text": "saw",
+          "strong": true
+         },
+         {
+          "text": " when acting (the member list as it stood at upload time), later events can "
+         },
+         {
+          "text": "reference",
+          "strong": true
+         },
+         {
+          "text": " it by ID, capturing the causal dependency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Conflict resolution",
+          "strong": true
+         },
+         {
+          "text": " algorithms (Lesson 3.1.7) help with state, but not with "
+         },
+         {
+          "text": "external side effects",
+          "strong": true
+         },
+         {
+          "text": " like notifications."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-integration-by-deriving-data-batch-and.batch-and-stream-together",
+   "title": "Batch and stream, together",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 820,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data integration, in the end, means getting each piece of data "
+      },
+      {
+       "text": "into every place that needs it, in the shape that place needs",
+       "strong": true
+      },
+      {
+       "text": ": reading inputs, reshaping, combining, summarising, maybe training a model, and writing the results out. "
+      },
+      {
+       "text": "Batch and stream processors do that work.",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The two are converging. Spark processes streams as micro-batches on top of a batch engine; Flink processes batch jobs as bounded streams on top of a streaming engine. In principle, one kind of processing can be emulated on the other."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Maintaining derived state"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batch jobs behave much like "
+      },
+      {
+       "text": "pure functions",
+       "strong": true
+      },
+      {
+       "text": " in functional programming: same input, same output, nothing touched except the declared output, inputs never modified (Lesson 5.1.6). Stream jobs follow the same discipline but add "
+      },
+      {
+       "text": "state that the framework protects",
+       "strong": true
+      },
+      {
+       "text": " against failures (Lesson 5.2.9)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These principles help keep fault tolerance simple, and they make reasoning about "
+      },
+      {
+       "text": "dataflows",
+       "strong": true
+      },
+      {
+       "text": " easier: what happens where, and in what order. A search index, a trained model, a cache: each is the end of a "
+      },
+      {
+       "text": "pipeline",
+       "strong": true
+      },
+      {
+       "text": " that turns changes in one system into changes in another, through code you can reason about."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Derived data could in principle be updated synchronously, like a secondary index in the same transaction. Keeping it "
+      },
+      {
+       "text": "asynchronous",
+       "strong": true
+      },
+      {
+       "text": " is the point: one failing consumer just falls behind on its own, while a distributed transaction would fail as soon as any participant had trouble."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Reprocessing for evolution"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stream processing makes changes in input visible in derived views "
+      },
+      {
+       "text": "quickly",
+       "strong": true
+      },
+      {
+       "text": ". Batch jobs can "
+      },
+      {
+       "text": "re-read years of history",
+       "strong": true
+      },
+      {
+       "text": " to build a "
+      },
+      {
+       "text": "brand-new view",
+       "strong": true
+      },
+      {
+       "text": " of data you already have."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reprocessing is a powerful mechanism for "
+      },
+      {
+       "text": "evolving",
+       "strong": true
+      },
+      {
+       "text": " a system as requirements change. Encoding tricks alone (Module 2.3) only allow small schema changes, like adding an optional field. Reprocessing lets you "
+      },
+      {
+       "text": "reshape the data entirely",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Think of how a busy road bridge gets replaced: engineers build the "
+      },
+      {
+       "text": "new bridge beside the old one",
+       "strong": true
+      },
+      {
+       "text": ", move a lane of traffic across, watch how it behaves, move more lanes, and only demolish the old bridge once nothing uses it. Derived views allow the same "
+      },
+      {
+       "text": "gradual migration",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep the "
+         },
+         {
+          "text": "old view",
+          "strong": true
+         },
+         {
+          "text": " running."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Build a "
+         },
+         {
+          "text": "new view",
+          "strong": true
+         },
+         {
+          "text": " from the same source data (by reprocessing history, then following the stream)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shift a "
+         },
+         {
+          "text": "small percentage of users",
+          "strong": true
+         },
+         {
+          "text": " to the new view, check performance and correctness, then gradually increase the share."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Eventually "
+         },
+         {
+          "text": "drop the old view",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At every step you can "
+      },
+      {
+       "text": "turn back",
+       "strong": true
+      },
+      {
+       "text": ": the old view is still there and still correct. Reducing the risk of irreversible damage makes you more confident about changing things, so you can improve your system faster."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Describe how derived views allow a large schema change without a risky one-shot migration."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Keep the old view serving users while building a new view in the new schema from the same source log (reprocessing history, then following new events). Move a small fraction of reads to the new view, verify it, and gradually increase the share; if problems appear, switch back. Once all traffic uses the new view, retire the old one."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The lambda architecture, and beyond"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Since batch is good for reprocessing history and streams for recent updates, how do you combine them? The "
+      },
+      {
+       "text": "lambda architecture",
+       "strong": true
+      },
+      {
+       "text": " proposed:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Record incoming data as "
+         },
+         {
+          "text": "immutable events",
+          "strong": true
+         },
+         {
+          "text": " appended to an always-growing dataset, like event sourcing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run "
+         },
+         {
+          "text": "both",
+          "strong": true
+         },
+         {
+          "text": " a "
+         },
+         {
+          "text": "batch",
+          "strong": true
+         },
+         {
+          "text": " system (such as Hadoop MapReduce) and a "
+         },
+         {
+          "text": "stream",
+          "strong": true
+         },
+         {
+          "text": " system (such as Storm) "
+         },
+         {
+          "text": "in parallel",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "stream",
+          "strong": true
+         },
+         {
+          "text": " side gives a quick, "
+         },
+         {
+          "text": "rough",
+          "strong": true
+         },
+         {
+          "text": " answer; the "
+         },
+         {
+          "text": "batch",
+          "strong": true
+         },
+         {
+          "text": " side later overwrites it with an "
+         },
+         {
+          "text": "exact",
+          "strong": true
+         },
+         {
+          "text": " one. Reasoning: batch is simpler and less bug-prone; streams were then considered less reliable and harder to make fault-tolerant."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It was an influential idea, but has practical problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Maintaining the "
+         },
+         {
+          "text": "same logic in two frameworks",
+          "strong": true
+         },
+         {
+          "text": " is significant extra work. (Libraries such as Summingbird abstract over both, but debugging, tuning and operating two systems remains.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The two pipelines produce "
+         },
+         {
+          "text": "separate outputs",
+          "strong": true
+         },
+         {
+          "text": " that must be "
+         },
+         {
+          "text": "merged",
+          "strong": true
+         },
+         {
+          "text": " for queries, which is easy for simple aggregations but hard for joins, sessionisation or non-time-series outputs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reprocessing all history is expensive, so batch is often run "
+         },
+         {
+          "text": "incrementally",
+          "strong": true
+         },
+         {
+          "text": " on recent data, which brings back the timing problems of streams (stragglers, windows across batch boundaries) and removes much of batch's simplicity."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "More recent work lets you have the benefits "
+      },
+      {
+       "text": "without",
+       "strong": true
+      },
+      {
+       "text": " the downsides, by implementing batch and stream in "
+      },
+      {
+       "text": "one system",
+       "strong": true
+      },
+      {
+       "text": ". That needs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Feed old data through the streaming engine",
+          "strong": true
+         },
+         {
+          "text": ": log-based brokers allow replay (Lesson 5.2.2), and stream processors can read historical files directly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly-once semantics",
+          "strong": true
+         },
+         {
+          "text": " for stream processing (Lesson 5.2.9)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event-time windows",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 5.2.7): when replaying last year's data, the processing clock says nothing useful. Apache Beam (based on Google's Dataflow model) provides an API for this, runnable on Flink or Dataflow."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Lambda vs unified processing",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The lambda architecture pairs a fast, approximate stream path with a slower, corrected batch path, but doubles the code and makes merging outputs hard. Unified engines that replay history through the same streaming code, with event-time windows and exactly-once state, give both freshness and reprocessing from one codebase."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-integration-by-deriving-data-batch-and.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 108,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No single tool fits all access patterns; real systems combine several and must keep them in agreement."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Define a single system of record and derive everything else from an ordered log of changes; dual writes drift."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Derived data (log order, idempotent retries, asynchronous) suits integrating heterogeneous systems better than XA, at the cost of read-your-writes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Total order breaks down with partitioning, multiple data centres, microservices and offline clients; causal ordering is often what's really needed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batch and stream processing are both pipelines of deterministic functions; reprocessing enables gradual, reversible migrations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The lambda architecture's dual pipelines are being replaced by unified engines with replay, exactly-once state and event-time windows."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-integration-by-deriving-data-batch-and.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 12 · The Future of Data Systems (introduction); Data Integration; Combining Specialized Tools by Deriving Data; Reasoning about dataflows; Derived data versus distributed transactions; The limits of total ordering; Ordering events to capture causality; Batch and Stream Processing; Maintaining derived state; Reprocessing data for application evolution; The lambda architecture; Unifying batch and stream processing · pp. 489–503"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

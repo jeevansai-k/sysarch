@@ -4,13 +4,793 @@
  "track": "part-5",
  "module": "the-future-of-data-systems",
  "title": "End-to-end correctness and exactly-once",
- "summary": "",
+ "summary": "Transactions and exactly-once processing protect each component, but correctness is decided end to end. A request ID created by the client and checked where the effect is recorded is what stops duplicates surviving across retries, networks and services.",
  "core": true,
  "order": 176,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1020,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "observing-derived-state",
+  "single-object-vs-multi-object-operations"
+ ],
+ "sections": [
+  {
+   "id": "end-to-end-correctness-and-exactly-once.overview",
+   "title": "End-to-end correctness and exactly-once",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 89,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stateless services are forgiving: if a bug makes a request fail, fix it and restart; the next request works. "
+      },
+      {
+       "text": "Stateful",
+       "strong": true
+      },
+      {
+       "text": " systems are not. A bug that writes bad data leaves it there, often for years, and corrupted data spreads to everything derived from it. So \"will this data be correct?\" deserves more attention than \"will this request succeed?\"."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Transactions (Module 3.4) have been the main tool for correctness for decades. They're valuable, but this lesson argues they're "
+      },
+      {
+       "text": "not sufficient on their own",
+       "strong": true
+      },
+      {
+       "text": ", and shows what's needed on top."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end-to-end-correctness-and-exactly-once.immutable-data-doesnt-fix-bugs-but-it-helps",
+   "title": "Immutable data doesn't fix bugs, but it helps",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even with serializable transactions, buggy application code can write bad data and the database will faithfully store it. Immutable logs (Lesson 5.2.5) help a lot: a bad write doesn't destroy the previous state, and you can rebuild derived data after fixing the code. But no tool makes buggy code correct. What we can do is design so that "
+      },
+      {
+       "text": "the most common failures",
+       "strong": true
+      },
+      {
+       "text": " don't cause incorrect results."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end-to-end-correctness-and-exactly-once.duplicates-are-the-classic-trap",
+   "title": "Duplicates are the classic trap",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 192,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Exactly-once processing (Lesson 5.2.9) is about "
+      },
+      {
+       "text": "duplicates",
+       "strong": true
+      },
+      {
+       "text": ". The simplest example lives at the very edge of the system."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A customer taps "
+      },
+      {
+       "text": "\"Pay £120\"",
+       "strong": true
+      },
+      {
+       "text": ". The app sends the request; the server debits the card and commits; then the mobile network drops "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " the response arrives. The app shows a spinner, times out, and asks: \"Payment failed. Try again?\" The customer taps again. A second, perfectly valid transaction is committed. They've paid twice."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What protected us here?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TCP",
+          "strong": true
+         },
+         {
+          "text": " deduplicates packets "
+         },
+         {
+          "text": "within one connection",
+          "strong": true
+         },
+         {
+          "text": ". The retry used a "
+         },
+         {
+          "text": "new",
+          "strong": true
+         },
+         {
+          "text": " connection; TCP has no idea it's the same payment."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database transactions",
+          "strong": true
+         },
+         {
+          "text": " guarantee each transaction is all-or-nothing. Both transactions were complete and valid. The database had no idea they were the "
+         },
+         {
+          "text": "same intention",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two-phase commit",
+          "strong": true
+         },
+         {
+          "text": " coordinates participants within one transaction. It doesn't relate two separate transactions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly-once stream processing",
+          "strong": true
+         },
+         {
+          "text": " inside a framework stops the framework from processing one input twice. The two taps were "
+         },
+         {
+          "text": "two inputs",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The user's app sends a payment request; the server commits it, but the response is lost on the network. The app retries with a new request on a new connection; the server, seeing nothing linking the two, commits a second payment.",
+     "caption": "Every layer behaved correctly, and the customer paid twice.",
+     "nodes": [
+      {
+       "id": "app",
+       "label": "Mobile app",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "taps Pay twice"
+      },
+      {
+       "id": "srv",
+       "label": "Payment server",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "db",
+       "label": "Database",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "two valid transactions"
+      }
+     ],
+     "edges": [
+      {
+       "from": "app",
+       "to": "srv",
+       "label": "request 1 (reply lost)"
+      },
+      {
+       "from": "app",
+       "to": "srv",
+       "label": "request 2 (retry)",
+       "style": "dashed"
+      },
+      {
+       "from": "srv",
+       "to": "db"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every layer did its job. The duplicate slipped through the "
+      },
+      {
+       "text": "gaps between",
+       "strong": true
+      },
+      {
+       "text": " them."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why didn't TCP or database transactions prevent the double payment?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They were misconfigured"
+       }
+      ],
+      [
+       {
+        "text": "TCP only deduplicates within one connection, and transactions only make each transaction atomic; neither knows two separate requests represent the same intention"
+       }
+      ],
+      [
+       {
+        "text": "The database lost the first transaction"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The duplicate is at the level of the user's intent, which no lower layer can see."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end-to-end-correctness-and-exactly-once.operation-identifiers",
+   "title": "Operation identifiers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 161,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The fix is to give each "
+      },
+      {
+       "text": "intention",
+       "strong": true
+      },
+      {
+       "text": " a unique identity that travels "
+      },
+      {
+       "text": "end to end",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "client",
+          "strong": true
+         },
+         {
+          "text": " generates a unique "
+         },
+         {
+          "text": "request ID",
+          "strong": true
+         },
+         {
+          "text": " (for example a UUID) when the customer first taps \"Pay\", before anything is sent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every retry of that payment carries the "
+         },
+         {
+          "text": "same",
+          "strong": true
+         },
+         {
+          "text": " ID."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The server records the ID "
+         },
+         {
+          "text": "in the same transaction",
+          "strong": true
+         },
+         {
+          "text": " as the payment itself, in a table with a "
+         },
+         {
+          "text": "uniqueness constraint",
+          "strong": true
+         },
+         {
+          "text": " on the ID."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "BEGIN;\nINSERT INTO processed_requests (request_id, created_at)\n     VALUES ('0f9c2b1e-…', now());          -- fails if this ID was seen before\nUPDATE accounts SET balance = balance - 120 WHERE id = 4821;\nINSERT INTO ledger (account_id, amount, request_id) VALUES (4821, -120, '0f9c2b1e-…');\nCOMMIT;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the request is a duplicate, the insert into "
+      },
+      {
+       "text": "processed_requests",
+       "code": true
+      },
+      {
+       "text": " violates the uniqueness constraint, the transaction aborts, and the server replies \"already done\" with the original result. The payment happens "
+      },
+      {
+       "text": "once",
+       "strong": true
+      },
+      {
+       "text": ", however many times the request arrives."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Note that this needs the uniqueness check to be "
+      },
+      {
+       "text": "serializable",
+       "strong": true
+      },
+      {
+       "text": " with the payment (Lesson 3.4.6): a weaker isolation level might let two concurrent duplicates both pass the check."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "processed_requests",
+       "code": true
+      },
+      {
+       "text": " table doubles as a useful "
+      },
+      {
+       "text": "event log",
+       "strong": true
+      },
+      {
+       "text": ": a record of every intention the system acted on, which could itself feed downstream consumers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end-to-end-correctness-and-exactly-once.the-end-to-end-argument",
+   "title": "The end-to-end argument",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 153,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This pattern is an instance of a famous design principle, the "
+      },
+      {
+       "text": "end-to-end argument",
+       "strong": true
+      },
+      {
+       "text": ", set out by Saltzer, Reed and Clark in 1984. In plain terms: guarantees like \"no duplicates\" or \"no corruption\" can only be "
+      },
+      {
+       "text": "fully",
+       "strong": true
+      },
+      {
+       "text": " delivered by the parts of the system that "
+      },
+      {
+       "text": "know what the data means",
+       "strong": true
+      },
+      {
+       "text": ", the application at either "
+      },
+      {
+       "text": "end",
+       "strong": true
+      },
+      {
+       "text": ". Providing it within the communication system alone isn't enough. Lower layers can still offer partial versions as "
+      },
+      {
+       "text": "performance optimisations",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "You've met this before even if not by name:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TCP's checksums catch corrupted packets, but not corruption introduced by a buggy sender or receiver, or bad disks. Only an "
+         },
+         {
+          "text": "end-to-end checksum",
+          "strong": true
+         },
+         {
+          "text": " of the file catches those."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TLS encrypts each hop, but a compromised server along the way can still read the data. Only "
+         },
+         {
+          "text": "end-to-end encryption",
+          "strong": true
+         },
+         {
+          "text": " protects against it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Transactions, TCP and stream frameworks each suppress "
+         },
+         {
+          "text": "some",
+          "strong": true
+         },
+         {
+          "text": " duplicates. Only an "
+         },
+         {
+          "text": "end-to-end request ID",
+          "strong": true
+         },
+         {
+          "text": " suppresses the duplicates that matter to the user."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end-to-end-correctness-and-exactly-once.applying-it-in-data-systems",
+   "title": "Applying it in data systems",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 237,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The lesson for system design: don't assume that because your database has transactions, or your stream framework has exactly-once, the "
+      },
+      {
+       "text": "whole",
+       "strong": true
+      },
+      {
+       "text": " application is free from duplicates and data loss. You need "
+      },
+      {
+       "text": "end-to-end measures",
+       "strong": true
+      },
+      {
+       "text": ": request IDs generated at the source and checked where effects are recorded; checksums that travel with data; idempotent consumers."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's awkward today: each application has to build its own deduplication. Transactions have long been a convenient abstraction that hides the problem, but they're expensive in distributed settings (Lesson 3.6.10), so it's worth looking for abstractions that give end-to-end correctness without heavy coordination. The next lesson explores one."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Whenever a design accepts writes from clients that might retry (payments, orders, messages), mention idempotency keys: the client generates a unique request ID, sends it with every retry, and the server stores it with the effect under a uniqueness constraint, returning the original result for duplicates."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Design an end-to-end duplicate-suppression scheme for a \"place order\" API used by a mobile app with flaky connectivity."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The app generates a unique order request ID when the user taps \"Place order\" and includes it in every attempt. The server, in one serializable transaction, inserts the ID into a table with a unique constraint and creates the order (linked to the ID). A duplicate ID violates the constraint, so the server returns the original order instead of creating another. Downstream consumers also carry the ID so they can deduplicate."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end-to-end-correctness-and-exactly-once.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bugs in stateful systems leave lasting damage; correctness of data matters more than success of any single request."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Immutable logs help recovery, but don't make buggy code correct."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Duplicates slip through the gaps between layers: TCP, transactions, 2PC and stream frameworks each only cover their own scope."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "End-to-end request IDs, generated by the client and stored with the effect under a uniqueness constraint (serializably), suppress duplicates across retries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The end-to-end argument: functions like deduplication and integrity checks must ultimately be implemented at the endpoints; lower layers only optimise."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end-to-end-correctness-and-exactly-once.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 12 · Aiming for Correctness; The End-to-End Argument for Databases; Exactly-once execution of an operation; Duplicate suppression; Operation identifiers; The end-to-end argument; Applying end-to-end thinking in data systems · pp. 515–523"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
