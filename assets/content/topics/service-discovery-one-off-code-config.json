@@ -4,13 +4,850 @@
  "track": "part-7",
  "module": "compute-as-a-service",
  "title": "Service discovery, one-off code, config",
- "summary": "",
+ "summary": "Since instances move constantly, services find each other by name through service discovery and load balancing rather than fixed addresses. One-off scripts and scheduled tasks belong on the same platform, with the same care. Over time, containers become an abstraction that lets the platform evolve underneath, one shared platform for all workloads pays off, and configuration submitted to the platform should be versioned, reviewed and rolled out like code.",
  "core": false,
  "order": 331,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 856,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "writing-software-for-managed-compute-failure-batch",
+  "membership-and-coordination-services"
+ ],
+ "sections": [
+  {
+   "id": "service-discovery-one-off-code-config.overview",
+   "title": "Service discovery, one-off code, config",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 39,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.14.2 covered how individual programs should behave on a managed platform. This lesson looks at how programs "
+      },
+      {
+       "text": "find each other",
+       "strong": true
+      },
+      {
+       "text": ", how to treat small and temporary code, and what happens to a compute platform over years."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "service-discovery-one-off-code-config.connecting-to-a-service",
+   "title": "Connecting to a service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 150,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On hand-managed servers, a service's address was fixed: "
+      },
+      {
+       "text": "loans-db-03.internal:5432",
+       "code": true
+      },
+      {
+       "text": ", written into configuration files. On a managed platform, instances move all the time, so fixed addresses don't work."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Instead:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Services are known by "
+         },
+         {
+          "text": "name",
+          "strong": true
+         },
+         {
+          "text": " ("
+         },
+         {
+          "text": "loans-api",
+          "code": true
+         },
+         {
+          "text": " in the production cluster)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The platform maintains a "
+         },
+         {
+          "text": "service discovery",
+          "strong": true
+         },
+         {
+          "text": " registry mapping names to the current set of healthy instances (Lesson 3.6.12 covered coordination services that do this)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients resolve names through "
+         },
+         {
+          "text": "DNS",
+          "strong": true
+         },
+         {
+          "text": ", a client library or a "
+         },
+         {
+          "text": "service mesh",
+          "strong": true
+         },
+         {
+          "text": " sidecar, and "
+         },
+         {
+          "text": "load-balance",
+          "strong": true
+         },
+         {
+          "text": " across instances (Lesson 1.2.4), skipping unhealthy ones."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When an instance is replaced, the registry updates; clients follow automatically."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clients must also tolerate the moving target: some requests will hit instances that are shutting down, so timeouts, retries with back-off and idempotency matter (Lesson 7.14.2)."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do services on a managed platform use names and service discovery instead of fixed addresses?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Names are shorter"
+       }
+      ],
+      [
+       {
+        "text": "Instances are constantly moved and replaced, so a registry must map names to the current healthy instances"
+       }
+      ],
+      [
+       {
+        "text": "Fixed addresses are insecure"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Addresses change; names stay stable."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "service-discovery-one-off-code-config.one-off-code",
+   "title": "One-off code",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 138,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not everything is a long-running service. Organisations also run:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scripts",
+          "strong": true
+         },
+         {
+          "text": " to fix data, migrate records or generate reports."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scheduled tasks",
+          "strong": true
+         },
+         {
+          "text": " (cron jobs) for nightly cleanups, backups and emails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Experiments",
+          "strong": true
+         },
+         {
+          "text": " and prototypes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These are often run from someone's laptop or a forgotten server under a desk, which is risky: no monitoring, no access control, no record of what ran, and they stop when that person leaves."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Better: run one-off and scheduled code "
+      },
+      {
+       "text": "on the same platform",
+       "strong": true
+      },
+      {
+       "text": ", with the same practices:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code in "
+         },
+         {
+          "text": "version control",
+          "strong": true
+         },
+         {
+          "text": " and reviewed, especially if it modifies production data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Running with "
+         },
+         {
+          "text": "proper credentials",
+          "strong": true
+         },
+         {
+          "text": " and audit logs, not a personal account."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitored",
+          "strong": true
+         },
+         {
+          "text": ", so a failed nightly job is noticed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The platform makes this easy: a scheduled job is just another job description. \"Temporary\" scripts have a habit of becoming permanent, so treat them seriously from the start."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "service-discovery-one-off-code-config.compute-as-a-service-over-time",
+   "title": "Compute as a service over time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 427,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Containers as an abstraction"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Containers do more than package programs. They define an "
+      },
+      {
+       "text": "interface",
+       "strong": true
+      },
+      {
+       "text": " between workloads and the platform: \"here is my image, here are my resource needs\". As long as that interface holds, the platform can change "
+      },
+      {
+       "text": "underneath",
+       "strong": true
+      },
+      {
+       "text": " without workloads noticing:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "New machine types and hardware generations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Moving workloads between data centres or clusters."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upgrading operating systems and kernels."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Changing scheduling policies."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Workloads that bypass the abstraction (depending on a specific machine, a local kernel feature or a hard-coded address) block these changes, the compute equivalent of Hyrum's Law (Lesson 7.1.1)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "One service for all workloads"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's tempting for each team or workload type to have its own cluster or platform. Over time, a "
+      },
+      {
+       "text": "single shared platform",
+       "strong": true
+      },
+      {
+       "text": " usually wins:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Utilisation",
+          "strong": true
+         },
+         {
+          "text": ": batch fills serving's gaps across the whole fleet (Lesson 7.14.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shared tooling",
+          "strong": true
+         },
+         {
+          "text": ": one way to deploy, monitor, debug and secure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Expertise concentrated",
+          "strong": true
+         },
+         {
+          "text": " in one platform team rather than spread across many small ones."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mobility",
+          "strong": true
+         },
+         {
+          "text": ": engineers move between teams without learning a new environment."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Special needs (GPUs, very large memory, strict isolation) can usually be met within the shared platform via machine types and policies, rather than separate systems."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Submitted configuration"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On a managed platform, much of what defines a service is "
+      },
+      {
+       "text": "configuration",
+       "strong": true
+      },
+      {
+       "text": " submitted to the platform: instance counts, resource limits, environment variables, flags, rollout policies, network rules. This configuration:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Can break production as easily as code (Lesson 7.7.15 noted configuration changes cause many outages)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Should be stored in "
+         },
+         {
+          "text": "version control",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "reviewed",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "tested",
+          "strong": true
+         },
+         {
+          "text": " (at least validated) and "
+         },
+         {
+          "text": "rolled out gradually",
+          "strong": true
+         },
+         {
+          "text": ", with easy rollback: the practice often called "
+         },
+         {
+          "text": "infrastructure as code",
+          "strong": true
+         },
+         {
+          "text": " or \"config as code\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Should be "
+         },
+         {
+          "text": "declarative",
+          "strong": true
+         },
+         {
+          "text": ": describe the desired state (\"40 instances, 2 CPU each\"), and let the platform work out how to reach it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Clients call services by name; service discovery maps names to current healthy instances, which the platform moves freely. Scheduled and one-off jobs run on the same platform with version control and monitoring. All jobs are defined by declarative configuration stored in version control, reviewed and rolled out gradually. The container abstraction lets the platform change hardware and clusters underneath.",
+     "caption": "Names not addresses, everything on one platform, configuration as code.",
+     "nodes": [
+      {
+       "id": "cl",
+       "label": "Client service",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "sd",
+       "label": "Service discovery",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "name → healthy instances"
+      },
+      {
+       "id": "inst",
+       "label": "Instances",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "moved freely by platform"
+      },
+      {
+       "id": "cfg",
+       "label": "Declarative config",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "versioned, reviewed, rolled out"
+      },
+      {
+       "id": "cron",
+       "label": "Scheduled and one-off jobs",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "cl",
+       "to": "sd",
+       "style": "dashed"
+      },
+      {
+       "from": "cl",
+       "to": "inst"
+      },
+      {
+       "from": "cfg",
+       "to": "inst"
+      },
+      {
+       "from": "cfg",
+       "to": "cron"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Review config like code",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Put platform configuration in the repository next to the code, require review for changes, validate it in CI, and roll it out gradually with canaries. Many serious outages start with a one-line config change nobody reviewed."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An engineer runs a nightly data-cleanup script from their laptop using their personal database credentials. What risks does this create, and how should it run instead?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Risks: it stops when the laptop is off or the engineer leaves; failures go unnoticed; personal credentials give broad, unaudited access; changes aren't reviewed or versioned; and nobody else knows it exists. Instead, put the script in version control with review, define it as a scheduled job on the managed compute platform using a dedicated service account with minimal permissions and audit logs, add monitoring and alerts for failures, and document its owner."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "service-discovery-one-off-code-config.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Services find each other by name via service discovery and load balancing, since instances move constantly; clients must tolerate churn."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run one-off scripts and scheduled tasks on the same platform, versioned, reviewed, properly credentialed and monitored."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Containers act as an abstraction that lets the platform evolve underneath; workloads that bypass it block change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A single shared platform improves utilisation, tooling, expertise and mobility."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Submitted configuration should be declarative, versioned, reviewed, validated and rolled out gradually."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "service-discovery-one-off-code-config.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 25 · Connecting to a Service; One-Off Code; CaaS Over Time and Scale; Containers as an Abstraction; One Service to Rule Them All; Submitted Configuration"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

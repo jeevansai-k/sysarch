@@ -4,13 +4,679 @@
  "track": "part-7",
  "module": "compute-as-a-service",
  "title": "Writing software for managed compute: failure, batch vs serving, state",
- "summary": "",
+ "summary": "On a managed platform, any instance can be stopped, restarted or moved at any time, so software must be built for failure, treating instances as interchangeable rather than as carefully tended individual servers. Batch jobs tolerate interruption and can use spare capacity cheaply, while serving jobs need steady capacity and spread instances to survive failures. State should live in dedicated storage services, with local disk used only as a rebuildable cache.",
  "core": true,
  "order": 330,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 835,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "taming-the-compute-environment-containers-and-multitenancy",
+  "stateless-vs-stateful-web-tiers"
+ ],
+ "sections": [
+  {
+   "id": "writing-software-for-managed-compute-failure-batch.overview",
+   "title": "Writing software for managed compute: failure, batch vs serving, state",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 55,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A managed compute platform (Lesson 7.14.1) gives huge benefits, but it changes the rules. The platform may stop, restart or move your program at any moment: to rebalance load, to upgrade the machine's operating system, to make room for a higher-priority job, or because hardware failed. Software must be written for that world."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-software-for-managed-compute-failure-batch.architecting-for-failure",
+   "title": "Architecting for failure",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 234,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On hand-managed servers, each machine was precious: named, configured carefully, nursed back to health when it failed. On a managed platform, instances are "
+      },
+      {
+       "text": "interchangeable",
+       "strong": true
+      },
+      {
+       "text": ". A common phrase is to treat servers like "
+      },
+      {
+       "text": "cattle, not pets",
+       "strong": true
+      },
+      {
+       "text": ": if one gets sick, it's replaced, not nursed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For software, that means:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Any instance can disappear",
+          "strong": true
+         },
+         {
+          "text": " without warning. Design so losing one instance causes no lasting harm: other instances keep serving, and a replacement starts automatically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run multiple instances",
+          "strong": true
+         },
+         {
+          "text": " of anything important, spread across machines, racks and zones (Lesson 5.7.4), so a single failure domain doesn't take them all down."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Start fast and become ready cleanly",
+          "strong": true
+         },
+         {
+          "text": ": the platform starts replacements often, so slow start-up means reduced capacity. Expose "
+         },
+         {
+          "text": "health checks",
+          "strong": true
+         },
+         {
+          "text": " so the platform knows when an instance is ready and when it's unhealthy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shut down gracefully",
+          "strong": true
+         },
+         {
+          "text": ": when told to stop, finish in-flight requests within a grace period and stop accepting new ones (the same idea as draining in Lesson 6.2.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retry with care",
+          "strong": true
+         },
+         {
+          "text": ": calls to other services may hit instances that are restarting. Use timeouts, retries with back-off and idempotent operations (Lesson 6.7.6)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At scale, failures aren't exceptional; they're constant. A fleet of tens of thousands of machines has some failing every day (Lesson 1.1.2). Software that assumes otherwise fails constantly too."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does \"treat instances like cattle, not pets\" mean for software design?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Give each server a memorable name"
+       }
+      ],
+      [
+       {
+        "text": "Instances are interchangeable and can be replaced at any time, so software must tolerate losing any single instance"
+       }
+      ],
+      [
+       {
+        "text": "Never restart servers"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Managed platforms replace rather than repair instances."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-software-for-managed-compute-failure-batch.batch-versus-serving",
+   "title": "Batch versus serving",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 179,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two kinds of workloads behave very differently:"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Serving",
+       "strong": true
+      },
+      {
+       "text": " jobs (web servers, APIs, the services in Parts 4 to 6):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run continuously, responding to requests with "
+         },
+         {
+          "text": "low latency",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Need "
+         },
+         {
+          "text": "steady capacity",
+          "strong": true
+         },
+         {
+          "text": ": if instances are lost during peak traffic, users suffer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Get "
+         },
+         {
+          "text": "higher priority",
+          "strong": true
+         },
+         {
+          "text": " on the platform."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run multiple replicas behind load balancers, spread across failure domains, with spare capacity to absorb failures."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batch",
+       "strong": true
+      },
+      {
+       "text": " jobs (data pipelines, report generation, model training, the batch processing of Module 5.1):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Process a fixed amount of work and finish; nobody waits on each individual step."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tolerate "
+         },
+         {
+          "text": "delays and interruptions",
+          "strong": true
+         },
+         {
+          "text": ", as long as the job eventually completes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Can run at "
+         },
+         {
+          "text": "lower priority",
+          "strong": true
+         },
+         {
+          "text": " on spare capacity, often much cheaper (many clouds sell interruptible \"spot\" or \"preemptible\" capacity at a large discount)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Must "
+         },
+         {
+          "text": "checkpoint",
+          "strong": true
+         },
+         {
+          "text": " progress (Lesson 5.2.9), so an interrupted job resumes rather than restarting from scratch."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A platform running both benefits greatly: batch jobs fill the gaps that serving jobs leave, and are paused or moved when serving needs the capacity. That's a big part of how multitenancy raises utilisation (Lesson 7.14.1)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-software-for-managed-compute-failure-batch.managing-state",
+   "title": "Managing state",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 274,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The hardest part of running on interchangeable instances is "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": ". If an instance stores important data on its local disk or in memory, losing the instance loses the data."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Principles:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep services stateless",
+          "strong": true
+         },
+         {
+          "text": " where possible (Lesson 1.2.8): instances hold no data that matters beyond a single request; everything durable lives in "
+         },
+         {
+          "text": "storage services",
+          "strong": true
+         },
+         {
+          "text": " (databases, object storage, queues) designed for replication and durability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Local disk and memory are caches",
+          "strong": true
+         },
+         {
+          "text": ": fine for speeding things up, but always rebuildable from the durable store."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When state must live on instances",
+          "strong": true
+         },
+         {
+          "text": " (databases, consensus groups), use platform features built for it: persistent volumes that survive instance restarts, stable identities, and replication across instances so losing one doesn't lose data (Lessons 3.1.1 and 6.8.7)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Checkpoint",
+          "strong": true
+         },
+         {
+          "text": " long computations to durable storage."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On a managed platform, stateless serving instances run as several replicas across zones behind a load balancer, with health checks and graceful shutdown, storing durable state in database and object storage services. Batch jobs run on spare, interruptible capacity at lower priority and checkpoint progress to storage so they can resume when moved.",
+     "caption": "Interchangeable instances; durable state in storage; batch fills the gaps.",
+     "nodes": [
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "srv",
+       "label": "Serving replicas",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "stateless, spread across zones"
+      },
+      {
+       "id": "st",
+       "label": "Storage services",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "databases, object storage"
+      },
+      {
+       "id": "batch",
+       "label": "Batch jobs",
+       "kind": "service",
+       "row": 2,
+       "col": 1,
+       "note": "low priority, interruptible"
+      },
+      {
+       "id": "cp",
+       "label": "Checkpoints",
+       "kind": "store",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "lb",
+       "to": "srv"
+      },
+      {
+       "from": "srv",
+       "to": "st"
+      },
+      {
+       "from": "batch",
+       "to": "cp"
+      },
+      {
+       "from": "batch",
+       "to": "st",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "The precious local file",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A service that keeps \"just a small file\" of important state on its local disk works fine until the platform moves it to another machine. Put anything you can't afford to lose in a storage service from day one."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A report-generation job takes six hours and stores its intermediate results on local disk. On the new compute platform it keeps restarting from scratch after being preempted. What should change?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Treat it as a batch job built for interruption: periodically checkpoint progress (which inputs are done and the intermediate results) to durable storage such as object storage, rather than local disk, and on start-up resume from the latest checkpoint. Make each unit of work idempotent so redoing a partially completed unit is safe. It can then run cheaply at low priority or on interruptible capacity, losing at most the work since the last checkpoint when preempted."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-software-for-managed-compute-failure-batch.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On managed compute, any instance can be stopped or moved at any time; treat instances as interchangeable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Architect for failure: multiple replicas across failure domains, fast start-up, health checks, graceful shutdown, careful retries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serving jobs need low latency, steady capacity and high priority; batch jobs tolerate interruption, use spare capacity cheaply and must checkpoint."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep services stateless, store durable data in storage services, treat local disk as a cache, and use platform features for stateful systems."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "writing-software-for-managed-compute-failure-batch.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 25 · Writing Software for Managed Compute; Architecting for Failure; Batch Versus Serving; Managing State"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

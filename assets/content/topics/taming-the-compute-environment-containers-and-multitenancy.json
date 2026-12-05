@@ -4,13 +4,744 @@
  "track": "part-7",
  "module": "compute-as-a-service",
  "title": "Taming the compute environment; containers and multitenancy",
- "summary": "",
+ "summary": "Running software on fleets of machines by hand doesn't scale, so organisations automate the toil of placing, starting, monitoring and restarting programs, ending up with a managed compute platform that schedules workloads onto shared machines. Containers isolate workloads and declare their resource needs, which lets many tenants share each machine and greatly improves utilisation, while limits and priorities contain noisy neighbours.",
  "core": true,
  "order": 329,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 806,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "ship-whats-used-shift-data-driven-decisions",
+  "scaling-up-vs-scaling-out"
+ ],
+ "sections": [
+  {
+   "id": "taming-the-compute-environment-containers-and-multitenancy.overview",
+   "title": "Taming the compute environment; containers and multitenancy",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 55,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The last module of Part 7 is about where software "
+      },
+      {
+       "text": "runs",
+       "strong": true
+      },
+      {
+       "text": ". Every system in this course eventually runs on machines, and how an organisation manages those machines shapes how its software is written. The common destination is "
+      },
+      {
+       "text": "compute as a service",
+       "strong": true
+      },
+      {
+       "text": ": engineers describe what to run, and a platform decides where and keeps it running."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "taming-the-compute-environment-containers-and-multitenancy.how-things-used-to-be",
+   "title": "How things used to be",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 99,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a company in its early days running services on machines it manages by hand:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An engineer asks operations for a server, waits days, logs in, installs dependencies and copies the program over."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each service has "
+         },
+         {
+          "text": "its own machines",
+          "strong": true
+         },
+         {
+          "text": ", sized for its peak load, mostly idle the rest of the time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a machine dies, someone gets paged, finds a replacement, and repeats the setup."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deploying a new version means logging into each machine, or running fragile scripts across them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At a handful of machines, this is manageable. At hundreds or thousands, it consumes enormous effort and fails often."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "taming-the-compute-environment-containers-and-multitenancy.automating-toil",
+   "title": "Automating toil",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 153,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Toil",
+       "strong": true
+      },
+      {
+       "text": " is manual, repetitive operational work that scales with the size of the system and adds no lasting value. Organisations progressively automate it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scripted deployment",
+          "strong": true
+         },
+         {
+          "text": ": a tool copies binaries and starts them on a list of machines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automated scheduling",
+          "strong": true
+         },
+         {
+          "text": ": instead of engineers choosing machines, a "
+         },
+         {
+          "text": "scheduler",
+          "strong": true
+         },
+         {
+          "text": " finds machines with free capacity and places the program there."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Health checking and restart",
+          "strong": true
+         },
+         {
+          "text": ": the platform monitors each instance and restarts it, or moves it elsewhere, when it crashes or its machine fails."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automatic scaling",
+          "strong": true
+         },
+         {
+          "text": ": the platform adds or removes instances based on load."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The end result is a "
+      },
+      {
+       "text": "cluster manager",
+       "strong": true
+      },
+      {
+       "text": ": engineers submit a description (\"run 40 instances of the loans service, each needing 2 CPUs and 4 GB\") and the platform makes it so, continuously. Google's internal system is "
+      },
+      {
+       "text": "Borg",
+       "strong": true
+      },
+      {
+       "text": "; Kubernetes is the best-known open-source descendant of its ideas; cloud providers offer managed versions."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is toil in operations?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Any engineering work"
+       }
+      ],
+      [
+       {
+        "text": "Manual, repetitive work that grows with the system and adds no lasting value, such as hand-placing and restarting programs"
+       }
+      ],
+      [
+       {
+        "text": "Writing design docs"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Toil is the work automation should remove."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "taming-the-compute-environment-containers-and-multitenancy.containers",
+   "title": "Containers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 114,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To schedule programs freely across machines, each program must be "
+      },
+      {
+       "text": "portable",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "isolated",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It shouldn't depend on what happens to be installed on a particular machine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It shouldn't interfere with other programs on the same machine."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Containers",
+       "strong": true
+      },
+      {
+       "text": " provide both:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A container "
+         },
+         {
+          "text": "image",
+          "strong": true
+         },
+         {
+          "text": " packages the program with its dependencies (libraries, runtime, files), so it runs the same everywhere (reproducibility, as in Lesson 7.10.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At runtime, operating-system features (namespaces and resource controls such as cgroups on Linux) give each container its own view of processes, files and network, and "
+         },
+         {
+          "text": "limit",
+          "strong": true
+         },
+         {
+          "text": " its CPU and memory."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Containers are much lighter than full virtual machines: they share the host's kernel, start in seconds and add little overhead."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "taming-the-compute-environment-containers-and-multitenancy.multitenancy",
+   "title": "Multitenancy",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 304,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Once programs are isolated and declare their resource needs, many of them, from different teams, can share the same machines: "
+      },
+      {
+       "text": "multitenancy",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Benefits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Utilisation",
+          "strong": true
+         },
+         {
+          "text": ": instead of each service owning machines sized for its own peak, the scheduler "
+         },
+         {
+          "text": "packs",
+          "strong": true
+         },
+         {
+          "text": " workloads together (bin packing). Machines that were 15 % busy can run at 60 % or more, saving a large share of hardware costs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flexibility",
+          "strong": true
+         },
+         {
+          "text": ": capacity moves to whoever needs it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simplicity",
+          "strong": true
+         },
+         {
+          "text": ": one fleet, one set of tools, one way of operating."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Challenges:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Noisy neighbours",
+          "strong": true
+         },
+         {
+          "text": ": one workload using too much CPU, memory bandwidth, disk or network can slow others on the same machine. Resource "
+         },
+         {
+          "text": "limits",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "isolation",
+          "strong": true
+         },
+         {
+          "text": " and monitoring contain it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Priorities",
+          "strong": true
+         },
+         {
+          "text": ": when resources are short, the platform must decide who wins. Typically latency-sensitive serving jobs have priority, and batch jobs can be paused or moved (Lesson 7.14.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security",
+          "strong": true
+         },
+         {
+          "text": ": tenants must be isolated from each other; containers share a kernel, so sensitive workloads may need stronger isolation."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Before: each service has its own mostly idle machines managed by hand. After: engineers submit job descriptions with resource needs to a cluster manager, which packs containers from many teams onto a shared fleet, monitors their health, restarts or moves them on failure, and enforces resource limits and priorities.",
+     "caption": "From hand-managed servers to a shared, scheduled fleet.",
+     "nodes": [
+      {
+       "id": "old",
+       "label": "Per-service machines",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "hand-managed, mostly idle"
+      },
+      {
+       "id": "job",
+       "label": "Job description",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "40 × (2 CPU, 4 GB)"
+      },
+      {
+       "id": "cm",
+       "label": "Cluster manager",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "schedule, health check, restart"
+      },
+      {
+       "id": "fleet",
+       "label": "Shared fleet",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "containers from many teams"
+      },
+      {
+       "id": "lim",
+       "label": "Limits and priorities",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "contain noisy neighbours"
+      }
+     ],
+     "edges": [
+      {
+       "from": "job",
+       "to": "cm"
+      },
+      {
+       "from": "cm",
+       "to": "fleet"
+      },
+      {
+       "from": "lim",
+       "to": "fleet",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Dedicated machines vs shared fleet",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Dedicated machines give predictable performance and simple isolation but waste most of their capacity and require per-service operations. A shared, scheduled fleet greatly improves utilisation and standardises operations, but needs isolation, resource limits and priority policies to handle noisy neighbours."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A company runs 120 services, each on its own dedicated VMs averaging 12 % CPU utilisation, with deployments done by SSH scripts. What would moving to a managed, container-based compute platform change?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each service would be packaged as a container image with its dependencies and declared resource needs, then submitted as a job to a cluster manager that schedules instances onto a shared fleet, packing workloads to raise utilisation substantially and cut hardware costs. The platform would handle placement, health checks, restarts, rolling deployments and scaling, removing manual toil. The company would need resource limits, priorities and monitoring to contain noisy neighbours, and services would have to tolerate being moved or restarted."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "taming-the-compute-environment-containers-and-multitenancy.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hand-managed machines don't scale: provisioning, deployment and recovery become constant toil."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automating toil leads to a cluster manager that schedules, monitors, restarts and scales workloads from declarative job descriptions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Containers package programs with their dependencies and isolate them with resource limits, making them portable and schedulable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multitenancy packs many teams' workloads onto shared machines, greatly improving utilisation, but needs limits, priorities and isolation to handle noisy neighbours."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "taming-the-compute-environment-containers-and-multitenancy.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 25 · Taming the Compute Environment; Automation of Toil; Containerization and Multitenancy"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
