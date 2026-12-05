@@ -4,13 +4,624 @@
  "track": "part-7",
  "module": "leading-teams",
  "title": "Deciding with trade-offs at scale",
- "summary": "",
+ "summary": "As leaders take on larger scopes, their problems become ambiguous, with no right answer and no final solution. Their job becomes making good decisions continuously, by uncovering the assumptions everyone has stopped questioning, identifying the real trade-offs between competing goals, deciding, and then iterating as new data arrives.",
  "core": false,
  "order": 275,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 820,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "good-leadership-patterns-intrinsic-vs-extrinsic-motivation",
+  "trade-offs-and-costs-deciding-with-data"
+ ],
+ "sections": [
+  {
+   "id": "deciding-with-trade-offs-at-scale.overview",
+   "title": "Deciding with trade-offs at scale",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A new team lead's decisions are usually concrete: which library to use, how to split a task. As leaders take on larger areas, the decisions change character. They become "
+      },
+      {
+       "text": "ambiguous",
+       "strong": true
+      },
+      {
+       "text": ": no clear right answer, conflicting goals, incomplete information, and problems that never stay solved. This lesson is about deciding well in that world."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deciding-with-trade-offs-at-scale.problems-without-final-answers",
+   "title": "Problems without final answers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consider some typical questions for a leader responsible for a large area:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How much should we invest in reliability versus new features this year?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Should we keep running our own data centre or move more to the cloud?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Our CI system is slow and expensive. Do we speed it up, cut its cost, or both?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "None of these has an answer that's right forever. Requirements, costs and technology keep moving. The leader's job isn't to solve them once, but to "
+      },
+      {
+       "text": "keep making good decisions",
+       "strong": true
+      },
+      {
+       "text": " as the situation evolves."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deciding-with-trade-offs-at-scale.a-story-the-overnight-batch-window",
+   "title": "A story: the overnight batch window",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 162,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A data team ran a nightly batch job that had to finish before the business opened at 07:00. Over two years the job grew, and finishing in time became a constant fight. The team had spent months optimising queries, tuning the cluster and buying bigger machines. Each fix bought a few weeks before the job grew again."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A new leader joined and asked a simple question: "
+      },
+      {
+       "text": "\"Why does it need to finish by 07:00?\"",
+       "strong": true
+      },
+      {
+       "text": " It turned out the 07:00 deadline came from a report that a single department read once a morning. The other outputs weren't needed until the afternoon. And the morning report only needed yesterday's sales totals, a tiny fraction of the job."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The team split the job: a small, fast job for the morning report, and the large job, now with all day to run. The \"impossible\" problem dissolved. Nobody had been wrong to optimise; they'd been working inside an "
+      },
+      {
+       "text": "assumption",
+       "strong": true
+      },
+      {
+       "text": " nobody had questioned for years."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deciding-with-trade-offs-at-scale.step-1-identify-the-blinders",
+   "title": "Step 1: identify the blinders",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Blinders",
+       "strong": true
+      },
+      {
+       "text": " are assumptions a team no longer sees, because they've been true (or seemed true) for so long:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"The job must finish by 07:00.\""
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"We have to keep all data for ever.\""
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"Users need real-time updates.\""
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"That system can't be changed.\""
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "People who've worked on a problem for a long time often can't see them. Newcomers and outsiders can. A leader's first move on a stuck problem is to "
+      },
+      {
+       "text": "list the assumptions",
+       "strong": true
+      },
+      {
+       "text": " and ask which are actually requirements and which are habits."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deciding-with-trade-offs-at-scale.step-2-identify-the-key-trade-offs",
+   "title": "Step 2: identify the key trade-offs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most hard problems are hard because they involve "
+      },
+      {
+       "text": "competing goals",
+       "strong": true
+      },
+      {
+       "text": ": speed versus cost, reliability versus feature velocity, consistency versus availability (Lesson 3.6.5). There's no option that maximises everything. Make the trade-offs explicit:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What are we trading off against what?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What would each option cost, and in what currency (money, time, risk, user experience)?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Which goals matter most "
+         },
+         {
+          "text": "right now",
+          "strong": true
+         },
+         {
+          "text": ", and why?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Explaining the trade-offs to the team and stakeholders turns arguments about solutions into discussions about priorities, which are easier to resolve."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deciding-with-trade-offs-at-scale.step-3-decide-then-iterate",
+   "title": "Step 3: decide, then iterate",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 266,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With trade-offs explicit, "
+      },
+      {
+       "text": "decide",
+       "strong": true
+      },
+      {
+       "text": ", with the best information available (Lesson 7.1.4), and say so. Then:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Define how you'll know whether it's working (metrics, signals, Module 7.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Revisit the decision as data comes in, adjusting the balance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Treat the problem as ongoing: \"the CI system\" is never finished; the leader keeps tuning the trade-off between speed, cost and reliability over the years."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The worst option is often "
+      },
+      {
+       "text": "not deciding",
+       "strong": true
+      },
+      {
+       "text": ": waiting for certainty that never arrives, while the team works around the gap."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team has spent months making a nightly job faster to meet a deadline. As a new leader, what's your first step?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Buy bigger machines"
+       }
+      ],
+      [
+       {
+        "text": "Question the assumptions, starting with why the deadline exists and which outputs actually need it"
+       }
+      ],
+      [
+       {
+        "text": "Tell the team to work harder"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The real fix often lies in an unquestioned assumption."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A decision cycle for ambiguous problems. Identify the blinders by listing and questioning assumptions; identify the key trade-offs between competing goals; decide with available data; measure and iterate, returning to question assumptions as conditions change.",
+     "caption": "Question assumptions, expose trade-offs, decide, iterate.",
+     "nodes": [
+      {
+       "id": "b",
+       "label": "Identify blinders",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "question assumptions"
+      },
+      {
+       "id": "t",
+       "label": "Identify trade-offs",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "competing goals"
+      },
+      {
+       "id": "d",
+       "label": "Decide",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "with available data"
+      },
+      {
+       "id": "i",
+       "label": "Measure and iterate",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      }
+     ],
+     "edges": [
+      {
+       "from": "b",
+       "to": "t"
+      },
+      {
+       "from": "t",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "i"
+      },
+      {
+       "from": "i",
+       "to": "b",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Leadership interview questions",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Questions like \"tell me about a hard trade-off you made\" are looking for this pattern: you questioned assumptions, made the trade-offs explicit, decided with incomplete data, measured, and adjusted. Show the reasoning, not just the outcome."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your organisation's CI system is slow and expensive, and teams argue whether to make it faster or cheaper. Describe how you would lead the decision."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "First identify blinders: question assumptions such as \"every test must run on every change\" or \"all tests must run before merge\". Then make the trade-off explicit, quantifying engineer time lost waiting versus machine cost, flakiness and risk of escaped bugs, and agree with stakeholders which matters most now. Decide on a balance (for example, run fast, relevant tests before merge and larger suites after, with caching), define metrics such as wait time, cost per change and escaped defects, and revisit regularly, adjusting as the codebase, costs and team needs change."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deciding-with-trade-offs-at-scale.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Larger leadership scopes bring ambiguous problems with competing goals and no permanent solution."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A leader's job is to keep making good decisions as conditions change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Identify blinders: list the assumptions and question which are real requirements."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Identify the key trade-offs explicitly, so debates become about priorities."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decide with the best available data, measure, and iterate; not deciding is usually the worst choice."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deciding-with-trade-offs-at-scale.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 6 · Always Be Deciding; The Parable of the Airplane; Identify the Blinders; Identify the Key Trade-Offs; Decide, Then Iterate"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
