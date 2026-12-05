@@ -4,13 +4,905 @@
  "track": "part-5",
  "module": "stream-processing",
  "title": "Event sourcing",
- "summary": "",
+ "summary": "Event sourcing stores every change as an immutable, application-level event and derives current state from that log. It records intent rather than just effects, makes history and new views easy, and separates commands, which can be rejected, from events, which are facts.",
  "core": true,
  "order": 166,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1113,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "keeping-systems-in-sync-change-data-capture"
+ ],
+ "sections": [
+  {
+   "id": "event-sourcing.overview",
+   "title": "Event sourcing",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Change data capture (Lesson 5.2.3) takes an ordinary database and "
+      },
+      {
+       "text": "extracts",
+       "strong": true
+      },
+      {
+       "text": " a stream of its changes. The application doesn't know or care; it reads and writes tables as usual. "
+      },
+      {
+       "text": "Event sourcing",
+       "strong": true
+      },
+      {
+       "text": " turns this around: the application "
+      },
+      {
+       "text": "writes events in the first place",
+       "strong": true
+      },
+      {
+       "text": ", and tables (or any other view) are derived from them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The idea comes from the "
+      },
+      {
+       "text": "domain-driven design",
+       "strong": true
+      },
+      {
+       "text": " community. It shares CDC's core insight, that a log of changes is a powerful thing, but applies it at a different level of abstraction."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing.two-kinds-of-log",
+   "title": "Two kinds of log",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 157,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare what each records when a customer adds a tent to their basket and then removes it:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "CDC (low level)"
+       }
+      ],
+      [
+       {
+        "text": "Event sourcing (application level)"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "What's in the log"
+        }
+       ],
+       [
+        {
+         "text": "Row changes: "
+        },
+        {
+         "text": "UPDATE basket_items SET quantity = 0 WHERE …",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Domain events: "
+        },
+        {
+         "text": "ItemAddedToBasket(tent)",
+         "code": true
+        },
+        {
+         "text": ", "
+        },
+        {
+         "text": "ItemRemovedFromBasket(tent)",
+         "code": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Who decides the format"
+        }
+       ],
+       [
+        {
+         "text": "The database's storage format"
+        }
+       ],
+       [
+        {
+         "text": "The application's designers"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Can rows be updated in place?"
+        }
+       ],
+       [
+        {
+         "text": "Yes; the database is mutable, CDC just observes"
+        }
+       ],
+       [
+        {
+         "text": "No; events are "
+        },
+        {
+         "text": "appended",
+         "strong": true
+        },
+        {
+         "text": ", never changed. Updates and deletes are discouraged or forbidden"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Event meaning"
+        }
+       ],
+       [
+        {
+         "text": "\"Row X now has value Y\""
+        }
+       ],
+       [
+        {
+         "text": "\"The user "
+        },
+        {
+         "text": "did",
+         "strong": true
+        },
+        {
+         "text": " something\", in business language"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event sourcing records "
+      },
+      {
+       "text": "intent",
+       "strong": true
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "why",
+       "em": true
+      },
+      {
+       "text": " the state changed, not only "
+      },
+      {
+       "text": "what",
+       "em": true
+      },
+      {
+       "text": " it became. A database row saying the basket is empty doesn't tell you the customer put a tent in and took it out again. The event log does, and that difference is exactly what an analyst or a recommendation system wants to know (\"added then removed\" is a strong signal)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing.why-do-it",
+   "title": "Why do it?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 168,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Debugging and auditing.",
+          "strong": true
+         },
+         {
+          "text": " You can see exactly what happened and in what order. Accounting ledgers have worked this way for centuries: you never erase an entry; mistakes are corrected with new entries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Evolving the application.",
+          "strong": true
+         },
+         {
+          "text": " Need a new feature that requires a new view of the data? Write a new consumer that "
+         },
+         {
+          "text": "replays",
+          "strong": true
+         },
+         {
+          "text": " the event history into the shape it needs. The events weren't designed for that feature, but because they record what happened, they usually contain what you need."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoiding update anomalies.",
+          "strong": true
+         },
+         {
+          "text": " Application bugs that would overwrite data in place are harder to make when the only operation is \"append an event\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rich history for analytics",
+          "strong": true
+         },
+         {
+          "text": " without a separate audit table."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event sourcing can be implemented with any database, but specialised stores exist too, such as "
+      },
+      {
+       "text": "EventStoreDB",
+       "strong": true
+      },
+      {
+       "text": ", and log-based brokers like Kafka are often used as the event log."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is an event log often more useful for analysis than the current state in a database?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It's smaller"
+       }
+      ],
+      [
+       {
+        "text": "It records what users actually did and why state changed, including actions later undone, which the current state hides"
+       }
+      ],
+      [
+       {
+        "text": "It uses SQL"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Current state loses history; events preserve intent, like \"added then removed\"."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing.deriving-current-state",
+   "title": "Deriving current state",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 212,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A user looking at their basket doesn't want the history; they want the "
+      },
+      {
+       "text": "current contents",
+       "strong": true
+      },
+      {
+       "text": ". So applications that use event sourcing must "
+      },
+      {
+       "text": "transform the log of events into application state",
+       "strong": true
+      },
+      {
+       "text": " suitable for display. Any logic is allowed in that conversion, with one rule: it must be "
+      },
+      {
+       "text": "deterministic",
+       "strong": true
+      },
+      {
+       "text": ", so replaying the same events always yields the same state."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "state = empty_basket\nfor event in log_for(basket_551):\n    state = apply(state, event)        # deterministic\n# ItemAdded(tent) → {tent}\n# ItemAdded(stove) → {tent, stove}\n# ItemRemoved(tent) → {stove}"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Like CDC, replaying the log lets you reconstruct the current state. But "
+      },
+      {
+       "text": "log compaction",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.2.3) works differently:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In CDC, each change event for a record is usually the "
+         },
+         {
+          "text": "entire new version",
+          "strong": true
+         },
+         {
+          "text": " of it, so the latest event for a key fully determines its state; older events for that key can be discarded."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In event sourcing, events describe "
+         },
+         {
+          "text": "user actions",
+          "strong": true
+         },
+         {
+          "text": ", not resulting states. Later events typically "
+         },
+         {
+          "text": "don't override",
+          "strong": true
+         },
+         {
+          "text": " earlier ones (\"added stove\" doesn't replace \"added tent\"). You need the "
+         },
+         {
+          "text": "full history",
+          "strong": true
+         },
+         {
+          "text": " to reconstruct the final state, so compaction isn't possible in the same way."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replaying years of events on every read would be slow, so applications usually store "
+      },
+      {
+       "text": "snapshots",
+       "strong": true
+      },
+      {
+       "text": " of the current state derived from the log, and on startup load the latest snapshot and replay only the events after it. The snapshot is purely a "
+      },
+      {
+       "text": "performance optimisation",
+       "strong": true
+      },
+      {
+       "text": ": the source of truth remains the event log, and you could always rebuild from scratch."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Commands from users are validated. Valid ones are recorded as events in an append-only event log. Projections replay the log to build current state, such as the basket view and an analytics table, with periodic snapshots to speed up rebuilding.",
+     "caption": "Commands become events; projections derive state from the log.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User action",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "command"
+      },
+      {
+       "id": "v",
+       "label": "Validate",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "accept or reject"
+      },
+      {
+       "id": "log",
+       "label": "Event log",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "append-only facts"
+      },
+      {
+       "id": "b",
+       "label": "Basket view",
+       "kind": "db",
+       "row": 0,
+       "col": 3,
+       "note": "current state"
+      },
+      {
+       "id": "a",
+       "label": "Analytics view",
+       "kind": "store",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "s",
+       "label": "Snapshots",
+       "kind": "cache",
+       "row": 1,
+       "col": 3,
+       "note": "speed up replay"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "v"
+      },
+      {
+       "from": "v",
+       "to": "log",
+       "label": "event"
+      },
+      {
+       "from": "log",
+       "to": "b"
+      },
+      {
+       "from": "log",
+       "to": "a"
+      },
+      {
+       "from": "log",
+       "to": "s",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing.commands-vs-events",
+   "title": "Commands vs events",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 381,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event sourcing draws a careful line between "
+      },
+      {
+       "text": "commands",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "events",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "command",
+          "strong": true
+         },
+         {
+          "text": " is a "
+         },
+         {
+          "text": "request",
+          "strong": true
+         },
+         {
+          "text": " from a user: \"reserve seat 14C\", \"add the tent to my basket\". It hasn't happened yet, and it "
+         },
+         {
+          "text": "might be refused",
+          "strong": true
+         },
+         {
+          "text": ": the seat may be gone, the item out of stock."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The application "
+         },
+         {
+          "text": "validates",
+          "strong": true
+         },
+         {
+          "text": " the command. Only after the application checks it and accepts it does it turn into an "
+         },
+         {
+          "text": "event",
+          "strong": true
+         },
+         {
+          "text": ": recorded permanently, never changed, a "
+         },
+         {
+          "text": "fact",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Take a seat booking. The application checks that the name or seat isn't taken (Lesson 3.6.3). If the check passes, it generates an event such as "
+      },
+      {
+       "text": "SeatReserved(14C, user 4821)",
+       "code": true
+      },
+      {
+       "text": ". That event states that a valid reservation was made."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From that moment the booking is "
+      },
+      {
+       "text": "part of history",
+       "strong": true
+      },
+      {
+       "text": ". Even if the customer later changes their mind and cancels, it remains true that they held the seat earlier. The cancellation is a "
+      },
+      {
+       "text": "separate event",
+       "strong": true
+      },
+      {
+       "text": " added later, not an erasure."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's why downstream consumers "
+      },
+      {
+       "text": "can't say no",
+       "strong": true
+      },
+      {
+       "text": " to an event. When they see it, it's already permanently in the log, and other consumers may have acted on it. So all "
+      },
+      {
+       "text": "checking happens up front",
+       "strong": true
+      },
+      {
+       "text": ", before anything is written: for example, one serializable transaction that verifies the seat is free and appends the event together."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The other option is a "
+      },
+      {
+       "text": "two-step",
+       "strong": true
+      },
+      {
+       "text": " flow: record a "
+      },
+      {
+       "text": "provisional hold",
+       "strong": true
+      },
+      {
+       "text": ", then a later "
+      },
+      {
+       "text": "confirmed",
+       "strong": true
+      },
+      {
+       "text": " (or rejected) event once checks complete. Lesson 5.3.6 shows how that allows checking to happen asynchronously."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Event sourcing",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Recording intent as immutable events gives a full history, easy new views by replay, and natural auditing. The costs: designing and evolving event schemas carefully, deriving and snapshotting state, no simple compaction, and doing all validation before an event is written."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user requests to buy the last concert ticket, and a downstream consumer later discovers the ticket was already sold. What went wrong in event-sourcing terms, and how should it be designed?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The request (a command) was turned into an event without being properly validated first. Once an event is in the log it's a fact, so consumers can't reject it. The availability check must happen synchronously before the event is written (for example, in a transaction that checks stock and appends the event atomically), or the flow must use a tentative-reservation event followed by a separate confirmation or rejection event."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 92,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event sourcing stores all changes as immutable, application-level events and derives state from them; CDC extracts low-level changes from a mutable database."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Events capture intent (what users did), which helps debugging, auditing, analytics and building new features by replay."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Current state is derived deterministically by replaying events; snapshots speed this up but the log stays the source of truth."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event-sourced logs can't be compacted like CDC logs, because later events don't replace earlier ones."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commands are requests that may be rejected; once validated, they become events, which are facts consumers can't reject."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 11 · Event Sourcing; Deriving current state from the event log; Commands and events · pp. 457–459"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

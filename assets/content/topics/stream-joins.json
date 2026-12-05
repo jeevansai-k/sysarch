@@ -4,13 +4,953 @@
  "track": "part-5",
  "module": "stream-processing",
  "title": "Stream joins",
- "summary": "",
+ "summary": "Streams can be joined with other streams within a time window, enriched from a local copy of a table kept fresh by CDC, or joined table-to-table to maintain a materialised view. All three keep state in the processor, and because inputs change over time, joins on streams are inherently time-dependent.",
  "core": false,
  "order": 170,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1209,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "reasoning-about-time-and-windows",
+  "reduce-side-joins-grouping-skew"
+ ],
+ "sections": [
+  {
+   "id": "stream-joins.overview",
+   "title": "Stream joins",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 41,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lessons 5.1.4 and 5.1.5 showed how batch jobs join whole datasets. Streams need joins too, but with a twist: "
+      },
+      {
+       "text": "new events keep arriving",
+       "strong": true
+      },
+      {
+       "text": ", so a join is never finished. Three kinds of stream join cover most needs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stream-joins.1-streamstream-join-window-join",
+   "title": "1. Stream–stream join (window join)",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 171,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A website shows "
+      },
+      {
+       "text": "search results",
+       "strong": true
+      },
+      {
+       "text": "; some get "
+      },
+      {
+       "text": "clicked",
+       "strong": true
+      },
+      {
+       "text": ". You want the "
+      },
+      {
+       "text": "click-through rate",
+       "strong": true
+      },
+      {
+       "text": " per query, and to analyse which results were clicked. You have two streams:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search events",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "(search_id, user_id, query, results, timestamp)",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Click events",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "(search_id, clicked_result, timestamp)",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Join them on "
+      },
+      {
+       "text": "search_id",
+       "code": true
+      },
+      {
+       "text": ". The problem: a click may come seconds after the search, or minutes, or never (the user gave up). And the two events may even arrive "
+      },
+      {
+       "text": "out of order",
+       "strong": true
+      },
+      {
+       "text": " if they travel through different paths."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the processor keeps "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Index all searches from, say, the "
+         },
+         {
+          "text": "last hour",
+          "strong": true
+         },
+         {
+          "text": " by "
+         },
+         {
+          "text": "search_id",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a click arrives, look up its search; if found, emit "
+         },
+         {
+          "text": "(search, click)",
+          "code": true
+         },
+         {
+          "text": ". Also index the click, in case its search arrives later."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a search's window "
+         },
+         {
+          "text": "expires",
+          "strong": true
+         },
+         {
+          "text": " without a click, emit an event saying it was "
+         },
+         {
+          "text": "not clicked",
+          "strong": true
+         },
+         {
+          "text": " (that's what you need to compute click-through rates)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Search events and click events both flow into a stream processor that keeps the last hour of each, indexed by search ID. When a matching pair is found, it emits a joined search-and-click event. When a search expires with no click, it emits a search-not-clicked event.",
+     "caption": "Keep a window of each stream as state; emit matches and expirations.",
+     "nodes": [
+      {
+       "id": "s",
+       "label": "Search events",
+       "kind": "queue",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "c",
+       "label": "Click events",
+       "kind": "queue",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "p",
+       "label": "Join operator",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "state: last hour by search_id"
+      },
+      {
+       "id": "m",
+       "label": "Clicked: (search, click)",
+       "kind": "store",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "n",
+       "label": "Not clicked (expired)",
+       "kind": "store",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "p"
+      },
+      {
+       "from": "c",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "m"
+      },
+      {
+       "from": "p",
+       "to": "n",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why not just embed search details in the click event? That gives information about "
+      },
+      {
+       "text": "clicked",
+       "strong": true
+      },
+      {
+       "text": " searches only; to measure the "
+      },
+      {
+       "text": "rate",
+       "strong": true
+      },
+      {
+       "text": ", you need the unclicked ones too."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stream-joins.2-streamtable-join-stream-enrichment",
+   "title": "2. Stream–table join (stream enrichment)",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 275,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A stream of "
+      },
+      {
+       "text": "purchase events",
+       "strong": true
+      },
+      {
+       "text": " contains only "
+      },
+      {
+       "text": "user_id",
+       "code": true
+      },
+      {
+       "text": ". Downstream, you want the user's "
+      },
+      {
+       "text": "country and loyalty tier",
+       "strong": true
+      },
+      {
+       "text": ". That's a join between a "
+      },
+      {
+       "text": "stream",
+       "strong": true
+      },
+      {
+       "text": " (purchases) and a "
+      },
+      {
+       "text": "table",
+       "strong": true
+      },
+      {
+       "text": " (user profiles), a process called "
+      },
+      {
+       "text": "enriching",
+       "strong": true
+      },
+      {
+       "text": " the events."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The naive way: for each event, query the user database. Like the batch case in Lesson 5.1.4, that's slow (a network round trip per event) and risks "
+      },
+      {
+       "text": "overloading",
+       "strong": true
+      },
+      {
+       "text": " the database."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The better way: keep a "
+      },
+      {
+       "text": "local copy",
+       "strong": true
+      },
+      {
+       "text": " of the user table "
+      },
+      {
+       "text": "inside the stream processor",
+       "strong": true
+      },
+      {
+       "text": " (in an in-memory hash table if small, or an index on local disk). Then each enrichment is a local lookup with no network call. This is like the broadcast or partitioned hash joins of Lesson 5.1.5."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The difference from batch: the user table "
+      },
+      {
+       "text": "changes over time",
+       "strong": true
+      },
+      {
+       "text": ". In batch, a snapshot taken at the start is fine for the whole job; a stream processor may run for months while the table keeps changing. So the local copy must be kept "
+      },
+      {
+       "text": "up to date",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "change data capture",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.2.3) does exactly that: the processor subscribes to the user table's changelog as well as the purchase stream."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So a stream–table join is really a "
+      },
+      {
+       "text": "join of two streams",
+       "strong": true
+      },
+      {
+       "text": ": the activity stream and the profile changelog. Compared with the search–click join, the windows are lopsided: the profile changelog is kept "
+      },
+      {
+       "text": "forever",
+       "strong": true
+      },
+      {
+       "text": " (only the newest version of each user matters), while the purchase stream needs "
+      },
+      {
+       "text": "no window",
+       "strong": true
+      },
+      {
+       "text": " at all."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How does a stream processor enrich events with user profile data without querying the database for each event?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It caches the first value forever"
+       }
+      ],
+      [
+       {
+        "text": "It keeps a local copy of the profile table and keeps it current by consuming the table's change data capture stream"
+       }
+      ],
+      [
+       {
+        "text": "It asks the producer to include the profile"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A local, CDC-maintained copy makes each lookup local while still reflecting profile changes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stream-joins.3-tabletable-join-materialised-view-maintenance",
+   "title": "3. Table–table join (materialised view maintenance)",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 159,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Recall the social feed from Lesson 4.5.3: each user has a "
+      },
+      {
+       "text": "home timeline cache",
+       "strong": true
+      },
+      {
+       "text": ", the posts of everyone they follow. Maintaining it means reacting to several kinds of events:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A user "
+         },
+         {
+          "text": "posts",
+          "strong": true
+         },
+         {
+          "text": ": add it to the timelines of all their followers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A user "
+         },
+         {
+          "text": "deletes",
+          "strong": true
+         },
+         {
+          "text": " a post: remove it from those timelines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "User A "
+         },
+         {
+          "text": "follows",
+          "strong": true
+         },
+         {
+          "text": " B: add B's recent posts to A's timeline."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "unfollows",
+          "strong": true
+         },
+         {
+          "text": " B: remove B's posts from A's timeline."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To do this, the processor needs a database of "
+      },
+      {
+       "text": "posts",
+       "strong": true
+      },
+      {
+       "text": " (by author) and a database of "
+      },
+      {
+       "text": "follow relationships",
+       "strong": true
+      },
+      {
+       "text": " (who follows whom). It's effectively maintaining a "
+      },
+      {
+       "text": "materialised view",
+       "strong": true
+      },
+      {
+       "text": " of a query that joins two tables:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELECT subs.reader_id               AS timeline_owner,\n       collect(p ORDER BY p.created_at DESC) AS timeline\nFROM   subscriptions AS subs\nJOIN   posts AS p ON p.author_id = subs.author_id\nGROUP  BY subs.reader_id"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The two "
+      },
+      {
+       "text": "streams",
+       "strong": true
+      },
+      {
+       "text": " are the changelogs of the two tables. As either input changes, the view is updated incrementally. In calculus terms (Lesson 5.2.5), it's like the "
+      },
+      {
+       "text": "product rule",
+       "strong": true
+      },
+      {
+       "text": ": a change in posts is joined with the current follows, and a change in follows is joined with the current posts."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stream-joins.joins-depend-on-time",
+   "title": "Joins depend on time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 439,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All three joins have something in common: the processor maintains "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": " (search events, a profile table, posts and follows) based on one input, and queries that state on messages from the other."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So "
+      },
+      {
+       "text": "which events arrive first",
+       "strong": true
+      },
+      {
+       "text": " changes the answer. Did the user change their country "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "after",
+       "strong": true
+      },
+      {
+       "text": " the purchase? If events from different streams happen around the same time, in which order are they processed? Within one partition, order is preserved; across different streams or partitions there's usually "
+      },
+      {
+       "text": "no ordering guarantee",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That leads to a subtle question: when the joined state keeps changing, "
+      },
+      {
+       "text": "as of when",
+       "strong": true
+      },
+      {
+       "text": " should the join look it up?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Take an international shop that reports revenue in euros. A stream of "
+      },
+      {
+       "text": "orders",
+       "strong": true
+      },
+      {
+       "text": " in local currencies is joined with a table of "
+      },
+      {
+       "text": "exchange rates",
+       "strong": true
+      },
+      {
+       "text": ", which changes every few minutes. An order placed in yen at 09:14 should be converted at the rate "
+      },
+      {
+       "text": "in force at 09:14",
+       "strong": true
+      },
+      {
+       "text": ", not at whatever the rate happens to be when the job processes it, and certainly not at today's rate if you're reprocessing last year's orders after a bug fix."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If nothing pins down the relative order of rate updates and orders, the join is "
+      },
+      {
+       "text": "non-deterministic",
+       "strong": true
+      },
+      {
+       "text": ": run the same job twice over the same input and the interleaving, and so the totals, may differ."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data warehouses have long had a name for data like these rates: a "
+      },
+      {
+       "text": "slowly changing dimension (SCD)",
+       "strong": true
+      },
+      {
+       "text": ". The usual cure is to give "
+      },
+      {
+       "text": "every version",
+       "strong": true
+      },
+      {
+       "text": " of the record its own "
+      },
+      {
+       "text": "identifier",
+       "strong": true
+      },
+      {
+       "text": ". Each time the yen rate changes, the new rate gets a new ID; each order records the ID of the rate it was priced with. The join then always finds the same version, deterministically. The price: you can no longer compact the table down to the latest value per key, because old versions must be kept."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Point-in-time correctness in joins",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Joining with \"whatever the table says now\" is simple but gives different answers on reprocessing and can attach the wrong historical facts. Versioned records (slowly changing dimensions) make joins deterministic and historically correct, at the cost of keeping every version."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A revenue job joins foreign-currency orders with an exchange-rate table. After a bug fix, it reprocesses last year's orders and produces different euro totals than before. Why, and how can the design prevent it?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The join used the exchange rates current at processing time, not at order time, and the interleaving of rate changes with orders can differ on each run, so results are non-deterministic. Give each rate version its own ID (a slowly changing dimension) and record the version ID with each order, so reprocessing joins against the rate that applied when the order was placed."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stream-joins.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 100,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stream–stream (window) joins keep recent events from both sides as state, emit matches, and emit expirations (e.g. searches not clicked)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stream–table joins (enrichment) keep a local copy of the table, kept current with CDC; effectively a join with a changelog whose window reaches back to the beginning."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Table–table joins maintain materialised views (like home timelines) by reacting to changelogs of both tables."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All stream joins keep state, so event order matters; without cross-stream ordering, joins can be non-deterministic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Slowly changing dimensions (versioned records with IDs) make point-in-time joins deterministic at the cost of keeping all versions."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stream-joins.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 24,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 11 · Stream Joins; Stream-stream join (window join); Stream-table join (stream enrichment); Table-table join (materialized view maintenance); Time-dependence of joins · pp. 472–477"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

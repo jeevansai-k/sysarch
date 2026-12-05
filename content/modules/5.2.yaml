@@ -1,0 +1,69 @@
+summary: |
+  **Transmitting events:** streams are unbounded, immutable, timestamped events. Systems differ in handling fast producers (drop, buffer, backpressure) and crashes (durability). Direct messaging is fast but lossy; brokers queue and redeliver; load balancing plus redelivery can reorder.
+
+  **Logs:** Kafka-style brokers keep a partitioned, replicated, append-only log; consumers track offsets, ordering holds per partition, parallelism is capped by partitions, and replay is possible within retention.
+
+  **Databases and streams:** dual writes drift; change data capture streams the database's ordered changes to caches, indexes and warehouses (snapshots or compacted topics to bootstrap). Event sourcing stores validated, immutable domain events; state is derived; commands can fail, events can't. State is the integral of events; CQRS derives many views; deletion needs excision.
+
+  **Processing:** CEP, analytics over windows, materialised views, search on streams. Event time vs processing time; stragglers, watermarks and clock correction; tumbling, hopping, sliding and session windows. Joins: window, enrichment (CDC-fed local table), table–table; versioned records for determinism. Exactly-once via micro-batches or checkpoints, framework transactions, idempotent writes and recoverable state.
+quiz:
+  - q: What does backpressure do?
+    options: [Drops messages, Blocks producers until consumers catch up, Duplicates messages, Encrypts streams]
+    answer: 1
+    why: It's flow control, as in TCP.
+    lesson: 5.2.1
+  - q: Why can load balancing with redelivery reorder messages?
+    options: [Brokers sort randomly, A crashed consumer's message is redelivered to another consumer already handling later messages, Producers send out of order, Logs are unordered]
+    answer: 1
+    why: Redelivery inserts an older message after newer ones.
+    lesson: 5.2.1
+  - q: In a log-based broker, what limits how many consumers in a group do useful work?
+    options: [Disk size, The number of partitions, The number of producers, The retention period]
+    answer: 1
+    why: Whole partitions are assigned to consumers.
+    lesson: 5.2.2
+  - q: Why can log-based brokers replay old messages?
+    options: [They copy messages twice, Reading doesn't delete; consumers can move their offsets back, They use snapshots, Producers resend]
+    answer: 1
+    why: Consumption is non-destructive within the retention window.
+    lesson: 5.2.2
+  - q: What problem does change data capture solve compared with dual writes?
+    options: [It encrypts data, Every derived system applies changes in the database's single order, so they converge, It avoids the database, It removes lag]
+    answer: 1
+    why: Without one shared order, dual writes can leave systems permanently different.
+    lesson: 5.2.3
+  - q: In event sourcing, what distinguishes a command from an event?
+    options: [Size, A command may be rejected; an event is an accepted, immutable fact, Events come first, Commands are stored forever]
+    answer: 1
+    why: Validation happens before a command becomes an event.
+    lesson: 5.2.4
+  - q: What is CQRS?
+    options: [A consensus protocol, Writing to an event log and reading from separately derived views, A compression scheme, A window type]
+    answer: 1
+    why: Write and read models are separated.
+    lesson: 5.2.5
+  - q: How does complex event processing treat queries and data?
+    options: [Same as a database, Queries are stored long-term and events flow past them, Both are transient, Data is indexed by queries]
+    answer: 1
+    why: The roles are reversed relative to a database.
+    lesson: 5.2.6
+  - q: A job restarts after an outage. Which windowing makes the backlog look like a traffic spike?
+    options: [Event-time windows, Processing-time windows, Session windows, None]
+    answer: 1
+    why: Processing time records when events were handled, not when they happened.
+    lesson: 5.2.7
+  - q: Which window type groups a user's activity until a period of inactivity?
+    options: [Tumbling, Hopping, Sliding, Session]
+    answer: 3
+    why: Session windows have variable length ending after a gap.
+    lesson: 5.2.7
+  - q: How does a stream–table join keep its local table current?
+    options: [Reloads it daily, Consumes the table's change data capture stream, Queries the database per event, It doesn't]
+    answer: 1
+    why: The CDC changelog updates the processor's local copy.
+    lesson: 5.2.8
+  - q: How can a stream job make database counter updates idempotent?
+    options: [Use bigger batches, Store the input offset with each write and skip already-applied offsets, Disable retries, Use processing time]
+    answer: 1
+    why: Replays then have no additional effect.
+    lesson: 5.2.9

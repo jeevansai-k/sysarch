@@ -4,13 +4,913 @@
  "track": "part-5",
  "module": "stream-processing",
  "title": "What stream processing is used for",
- "summary": "",
+ "summary": "A stream processor consumes streams and produces derived streams or state. Uses include monitoring and fraud detection with complex event processing, continuous analytics with windows and approximate algorithms, maintaining materialised views, searching streams with stored queries, and message passing between services.",
  "core": false,
  "order": 168,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1213,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "state-streams-and-immutability"
+ ],
+ "sections": [
+  {
+   "id": "what-stream-processing-is-used-for.overview",
+   "title": "What stream processing is used for",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The first half of this module was about where streams come from and how they travel. Now the interesting part: what happens to the events once they arrive?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-stream-processing-is-used-for.three-destinations",
+   "title": "Three destinations",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 189,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Broadly, an event stream ends up in one of three places:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A datastore.",
+          "strong": true
+         },
+         {
+          "text": " Events are written into a database, cache, search index or warehouse, where others can query them. Lesson 5.2.3's CDC pipelines are this case."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A person.",
+          "strong": true
+         },
+         {
+          "text": " Events become an alert, a push notification, or a live chart on a dashboard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Another stream.",
+          "strong": true
+         },
+         {
+          "text": " Events are filtered, transformed, joined or aggregated into new streams, often through several stages, which eventually land in 1 or 2."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Code doing the third thing is a "
+      },
+      {
+       "text": "stream processor",
+       "strong": true
+      },
+      {
+       "text": " (also called an operator or a job). It's a cousin of the Unix tools and MapReduce jobs from Module 5.1: it reads its inputs without modifying them and appends results somewhere else. Partitioning and parallelism work much as in batch, and simple per-record steps (parse, filter, enrich) are identical."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What changes is that "
+      },
+      {
+       "text": "the input never ends",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "You can't "
+         },
+         {
+          "text": "sort",
+          "strong": true
+         },
+         {
+          "text": " an infinite input, so sort-merge joins are out; stream joins work differently (Lesson 5.2.8)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "You can't recover from a crash by "
+         },
+         {
+          "text": "starting over",
+          "strong": true
+         },
+         {
+          "text": ": a job may have been running for months. Fault tolerance needs new tricks (Lesson 5.2.9)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-stream-processing-is-used-for.watching-for-trouble-monitoring-and-alerting",
+   "title": "Watching for trouble: monitoring and alerting",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 233,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The oldest use is keeping watch and raising a flag when something happens:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A bank flags a card whose spending pattern suddenly looks nothing like its owner's."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A trading system reacts to price movements according to rules."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A factory notices a machine's vibration readings drifting towards failure."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A security team spots a burst of suspicious logins."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These need more than single-event checks. They look for "
+      },
+      {
+       "text": "combinations",
+       "strong": true
+      },
+      {
+       "text": " of events over time."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Complex event processing (CEP)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Complex event processing",
+       "strong": true
+      },
+      {
+       "text": " is a family of tools, around since the 1990s, built exactly for that: you describe a "
+      },
+      {
+       "text": "pattern of events",
+       "strong": true
+      },
+      {
+       "text": ", much as a regular expression describes a pattern of characters, and the engine tells you when it occurs."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Patterns are written in a SQL-like language or a visual editor. The engine compiles them into "
+      },
+      {
+       "text": "state machines",
+       "strong": true
+      },
+      {
+       "text": ", runs every incoming event through them, and when a pattern completes, emits a new, higher-level "
+      },
+      {
+       "text": "complex event",
+       "strong": true
+      },
+      {
+       "text": " describing the match."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "-- Flag: 3+ failed logins for one account within 2 minutes,\n-- then a successful login from a country never seen before.\nPATTERN (fail{3,} success_new_country)\nWITHIN 2 MINUTES\nPARTITION BY account_id"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notice the inversion compared with a database. A database keeps "
+      },
+      {
+       "text": "data",
+       "strong": true
+      },
+      {
+       "text": " for a long time and runs each "
+      },
+      {
+       "text": "query",
+       "strong": true
+      },
+      {
+       "text": " once. A CEP engine keeps "
+      },
+      {
+       "text": "queries",
+       "strong": true
+      },
+      {
+       "text": " for a long time and lets each piece of "
+      },
+      {
+       "text": "data",
+       "strong": true
+      },
+      {
+       "text": " flow past them once. Products in this space include Esper, Apama, TIBCO StreamBase and IBM's streams tooling; Flink ships a CEP library."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How does complex event processing differ from a normal database query?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "CEP queries are faster"
+       }
+      ],
+      [
+       {
+        "text": "CEP stores queries long-term and lets events flow past them, whereas databases store data and run transient queries"
+       }
+      ],
+      [
+       {
+        "text": "CEP doesn't use patterns"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The roles of data and query are reversed: queries persist, data streams through."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-stream-processing-is-used-for.measuring-as-you-go-stream-analytics",
+   "title": "Measuring as you go: stream analytics",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 190,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Where CEP hunts for specific sequences, "
+      },
+      {
+       "text": "stream analytics",
+       "strong": true
+      },
+      {
+       "text": " computes "
+      },
+      {
+       "text": "numbers",
+       "strong": true
+      },
+      {
+       "text": " over many events:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rates",
+          "strong": true
+         },
+         {
+          "text": ": checkouts per minute, errors per second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rolling statistics",
+          "strong": true
+         },
+         {
+          "text": ": the average or 99th-percentile latency over the last five minutes (Lesson 1.1.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Comparisons",
+          "strong": true
+         },
+         {
+          "text": ": this hour vs the same hour last week, to spot unusual spikes or dips."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The period you aggregate over is a "
+      },
+      {
+       "text": "window",
+       "strong": true
+      },
+      {
+       "text": ", covered in detail in Lesson 5.2.7. A few minutes is typical: long enough to iron out random noise, short enough to notice real changes quickly."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When counting distinct users or tracking percentiles over millions of keys, exact answers can need a lot of memory. Stream analytics therefore often uses "
+      },
+      {
+       "text": "probabilistic data structures",
+       "strong": true
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "HyperLogLog",
+       "strong": true
+      },
+      {
+       "text": " to estimate how many distinct items have been seen, "
+      },
+      {
+       "text": "Bloom filters",
+       "strong": true
+      },
+      {
+       "text": " to test \"have I seen this before?\", and sketches for percentiles. They trade a small, bounded error for a big memory saving. That's an optimisation choice, not something inherent to streaming: exact stream processing is entirely possible."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Popular frameworks for this work include Apache "
+      },
+      {
+       "text": "Flink",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Kafka Streams",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Spark Structured Streaming",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "Samza",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "Storm",
+       "strong": true
+      },
+      {
+       "text": ", plus managed services such as Google Cloud Dataflow and Azure Stream Analytics."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-stream-processing-is-used-for.keeping-derived-data-current-materialised-views",
+   "title": "Keeping derived data current: materialised views",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 121,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every pipeline in Lesson 5.2.3, where a change stream keeps a search index or cache up to date, is a special case of maintaining a "
+      },
+      {
+       "text": "materialised view",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 2.2.10): a precomputed, query-friendly copy of some data that's updated whenever the source changes. An event-sourced application's current state (Lesson 5.2.4) is one too."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The difference from analytics is the window. A view of \"current product prices\" can't consider only the last five minutes of events; it needs the effect of "
+      },
+      {
+       "text": "every event ever",
+       "strong": true
+      },
+      {
+       "text": ", or at least the latest per key after compaction. Its window, in effect, reaches back to the beginning. Kafka Streams and Samza were designed with this in mind, building on Kafka's compacted topics."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-stream-processing-is-used-for.searching-a-stream",
+   "title": "Searching a stream",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 184,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sometimes you want to know when a "
+      },
+      {
+       "text": "single",
+       "strong": true
+      },
+      {
+       "text": " new item matches a complicated search:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A PR team wants to hear the moment any news article mentions their company or product."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A home buyer wants an alert as soon as a listing appears that matches their saved search: two bedrooms, near a station, under a price limit."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ordinary search indexes documents and then runs queries against them. Stream search does the opposite: "
+      },
+      {
+       "text": "store the queries",
+       "strong": true
+      },
+      {
+       "text": ", then run each new document through them. Elasticsearch's "
+      },
+      {
+       "text": "percolator",
+       "strong": true
+      },
+      {
+       "text": " works this way. With millions of saved searches, the queries themselves can be indexed so each new document is only tested against the plausible candidates."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A property site wants to alert users the moment a new listing matches their saved search. Which stream processing pattern is this, and how is it implemented?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Search on streams. The users' saved searches are stored as queries (possibly indexed themselves), and each new listing event is matched against them as it arrives, for example with Elasticsearch's percolator. Matching listings trigger notifications. The roles are reversed compared with ordinary search: queries persist and documents flow past."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-stream-processing-is-used-for.what-doesnt-usually-count-actor-messaging",
+   "title": "What doesn't usually count: actor messaging",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Actor frameworks and other message-passing systems (Lesson 2.3.7) also send events around, but they're normally considered a different thing:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Actor frameworks"
+       }
+      ],
+      [
+       {
+        "text": "Stream processing"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Main purpose"
+        }
+       ],
+       [
+        {
+         "text": "Structuring concurrent, distributed program logic"
+        }
+       ],
+       [
+        {
+         "text": "Managing and transforming data"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Messages"
+        }
+       ],
+       [
+        {
+         "text": "Usually transient, sent to one recipient"
+        }
+       ],
+       [
+        {
+         "text": "Durable logs with many subscribers"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Communication shape"
+        }
+       ],
+       [
+        {
+         "text": "Any pattern, including request–reply cycles"
+        }
+       ],
+       [
+        {
+         "text": "Usually an acyclic pipeline: each stream is produced by one known job from known inputs"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's overlap at the edges. Storm's \"distributed RPC\" lets a user query be spread over nodes that are also processing streams, and you can build stream processing on actors, but without durable messages and retries you lose fault tolerance."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Exact vs approximate stream analytics",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Probabilistic structures (Bloom filters, HyperLogLog, percentile sketches) let stream jobs track huge numbers of keys in little memory, at the cost of small, bounded errors. When exact answers matter (billing, payments), use exact state and accept the memory cost."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-stream-processing-is-used-for.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 92,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Streams end up in datastores, in front of people, or as new streams produced by stream processors."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Infinite input rules out sorting and restart-from-scratch recovery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitoring and alerting often use complex event processing: stored patterns, state machines, emitted complex events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stream analytics computes rates, rolling statistics and comparisons over windows, sometimes with probabilistic structures."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Maintaining materialised views needs the effect of all events, not a recent window."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stream search stores queries and matches each new document against them (percolator)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Actor messaging is about program structure with transient messages, not durable data pipelines."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-stream-processing-is-used-for.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 27,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 11 · Processing Streams; Uses of Stream Processing; Complex event processing; Stream analytics; Maintaining materialized views; Search on streams; Message passing and RPC · pp. 464–468"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

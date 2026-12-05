@@ -4,13 +4,998 @@
  "track": "part-5",
  "module": "stream-processing",
  "title": "Messaging systems: brokers, fan-out, acks",
- "summary": "",
+ "summary": "A stream is an unbounded series of small, timestamped events. Moving them from producers to consumers raises two questions, what happens when producers outpace consumers and what happens when nodes crash. Answers range from direct UDP and webhooks to message brokers with load balancing, fan-out, acknowledgements and redelivery.",
  "core": true,
  "order": 163,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1299,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "high-level-apis-and-languages",
+  "services-rest-rpc-and-their-pitfalls-message"
+ ],
+ "sections": [
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.overview",
+   "title": "Messaging systems: brokers, fan-out, acks",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batch processing (Module 5.1) quietly assumes the input "
+      },
+      {
+       "text": "ends",
+       "strong": true
+      },
+      {
+       "text": ". Real activity doesn't: orders, clicks, card payments and sensor readings keep coming. You can fake an end by chopping time into slices (\"process yesterday tonight\"), but then every answer is a day old. To react within seconds, process each piece of data "
+      },
+      {
+       "text": "as it arrives",
+       "strong": true
+      },
+      {
+       "text": ". That's "
+      },
+      {
+       "text": "stream processing",
+       "strong": true
+      },
+      {
+       "text": ", and this module is about it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.vocabulary",
+   "title": "Vocabulary",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 140,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An "
+         },
+         {
+          "text": "event",
+          "strong": true
+         },
+         {
+          "text": " is one small, self-contained record of something that "
+         },
+         {
+          "text": "happened",
+          "strong": true
+         },
+         {
+          "text": ", usually with a "
+         },
+         {
+          "text": "timestamp",
+          "strong": true
+         },
+         {
+          "text": ": \"basket 551 gained item 7731 at 09:14:03\", \"thermostat 17 read 21.4 °C\", \"payment 9915 declined\". Events describe the past, so they're "
+         },
+         {
+          "text": "immutable",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "producer",
+          "strong": true
+         },
+         {
+          "text": " (publisher) creates events; a "
+         },
+         {
+          "text": "consumer",
+          "strong": true
+         },
+         {
+          "text": " (subscriber) processes them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Related events form a "
+         },
+         {
+          "text": "topic",
+          "strong": true
+         },
+         {
+          "text": " or "
+         },
+         {
+          "text": "stream",
+          "strong": true
+         },
+         {
+          "text": ", roughly what a file or directory name is to a batch job."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Events can be encoded any way you like (JSON, Avro, Protocol Buffers; Module 2.3)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why not just insert events into a database table and have consumers "
+      },
+      {
+       "text": "poll",
+       "strong": true
+      },
+      {
+       "text": " it? It works, but polling every few milliseconds to get low latency is wasteful, since most polls find nothing new. What you want is for consumers to be "
+      },
+      {
+       "text": "told",
+       "strong": true
+      },
+      {
+       "text": " when something arrives. Databases traditionally weren't good at that, so dedicated messaging tools emerged."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.two-questions-every-messaging-system-must-answer",
+   "title": "Two questions every messaging system must answer",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 168,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine many producers writing to a topic and many consumers reading it ("
+      },
+      {
+       "text": "publish/subscribe",
+       "strong": true
+      },
+      {
+       "text": "). Any such system has to decide:"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "1. Producers are faster than consumers. Now what?",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Drop",
+          "strong": true
+         },
+         {
+          "text": " the excess."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue",
+          "strong": true
+         },
+         {
+          "text": " it. Then ask: where does the queue live, how big may it grow, and what happens when memory runs out (crash, or spill to disk, and at what speed)?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Push back: "
+         },
+         {
+          "text": "backpressure",
+          "strong": true
+         },
+         {
+          "text": " blocks the producer until the consumer catches up. TCP and Unix pipes work this way, with small fixed buffers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2. A machine crashes or a consumer disconnects. Is anything lost?",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not losing messages takes "
+      },
+      {
+       "text": "durable storage and replication",
+       "strong": true
+      },
+      {
+       "text": ", which cost latency and throughput. If some loss is tolerable, the same hardware goes faster."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which answer is right depends on the data. Losing a few temperature samples that get averaged anyway is harmless. Losing a payment event is not."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A producer emits events faster than the consumer can process them. Name the three possible responses."
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Encrypt, compress, or cache"
+       }
+      ],
+      [
+       {
+        "text": "Drop messages, buffer them in a queue, or apply backpressure to slow the producer"
+       }
+      ],
+      [
+       {
+        "text": "Shard, replicate, or index"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "These are the fundamental choices for any producer–consumer mismatch."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.option-a-producers-talk-to-consumers-directly",
+   "title": "Option A: producers talk to consumers directly",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 143,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Several approaches skip any middleman:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "UDP multicast",
+          "strong": true
+         },
+         {
+          "text": " for latency-critical feeds such as market data. UDP may lose packets, so the protocol on top keeps recent packets around and resends those a receiver reports missing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Brokerless libraries",
+          "strong": true
+         },
+         {
+          "text": " like ZeroMQ and nanomsg provide publish/subscribe straight over TCP or multicast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metrics over UDP",
+          "strong": true
+         },
+         {
+          "text": ": StatsD-style collectors accept fire-and-forget metric packets from every server. Cheap, but a lost packet means a slightly wrong counter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Webhooks and direct calls",
+          "strong": true
+         },
+         {
+          "text": ": the consumer runs an HTTP endpoint, registers its URL with the producer, and the producer calls it whenever something happens."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "All of these are fast and simple. The catch: they generally assume "
+      },
+      {
+       "text": "both ends are up all the time",
+       "strong": true
+      },
+      {
+       "text": ". If the consumer is down for ten minutes, whatever was sent in those ten minutes is usually gone, and the application has to be written with that possibility in mind."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.option-b-a-message-broker-in-the-middle",
+   "title": "Option B: a message broker in the middle",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 254,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "message broker",
+       "strong": true
+      },
+      {
+       "text": " (or "
+      },
+      {
+       "text": "message queue",
+       "strong": true
+      },
+      {
+       "text": ") is a server dedicated to receiving, holding and handing out messages. Think of it as a small database specialised for streams. Producers write to it; consumers read from it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Putting a broker in the middle changes the failure story. Clients can disconnect, crash and reconnect, and the broker keeps their messages in the meantime. Durability becomes the broker's concern: some keep messages only in RAM, others persist them to disk (and replicate them). Most brokers handle a slow consumer by letting its queue "
+      },
+      {
+       "text": "grow",
+       "strong": true
+      },
+      {
+       "text": " rather than dropping or blocking, at least up to configured limits."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It also makes delivery "
+      },
+      {
+       "text": "asynchronous",
+       "strong": true
+      },
+      {
+       "text": ". A producer's \"send\" completes when the broker has the message, not when anyone has processed it. Delivery normally follows within milliseconds, but can lag far behind if a backlog builds."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "How is a broker different from a database?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some brokers can even take part in distributed transactions (Lesson 3.6.10), so the line is blurry. In practice, classic brokers differ in four ways:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Databases"
+       }
+      ],
+      [
+       {
+        "text": "Classic message brokers"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "How long data lives"
+        }
+       ],
+       [
+        {
+         "text": "Until someone deletes it"
+        }
+       ],
+       [
+        {
+         "text": "Gone once successfully delivered"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Expected volume"
+        }
+       ],
+       [
+        {
+         "text": "Can be huge"
+        }
+       ],
+       [
+        {
+         "text": "Queues are expected to stay short; a big backlog hurts throughput"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Finding data"
+        }
+       ],
+       [
+        {
+         "text": "Queries, secondary indexes"
+        }
+       ],
+       [
+        {
+         "text": "Subscribe to topics (sometimes by pattern)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Changes"
+        }
+       ],
+       [
+        {
+         "text": "You re-run queries to see them"
+        }
+       ],
+       [
+        {
+         "text": "Consumers are pushed new messages"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That classic model is what the JMS and AMQP standards describe, and what RabbitMQ, ActiveMQ, IBM MQ, Azure Service Bus and Google Cloud Pub/Sub implement in various flavours."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.several-consumers-on-one-topic",
+   "title": "Several consumers on one topic",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When more than one consumer reads a topic, there are two basic arrangements:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancing (competing consumers).",
+          "strong": true
+         },
+         {
+          "text": " Each message goes to "
+         },
+         {
+          "text": "just one",
+          "strong": true
+         },
+         {
+          "text": " consumer. Add consumers to process faster, like extra cashiers at a supermarket. Handy when each message is expensive to process."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fan-out (broadcast).",
+          "strong": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "Every",
+          "strong": true
+         },
+         {
+          "text": " consumer gets "
+         },
+         {
+          "text": "every",
+          "strong": true
+         },
+         {
+          "text": " message, so independent applications (billing, analytics, email) can each react to the same events without disturbing one another, just as several batch jobs may read one input file."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real systems often "
+      },
+      {
+       "text": "combine",
+       "strong": true
+      },
+      {
+       "text": " them: several consumer "
+      },
+      {
+       "text": "groups",
+       "strong": true
+      },
+      {
+       "text": " each receive the full stream (fan-out between groups), while consumers inside a group split it (load balancing within the group)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On the left, load balancing: a broker delivers each message to just one of three consumers, sharing the work. On the right, fan-out: the broker delivers every message to all three consumers.",
+     "caption": "Load balancing shares messages; fan-out copies them to everyone.",
+     "nodes": [
+      {
+       "id": "b1",
+       "label": "Broker (load balancing)",
+       "kind": "queue",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "c1",
+       "label": "Consumer A",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "gets m1, m4"
+      },
+      {
+       "id": "c2",
+       "label": "Consumer B",
+       "kind": "service",
+       "row": 2,
+       "col": 0,
+       "note": "gets m2, m5"
+      },
+      {
+       "id": "b2",
+       "label": "Broker (fan-out)",
+       "kind": "queue",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "c3",
+       "label": "Consumer X",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "gets every message"
+      },
+      {
+       "id": "c4",
+       "label": "Consumer Y",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "gets every message"
+      }
+     ],
+     "edges": [
+      {
+       "from": "b1",
+       "to": "c1"
+      },
+      {
+       "from": "b1",
+       "to": "c2"
+      },
+      {
+       "from": "b2",
+       "to": "c3"
+      },
+      {
+       "from": "b2",
+       "to": "c4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.making-sure-messages-get-processed",
+   "title": "Making sure messages get processed",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 287,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A consumer can die halfway through handling a message. To avoid silently losing it, brokers require "
+      },
+      {
+       "text": "acknowledgements",
+       "strong": true
+      },
+      {
+       "text": ": the consumer says \"done with message 42\" only after finishing. Until then the broker keeps it. If a consumer's connection drops or times out with messages still unacknowledged, the broker hands those messages to "
+      },
+      {
+       "text": "another consumer",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two side effects follow."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Duplicates.",
+       "strong": true
+      },
+      {
+       "text": " Maybe the consumer did finish, and only the \"done\" got lost. Then the message is processed twice. Avoiding that needs idempotent processing or an atomic commit across systems (Lesson 5.3.5)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reordering.",
+       "strong": true
+      },
+      {
+       "text": " Picture two consumers sharing a queue. Consumer B is working on message 3 when it crashes; meanwhile consumer A has moved on to message 4. Message 3 is redelivered to A, which therefore handles 4, then 3, then 5. Even brokers that try hard to preserve order (as JMS and AMQP require) will reorder in this situation. If messages are independent, nobody cares. If one message depends on another (a \"cancel order\" arriving before the \"create order\", Lesson 3.6.6), it matters, and the usual fix is to give each consumer "
+      },
+      {
+       "text": "its own queue",
+       "strong": true
+      },
+      {
+       "text": " instead of sharing one."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Load balancing with redelivery",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sharing a queue among many consumers scales processing and redelivery guarantees nothing is silently lost. Together they can process messages out of order and occasionally more than once, so consumers must tolerate reordering and duplicates, or use one queue per consumer."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain how load balancing plus redelivery can reorder messages."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If consumer 2 crashes while handling message 3 and consumer 1 is already handling message 4, the broker redelivers the unacknowledged message 3 to consumer 1 after message 4. Consumer 1 processes 4, then 3, then 5, so the overall processing order differs from the order sent."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 106,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Streams are unbounded sequences of small, immutable, timestamped events; producers write them to topics and consumers read them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pub/sub systems differ in how they handle fast producers (drop, buffer, backpressure) and crashes (durability)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Direct messaging (UDP multicast, ZeroMQ, StatsD, webhooks) is fast but assumes both sides stay online and tolerates loss poorly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Message brokers act as databases specialised for message streams: they absorb client churn, queue messages, and usually delete them after delivery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple consumers: load balancing (each message to one consumer) or fan-out (each message to all), or both."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Acknowledgements and redelivery prevent loss, but with load balancing they can duplicate and reorder messages."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "messaging-systems-brokers-fan-out-acks.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "DDIA ch. 11 · Stream Processing (introduction); Transmitting Event Streams; Messaging Systems; Direct messaging from producers to consumers; Message brokers; Message brokers compared to databases; Multiple consumers; Acknowledgments and redelivery · pp. 439–448"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
