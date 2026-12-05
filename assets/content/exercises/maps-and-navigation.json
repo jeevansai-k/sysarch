@@ -1,0 +1,333 @@
+{
+ "id": "maps-and-navigation-exercise",
+ "kind": "design",
+ "title": "Design a maps and navigation app",
+ "order": 35,
+ "module": "maps-and-navigation",
+ "relatedTopics": [
+  "maps-101-positioning-projection-geocoding-tiles",
+  "road-data-as-routing-graphs",
+  "scope-estimates-location-service",
+  "navigation-shortest-paths-eta-ranking",
+  "map-rendering-and-cdns",
+  "adaptive-eta-rerouting-delivery-protocols"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a maps and navigation service like a popular map app: show the map smoothly, plan routes with accurate arrival times, and adapt routes to live traffic. Assume 300 million daily users who navigate about 20 minutes a week each, and worldwide map coverage down to street level."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "maps-and-navigation-exercise.step-1",
+   "title": "Map basics",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Explain positioning, projection, geocoding and tiles."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lat/lng from GNSS, "
+      },
+      {
+       "text": "map-matched",
+       "strong": true
+      },
+      {
+       "text": " to roads. "
+      },
+      {
+       "text": "Web Mercator",
+       "strong": true
+      },
+      {
+       "text": ": local shapes right, polar areas inflated. "
+      },
+      {
+       "text": "Geocoding",
+       "strong": true
+      },
+      {
+       "text": " (interpolate along segments) and reverse geocoding; read-heavy KV store. "
+      },
+      {
+       "text": "Tiles",
+       "strong": true
+      },
+      {
+       "text": ": 4^z per zoom, (zoom, x, y) or geohash, fetched for the viewport."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-and-navigation-exercise.step-2",
+   "title": "Road graph and routing tiles",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How is road data represented for routing at world scale?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Directed graph: intersections, segments with travel-time costs, turn restrictions; "
+      },
+      {
+       "text": "A",
+       "strong": true
+      },
+      {
+       "text": "*. Cut into "
+      },
+      {
+       "text": "routing tiles",
+       "strong": true
+      },
+      {
+       "text": " in object storage, loaded on demand and cached; "
+      },
+      {
+       "text": "hierarchy",
+       "strong": true
+      },
+      {
+       "text": " local / arterial / highway so long routes touch few tiles. Tiles are derived data."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-and-navigation-exercise.step-3",
+   "title": "Scope, estimates and location service",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Size the system and design location ingestion."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "4^20 ≈ 1.1T tiles × 50 KB ≈ 55 PB → ~"
+      },
+      {
+       "text": "24 PB",
+       "strong": true
+      },
+      {
+       "text": " after skipping empty areas, all zooms. 300M × 20 min/week ≈ "
+      },
+      {
+       "text": "600k",
+       "strong": true
+      },
+      {
+       "text": " navigating; batch every 10 s → ~"
+      },
+      {
+       "text": "60k req/s",
+       "strong": true
+      },
+      {
+       "text": " (peak ~300k). Location service → "
+      },
+      {
+       "text": "queue",
+       "strong": true
+      },
+      {
+       "text": " → wide-column history, traffic, map updates, ML; privacy controls."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-and-navigation-exercise.step-4",
+   "title": "Navigation services",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walk through a route request and keeping data fresh."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Geocoding → "
+      },
+      {
+       "text": "route planner",
+       "strong": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "shortest-path",
+       "strong": true
+      },
+      {
+       "text": " (A*, top k over cached tiles) → "
+      },
+      {
+       "text": "ETA",
+       "strong": true
+      },
+      {
+       "text": " (live + historical traffic, ML) → "
+      },
+      {
+       "text": "ranker",
+       "strong": true
+      },
+      {
+       "text": " (filters). Updaters: "
+      },
+      {
+       "text": "routing tile processing",
+       "strong": true
+      },
+      {
+       "text": " (batch from road data) and "
+      },
+      {
+       "text": "traffic update",
+       "strong": true
+      },
+      {
+       "text": " (stream from locations, map matching, per-segment speeds)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-and-navigation-exercise.step-5",
+   "title": "Rendering",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are map tiles delivered efficiently?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Object storage + "
+      },
+      {
+       "text": "CDN",
+       "strong": true
+      },
+      {
+       "text": "; clients compute "
+      },
+      {
+       "text": "versioned URLs",
+       "strong": true
+      },
+      {
+       "text": "; no app server on the hot path. Raster ~500 KB/min driving; "
+      },
+      {
+       "text": "vector tiles",
+       "strong": true
+      },
+      {
+       "text": ": less data, smooth zoom, rotation, styling, more client work. New version in URL for updates."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-and-navigation-exercise.step-6",
+   "title": "Adaptive ETA and delivery",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you update ETAs and reroute when traffic changes?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tile → session index",
+       "strong": true
+      },
+      {
+       "text": " of remaining routes, using the hierarchy; on traffic change, look up affected sessions, recompute ETA, reroute only if savings exceed a threshold, spread detours. Push over "
+      },
+      {
+       "text": "WebSocket",
+       "strong": true
+      },
+      {
+       "text": "/SSE; push notifications when backgrounded."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Explains projections, geocoding and tiles accurately",
+  "Models roads as a graph and uses hierarchical routing tiles",
+  "Estimates tile storage and location throughput with batching",
+  "Designs a queue-based location service with privacy controls",
+  "Separates path finding, ETA prediction and ranking, with updater services",
+  "Serves versioned tiles via CDN and compares raster and vector tiles",
+  "Uses an index to find sessions affected by traffic and reroutes sensibly",
+  "Chooses an appropriate push protocol for live updates"
+ ]
+}

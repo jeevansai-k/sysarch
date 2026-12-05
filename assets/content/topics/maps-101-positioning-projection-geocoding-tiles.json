@@ -4,13 +4,653 @@
  "track": "part-6",
  "module": "maps-and-navigation",
  "title": "Maps 101: positioning, projection, geocoding, tiles",
- "summary": "",
+ "summary": "A map app rests on a few basics. Positions are latitude and longitude; projections flatten the globe with distortions; geocoding turns addresses into coordinates and back; and the map itself is cut into square tiles at many zoom levels, each addressable by zoom, x and y or by geohash, so clients download only the pieces they need.",
  "core": true,
  "order": 217,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 867,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "geohash"
+ ],
+ "sections": [
+  {
+   "id": "maps-101-positioning-projection-geocoding-tiles.overview",
+   "title": "Maps 101: positioning, projection, geocoding, tiles",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 46,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 6.3 designs a maps and navigation app: show a map, find a route, estimate arrival time, and keep up with traffic. Before the system design, some background on how digital maps work. Interviewers don't expect cartography expertise, but these concepts shape every later decision."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-101-positioning-projection-geocoding-tiles.positioning",
+   "title": "Positioning",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 81,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Any point on Earth is described by "
+      },
+      {
+       "text": "latitude",
+       "strong": true
+      },
+      {
+       "text": " (north–south, −90° to 90°) and "
+      },
+      {
+       "text": "longitude",
+       "strong": true
+      },
+      {
+       "text": " (east–west, −180° to 180°). Phones get their position from "
+      },
+      {
+       "text": "GNSS",
+       "strong": true
+      },
+      {
+       "text": " satellites (GPS and similar systems), helped by Wi-Fi and cell-tower positioning indoors and in cities. Accuracy varies from a few metres in open sky to tens of metres between tall buildings, so navigation apps "
+      },
+      {
+       "text": "snap",
+       "strong": true
+      },
+      {
+       "text": " noisy positions onto the most likely road (\"map matching\")."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Altitude exists too, but for road navigation we mostly ignore it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-101-positioning-projection-geocoding-tiles.from-a-globe-to-a-flat-screen",
+   "title": "From a globe to a flat screen",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 140,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Screens are flat; the Earth isn't. A "
+      },
+      {
+       "text": "map projection",
+       "strong": true
+      },
+      {
+       "text": " turns the sphere into a plane, and "
+      },
+      {
+       "text": "every projection distorts",
+       "strong": true
+      },
+      {
+       "text": " something: area, shape, distance or direction."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most web maps use "
+      },
+      {
+       "text": "Web Mercator",
+       "strong": true
+      },
+      {
+       "text": ", a variant of the Mercator projection:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "preserves angles and local shapes",
+          "strong": true
+         },
+         {
+          "text": ", so streets meet at the right angles, and north is always up. That's ideal for navigation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "inflates areas",
+          "strong": true
+         },
+         {
+          "text": " away from the equator. Greenland looks roughly the size of Africa, though Africa is about 14 times larger. Near the poles the distortion grows without bound, so Web Mercator maps cut off around 85° north and south."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For a navigation app, local shape matters far more than global area, so Web Mercator is the usual choice."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do navigation apps commonly use the Web Mercator projection despite its area distortion?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It shows countries at their true relative sizes"
+       }
+      ],
+      [
+       {
+        "text": "It preserves angles and local shapes, so street layouts look right at any zoom, which matters most for navigation"
+       }
+      ],
+      [
+       {
+        "text": "It has no distortion near the poles"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Local correctness beats global area accuracy when driving."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-101-positioning-projection-geocoding-tiles.geocoding",
+   "title": "Geocoding",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 128,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Geocoding",
+       "strong": true
+      },
+      {
+       "text": " turns an address into coordinates: \"Rua Augusta 100, Lisboa\" → (38.7108, −9.1374). "
+      },
+      {
+       "text": "Reverse geocoding",
+       "strong": true
+      },
+      {
+       "text": " does the opposite: given coordinates, find the nearest address, which is how a dropped pin gets a street name."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does a geocoder find a house number it has never seen? Often by "
+      },
+      {
+       "text": "interpolation",
+       "strong": true
+      },
+      {
+       "text": ": road data records that a segment of Rua Augusta runs from number 2 to number 200 between two intersections. Number 100 is placed about halfway along it. Buildings with precise surveyed positions override the estimate."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "geocoding database",
+       "strong": true
+      },
+      {
+       "text": " maps addresses (and place names) to coordinates. It's "
+      },
+      {
+       "text": "read-heavy",
+       "strong": true
+      },
+      {
+       "text": ", changes rarely and is queried with exact or prefix keys, so a fast key-value store (such as a replicated Redis or a dedicated search index for fuzzy matching) serves it well."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-101-positioning-projection-geocoding-tiles.map-tiles",
+   "title": "Map tiles",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 160,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The world map at street-level detail is enormous. Sending the whole thing to a phone is impossible, so the map is cut into "
+      },
+      {
+       "text": "tiles",
+       "strong": true
+      },
+      {
+       "text": ": small square images (classically "
+      },
+      {
+       "text": "256 × 256 pixels",
+       "strong": true
+      },
+      {
+       "text": ") that clients fetch on demand, only for the area on screen."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tiles exist at many "
+      },
+      {
+       "text": "zoom levels",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At "
+         },
+         {
+          "text": "zoom 0",
+          "strong": true
+         },
+         {
+          "text": ", the whole world fits in "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " tile."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each zoom level doubles the resolution in each direction, so zoom z has "
+         },
+         {
+          "text": "4^z",
+          "strong": true
+         },
+         {
+          "text": " tiles."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At zoom 16, a tile covers roughly "
+         },
+         {
+          "text": "600 m",
+          "strong": true
+         },
+         {
+          "text": " across at the equator; at zoom 20, under 40 m."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A tile is addressed by "
+      },
+      {
+       "text": "(zoom, x, y)",
+       "strong": true
+      },
+      {
+       "text": ": its zoom level and its column and row in that level's grid. A client that knows its viewport and zoom can compute exactly which tile addresses it needs. Some systems instead name tiles by "
+      },
+      {
+       "text": "geohash",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 6.1.3), since a geohash of a given length also names a cell; either way, tile names are computed, not looked up."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "zoom 0:  1 tile          (whole world)\nzoom 1:  4 tiles         (2 × 2)\nzoom 2:  16 tiles        (4 × 4)\n…\nzoom 16: about 4.3 billion tiles, each ~600 m wide at the equator\nzoom 20: about 1.1 trillion tiles"
+    },
+    {
+     "type": "diagram",
+     "alt": "The world at zoom 0 is a single tile. At zoom 1 it is split into four tiles, and at zoom 2 into sixteen. A client computes which tiles cover its viewport at the current zoom and fetches only those.",
+     "caption": "Each zoom level splits every tile into four.",
+     "nodes": [
+      {
+       "id": "z0",
+       "label": "Zoom 0",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "1 tile"
+      },
+      {
+       "id": "z1",
+       "label": "Zoom 1",
+       "kind": "note",
+       "row": 0,
+       "col": 1,
+       "note": "4 tiles"
+      },
+      {
+       "id": "z2",
+       "label": "Zoom 2",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "16 tiles"
+      },
+      {
+       "id": "v",
+       "label": "Phone viewport",
+       "kind": "client",
+       "row": 1,
+       "col": 2,
+       "note": "fetch only visible tiles"
+      }
+     ],
+     "edges": [
+      {
+       "from": "z0",
+       "to": "z1"
+      },
+      {
+       "from": "z1",
+       "to": "z2"
+      },
+      {
+       "from": "v",
+       "to": "z2",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-101-positioning-projection-geocoding-tiles.rendering",
+   "title": "Rendering",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 197,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tiles were traditionally "
+      },
+      {
+       "text": "raster",
+       "strong": true
+      },
+      {
+       "text": " images (PNG or JPEG) produced in advance by servers. Modern apps increasingly use "
+      },
+      {
+       "text": "vector tiles",
+       "strong": true
+      },
+      {
+       "text": ": the tile carries geometry (roads, buildings, labels) and the phone draws it with its GPU. Lesson 6.3.5 compares the two. Either way, tiles are a natural fit for a "
+      },
+      {
+       "text": "CDN",
+       "strong": true
+      },
+      {
+       "text": ", since they're static, cacheable and requested by location."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Map data is a product",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Roads, addresses, speed limits and turn restrictions come from surveys, satellite imagery, government data, user reports and probe data from phones. Keeping it fresh is a large ongoing effort; the system design must allow regular updates to tiles, the geocoding database and routing data."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A phone shows a 2 km × 4 km area at zoom 16. Roughly how many tiles does it need, and how does it know which ones?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "At zoom 16 a tile is about 600 m wide, so the area is about 4 tiles across and 7 down: roughly 25–30 tiles. The phone computes the tile addresses directly from its viewport's coordinates and the zoom level, converting latitude and longitude to tile x and y with the projection's formulas (or computing geohashes), so no server lookup is needed to know which tiles to request."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-101-positioning-projection-geocoding-tiles.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Positions are latitude and longitude from GNSS and other signals; noisy fixes are snapped to roads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Projections flatten the globe with distortion; Web Mercator preserves local shapes and angles, inflating areas near the poles."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Geocoding converts addresses to coordinates (often by interpolating along road segments); reverse geocoding does the opposite; the geocoding database is read-heavy key-value data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The map is split into tiles at many zoom levels (4^z tiles at zoom z), addressed by (zoom, x, y) or geohash, and fetched only for the viewport."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tiles can be raster images or vector data, and suit CDNs."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "maps-101-positioning-projection-geocoding-tiles.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 3 · Map 101; Positioning system; Going from 3D to 2D; Geocoding; Geohashing; Map rendering; Geocoding database"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

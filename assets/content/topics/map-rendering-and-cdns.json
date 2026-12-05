@@ -4,13 +4,736 @@
  "track": "part-6",
  "module": "maps-and-navigation",
  "title": "Map rendering and CDNs",
- "summary": "",
+ "summary": "Precomputed map tiles are static, so serve them from a CDN backed by object storage, with URLs the client computes from location and zoom. Raster tiles are simple but heavy and fixed; vector tiles send geometry that phones draw, cutting data use and enabling smooth zoom, rotation and styling. Version tiles so updates replace cached copies cleanly.",
  "core": false,
  "order": 221,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 829,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "navigation-shortest-paths-eta-ranking",
+  "content-delivery-networks"
+ ],
+ "sections": [
+  {
+   "id": "map-rendering-and-cdns.overview",
+   "title": "Map rendering and CDNs",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Showing the map is the most visible part of the app, and in bytes the largest. Panning across a city at a high zoom can mean hundreds of tiles. This lesson designs the rendering path."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-rendering-and-cdns.serving-precomputed-tiles",
+   "title": "Serving precomputed tiles",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From Lesson 6.3.3: tens of petabytes of tiles, read constantly, changing only when map data is updated. That's the textbook case for a "
+      },
+      {
+       "text": "CDN",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 1.2.7):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tiles are stored in "
+         },
+         {
+          "text": "object storage",
+          "strong": true
+         },
+         {
+          "text": " (Module 5.7) as the origin."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "CDN",
+          "strong": true
+         },
+         {
+          "text": " caches them at edge locations around the world, close to users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Popular areas (cities) stay hot in CDN caches; rarely viewed tiles (remote mountains at zoom 19) are fetched from the origin on demand."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-rendering-and-cdns.tile-urls-the-client-computes",
+   "title": "Tile URLs the client computes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 118,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The phone doesn't ask a server \"which tiles do I need?\". It computes tile addresses itself from its viewport and zoom (Lesson 6.3.1), and builds URLs like:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "https://tiles.example-maps.com/v42/raster/16/31372/24995.png\n                                 │     │     │   │      └ y\n                                 │     │     │   └ x\n                                 │     │     └ zoom\n                                 │     └ tile type\n                                 └ data version"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "No application server is involved in the common path: phone → CDN → (on a miss) object storage. That keeps latency low and makes the tile path almost unbreakable."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A small "
+      },
+      {
+       "text": "map tile service",
+       "strong": true
+      },
+      {
+       "text": " can still help: for example, to tell clients which data "
+      },
+      {
+       "text": "version",
+       "strong": true
+      },
+      {
+       "text": " to use, or to issue signed URLs. But it's off the hot path."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can phones fetch map tiles directly from a CDN without asking an application server which tiles to load?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "CDNs know every user's location"
+       }
+      ],
+      [
+       {
+        "text": "Tile addresses are computed from the viewport and zoom level, so the client can build each tile's URL itself"
+       }
+      ],
+      [
+       {
+        "text": "Tiles are all the same image"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Deterministic tile naming removes the need for a lookup service on the hot path."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-rendering-and-cdns.data-use-while-navigating",
+   "title": "Data use while navigating",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Estimate the data a phone uses with raster tiles at zoom 16 (tiles about 600 m wide, about 50 KB each):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A phone screen showing roughly 5 tiles across and 10 down needs about "
+         },
+         {
+          "text": "50 tiles ≈ 2.5 MB",
+          "strong": true
+         },
+         {
+          "text": " to fill."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Driving at 60 km/h covers 1 km a minute, crossing about 2 new rows of tiles: roughly "
+         },
+         {
+          "text": "10 tiles ≈ 500 KB a minute",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A 30-minute drive: about "
+         },
+         {
+          "text": "15 MB",
+          "strong": true
+         },
+         {
+          "text": ", plus more whenever the user zooms (each zoom level is a new set of tiles)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Acceptable, but not small on a metered plan, and it scales with zooming and panning."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-rendering-and-cdns.raster-vs-vector-tiles",
+   "title": "Raster vs vector tiles",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 203,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Raster tiles",
+       "strong": true
+      },
+      {
+       "text": " are images rendered on the server."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple for clients: just display images."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each zoom level is a "
+         },
+         {
+          "text": "separate set of images",
+          "strong": true
+         },
+         {
+          "text": ", so zooming fetches new tiles and transitions look jumpy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rotating the map or changing labels' language means new images."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Heavier: images encode every pixel."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Vector tiles",
+       "strong": true
+      },
+      {
+       "text": " carry "
+      },
+      {
+       "text": "geometry and attributes",
+       "strong": true
+      },
+      {
+       "text": ": road lines, building outlines, labels, encoded compactly. The phone "
+      },
+      {
+       "text": "draws",
+       "strong": true
+      },
+      {
+       "text": " them with its GPU (using WebGL or the platform's graphics API)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Much "
+         },
+         {
+          "text": "smaller",
+          "strong": true
+         },
+         {
+          "text": ": compact geometry instead of pixels, often several times less data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Smooth zoom",
+          "strong": true
+         },
+         {
+          "text": ": one tile's geometry can be drawn at in-between zoom levels, so zooming is continuous."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rotation and tilt",
+          "strong": true
+         },
+         {
+          "text": ": labels stay upright as the map rotates in navigation mode."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Styling on the device",
+          "strong": true
+         },
+         {
+          "text": ": dark mode, language, highlighting the route, all without new downloads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Costs: more client work (battery and GPU), more complex client code, and older devices may struggle."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most modern map apps use vector tiles, sometimes with raster for satellite imagery."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Raster vs vector tiles",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Raster tiles keep clients simple and look identical everywhere, but are heavier, jump between zoom levels and can't be restyled or rotated cheaply. Vector tiles cut data use and allow smooth zoom, rotation and on-device styling, but shift rendering work and complexity onto the phone."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-rendering-and-cdns.updating-tiles",
+   "title": "Updating tiles",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 191,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When map data changes, new tiles are generated. How do users get them, given CDN and phone caches?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version",
+          "strong": true
+         },
+         {
+          "text": " the tile set and put the version in the URL ("
+         },
+         {
+          "text": "/v42/",
+          "code": true
+         },
+         {
+          "text": " → "
+         },
+         {
+          "text": "/v43/",
+          "code": true
+         },
+         {
+          "text": "). New URLs miss every cache and fetch fresh tiles; old ones expire naturally. No cache purge storms."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Give tiles "
+         },
+         {
+          "text": "long cache lifetimes",
+          "strong": true
+         },
+         {
+          "text": " (days or weeks) since a given URL never changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only regenerate tiles for areas that changed; unchanged areas can keep pointing to the same objects."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The phone computes versioned tile URLs and fetches them from the nearest CDN edge. On a cache miss, the CDN pulls the tile from object storage, where a tile generation pipeline writes new versions when map data changes.",
+     "caption": "Versioned tiles flow from generation to object storage to CDN to phone.",
+     "nodes": [
+      {
+       "id": "gen",
+       "label": "Tile generation pipeline",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "on map data change"
+      },
+      {
+       "id": "os",
+       "label": "Object storage",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "/v43/…"
+      },
+      {
+       "id": "cdn",
+       "label": "CDN edge",
+       "kind": "cdn",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ph",
+       "label": "Phone",
+       "kind": "client",
+       "row": 1,
+       "col": 2,
+       "note": "computes tile URLs"
+      }
+     ],
+     "edges": [
+      {
+       "from": "gen",
+       "to": "os"
+      },
+      {
+       "from": "os",
+       "to": "cdn",
+       "label": "on miss",
+       "style": "dashed"
+      },
+      {
+       "from": "cdn",
+       "to": "ph"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A navigation app wants to cut mobile data use and offer a dark map style and smooth rotation while driving. What tile approach would you recommend, and what does it cost?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Switch to vector tiles: they send compact geometry and attributes instead of images, typically using several times less data, and the phone draws them with its GPU, so dark mode and other styles are applied locally, zoom is continuous, and labels stay upright as the map rotates. The costs are more rendering work on the device (battery and GPU), more complex client code, and potential performance problems on older phones. Serve them from a CDN with versioned URLs just like raster tiles."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-rendering-and-cdns.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Precomputed tiles live in object storage and are served through a CDN; popular tiles stay cached at the edge."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients compute tile URLs from viewport and zoom, so no application server sits on the hot path."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Raster tiles at zoom 16 cost on the order of hundreds of kilobytes a minute while driving, more when zooming."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Vector tiles send geometry that phones draw: less data, smooth zoom, rotation and on-device styling, at the cost of client complexity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version tile URLs so updates bypass caches cleanly and old tiles expire naturally."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "map-rendering-and-cdns.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 3 · Precomputed images of the world map; Map rendering; Rendering map"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

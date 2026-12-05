@@ -4,13 +4,604 @@
  "track": "part-6",
  "module": "maps-and-navigation",
  "title": "Navigation: shortest paths, ETA, ranking",
- "summary": "",
+ "summary": "The navigation service geocodes the destination, then a route planner asks a shortest-path service for candidate routes over cached routing tiles, an ETA service predicts travel times from live and historical traffic, and a ranker applies the user's preferences. Updater services rebuild routing tiles from road data and turn location streams into live traffic.",
  "core": true,
  "order": 220,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 748,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-estimates-location-service"
+ ],
+ "sections": [
+  {
+   "id": "navigation-shortest-paths-eta-ranking.overview",
+   "title": "Navigation: shortest paths, ETA, ranking",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 30,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A user types \"Lisbon airport\" and taps "
+      },
+      {
+       "text": "Go",
+       "strong": true
+      },
+      {
+       "text": ". Within a second or two they expect a few route options with arrival times. This lesson walks through the services behind that."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "navigation-shortest-paths-eta-ranking.the-request",
+   "title": "The request",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 0,
+   "blocks": [
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET /v1/nav?origin=38.7108,-9.1374&destination=Lisbon%20Airport&avoid=tolls\n\n200 OK\n{ \"routes\": [\n    { \"eta_s\": 1260, \"distance_m\": 9400, \"polyline\": \"…\", \"steps\": [ … ] },\n    { \"eta_s\": 1380, \"distance_m\": 8100, \"polyline\": \"…\", \"steps\": [ … ] } ] }"
+    }
+   ]
+  },
+  {
+   "id": "navigation-shortest-paths-eta-ranking.the-services",
+   "title": "The services",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 224,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Geocoding service.",
+          "strong": true
+         },
+         {
+          "text": " Turns text addresses or place names into coordinates (Lesson 6.3.1), using the geocoding database. The origin is usually the phone's current position already."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Route planner.",
+          "strong": true
+         },
+         {
+          "text": " Orchestrates the rest: given origin and destination coordinates, it asks for candidate routes, gets ETAs for them, ranks them and returns the best few."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shortest-path service.",
+          "strong": true
+         },
+         {
+          "text": " Runs "
+         },
+         {
+          "text": "A",
+          "strong": true
+         },
+         {
+          "text": "* (or a faster variant) over "
+         },
+         {
+          "text": "routing tiles",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 6.3.2). It loads the tiles it needs from object storage into an in-memory "
+         },
+         {
+          "text": "cache",
+          "strong": true
+         },
+         {
+          "text": ", so popular areas stay warm. It returns the "
+         },
+         {
+          "text": "top k",
+          "strong": true
+         },
+         {
+          "text": " candidate paths, not just one, because the cheapest path by static road data isn't necessarily the fastest right now. It works on the "
+         },
+         {
+          "text": "road structure only",
+          "strong": true
+         },
+         {
+          "text": "; traffic comes next."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "ETA service.",
+          "strong": true
+         },
+         {
+          "text": " For each candidate, predicts travel time using "
+         },
+         {
+          "text": "live traffic",
+          "strong": true
+         },
+         {
+          "text": " (current speeds on each segment), "
+         },
+         {
+          "text": "historical patterns",
+          "strong": true
+         },
+         {
+          "text": " (this road at 8:15 on a Tuesday), and the time the user will "
+         },
+         {
+          "text": "reach",
+          "strong": true
+         },
+         {
+          "text": " each segment, since traffic in 20 minutes may differ from now. ETA prediction is a machine-learning problem trained on past trips."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ranker.",
+          "strong": true
+         },
+         {
+          "text": " Applies the user's "
+         },
+         {
+          "text": "filters",
+          "strong": true
+         },
+         {
+          "text": " (avoid tolls, avoid motorways, avoid ferries) and ranks by ETA, perhaps with secondary factors (fewer turns, simpler route). Returns the top results."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The navigation request goes to the route planner. It calls the geocoding service for coordinates, the shortest-path service for top-k candidate paths computed over cached routing tiles from object storage, the ETA service for predicted times using live traffic, and the ranker to apply filters and order routes.",
+     "caption": "Geocode, find candidate paths, predict ETAs, rank.",
+     "nodes": [
+      {
+       "id": "ph",
+       "label": "Phone",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "rp",
+       "label": "Route planner",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "geo",
+       "label": "Geocoding service",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "sp",
+       "label": "Shortest-path service",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "A* over tiles"
+      },
+      {
+       "id": "tiles",
+       "label": "Routing tiles",
+       "kind": "store",
+       "row": 1,
+       "col": 3,
+       "note": "object storage + cache"
+      },
+      {
+       "id": "eta",
+       "label": "ETA service",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "live + historical traffic"
+      },
+      {
+       "id": "rk",
+       "label": "Ranker",
+       "kind": "service",
+       "row": 2,
+       "col": 1,
+       "note": "filters, order"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ph",
+       "to": "rp"
+      },
+      {
+       "from": "rp",
+       "to": "geo"
+      },
+      {
+       "from": "rp",
+       "to": "sp"
+      },
+      {
+       "from": "sp",
+       "to": "tiles"
+      },
+      {
+       "from": "rp",
+       "to": "eta"
+      },
+      {
+       "from": "rp",
+       "to": "rk"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the shortest-path service return several candidate routes rather than one?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To fill the screen"
+       }
+      ],
+      [
+       {
+        "text": "It works on static road data, and the best route once live traffic and user preferences are applied may not be the static cheapest one"
+       }
+      ],
+      [
+       {
+        "text": "Because A* always finds several equal paths"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Traffic-aware ETA and filters are applied afterwards, so alternatives are needed."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "navigation-shortest-paths-eta-ranking.why-separate-path-finding-from-eta",
+   "title": "Why separate path finding from ETA?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 125,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It might seem simpler to put live traffic directly into the graph's edge costs and run one search. Separating them has advantages:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stability",
+          "strong": true
+         },
+         {
+          "text": ": routing tiles are rebuilt periodically from road data, not every few seconds. The shortest-path service can cache them aggressively."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Better predictions",
+          "strong": true
+         },
+         {
+          "text": ": the ETA service can use rich models (time of day, weather, events, predicted future traffic) that would be awkward inside a graph search."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Independent scaling and iteration",
+          "strong": true
+         },
+         {
+          "text": ": the ML-heavy ETA service evolves on its own release cycle."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost is that a route that's poor statically but excellent today (because the motorway is jammed) must appear among the top k candidates to be chosen. Picking k large enough, and refreshing tiles with typical traffic per time of day, reduces that risk."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "navigation-shortest-paths-eta-ranking.updater-services",
+   "title": "Updater services",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 263,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two background pipelines keep the data fresh:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Routing tile processing service.",
+          "strong": true
+         },
+         {
+          "text": " When road data changes (new roads, closures, changed speed limits or turn rules), it rebuilds the affected routing tiles at each hierarchy level and writes them to object storage. Route planners pick them up as their caches refresh. This is batch derived-data processing (Module 5.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Traffic update service.",
+          "strong": true
+         },
+         {
+          "text": " Consumes the "
+         },
+         {
+          "text": "location stream",
+          "strong": true
+         },
+         {
+          "text": " from the location service (Lesson 6.3.3), "
+         },
+         {
+          "text": "map-matches",
+          "strong": true
+         },
+         {
+          "text": " positions to road segments, and computes current average speeds per segment. It writes live traffic to a fast store the ETA service reads, and feeds historical traffic into model training. This is stream processing (Module 5.2): windows of the last few minutes per segment."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Traffic in the graph or in a separate ETA service?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Baking live traffic into edge costs gives one search that naturally finds today's fastest path, but tiles would change every few seconds and caching suffers. Keeping a static graph for candidate paths and a separate ETA service is cache-friendly and allows richer predictions, but needs enough candidates so today's best route isn't missed."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Outline the services that produce live traffic for ETAs, starting from phones' GPS positions."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Phones send batched positions to the location service, which appends them to a message queue. The traffic update service consumes the stream, map-matches each position to the most likely road segment, and computes current average speeds per segment over short time windows, writing them to a fast store. The ETA service reads current speeds (plus historical patterns for later parts of the trip) to predict travel time for each candidate route. Historical speeds also feed ETA model training."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "navigation-shortest-paths-eta-ranking.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 100,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A navigation request flows through geocoding, a route planner, a shortest-path service, an ETA service and a ranker."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The shortest-path service runs A* over cached routing tiles and returns several candidate paths using road structure only."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The ETA service predicts travel times with live and historical traffic, usually with machine learning; the ranker applies filters and orders routes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separating static path finding from traffic-aware ETA keeps tiles cacheable and models rich, at the risk of missing a route that only today's traffic favours."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updater services rebuild routing tiles from road data (batch) and compute live traffic from location streams (streaming)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "navigation-shortest-paths-eta-ranking.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 6,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 3 · Services; Updater services"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

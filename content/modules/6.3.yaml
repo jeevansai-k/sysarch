@@ -1,0 +1,103 @@
+summary: |
+  **Map basics:** latitude and longitude from GNSS, snapped to roads; Web Mercator keeps local shapes but inflates polar areas; geocoding and reverse geocoding (interpolation along segments); tiles at zoom z number 4^z, addressed by (zoom, x, y) or geohash.
+
+  **Routing data:** roads as a directed graph with travel-time costs and turn rules; A* search; the graph is cut into routing tiles loaded on demand from object storage, in a local / arterial / highway hierarchy so long routes stay cheap.
+
+  **Scope and services:** location updates, navigation with ETA, map rendering. Tiles ≈ tens of PB; ~600k navigating users; batching every 10 s → ~60k requests/s. Location service → queue → wide-column history, traffic, map updates, ML. Navigation: geocoding → route planner → shortest-path (top k over cached tiles) → ETA (live + historical, ML) → ranker; updaters rebuild tiles and compute live traffic.
+
+  **Rendering and adaptation:** tiles from object storage via CDN with client-computed, versioned URLs; vector tiles save data and allow smooth zoom and styling. Adaptive ETA uses a tile → session index with the hierarchy, reroutes only for meaningful gains, and pushes over WebSocket.
+quiz:
+  - q: Why do navigation maps use Web Mercator?
+    options: [It shows true areas, It preserves angles and local shapes, It has no distortion, It is three-dimensional]
+    answer: 1
+    why: Street layouts look right, which matters for navigation.
+    lesson: 6.3.1
+  - q: How many tiles exist at zoom level z?
+    options: [2^z, 4^z, z^2, 256 × z]
+    answer: 1
+    why: Each level splits every tile into four.
+    lesson: 6.3.1
+  - q: Why use hierarchical routing tiles?
+    options: [To draw maps, So long routes cross a few large highway tiles instead of thousands of local ones, To store addresses, To compress images]
+    answer: 1
+    why: Detail is only needed near the origin and destination.
+    lesson: 6.3.2
+  - q: What is usually the cost of an edge in a routing graph?
+    options: [Road name length, Expected travel time, Number of houses, Tile size]
+    answer: 1
+    why: Drivers want the fastest route.
+    lesson: 6.3.2
+  - q: Why do phones batch location updates?
+    options: [GPS is slow, It cuts requests and battery use roughly tenfold, Servers reject single points, To encrypt them]
+    answer: 1
+    why: A few seconds of delay is acceptable for traffic.
+    lesson: 6.3.3
+  - q: Why does the shortest-path service return several candidates?
+    options: [To fill the screen, Live traffic and filters are applied later and may favour a different route, A* requires it, For testing]
+    answer: 1
+    why: The statically cheapest path may not be fastest now.
+    lesson: 6.3.4
+  - q: What feeds the traffic update service?
+    options: [Map tiles, The stream of user location updates, The geocoding database, CDN logs]
+    answer: 1
+    why: Map-matched positions give live speeds per segment.
+    lesson: 6.3.4
+  - q: How do phones know which map tiles to download?
+    options: [A tile lookup service, They compute tile URLs from viewport and zoom, The CDN pushes them, Random sampling]
+    answer: 1
+    why: Deterministic tile naming keeps servers off the hot path.
+    lesson: 6.3.5
+  - q: What is a key benefit of vector tiles?
+    options: [No client work, Less data with smooth zoom, rotation and on-device styling, Larger downloads, Server-side rotation]
+    answer: 1
+    why: The phone draws compact geometry.
+    lesson: 6.3.5
+  - q: How are drivers affected by a traffic change found quickly?
+    options: [Scan all sessions, An index from routing tiles to active sessions on their remaining routes, Ask drivers, Wait for them to reconnect]
+    answer: 1
+    why: The index turns a scan into a lookup.
+    lesson: 6.3.6
+exercise:
+  title: Design a maps and navigation app
+  problem: |
+    Design a maps and navigation service like a popular map app: show the map smoothly, plan routes with accurate arrival times, and adapt routes to live traffic. Assume 300 million daily users who navigate about 20 minutes a week each, and worldwide map coverage down to street level.
+  steps:
+    - title: Map basics
+      prompt: |
+        Explain positioning, projection, geocoding and tiles.
+      model: |
+        Lat/lng from GNSS, **map-matched** to roads. **Web Mercator**: local shapes right, polar areas inflated. **Geocoding** (interpolate along segments) and reverse geocoding; read-heavy KV store. **Tiles**: 4^z per zoom, (zoom, x, y) or geohash, fetched for the viewport.
+    - title: Road graph and routing tiles
+      prompt: |
+        How is road data represented for routing at world scale?
+      model: |
+        Directed graph: intersections, segments with travel-time costs, turn restrictions; **A***. Cut into **routing tiles** in object storage, loaded on demand and cached; **hierarchy** local / arterial / highway so long routes touch few tiles. Tiles are derived data.
+    - title: Scope, estimates and location service
+      prompt: |
+        Size the system and design location ingestion.
+      model: |
+        4^20 ≈ 1.1T tiles × 50 KB ≈ 55 PB → ~**24 PB** after skipping empty areas, all zooms. 300M × 20 min/week ≈ **600k** navigating; batch every 10 s → ~**60k req/s** (peak ~300k). Location service → **queue** → wide-column history, traffic, map updates, ML; privacy controls.
+    - title: Navigation services
+      prompt: |
+        Walk through a route request and keeping data fresh.
+      model: |
+        Geocoding → **route planner** → **shortest-path** (A*, top k over cached tiles) → **ETA** (live + historical traffic, ML) → **ranker** (filters). Updaters: **routing tile processing** (batch from road data) and **traffic update** (stream from locations, map matching, per-segment speeds).
+    - title: Rendering
+      prompt: |
+        How are map tiles delivered efficiently?
+      model: |
+        Object storage + **CDN**; clients compute **versioned URLs**; no app server on the hot path. Raster ~500 KB/min driving; **vector tiles**: less data, smooth zoom, rotation, styling, more client work. New version in URL for updates.
+    - title: Adaptive ETA and delivery
+      prompt: |
+        How do you update ETAs and reroute when traffic changes?
+      model: |
+        **Tile → session index** of remaining routes, using the hierarchy; on traffic change, look up affected sessions, recompute ETA, reroute only if savings exceed a threshold, spread detours. Push over **WebSocket**/SSE; push notifications when backgrounded.
+  rubric:
+    - Explains projections, geocoding and tiles accurately
+    - Models roads as a graph and uses hierarchical routing tiles
+    - Estimates tile storage and location throughput with batching
+    - Designs a queue-based location service with privacy controls
+    - Separates path finding, ETA prediction and ranking, with updater services
+    - Serves versioned tiles via CDN and compares raster and vector tiles
+    - Uses an index to find sessions affected by traffic and reroutes sensibly
+    - Chooses an appropriate push protocol for live updates

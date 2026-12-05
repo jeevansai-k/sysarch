@@ -4,13 +4,717 @@
  "track": "part-6",
  "module": "maps-and-navigation",
  "title": "Adaptive ETA, rerouting, delivery protocols",
- "summary": "",
+ "summary": "To update ETAs and reroute drivers when traffic changes, keep an index from routing tiles to the active navigation sessions whose remaining route passes through them, using the tile hierarchy to keep it small. When a tile's traffic changes, look up the affected sessions, recompute their ETAs and suggest a new route only when it saves meaningful time. Push updates over a persistent connection such as a WebSocket.",
  "core": false,
  "order": 222,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 890,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "map-rendering-and-cdns",
+  "design-websockets-location-cache-pub-sub"
+ ],
+ "sections": [
+  {
+   "id": "adaptive-eta-rerouting-delivery-protocols.overview",
+   "title": "Adaptive ETA, rerouting, delivery protocols",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A route chosen at departure can become wrong ten minutes later: an accident blocks the motorway, or a jam clears. A good navigation app notices, updates the ETA and offers a faster route. Doing that for hundreds of thousands of simultaneous drivers needs care."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adaptive-eta-rerouting-delivery-protocols.the-problem",
+   "title": "The problem",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 74,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Traffic arrives as updates per road segment or routing tile from the traffic update service (Lesson 6.3.4): \"segments in tile T now average 12 km/h\". Which of the ~600,000 navigating users should we tell?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The naive approach: for each traffic change, loop over "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " active session and check whether its remaining route uses tile T. That's 600,000 checks per update, with thousands of updates a minute. Far too slow."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adaptive-eta-rerouting-delivery-protocols.index-sessions-by-the-tiles-they-will-cross",
+   "title": "Index sessions by the tiles they will cross",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 184,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Turn it around, as an inverted index does for search:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep an "
+         },
+         {
+          "text": "index from routing tile → active navigation sessions",
+          "strong": true
+         },
+         {
+          "text": " whose "
+         },
+         {
+          "text": "remaining",
+          "strong": true
+         },
+         {
+          "text": " route passes through that tile."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a session starts or gets a new route, register it under each tile on its route."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "As the driver progresses, "
+         },
+         {
+          "text": "remove",
+          "strong": true
+         },
+         {
+          "text": " the session from tiles it has left behind."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When traffic changes in tile T, "
+         },
+         {
+          "text": "look up",
+          "strong": true
+         },
+         {
+          "text": " T in the index and get exactly the sessions affected."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Long routes cross many small local tiles, which would make the index large. Use the "
+      },
+      {
+       "text": "tile hierarchy",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 6.3.2) here too: register long stretches at the "
+      },
+      {
+       "text": "highway or arterial",
+       "strong": true
+      },
+      {
+       "text": " level (one entry per large tile) and only the first and last few kilometres at the "
+      },
+      {
+       "text": "local",
+       "strong": true
+      },
+      {
+       "text": " level. A traffic update for a local tile also maps to its parent arterial and highway tiles, so affected sessions are still found."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "traffic update: tile local:eycs2b slowed to 12 km/h\n  parents: arterial:eycs, highway:eyc\nindex lookups:\n  local:eycs2b  → sessions [s-1093, s-5531]\n  arterial:eycs → sessions [s-0442, s-1093, s-7710, …]\n  highway:eyc   → sessions [s-2201, …]\n→ for each session, check whether its remaining route uses the slowed segments"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The index lives in an in-memory store, sharded by tile ID, and updated as sessions progress."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why index active navigation sessions by the routing tiles on their remaining route?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To display tiles faster"
+       }
+      ],
+      [
+       {
+        "text": "So a traffic change in one tile can be matched to exactly the sessions it affects, instead of checking every active session"
+       }
+      ],
+      [
+       {
+        "text": "Because sessions have no IDs"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An inverted index turns a full scan into a lookup."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adaptive-eta-rerouting-delivery-protocols.updating-etas-and-rerouting",
+   "title": "Updating ETAs and rerouting",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 130,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For each affected session:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recompute the ETA",
+          "strong": true
+         },
+         {
+          "text": " for the current route with the new traffic and push it to the phone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Look for a better route",
+          "strong": true
+         },
+         {
+          "text": ": ask the route planner for alternatives from the driver's current position."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reroute only if it's clearly better",
+          "strong": true
+         },
+         {
+          "text": ": for example, at least 3–5 minutes faster, or a meaningful percentage of the remaining time. Constant small route changes annoy drivers and can make traffic worse if everyone is moved at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If accepted (or automatically applied), update the session's tiles in the index."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Big events (a motorway closure) affect thousands of sessions at once. Spread recomputation over a short window and consider "
+      },
+      {
+       "text": "load-aware routing",
+       "strong": true
+      },
+      {
+       "text": ": if everyone is diverted to the same side road, it jams too. Advanced systems predict the effect of their own advice."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adaptive-eta-rerouting-delivery-protocols.delivery-protocols",
+   "title": "Delivery protocols",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 186,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The server must "
+      },
+      {
+       "text": "push",
+       "strong": true
+      },
+      {
+       "text": " ETA updates and reroute suggestions to phones during navigation. Options (Lesson 4.6.2):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Protocol"
+       }
+      ],
+      [
+       {
+        "text": "Fit"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Mobile push notifications",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Work even when the app is in the background, but payloads are small, delivery can be delayed, and they're rate-limited by the OS. Fine for \"your route changed\" alerts, not for frequent updates."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Long polling",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Works everywhere, but repeated requests waste battery and server resources."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Server-sent events (SSE)",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Simple one-way server-to-client streaming over HTTP. A reasonable fit."
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "WebSocket",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Persistent two-way connection; the phone can also send location batches over it. Low overhead per message."
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "During active navigation the app is in the foreground and already sends locations every 10 seconds, so a "
+      },
+      {
+       "text": "WebSocket",
+       "strong": true
+      },
+      {
+       "text": " (or SSE plus the existing location requests) is a natural choice. When the connection drops (tunnels), the phone reconnects and asks for the latest state. Push notifications remain useful when the app is backgrounded."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The traffic update service emits a slowdown for a tile. The adaptive ETA service looks up affected sessions in the tile-to-session index, recomputes ETAs, asks the route planner for alternatives, and pushes updates to phones over WebSocket connections.",
+     "caption": "Traffic change → affected sessions → new ETA or route → push.",
+     "nodes": [
+      {
+       "id": "tu",
+       "label": "Traffic update service",
+       "kind": "service",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "ae",
+       "label": "Adaptive ETA service",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "idx",
+       "label": "Tile → sessions index",
+       "kind": "cache",
+       "row": 0,
+       "col": 2,
+       "note": "in memory, sharded"
+      },
+      {
+       "id": "rp",
+       "label": "Route planner",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "ws",
+       "label": "WebSocket servers",
+       "kind": "service",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "ph",
+       "label": "Phones",
+       "kind": "client",
+       "row": 1,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "tu",
+       "to": "ae"
+      },
+      {
+       "from": "ae",
+       "to": "idx",
+       "label": "lookup",
+       "dir": "both"
+      },
+      {
+       "from": "ae",
+       "to": "rp",
+       "label": "alternatives",
+       "dir": "both"
+      },
+      {
+       "from": "ae",
+       "to": "ws"
+      },
+      {
+       "from": "ws",
+       "to": "ph"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Show the index trick",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When asked how to update ETAs for many drivers, don't stop at \"recompute periodically\". Explain the inverted index from tiles to sessions, why the hierarchy keeps it small, and how you avoid rerouting everyone at once."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adaptive-eta-rerouting-delivery-protocols.wrapping-up-the-design",
+   "title": "Wrapping up the design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location service",
+          "strong": true
+         },
+         {
+          "text": ": batched updates into a queue; consumers for storage, traffic, map updates and analytics."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Navigation",
+          "strong": true
+         },
+         {
+          "text": ": geocoding, route planner, shortest paths over hierarchical routing tiles, ML-based ETAs, ranker; updater services keep tiles and traffic fresh."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rendering",
+          "strong": true
+         },
+         {
+          "text": ": versioned (ideally vector) tiles from object storage through a CDN."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adaptive ETA",
+          "strong": true
+         },
+         {
+          "text": ": a tile-to-session index, thresholds for rerouting, and pushes over persistent connections."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A motorway closes during rush hour, affecting 20,000 active navigation sessions. Describe how the system updates them without causing new problems."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The traffic update service reports the closure for the affected tiles. The adaptive ETA service looks up those tiles (and their parent arterial and highway tiles) in the tile-to-session index to find the 20,000 sessions. It recomputes ETAs and pushes them over WebSockets, and asks the route planner for alternatives, offering reroutes only where the saving exceeds a threshold. To avoid overloading the planner and jamming one side road, it spreads recomputation over a short window and distributes drivers across alternatives, using predicted load on those roads. Session entries in the index are updated for the new routes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adaptive-eta-rerouting-delivery-protocols.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adaptive ETA needs to map traffic changes to affected drivers quickly; scanning all sessions is too slow."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep an inverted index from routing tiles to sessions whose remaining route crosses them; use the tile hierarchy to keep it small."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recompute ETAs for affected sessions and reroute only when the saving is meaningful; avoid sending everyone to the same detour."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Push updates over a WebSocket (or SSE) during navigation; use push notifications when the app is in the background."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "adaptive-eta-rerouting-delivery-protocols.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 3 · Improvement: adaptive ETA and rerouting; Delivery protocols; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

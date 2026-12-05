@@ -4,13 +4,906 @@
  "track": "part-6",
  "module": "maps-and-navigation",
  "title": "Scope, estimates, location service",
- "summary": "",
+ "summary": "Scope a maps app to location updates, navigation with arrival-time estimates and map display, with accuracy, smooth rendering, low data and battery use, and scale. Map tiles need tens of petabytes; location updates arrive at hundreds of thousands a second once phones batch them. A location service writes them through a queue into a wide-column store that feeds traffic, map updates and analytics.",
  "core": false,
  "order": 219,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 871,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "road-data-as-routing-graphs",
+  "queues-vs-event-streams-scope"
+ ],
+ "sections": [
+  {
+   "id": "scope-estimates-location-service.overview",
+   "title": "Scope, estimates, location service",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 24,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With map basics (Lesson 6.3.1) and routing graphs (Lesson 6.3.2) in hand, we can scope the system and size it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-location-service.scope",
+   "title": "Scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Focus on three features:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "User location updates",
+          "strong": true
+         },
+         {
+          "text": ": phones report where they are, which powers live traffic and map improvements."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Navigation",
+          "strong": true
+         },
+         {
+          "text": ": given origin and destination, return routes with "
+         },
+         {
+          "text": "estimated time of arrival (ETA)",
+          "strong": true
+         },
+         {
+          "text": ", and adapt as conditions change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Map rendering",
+          "strong": true
+         },
+         {
+          "text": ": show the map smoothly as users pan and zoom."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Out of scope: business search and reviews (a proximity service, Module 6.1), multi-stop trips, public transport details, Street View-style imagery."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-location-service.non-functional-requirements",
+   "title": "Non-functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 49,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Accuracy",
+          "strong": true
+         },
+         {
+          "text": ": wrong turns and wildly wrong ETAs destroy trust."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Smooth rendering",
+          "strong": true
+         },
+         {
+          "text": ": panning and zooming without blank squares or stutter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data and battery",
+          "strong": true
+         },
+         {
+          "text": ": phones are on metered connections and batteries; send and fetch as little as possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability and scalability",
+          "strong": true
+         },
+         {
+          "text": ": commuters depend on it every morning, and peaks are sharp."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-location-service.estimates-map-storage",
+   "title": "Estimates: map storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 113,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Map tiles at the most detailed zoom dominate. Using zoom 20 as the highest level:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tiles at zoom 20: 4^20 ≈ "
+         },
+         {
+          "text": "1.1 trillion",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At an average of about "
+         },
+         {
+          "text": "50 KB",
+          "strong": true
+         },
+         {
+          "text": " per raster tile: about "
+         },
+         {
+          "text": "55 PB",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Most of the world is ocean, desert, forest or farmland. Tiles that are empty or nearly uniform compress to almost nothing or can be shared. Suppose only about a third need real storage: about "
+         },
+         {
+          "text": "18 PB",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "All lower zoom levels together add about one third more (each level has a quarter as many tiles as the next): roughly "
+         },
+         {
+          "text": "24 PB",
+          "strong": true
+         },
+         {
+          "text": " in total."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tens of petabytes of static, cacheable data: a job for object storage and CDNs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-location-service.estimates-server-throughput",
+   "title": "Estimates: server throughput",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 156,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "300 million",
+          "strong": true
+         },
+         {
+          "text": " daily users, each navigating about "
+         },
+         {
+          "text": "20 minutes a week",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Navigation time per week: 300,000,000 × 20 min = 6 billion minutes. Spread over a week (about 10,080 minutes), that's roughly "
+         },
+         {
+          "text": "600,000",
+          "strong": true
+         },
+         {
+          "text": " users navigating at any moment on average."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If every navigating phone sent its GPS position "
+      },
+      {
+       "text": "every second",
+       "strong": true
+      },
+      {
+       "text": ", that would be about "
+      },
+      {
+       "text": "600,000 requests a second",
+       "strong": true
+      },
+      {
+       "text": ", each tiny, and a lot of radio wake-ups for each phone. Instead, phones "
+      },
+      {
+       "text": "batch",
+       "strong": true
+      },
+      {
+       "text": ": record a position every second but "
+      },
+      {
+       "text": "send a batch every 10 seconds",
+       "strong": true
+      },
+      {
+       "text": ". Now:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Average: 600,000 ÷ 10 ≈ "
+         },
+         {
+          "text": "60,000 requests a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Peak (commutes, holidays): perhaps 5× that, about "
+         },
+         {
+          "text": "300,000 requests a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Batching cuts requests tenfold and saves battery, at the cost of the server seeing positions up to 10 seconds late, which is fine for traffic estimation."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do phones batch GPS positions instead of sending each one immediately?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "GPS readings are only available every 10 seconds"
+       }
+      ],
+      [
+       {
+        "text": "Batching cuts the number of requests and radio wake-ups roughly tenfold, saving server load and phone battery, while a few seconds of delay is acceptable"
+       }
+      ],
+      [
+       {
+        "text": "The server can only accept batches"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fewer, larger requests are cheaper for both sides."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-location-service.high-level-design",
+   "title": "High-level design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Three services, matching the three features:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location service",
+          "strong": true
+         },
+         {
+          "text": ": receives batched location updates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Navigation service",
+          "strong": true
+         },
+         {
+          "text": ": geocodes, plans routes, estimates ETAs, adapts routes (Lessons 6.3.4 and 6.3.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Map rendering",
+          "strong": true
+         },
+         {
+          "text": ": tiles served from a "
+         },
+         {
+          "text": "CDN",
+          "strong": true
+         },
+         {
+          "text": " backed by object storage (Lesson 6.3.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Phones send batched locations to the location service, request routes from the navigation service, and fetch map tiles from a CDN backed by object storage. All API calls pass through a load balancer.",
+     "caption": "Three paths: locations in, routes out, tiles from the CDN.\n",
+     "nodes": [
+      {
+       "id": "ph",
+       "label": "Phones",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "loc",
+       "label": "Location service",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "nav",
+       "label": "Navigation service",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "cdn",
+       "label": "CDN",
+       "kind": "cdn",
+       "row": 2,
+       "col": 1,
+       "note": "map tiles"
+      },
+      {
+       "id": "os",
+       "label": "Object storage",
+       "kind": "store",
+       "row": 2,
+       "col": 2,
+       "note": "precomputed tiles"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ph",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "loc"
+      },
+      {
+       "from": "lb",
+       "to": "nav"
+      },
+      {
+       "from": "ph",
+       "to": "cdn"
+      },
+      {
+       "from": "cdn",
+       "to": "os",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-location-service.the-location-service",
+   "title": "The location service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 290,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A batch looks like:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "POST /v1/locations\n{ \"locations\": [ {\"lat\": 38.7108, \"lng\": -9.1374, \"ts\": 1764950400}, …10 entries… ] }"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The location service is a "
+      },
+      {
+       "text": "write-heavy",
+       "strong": true
+      },
+      {
+       "text": " front door. It validates requests and appends batches to a "
+      },
+      {
+       "text": "message queue",
+       "strong": true
+      },
+      {
+       "text": " such as Kafka (Module 5.4). Several consumers read the stream independently:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "storage writer",
+          "strong": true
+         },
+         {
+          "text": " saves positions to the "
+         },
+         {
+          "text": "user location database",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "traffic update service",
+          "strong": true
+         },
+         {
+          "text": " turns positions into live speeds per road segment (Lesson 6.3.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "map update",
+          "strong": true
+         },
+         {
+          "text": " pipeline spots new roads and closures (many phones driving where no road exists)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Analytics and machine learning",
+          "strong": true
+         },
+         {
+          "text": ", such as training ETA models."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "user location database",
+       "strong": true
+      },
+      {
+       "text": " stores rows of (user_id, timestamp, lat, lng). It's write-heavy, append-only and queried by user and time range, so a "
+      },
+      {
+       "text": "wide-column store",
+       "strong": true
+      },
+      {
+       "text": " such as Cassandra, partitioned by user ID with rows sorted by time, fits well. Retention limits and privacy controls (opt-in history, deletion on request) are essential."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Location history is sensitive",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A record of every place someone has been reveals home, work, health visits and relationships. Aggregate it for traffic as early as possible, keep raw history only with consent, set short retention, and make deletion real."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Describe the path of a batch of location updates from a phone to the systems that use it, and why a queue sits in the middle."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The phone collects a position every second and sends 10 at a time to the location service through the load balancer. The location service validates the batch and appends it to a message queue. Independent consumers read it: one writes to a wide-column user location database partitioned by user and time, the traffic service computes live road speeds, a map update pipeline detects new roads, and analytics and ML pipelines train models. The queue decouples these consumers from the ingest path, absorbs peaks, and lets each consumer scale and fail independently."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-location-service.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: location updates, navigation with ETAs and rerouting, and map rendering; accuracy, smoothness, data and battery efficiency, availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Map tiles: about 4^z tiles at the top zoom, tens of petabytes after skipping empty areas, so object storage plus CDN."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Navigating users ≈ daily users × weekly navigation time ÷ minutes in a week; batching positions every 10 seconds cuts requests tenfold."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The location service appends batches to a queue consumed by storage, traffic, map updates and analytics."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store location history in a wide-column store partitioned by user and time, with strict privacy controls."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-estimates-location-service.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 3 · Step 1 – Understand the Problem and Establish Design Scope; Non-functional requirements and constraints; Back-of-the-envelope estimation; Storage usage; Server throughput; Step 2 – Propose High-level Design and Get Buy-in; High-level design; User location data"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

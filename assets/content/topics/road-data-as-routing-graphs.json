@@ -4,13 +4,890 @@
  "track": "part-6",
  "module": "maps-and-navigation",
  "title": "Road data as routing graphs",
- "summary": "",
+ "summary": "Roads become a graph of intersections and road segments with travel costs and turn rules. The worldwide graph is far too big to search at once, so it's cut into routing tiles that reference their neighbours and are loaded on demand, organised in a hierarchy where local streets use small tiles and highways use large ones so long routes stay cheap.",
  "core": true,
  "order": 218,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 889,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "maps-101-positioning-projection-geocoding-tiles"
+ ],
+ "sections": [
+  {
+   "id": "road-data-as-routing-graphs.overview",
+   "title": "Road data as routing graphs",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Navigation means finding a good path from A to B. Before any algorithm can do that, the road network must be represented as data a computer can search."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "road-data-as-routing-graphs.roads-as-a-graph",
+   "title": "Roads as a graph",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Model the road network as a "
+      },
+      {
+       "text": "graph",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nodes",
+          "strong": true
+         },
+         {
+          "text": " are intersections (and points where a road's properties change, such as a speed limit or lane count)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Edges",
+          "strong": true
+         },
+         {
+          "text": " are road segments between nodes. One-way streets are directed edges; two-way streets are a pair of edges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each edge carries "
+         },
+         {
+          "text": "attributes",
+          "strong": true
+         },
+         {
+          "text": ": length, road class (motorway, arterial, local), speed limit, number of lanes, tolls, and current or typical travel time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Turn restrictions",
+          "strong": true
+         },
+         {
+          "text": " (\"no left turn here\", \"no U-turn\") are attached to node and edge pairs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "cost",
+       "strong": true
+      },
+      {
+       "text": " of an edge is usually "
+      },
+      {
+       "text": "expected travel time",
+       "strong": true
+      },
+      {
+       "text": ", not distance: a 3 km motorway can beat a 1.5 km route through a market."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Path-finding algorithms such as "
+      },
+      {
+       "text": "Dijkstra's algorithm",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "A",
+       "strong": true
+      },
+      {
+       "text": "* find the cheapest path in such a graph. A* uses a heuristic (straight-line distance to the destination divided by a top speed) to explore promising directions first, which is much faster than exploring evenly in all directions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "road-data-as-routing-graphs.the-graph-is-too-big",
+   "title": "The graph is too big",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 43,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The world's road network has "
+      },
+      {
+       "text": "hundreds of millions",
+       "strong": true
+      },
+      {
+       "text": " of edges. Loading it all into one server's memory for every route request is impractical, and algorithms slow down as the graph grows. So, like the map image, the road graph is "
+      },
+      {
+       "text": "cut into tiles",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "road-data-as-routing-graphs.routing-tiles",
+   "title": "Routing tiles",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 115,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Divide the world into a grid (geohash cells work well)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "routing tile",
+          "strong": true
+         },
+         {
+          "text": " contains the nodes and edges inside its cell."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Edges that cross a tile border "
+         },
+         {
+          "text": "reference",
+          "strong": true
+         },
+         {
+          "text": " the neighbouring tile, so a search can continue into it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each tile is serialised in a compact "
+         },
+         {
+          "text": "binary",
+          "strong": true
+         },
+         {
+          "text": " format, typically as an adjacency list, and stored in "
+         },
+         {
+          "text": "object storage",
+          "strong": true
+         },
+         {
+          "text": ", keyed by tile ID. Route planners "
+         },
+         {
+          "text": "cache",
+          "strong": true
+         },
+         {
+          "text": " frequently used tiles in memory."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A route search starts in the origin's tile and "
+      },
+      {
+       "text": "loads neighbouring tiles on demand",
+       "strong": true
+      },
+      {
+       "text": " as it expands. Only the tiles the search actually touches are loaded."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is the road graph divided into routing tiles?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "So tiles can be displayed as images"
+       }
+      ],
+      [
+       {
+        "text": "The worldwide graph is too large to load and search at once, so the search loads only the tiles it needs, following references across tile borders"
+       }
+      ],
+      [
+       {
+        "text": "Because each country uses a different road format"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "On-demand loading keeps memory and search effort proportional to the route."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "road-data-as-routing-graphs.hierarchical-tiles",
+   "title": "Hierarchical tiles",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 209,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Plain tiles have a problem for long trips. Driving from Lisbon to Madrid means crossing thousands of small tiles full of local streets the route will never use. The search wastes effort exploring them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The fix is a "
+      },
+      {
+       "text": "hierarchy",
+       "strong": true
+      },
+      {
+       "text": " of tiles, mirroring how people actually drive (local streets → arterial roads → motorways → arterial → local):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Level"
+       }
+      ],
+      [
+       {
+        "text": "Contains"
+       }
+      ],
+      [
+       {
+        "text": "Tile size"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Local"
+        }
+       ],
+       [
+        {
+         "text": "All roads, including small residential streets"
+        }
+       ],
+       [
+        {
+         "text": "Small (a few km)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Arterial"
+        }
+       ],
+       [
+        {
+         "text": "Main roads connecting districts and towns"
+        }
+       ],
+       [
+        {
+         "text": "Medium (tens of km)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Highway"
+        }
+       ],
+       [
+        {
+         "text": "Motorways and major highways"
+        }
+       ],
+       [
+        {
+         "text": "Large (hundreds of km)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tiles at different levels are linked where roads connect, for example where a motorway junction meets an arterial road. A long-distance search:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Starts at the "
+         },
+         {
+          "text": "local",
+          "strong": true
+         },
+         {
+          "text": " level around the origin until it reaches arterial roads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Climbs to the "
+         },
+         {
+          "text": "arterial",
+          "strong": true
+         },
+         {
+          "text": " level and then the "
+         },
+         {
+          "text": "highway",
+          "strong": true
+         },
+         {
+          "text": " level, where each tile covers a huge area with few edges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Descends again near the destination."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The search touches a handful of large highway tiles in the middle and only a few small local tiles at each end."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Three levels of routing tiles. Small local tiles around the origin and destination connect to medium arterial tiles, which connect to a few large highway tiles in between.",
+     "caption": "Local at the ends, highways in the middle.",
+     "nodes": [
+      {
+       "id": "o",
+       "label": "Origin",
+       "kind": "client",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "lo",
+       "label": "Local tiles",
+       "kind": "store",
+       "row": 1,
+       "col": 0,
+       "note": "small"
+      },
+      {
+       "id": "ar1",
+       "label": "Arterial tiles",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "medium"
+      },
+      {
+       "id": "hw",
+       "label": "Highway tiles",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "large"
+      },
+      {
+       "id": "ar2",
+       "label": "Arterial tiles",
+       "kind": "store",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "ld",
+       "label": "Local tiles",
+       "kind": "store",
+       "row": 1,
+       "col": 4
+      },
+      {
+       "id": "d",
+       "label": "Destination",
+       "kind": "client",
+       "row": 2,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "o",
+       "to": "lo"
+      },
+      {
+       "from": "lo",
+       "to": "ar1"
+      },
+      {
+       "from": "ar1",
+       "to": "hw"
+      },
+      {
+       "from": "hw",
+       "to": "ar2"
+      },
+      {
+       "from": "ar2",
+       "to": "ld"
+      },
+      {
+       "from": "ld",
+       "to": "d"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real routing engines go further with "
+      },
+      {
+       "text": "preprocessing",
+       "strong": true
+      },
+      {
+       "text": " techniques such as "
+      },
+      {
+       "text": "contraction hierarchies",
+       "strong": true
+      },
+      {
+       "text": ", which precompute shortcut edges so queries explore only a tiny part of the graph. The tile hierarchy captures the same intuition and is enough for an interview."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "road-data-as-routing-graphs.the-data-model",
+   "title": "The data model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 244,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Data"
+       }
+      ],
+      [
+       {
+        "text": "Store"
+       }
+      ],
+      [
+       {
+        "text": "Access pattern"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Routing tiles (each level)"
+        }
+       ],
+       [
+        {
+         "text": "Object storage, key = tile ID; cached in route planners"
+        }
+       ],
+       [
+        {
+         "text": "Read-heavy, rebuilt when road data changes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Road attributes and live traffic per edge"
+        }
+       ],
+       [
+        {
+         "text": "Fed into tile rebuilds and ETA models"
+        }
+       ],
+       [
+        {
+         "text": "Updated continuously from traffic data"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Geocoding data"
+        }
+       ],
+       [
+        {
+         "text": "Key-value store"
+        }
+       ],
+       [
+        {
+         "text": "Read-heavy"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Map display tiles"
+        }
+       ],
+       [
+        {
+         "text": "Object storage + CDN"
+        }
+       ],
+       [
+        {
+         "text": "Read-heavy, static"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Routing tiles are "
+      },
+      {
+       "text": "derived data",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.3.1): they're produced by a batch process from raw road data, so they can be rebuilt whenever the source changes. Lesson 6.3.4 covers the services that do this."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Tile size",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Small tiles mean each load is cheap and memory use is precise, but long searches cross many tiles. Large tiles mean fewer loads, but each is bigger and contains roads the route never uses. A hierarchy uses small tiles where detail matters and large tiles where only major roads matter."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain how hierarchical routing tiles speed up a 600 km route compared with a single level of small tiles."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With only small local tiles, the search must expand through thousands of tiles full of residential streets between origin and destination. With a hierarchy, it explores local tiles only near the origin until it reaches arterial roads, climbs to arterial and then highway tiles that cover large areas with few edges, crosses most of the distance through a handful of highway tiles, then descends to arterial and local tiles near the destination. It loads far fewer tiles and explores far fewer edges."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "road-data-as-routing-graphs.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 89,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The road network is a graph: intersections are nodes, road segments are directed edges with travel-time costs and attributes, plus turn restrictions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dijkstra's algorithm and A* find cheapest paths; A* uses a distance heuristic to focus the search."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The global graph is cut into routing tiles that reference neighbours and are loaded on demand from object storage, with caching."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hierarchical tiles (local, arterial, highway) keep long routes cheap by using large highway tiles in the middle."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Routing tiles are derived data, rebuilt from raw road data when it changes."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "road-data-as-routing-graphs.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 3 · Routing tiles; Hierarchical routing tiles; Data model"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
