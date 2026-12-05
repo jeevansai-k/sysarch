@@ -1,0 +1,96 @@
+summary: |
+  **Scope:** search businesses within a radius, view details, owner edits visible by the next day; low latency, privacy, availability. 60M users × 4 searches ≈ 2,800 QPS, read-dominated. A read-only, stateless location-based service and a business service over a primary with read replicas.
+
+  **Indexes:** latitude/longitude range queries are slow (one dimension per index); map 2-D to 1-D. Even grids fail on uneven density. **Geohash** interleaves halvings into base-32 strings; length follows radius; search the cell plus eight neighbours; widen when sparse. **Quadtree** splits until leaves hold ≤ k businesses, ~3 GB in memory, minutes to build, rebuilt nightly. **S2** numbers cube-projected cells along a Hilbert curve; region covers suit geofencing.
+
+  **Scale:** shard businesses by ID; keep the geohash index (one row per geohash and business) unsharded with read replicas; cache IDs by geohash and details by ID; deploy in regions for latency and data residency; filter after the geohash lookup.
+quiz:
+  - q: Why is the location-based service easy to scale?
+    options: [It writes to every shard, It is read-only and stateless, It stores user sessions, It has no database]
+    answer: 1
+    why: Identical servers can be added freely.
+    lesson: 6.1.1
+  - q: Why are separate indexes on latitude and longitude slow for nearby search?
+    options: [They can't store decimals, Each narrows only one dimension and the large bands must be intersected, They're always unused, They sort by name]
+    answer: 1
+    why: Two-dimensional data needs a two-dimensional approach.
+    lesson: 6.1.2
+  - q: What is the main weakness of an evenly divided grid?
+    options: [It needs a tree, Business density varies hugely so cells are overloaded or empty, It can't be stored, It needs S2]
+    answer: 1
+    why: One cell size is wrong somewhere.
+    lesson: 6.1.2
+  - q: Why must a geohash search include the eight neighbouring cells?
+    options: [To widen results randomly, Nearby points can fall on opposite sides of a cell border, Neighbours are cheaper, Geohash requires nine queries]
+    answer: 1
+    why: Prefixes differ across borders, most dramatically at the equator and prime meridian.
+    lesson: 6.1.3
+  - q: What happens to a geohash cell when one character is added?
+    options: [It doubles in size, It becomes about 32 times smaller, Nothing, It moves north]
+    answer: 1
+    why: Each character adds five bits.
+    lesson: 6.1.3
+  - q: How does a quadtree adapt to business density?
+    options: [By fixed cell sizes, By splitting only squares holding more than k businesses, By sorting names, By using a Hilbert curve]
+    answer: 1
+    why: Dense areas get deep trees and small leaves.
+    lesson: 6.1.4
+  - q: Why should quadtree servers be deployed gradually?
+    options: [The tree is on disk, Each server needs minutes to build its tree before serving, Quadtrees are stateless, Clients cache trees]
+    answer: 1
+    why: Restarting all servers together would remove all capacity.
+    lesson: 6.1.4
+  - q: What makes S2 especially good for geofencing?
+    options: [Fixed cell sizes, Region covers approximate arbitrary shapes with a few cells of mixed sizes, It runs only in memory, It ignores the poles]
+    answer: 1
+    why: Shapes become a few cell ID ranges.
+    lesson: 6.1.5
+  - q: What is a good cache key for nearby-search results?
+    options: [The user's exact coordinates, The geohash of the cell, The user ID, The request time]
+    answer: 1
+    why: Users in the same cell share cached results.
+    lesson: 6.1.6
+  - q: Why keep the geohash index unsharded?
+    options: [Sharding is illegal, It's only a few gigabytes with rare writes, so read replicas suffice, It's stored in clients, It changes every second]
+    answer: 1
+    why: Only read capacity needs scaling.
+    lesson: 6.1.6
+exercise:
+  title: Design a proximity service
+  problem: |
+    Design a service that returns businesses near a user's location within a chosen radius (up to 25 km), shows business details, and lets owners add, update or delete businesses, with changes visible by the next day. Assume 60 million daily users making about 4 searches each and 120 million businesses worldwide.
+  steps:
+    - title: Scope, estimates and APIs
+      prompt: |
+        Clarify requirements, estimate load and define the APIs.
+      model: |
+        Radius search, details, owner CRUD (next-day visibility); low latency, privacy, availability. 60M × 4 ÷ 86,400 ≈ **2,800 QPS**, read-dominated. `GET /v1/search/nearby?latitude&longitude&radius` (paginated) and business CRUD endpoints.
+    - title: High-level design
+      prompt: |
+        What are the main services and how is data stored?
+      model: |
+        Load balancer routing by path to a **read-only, stateless location-based service** and a **business service**. Business table plus a **geospatial index**. Primary database for writes, **read replicas** for reads (lag is fine).
+    - title: Choosing a geospatial index
+      prompt: |
+        Why not a plain range query, and which index would you use?
+      model: |
+        Lat/lng indexes each narrow one dimension → huge bands to intersect. Even grid fails on density. **Geohash**: base-32 interleaved halvings; length by radius (6 for ≤1 km, 5 for 3 km, 4 for 10–25 km); query cell + **8 neighbours**; drop a character if sparse. **Quadtree**: split until ≤100 per leaf, ~3 GB in memory, rebuild nightly in rotation. **S2** for arbitrary regions.
+    - title: Scaling data and caches
+      prompt: |
+        How do you scale the database and add caching?
+      model: |
+        Shard the **business table by ID**. Geo index: **one row per (geohash, business)**, a few GB, **unsharded with read replicas**. Cache **geohash → business IDs** (lengths 4–6, ~3 GB) and **business ID → details**; refresh nightly. Regions and zones for latency and data residency.
+    - title: Search flow and filters
+      prompt: |
+        Walk through a search, including filters such as "open now".
+      model: |
+        Choose geohash length from radius → compute cell and neighbours → IDs from geohash cache (fallback to replicas) → details from business cache (fallback to DB) → true distance → **filters** on the small candidate set → rank and paginate.
+  rubric:
+    - Scopes the problem and estimates a read-dominated load
+    - Separates a stateless read-only search service from business management
+    - Explains why 2-D range queries and even grids fall short
+    - Describes geohash correctly, including length choice, neighbours and widening
+    - Describes quadtrees and their memory, build time and update trade-offs
+    - Compares geohash, quadtree and S2 and makes a justified choice
+    - Scales the business table and geo index appropriately and caches by geohash
+    - Covers regions, privacy and filtering in the search flow

@@ -4,13 +4,767 @@
  "track": "part-6",
  "module": "proximity-service",
  "title": "S2 and choosing an index",
- "summary": "",
+ "summary": "Google's S2 projects the sphere onto a cube, numbers cells along a Hilbert curve so nearby cells get nearby IDs, and offers thirty levels of cell size. Its region cover turns arbitrary shapes into a few cell ranges, which suits geofencing. For interviews, geohash and quadtrees are the usual choices; pick by density, update needs and query type.",
  "core": false,
  "order": 210,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 898,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "quadtrees"
+ ],
+ "sections": [
+  {
+   "id": "s2-and-choosing-an-index.overview",
+   "title": "S2 and choosing an index",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 52,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Geohash and quadtrees both work on a flat grid of latitude and longitude. "
+      },
+      {
+       "text": "S2",
+       "strong": true
+      },
+      {
+       "text": ", a geometry library developed at Google and used in Google Maps and many other systems, takes a different route: it works on the "
+      },
+      {
+       "text": "sphere",
+       "strong": true
+      },
+      {
+       "text": " itself. It's harder to explain in detail, but its key ideas are worth knowing."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2-and-choosing-an-index.how-s2-works-in-outline",
+   "title": "How S2 works, in outline",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 230,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Project the sphere onto a cube.",
+          "strong": true
+         },
+         {
+          "text": " Imagine the Earth inside a cube; each point on the surface is projected onto one of the cube's six faces."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Divide each face like a quadtree.",
+          "strong": true
+         },
+         {
+          "text": " Each face is recursively split into four cells, down to "
+         },
+         {
+          "text": "30 levels",
+          "strong": true
+         },
+         {
+          "text": ". At level 30, cells are about a square centimetre; at level 12 a few square kilometres; level 0 is a whole face."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Number cells along a Hilbert curve.",
+          "strong": true
+         },
+         {
+          "text": " A "
+         },
+         {
+          "text": "Hilbert curve",
+          "strong": true
+         },
+         {
+          "text": " is a space-filling curve that visits every cell of a grid in an order where cells that are "
+         },
+         {
+          "text": "close on the curve are close in space",
+          "strong": true
+         },
+         {
+          "text": ". Each S2 cell gets a 64-bit ID from its position on this curve."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The result: a two-dimensional location becomes a "
+      },
+      {
+       "text": "single 64-bit number",
+       "strong": true
+      },
+      {
+       "text": ", and a region becomes a "
+      },
+      {
+       "text": "range",
+       "strong": true
+      },
+      {
+       "text": " (or a few ranges) of numbers. Nearby search turns into one-dimensional range scans, which any sorted index or key-value store handles well."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why a Hilbert curve instead of the simpler bit interleaving used by geohash (which traces a \"Z-order\" curve)? Z-order makes large jumps at cell boundaries: two cells next to each other in space can be far apart in the ordering. The Hilbert curve has fewer such jumps, so a region maps to "
+      },
+      {
+       "text": "fewer, longer ranges",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What property of the Hilbert curve makes S2 cell IDs useful for spatial search?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It sorts cells alphabetically"
+       }
+      ],
+      [
+       {
+        "text": "Cells close together along the curve are close together in space, so a region maps to a few contiguous ID ranges"
+       }
+      ],
+      [
+       {
+        "text": "It makes every cell the same size on the ground"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Spatial locality becomes numeric locality, which ordered indexes exploit."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2-and-choosing-an-index.region-cover",
+   "title": "Region cover",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 132,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "S2's standout feature is the "
+      },
+      {
+       "text": "region cover",
+       "strong": true
+      },
+      {
+       "text": ": given any shape (a circle, a polygon such as a city boundary, a corridor along a road), S2 computes a small set of cells, possibly at "
+      },
+      {
+       "text": "different levels",
+       "strong": true
+      },
+      {
+       "text": ", that together cover it. You control the trade-off: a minimum level, a maximum level and a maximum number of cells."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Few, large cells: cheap to query but include extra area outside the shape."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Many, small cells: tight fit but more ranges to scan."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This makes S2 excellent for "
+      },
+      {
+       "text": "geofencing",
+       "strong": true
+      },
+      {
+       "text": ": defining virtual boundaries and detecting when something enters or leaves them. A delivery app can define each restaurant's delivery zone as a polygon, cover it with S2 cells, and check a customer's cell ID against those ranges. A ride-hailing app can define airport pickup zones the same way."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A city-boundary polygon is covered by a mix of large S2 cells in its interior and small cells along its edges. Each cell corresponds to a range of 64-bit cell IDs on the Hilbert curve.",
+     "caption": "Region cover: a few cells of mixed sizes approximate any shape.\n",
+     "nodes": [
+      {
+       "id": "shape",
+       "label": "Delivery zone polygon",
+       "kind": "note",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "cover",
+       "label": "Region cover",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "large cells inside, small cells on edges"
+      },
+      {
+       "id": "ranges",
+       "label": "Cell ID ranges",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "a few 64-bit intervals"
+      },
+      {
+       "id": "q",
+       "label": "Is point P inside?",
+       "kind": "client",
+       "row": 1,
+       "col": 2,
+       "note": "P's cell ID in a range?"
+      }
+     ],
+     "edges": [
+      {
+       "from": "shape",
+       "to": "cover"
+      },
+      {
+       "from": "cover",
+       "to": "ranges"
+      },
+      {
+       "from": "q",
+       "to": "ranges",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2-and-choosing-an-index.comparing-the-options",
+   "title": "Comparing the options",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 153,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Geohash"
+       }
+      ],
+      [
+       {
+        "text": "Quadtree"
+       }
+      ],
+      [
+       {
+        "text": "S2"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Structure"
+        }
+       ],
+       [
+        {
+         "text": "String per point, fixed cell sizes by length"
+        }
+       ],
+       [
+        {
+         "text": "In-memory tree, cells adapt to density"
+        }
+       ],
+       [
+        {
+         "text": "64-bit cell IDs on a cube-projected Hilbert curve, 30 levels"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Storage"
+        }
+       ],
+       [
+        {
+         "text": "Any database with a string index"
+        }
+       ],
+       [
+        {
+         "text": "Memory on each search server"
+        }
+       ],
+       [
+        {
+         "text": "Any ordered index or key-value store"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Density adaptation"
+        }
+       ],
+       [
+        {
+         "text": "No (choose a length)"
+        }
+       ],
+       [
+        {
+         "text": "Yes"
+        }
+       ],
+       [
+        {
+         "text": "Partly (choose levels; region covers mix sizes)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Updates"
+        }
+       ],
+       [
+        {
+         "text": "Insert or delete a row"
+        }
+       ],
+       [
+        {
+         "text": "Tree update with locking, or rebuild"
+        }
+       ],
+       [
+        {
+         "text": "Insert or delete a row"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Radius search"
+        }
+       ],
+       [
+        {
+         "text": "Cell plus 8 neighbours"
+        }
+       ],
+       [
+        {
+         "text": "Leaf plus neighbouring leaves"
+        }
+       ],
+       [
+        {
+         "text": "Cover the circle, scan ID ranges"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "k-nearest"
+        }
+       ],
+       [
+        {
+         "text": "Awkward"
+        }
+       ],
+       [
+        {
+         "text": "Natural"
+        }
+       ],
+       [
+        {
+         "text": "Possible, with expanding covers"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Arbitrary shapes, geofences"
+        }
+       ],
+       [
+        {
+         "text": "Poor"
+        }
+       ],
+       [
+        {
+         "text": "Possible"
+        }
+       ],
+       [
+        {
+         "text": "Excellent"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Explaining in an interview"
+        }
+       ],
+       [
+        {
+         "text": "Easy"
+        }
+       ],
+       [
+        {
+         "text": "Easy"
+        }
+       ],
+       [
+        {
+         "text": "Hard"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Real systems use all three. Geohash is common in databases and caches (Redis's geo commands are built on it). Quadtrees and their relatives appear in search services and games. S2 is used in mapping and ride-hailing systems where geofencing matters."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2-and-choosing-an-index.recommendation",
+   "title": "Recommendation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 225,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For an interview proximity service, choose "
+      },
+      {
+       "text": "geohash",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "quadtree",
+       "strong": true
+      },
+      {
+       "text": ", and say why:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Geohash",
+          "strong": true
+         },
+         {
+          "text": " if you want simplicity, storage in an ordinary database, easy updates, and fixed radius options. Handle density by choosing the length per radius and widening the search when results are sparse."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Quadtree",
+          "strong": true
+         },
+         {
+          "text": " if density varies hugely and you want even work per query or k-nearest searches, accepting in-memory trees, startup time and rebuild-based updates."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mention "
+      },
+      {
+       "text": "S2",
+       "strong": true
+      },
+      {
+       "text": " if the problem involves arbitrary regions: delivery zones, geofences, service areas."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Show you know the trade-off",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Rather than declaring one index \"best\", explain what each optimises: geohash for simplicity and easy updates, quadtree for density adaptation and k-nearest, S2 for arbitrary regions. Then pick one for the stated requirements."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A food-delivery app must check whether a customer's address is inside any of 50,000 restaurant delivery zones, which are irregular polygons. Which spatial index approach fits best, and how would the check work?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "S2 fits best because its region cover can approximate each irregular polygon with a small set of cells of mixed sizes, each a contiguous range of 64-bit cell IDs. Precompute covers for all 50,000 zones and store the ranges in a sorted index mapped to restaurant IDs. To check an address, compute its S2 cell ID and look up which ranges contain it, then confirm with an exact point-in-polygon test for the candidate zones near the boundary."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2-and-choosing-an-index.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "S2 projects the sphere onto a cube, subdivides each face like a quadtree to 30 levels and numbers cells along a Hilbert curve."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nearby cells get nearby 64-bit IDs, so spatial queries become a few range scans in any ordered store."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Region cover approximates any shape with a few cells of mixed sizes, which makes S2 ideal for geofencing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Geohash: simple, database-friendly, easy updates, fixed cell sizes. Quadtree: adapts to density, k-nearest, in-memory, harder updates. S2: flexible regions, harder to explain."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In interviews, pick geohash or quadtree and justify it; mention S2 for arbitrary regions."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2-and-choosing-an-index.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 1 · Option 5: Google S2; Recommendation; Geohash vs quadtree"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

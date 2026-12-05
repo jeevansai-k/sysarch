@@ -3105,9 +3105,67 @@
    "title": "Proximity service",
    "refs": "SDI-2 ch. 1, pp. 1–34",
    "order": 33,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " search businesses within a radius, view details, owner edits visible by the next day; low latency, privacy, availability. 60M users × 4 searches ≈ 2,800 QPS, read-dominated. A read-only, stateless location-based service and a business service over a primary with read replicas."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Indexes:",
+       "strong": true
+      },
+      {
+       "text": " latitude/longitude range queries are slow (one dimension per index); map 2-D to 1-D. Even grids fail on uneven density. "
+      },
+      {
+       "text": "Geohash",
+       "strong": true
+      },
+      {
+       "text": " interleaves halvings into base-32 strings; length follows radius; search the cell plus eight neighbours; widen when sparse. "
+      },
+      {
+       "text": "Quadtree",
+       "strong": true
+      },
+      {
+       "text": " splits until leaves hold ≤ k businesses, ~3 GB in memory, minutes to build, rebuilt nightly. "
+      },
+      {
+       "text": "S2",
+       "strong": true
+      },
+      {
+       "text": " numbers cube-projected cells along a Hilbert curve; region covers suit geofencing."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scale:",
+       "strong": true
+      },
+      {
+       "text": " shard businesses by ID; keep the geohash index (one row per geohash and business) unsharded with read replicas; cache IDs by geohash and details by ID; deploy in regions for latency and data residency; filter after the geohash lookup."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-and-estimates-6-1",
     "search-options-2-d-queries-and-grids",

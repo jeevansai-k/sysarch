@@ -4,13 +4,846 @@
  "track": "part-6",
  "module": "proximity-service",
  "title": "Scope and estimates",
- "summary": "",
+ "summary": "A proximity service finds businesses near a location. Scope it to radius search, business details and owner edits that may take effect later, estimate a few thousand searches a second, and split it into a read-only, stateless location-based service and a business service over a replicated database.",
  "core": true,
  "order": 206,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 757,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "clarify-the-problem-and-the-scope",
+  "leaders-and-followers-sync-vs-async"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-estimates-6-1.overview",
+   "title": "Scope and estimates",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Part 6 tackles designs where "
+      },
+      {
+       "text": "space, time or money",
+       "strong": true
+      },
+      {
+       "text": " make correctness and latency hard. It starts with location. \"Coffee near me\", \"petrol stations within 2 km\", \"restaurants open now around this hotel\": a "
+      },
+      {
+       "text": "proximity service",
+       "strong": true
+      },
+      {
+       "text": " answers these, and it's the core of review apps and maps. The hard part, which the next four lessons tackle, is searching "
+      },
+      {
+       "text": "two-dimensional",
+       "strong": true
+      },
+      {
+       "text": " data quickly. First, the scope and the overall shape."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-1.functional-requirements",
+   "title": "Functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 89,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search nearby",
+          "strong": true
+         },
+         {
+          "text": ": given a user's latitude, longitude and a radius, return businesses within that radius."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Business details",
+          "strong": true
+         },
+         {
+          "text": ": view a business's page (name, address, hours, photos, rating)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Owners manage businesses",
+          "strong": true
+         },
+         {
+          "text": ": add, update or delete a business. These changes don't need to appear instantly; showing them "
+         },
+         {
+          "text": "by the next day",
+          "strong": true
+         },
+         {
+          "text": " is acceptable, which turns out to simplify the design a lot."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify the radius options with the interviewer. A product might offer a fixed set, such as "
+      },
+      {
+       "text": "0.5, 1, 3, 10 and 25 km",
+       "strong": true
+      },
+      {
+       "text": ", with a maximum of 25 km."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-1.non-functional-requirements",
+   "title": "Non-functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 52,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low latency",
+          "strong": true
+         },
+         {
+          "text": ": results in well under a second; people search while walking."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Privacy",
+          "strong": true
+         },
+         {
+          "text": ": location is sensitive personal data. Store only what's needed, protect it, and respect laws such as GDPR. (Lesson 5.3.8 covered why.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High availability and scalability",
+          "strong": true
+         },
+         {
+          "text": ": traffic spikes at lunchtime and in dense city centres, and during events."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-1.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "60 million",
+          "strong": true
+         },
+         {
+          "text": " daily active users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each makes about "
+         },
+         {
+          "text": "4",
+          "strong": true
+         },
+         {
+          "text": " searches a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "120 million",
+          "strong": true
+         },
+         {
+          "text": " businesses worldwide."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Search QPS ≈ 60,000,000 × 4 ÷ 86,400 ≈ "
+      },
+      {
+       "text": "2,800 searches a second",
+       "strong": true
+      },
+      {
+       "text": " on average, with peaks perhaps several times higher. Business edits are rare by comparison."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the workload is "
+      },
+      {
+       "text": "heavily read-dominated",
+       "strong": true
+      },
+      {
+       "text": ": lots of searches and detail views, few writes."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does allowing business edits to take effect the next day simplify the design?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It removes the need for a database"
+       }
+      ],
+      [
+       {
+        "text": "Search indexes and caches can be rebuilt or refreshed periodically instead of updated in real time, so the read path can be optimised freely"
+       }
+      ],
+      [
+       {
+        "text": "It means businesses never change"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Relaxing freshness for rare writes lets the system favour fast reads."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-1.apis",
+   "title": "APIs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Search",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET /v1/search/nearby?latitude=38.7223&longitude=-9.1393&radius=2000\n\n200 OK\n{\n  \"total\": 214,\n  \"businesses\": [ { \"id\": 5512, \"name\": \"…\", \"distance_m\": 140, … }, … ],\n  \"next_page_token\": \"…\"\n}"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "radius",
+       "code": true
+      },
+      {
+       "text": " is in metres and optional (default 3 km). Results are "
+      },
+      {
+       "text": "paginated",
+       "strong": true
+      },
+      {
+       "text": "; the first page might return 20 businesses. The search result carries just enough to show a list; the client fetches full details when a user taps a business."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Business management",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "API"
+       }
+      ],
+      [
+       {
+        "text": "Purpose"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "GET /v1/businesses/{id}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "business details"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "POST /v1/businesses",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "add a business"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "PUT /v1/businesses/{id}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "update"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "DELETE /v1/businesses/{id}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "delete"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-1.data",
+   "title": "Data",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two kinds of data:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Business table",
+          "strong": true
+         },
+         {
+          "text": ": one row per business (id, name, address, city, country, latitude, longitude, category, opening hours, …), keyed by "
+         },
+         {
+          "text": "business_id",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Geospatial index",
+          "strong": true
+         },
+         {
+          "text": ": a structure that makes \"what's near this point?\" fast. Most of this module is about what it should be."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-1.high-level-design",
+   "title": "High-level design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 237,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The read and write paths have very different needs, so split them into two services behind a load balancer that routes by URL path:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location-based service (LBS)",
+          "strong": true
+         },
+         {
+          "text": ": handles "
+         },
+         {
+          "text": "/search/nearby",
+          "code": true
+         },
+         {
+          "text": ". It's "
+         },
+         {
+          "text": "read-only",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "stateless",
+          "strong": true
+         },
+         {
+          "text": " and has no writes at all, so it scales simply by adding servers, and it can be deployed close to users in many regions. QPS is high, especially at peaks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Business service",
+          "strong": true
+         },
+         {
+          "text": ": handles business details and owner edits. Detail views are read-heavy; edits are rare."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database cluster",
+          "strong": true
+         },
+         {
+          "text": ": a "
+         },
+         {
+          "text": "primary",
+          "strong": true
+         },
+         {
+          "text": " that receives writes, and "
+         },
+         {
+          "text": "read replicas",
+          "strong": true
+         },
+         {
+          "text": " that serve reads (Lesson 3.1.1). Replication lag of a few seconds doesn't matter, since edits only need to be visible the next day."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Users call a load balancer that routes search requests to the location-based service and business requests to the business service. Both read from database read replicas; the business service writes to the primary, which replicates to the replicas.",
+     "caption": "A read-only search service and a business service over a primary with read replicas.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "Users and owners",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1,
+       "note": "route by path"
+      },
+      {
+       "id": "lbs",
+       "label": "Location-based service",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "read-only, stateless"
+      },
+      {
+       "id": "bs",
+       "label": "Business service",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "p",
+       "label": "Primary DB",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "r",
+       "label": "Read replicas",
+       "kind": "db",
+       "row": 0,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "lbs",
+       "label": "/search/nearby"
+      },
+      {
+       "from": "lb",
+       "to": "bs",
+       "label": "/businesses"
+      },
+      {
+       "from": "lbs",
+       "to": "r"
+      },
+      {
+       "from": "bs",
+       "to": "r"
+      },
+      {
+       "from": "bs",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "r",
+       "label": "replicate",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Say what makes it easy, and what makes it hard",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Point out early that the read-heavy workload and next-day freshness make scaling the read path straightforward. The real challenge is the geospatial index: how to find points near a location quickly. That's where the interview time should go."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Estimate the search QPS for 60 million daily users making 4 searches a day, and explain why the location-based service is easy to scale."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "60,000,000 × 4 ÷ 86,400 ≈ 2,800 searches a second on average, with peaks several times higher. The location-based service only reads (no writes), keeps no per-user state between requests, and can tolerate slightly stale data, so you scale it by adding identical servers behind the load balancer and by reading from database replicas or caches, including in regions near users."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-1.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: radius search, business details, and owner edits visible by the next day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Non-functional: low latency, privacy for location data, availability and scalability for peaks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tens of millions of users making a few searches a day means thousands of searches a second; the workload is read-dominated."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "APIs: a paginated nearby-search endpoint and CRUD endpoints for businesses."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Split a read-only, stateless location-based service from a business service, over a primary database with read replicas."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The hard part is the geospatial index."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-1.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 1 · Proximity Service; Step 1 – Understand the Problem and Establish Design Scope; Functional requirements; Non-functional requirements; Back-of-the-envelope estimation; Step 2 – Propose High-level Design and Get Buy-in; API design; Data schema; High-level design; Location-based service (LBS)"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

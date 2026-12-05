@@ -1,0 +1,270 @@
+{
+ "id": "proximity-service-exercise",
+ "kind": "design",
+ "title": "Design a proximity service",
+ "order": 33,
+ "module": "proximity-service",
+ "relatedTopics": [
+  "scope-and-estimates-6-1",
+  "search-options-2-d-queries-and-grids",
+  "geohash",
+  "quadtrees",
+  "s2-and-choosing-an-index",
+  "scaling-the-database-caching-regions-filters"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a service that returns businesses near a user's location within a chosen radius (up to 25 km), shows business details, and lets owners add, update or delete businesses, with changes visible by the next day. Assume 60 million daily users making about 4 searches each and 120 million businesses worldwide."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "proximity-service-exercise.step-1",
+   "title": "Scope, estimates and APIs",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify requirements, estimate load and define the APIs."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Radius search, details, owner CRUD (next-day visibility); low latency, privacy, availability. 60M × 4 ÷ 86,400 ≈ "
+      },
+      {
+       "text": "2,800 QPS",
+       "strong": true
+      },
+      {
+       "text": ", read-dominated. "
+      },
+      {
+       "text": "GET /v1/search/nearby?latitude&longitude&radius",
+       "code": true
+      },
+      {
+       "text": " (paginated) and business CRUD endpoints."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proximity-service-exercise.step-2",
+   "title": "High-level design",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the main services and how is data stored?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Load balancer routing by path to a "
+      },
+      {
+       "text": "read-only, stateless location-based service",
+       "strong": true
+      },
+      {
+       "text": " and a "
+      },
+      {
+       "text": "business service",
+       "strong": true
+      },
+      {
+       "text": ". Business table plus a "
+      },
+      {
+       "text": "geospatial index",
+       "strong": true
+      },
+      {
+       "text": ". Primary database for writes, "
+      },
+      {
+       "text": "read replicas",
+       "strong": true
+      },
+      {
+       "text": " for reads (lag is fine)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proximity-service-exercise.step-3",
+   "title": "Choosing a geospatial index",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why not a plain range query, and which index would you use?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lat/lng indexes each narrow one dimension → huge bands to intersect. Even grid fails on density. "
+      },
+      {
+       "text": "Geohash",
+       "strong": true
+      },
+      {
+       "text": ": base-32 interleaved halvings; length by radius (6 for ≤1 km, 5 for 3 km, 4 for 10–25 km); query cell + "
+      },
+      {
+       "text": "8 neighbours",
+       "strong": true
+      },
+      {
+       "text": "; drop a character if sparse. "
+      },
+      {
+       "text": "Quadtree",
+       "strong": true
+      },
+      {
+       "text": ": split until ≤100 per leaf, ~3 GB in memory, rebuild nightly in rotation. "
+      },
+      {
+       "text": "S2",
+       "strong": true
+      },
+      {
+       "text": " for arbitrary regions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proximity-service-exercise.step-4",
+   "title": "Scaling data and caches",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you scale the database and add caching?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Shard the "
+      },
+      {
+       "text": "business table by ID",
+       "strong": true
+      },
+      {
+       "text": ". Geo index: "
+      },
+      {
+       "text": "one row per (geohash, business)",
+       "strong": true
+      },
+      {
+       "text": ", a few GB, "
+      },
+      {
+       "text": "unsharded with read replicas",
+       "strong": true
+      },
+      {
+       "text": ". Cache "
+      },
+      {
+       "text": "geohash → business IDs",
+       "strong": true
+      },
+      {
+       "text": " (lengths 4–6, ~3 GB) and "
+      },
+      {
+       "text": "business ID → details",
+       "strong": true
+      },
+      {
+       "text": "; refresh nightly. Regions and zones for latency and data residency."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proximity-service-exercise.step-5",
+   "title": "Search flow and filters",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Walk through a search, including filters such as \"open now\"."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Choose geohash length from radius → compute cell and neighbours → IDs from geohash cache (fallback to replicas) → details from business cache (fallback to DB) → true distance → "
+      },
+      {
+       "text": "filters",
+       "strong": true
+      },
+      {
+       "text": " on the small candidate set → rank and paginate."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Scopes the problem and estimates a read-dominated load",
+  "Separates a stateless read-only search service from business management",
+  "Explains why 2-D range queries and even grids fall short",
+  "Describes geohash correctly, including length choice, neighbours and widening",
+  "Describes quadtrees and their memory, build time and update trade-offs",
+  "Compares geohash, quadtree and S2 and makes a justified choice",
+  "Scales the business table and geo index appropriately and caches by geohash",
+  "Covers regions, privacy and filtering in the search flow"
+ ]
+}

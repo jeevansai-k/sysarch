@@ -4,13 +4,904 @@
  "track": "part-6",
  "module": "proximity-service",
  "title": "Scaling the database, caching, regions, filters",
- "summary": "",
+ "summary": "Shard the business table by business ID, but keep the small geohash index unsharded and scale it with read replicas, storing one row per geohash and business. Cache business IDs by geohash and business details by ID. Deploy in several regions for latency and data-residency laws, and apply filters such as category or opening hours after the geohash lookup.",
  "core": false,
  "order": 211,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1001,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "s2-and-choosing-an-index",
+  "partitioning-with-replication-by-key-range",
+  "caching-tier"
+ ],
+ "sections": [
+  {
+   "id": "scaling-the-database-caching-regions-filters.overview",
+   "title": "Scaling the database, caching, regions, filters",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 24,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With geohash chosen as the index (a quadtree would also work), this lesson turns the design into a system that holds up at scale."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.the-business-table",
+   "title": "The business table",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The business table holds 120 million rows of details: names, addresses, hours, categories, photos' URLs. It might not fit comfortably on one server, and it serves every detail view. "
+      },
+      {
+       "text": "Shard it by ",
+       "strong": true
+      },
+      {
+       "text": "business_id",
+       "strong": true,
+       "code": true
+      },
+      {
+       "text": " (Module 3.2): IDs spread evenly, and every detail lookup or update targets exactly one shard. Add read replicas per shard for read-heavy traffic."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.the-geospatial-index-table",
+   "title": "The geospatial index table",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 145,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The index maps geohashes to business IDs. There are two ways to lay it out."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 1: one row per geohash, holding a list.",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "geohash"
+       }
+      ],
+      [
+       {
+        "text": "business_ids"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "eycs2"
+        }
+       ],
+       [
+        {
+         "text": "[5512, 7731, 90210, …]"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Updating means reading the list, changing it and writing it back, which needs locking or conditional writes to avoid lost updates when two changes touch the same cell. Removing a business means scanning the list."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 2: one row per (geohash, business).",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "geohash"
+       }
+      ],
+      [
+       {
+        "text": "business_id"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "eycs2"
+        }
+       ],
+       [
+        {
+         "text": "5512"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "eycs2"
+        }
+       ],
+       [
+        {
+         "text": "7731"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "eycs2"
+        }
+       ],
+       [
+        {
+         "text": "90210"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pair is a compound primary key. Adding or removing a business inserts or deletes a single row, with no read-modify-write. A lookup is a range scan on the "
+      },
+      {
+       "text": "geohash",
+       "code": true
+      },
+      {
+       "text": " prefix of the key. "
+      },
+      {
+       "text": "Option 2 is better.",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To support several radii, store rows for geohash lengths 4, 5 and 6 (three rows per business), or a single 6-character geohash with prefix queries."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.scaling-the-geospatial-index",
+   "title": "Scaling the geospatial index",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 115,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How big is it? With 120 million businesses and about 24 bytes per row, one precision is about "
+      },
+      {
+       "text": "2.9 GB",
+       "strong": true
+      },
+      {
+       "text": "; three precisions about 9 GB. That fits in one server's memory."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So "
+      },
+      {
+       "text": "don't shard it",
+       "strong": true
+      },
+      {
+       "text": ". Sharding would complicate every query (a search near a cell boundary could hit several shards) for no gain. Instead, scale "
+      },
+      {
+       "text": "reads",
+       "strong": true
+      },
+      {
+       "text": " with "
+      },
+      {
+       "text": "read replicas",
+       "strong": true
+      },
+      {
+       "text": ": each replica holds the whole index, and search traffic spreads across them. Writes are rare (business edits) and replicas can lag, so this is simple and effective."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why keep the geohash index on one database with read replicas instead of sharding it?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Sharding is impossible for geohashes"
+       }
+      ],
+      [
+       {
+        "text": "The index is only a few gigabytes and writes are rare, so replicas handle the read load while avoiding multi-shard queries"
+       }
+      ],
+      [
+       {
+        "text": "Read replicas are faster than memory"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Shard when data or writes outgrow a server; here only reads need scaling."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.caching",
+   "title": "Caching",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 184,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before adding a cache, check that it helps: the read workload is high and the index is small enough that a database with replicas can serve it. But a cache in front still cuts latency and protects the database during peaks."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What should the cache key be?",
+       "strong": true
+      },
+      {
+       "text": " Not the user's raw latitude and longitude: two users a few metres apart, or one user walking, produce different coordinates and the cache would rarely hit. Use the "
+      },
+      {
+       "text": "geohash",
+       "strong": true
+      },
+      {
+       "text": " instead: everyone in the same cell shares a key."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two caches:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Cache"
+       }
+      ],
+      [
+       {
+        "text": "Key"
+       }
+      ],
+      [
+       {
+        "text": "Value"
+       }
+      ],
+      [
+       {
+        "text": "Size estimate"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Geohash → business IDs",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "geohash (lengths 4, 5, 6)"
+        }
+       ],
+       [
+        {
+         "text": "list of business IDs in that cell"
+        }
+       ],
+       [
+        {
+         "text": "120M businesses × 3 lengths × 8 B ≈ 3 GB, plus overhead"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Business details",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "business_id"
+        }
+       ],
+       [
+        {
+         "text": "the fields needed to render a result card (name, address, rating, photo URL)"
+        }
+       ],
+       [
+        {
+         "text": "hot businesses only"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The geohash cache is small enough to replicate to every region in full. A Redis cluster per region is a common choice (Lesson 1.2.6 covers caching patterns). Because edits only need to be visible the next day, a nightly job can refresh the geohash cache."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.regions-and-availability-zones",
+   "title": "Regions and availability zones",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Deploy the location-based service and its caches in "
+      },
+      {
+       "text": "several regions",
+       "strong": true
+      },
+      {
+       "text": ", each with servers spread across availability zones:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency",
+          "strong": true
+         },
+         {
+          "text": ": users are served by a nearby region."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load spreading",
+          "strong": true
+         },
+         {
+          "text": ": dense regions get more capacity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Privacy and law",
+          "strong": true
+         },
+         {
+          "text": ": some countries require that personal data, including location, stays in the country. Regional deployments make data residency possible."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.filters",
+   "title": "Filters",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Users often add filters: \"open now\", \"vegetarian\", \"rated 4 stars and above\". Since a geohash lookup returns at most a few hundred or a few thousand candidates (the user's cell and its neighbours), the simplest approach is to "
+      },
+      {
+       "text": "fetch candidates by geohash, then filter",
+       "strong": true
+      },
+      {
+       "text": " them in the service using the business details. No new index is needed for most filters. Very common, very selective filters could get their own geohash index (one per category), at the cost of more rows."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.the-full-design",
+   "title": "The full design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 206,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Users reach a load balancer. Search requests go to the location-based service, which computes the geohash and neighbours, reads business IDs from the geohash cache (falling back to geo-index replicas), then business details from the business cache or the sharded business database, filters and ranks results. Business service requests read and write the sharded business database; a nightly job refreshes caches.",
+     "caption": "Geohash lookup, cached; details by ID; filter and rank.",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "Users",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "lbs",
+       "label": "Location-based service",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "gc",
+       "label": "Geohash cache",
+       "kind": "cache",
+       "row": 0,
+       "col": 3,
+       "note": "geohash → IDs"
+      },
+      {
+       "id": "gi",
+       "label": "Geo index replicas",
+       "kind": "db",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "bc",
+       "label": "Business cache",
+       "kind": "cache",
+       "row": 1,
+       "col": 3,
+       "note": "ID → details"
+      },
+      {
+       "id": "bs",
+       "label": "Business service",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "bdb",
+       "label": "Business DB",
+       "kind": "db",
+       "row": 2,
+       "col": 4,
+       "note": "sharded by ID"
+      },
+      {
+       "id": "job",
+       "label": "Nightly refresh job",
+       "kind": "service",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "lbs"
+      },
+      {
+       "from": "lb",
+       "to": "bs"
+      },
+      {
+       "from": "lbs",
+       "to": "gc"
+      },
+      {
+       "from": "gc",
+       "to": "gi",
+       "style": "dashed"
+      },
+      {
+       "from": "lbs",
+       "to": "bc"
+      },
+      {
+       "from": "bc",
+       "to": "bdb",
+       "style": "dashed"
+      },
+      {
+       "from": "bs",
+       "to": "bdb"
+      },
+      {
+       "from": "job",
+       "to": "gc"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Getting nearby businesses:",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The user's app sends "
+         },
+         {
+          "text": "GET /v1/search/nearby?latitude=…&longitude=…&radius=1000",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The location-based service chooses the geohash length for the radius (6 for 1 km) and computes the user's cell and its "
+         },
+         {
+          "text": "eight neighbours",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For each of the nine geohashes, it reads business IDs from the "
+         },
+         {
+          "text": "geohash cache",
+          "strong": true
+         },
+         {
+          "text": " (falling back to index replicas on a miss)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It fetches details for those IDs from the "
+         },
+         {
+          "text": "business cache",
+          "strong": true
+         },
+         {
+          "text": " (falling back to the business database), computes true distances, applies "
+         },
+         {
+          "text": "filters",
+          "strong": true
+         },
+         {
+          "text": ", ranks by distance (and perhaps rating) and returns the first page."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Viewing, updating, adding or deleting a business",
+       "strong": true
+      },
+      {
+       "text": " goes to the business service and business database; the nightly job then updates the geo index rows and caches."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is the user's geohash, not their exact coordinates, used as the cache key for nearby search?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Exact coordinates differ for every user and change as a user moves, so a cache keyed by them would almost never hit. A geohash groups all users within the same cell under one key, so the cached list of business IDs for that cell (and its neighbours) is reused by everyone nearby, giving a high hit rate; precise distances and filters are then computed per request from the shared candidate list."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 81,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shard the business table by business ID; keep the small geohash index unsharded with read replicas."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store the index as one row per (geohash, business) for simple inserts and deletes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cache business IDs by geohash (not raw coordinates) and business details by ID; refresh nightly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deploy in several regions and zones for latency, load and data-residency laws."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Apply filters after the geohash lookup, since candidate sets are small."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search flow: geohash and neighbours → cached IDs → cached details → distance, filters and ranking."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-the-database-caching-regions-filters.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 55,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 1 · Step 3 – Design Deep Dive; Scale the database; Business table; Geospatial index table; Scale the geospatial index; Caching; Cache key; Business data needed to render pages on the client; Region and availability zones; Follow-up question: filter results by time or business type; Final design diagram; Get nearby businesses; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

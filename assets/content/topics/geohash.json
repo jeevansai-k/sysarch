@@ -4,13 +4,998 @@
  "track": "part-6",
  "module": "proximity-service",
  "title": "Geohash",
- "summary": "",
+ "summary": "Geohash halves longitude and latitude alternately, interleaves the resulting bits and writes them in base 32, so a short string names a cell and every extra character shrinks it. Points sharing a longer prefix are usually close, so nearby search becomes prefix lookups, but close points can straddle cell borders, so always search the eight neighbouring cells too and widen the cell when too few results come back.",
  "core": true,
  "order": 208,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 965,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "search-options-2-d-queries-and-grids"
+ ],
+ "sections": [
+  {
+   "id": "geohash.overview",
+   "title": "Geohash",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Geohash",
+       "strong": true
+      },
+      {
+       "text": " is the most popular hash-based geospatial index, and a great one to explain in an interview: it's simple, it works in ordinary databases, and its limits are easy to reason about."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "geohash.how-a-geohash-is-built",
+   "title": "How a geohash is built",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 245,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Start with the whole world: longitude from −180° to 180°, latitude from −90° to 90°."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Split the "
+         },
+         {
+          "text": "longitude",
+          "strong": true
+         },
+         {
+          "text": " range in half. If the point is in the upper half, write "
+         },
+         {
+          "text": "1",
+          "strong": true
+         },
+         {
+          "text": "; otherwise "
+         },
+         {
+          "text": "0",
+          "strong": true
+         },
+         {
+          "text": ". Keep the half it's in."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Split the "
+         },
+         {
+          "text": "latitude",
+          "strong": true
+         },
+         {
+          "text": " range in half the same way, writing 1 or 0."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Repeat, alternating longitude and latitude, producing a stream of bits that pins the point into an ever smaller box."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Group the bits five at a time and write each group as one character of a "
+         },
+         {
+          "text": "base-32",
+          "strong": true
+         },
+         {
+          "text": " alphabet ("
+         },
+         {
+          "text": "0123456789bcdefghjkmnpqrstuvwxyz",
+          "code": true
+         },
+         {
+          "text": ", which skips a, i, l and o to avoid confusion)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Let's encode Lisbon's Praça do Comércio area, latitude 38.7223, longitude −9.1393:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Step"
+       }
+      ],
+      [
+       {
+        "text": "Range halved"
+       }
+      ],
+      [
+       {
+        "text": "Point is in"
+       }
+      ],
+      [
+       {
+        "text": "Bit"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "longitude −180…180"
+        }
+       ],
+       [
+        {
+         "text": "lower half (−9.14 < 0)"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "latitude −90…90"
+        }
+       ],
+       [
+        {
+         "text": "upper half (38.7 ≥ 0)"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "longitude −180…0"
+        }
+       ],
+       [
+        {
+         "text": "upper half (−9.14 ≥ −90)"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4"
+        }
+       ],
+       [
+        {
+         "text": "latitude 0…90"
+        }
+       ],
+       [
+        {
+         "text": "lower half (38.7 < 45)"
+        }
+       ],
+       [
+        {
+         "text": "0"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "5"
+        }
+       ],
+       [
+        {
+         "text": "longitude −90…0"
+        }
+       ],
+       [
+        {
+         "text": "upper half (−9.14 ≥ −45)"
+        }
+       ],
+       [
+        {
+         "text": "1"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The first five bits, 01101, are 13 in decimal, which is "
+      },
+      {
+       "text": "e",
+       "strong": true
+      },
+      {
+       "text": " in the alphabet. Continuing gives the six-character geohash "
+      },
+      {
+       "text": "eycs21",
+       "strong": true,
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every extra character adds five bits and shrinks the cell by a factor of 32. Approximate cell sizes (they vary somewhat with latitude):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Length"
+       }
+      ],
+      [
+       {
+        "text": "Cell width × height"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "4"
+        }
+       ],
+       [
+        {
+         "text": "about 39 km × 20 km"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "5"
+        }
+       ],
+       [
+        {
+         "text": "about 4.9 km × 4.9 km"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "6"
+        }
+       ],
+       [
+        {
+         "text": "about 1.2 km × 0.6 km"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "7"
+        }
+       ],
+       [
+        {
+         "text": "about 150 m × 150 m"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "geohash.choosing-a-length-for-a-radius",
+   "title": "Choosing a length for a radius",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 118,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pick the "
+      },
+      {
+       "text": "shortest",
+       "strong": true
+      },
+      {
+       "text": " geohash whose cell is at least about as large as the search radius, so the user's cell plus its neighbours covers the circle:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Radius"
+       }
+      ],
+      [
+       {
+        "text": "Geohash length"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "0.5 km, 1 km"
+        }
+       ],
+       [
+        {
+         "text": "6"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3 km"
+        }
+       ],
+       [
+        {
+         "text": "5"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "10 km, 25 km"
+        }
+       ],
+       [
+        {
+         "text": "4"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To find businesses within 3 km, compute the user's 5-character geohash and look up businesses whose geohash starts with it. In a database that's a simple indexed prefix query:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELECT business_id FROM geohash_index\n WHERE geohash LIKE 'eycs2%';"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storing geohashes of several lengths (4, 5 and 6) for every business lets each radius use an exact-match lookup instead."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does a longer shared geohash prefix usually mean for two points?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They are far apart"
+       }
+      ],
+      [
+       {
+        "text": "They are in the same smaller cell, so they are usually close together"
+       }
+      ],
+      [
+       {
+        "text": "They have the same business category"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each character narrows the cell, so sharing more characters means sharing a smaller cell."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "geohash.boundary-problems",
+   "title": "Boundary problems",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 154,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The prefix rule has an important exception: two points can be "
+      },
+      {
+       "text": "very close but have different prefixes",
+       "strong": true
+      },
+      {
+       "text": ", because they sit on opposite sides of a cell border."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Our point at (38.7223, −9.1393) has geohash "
+      },
+      {
+       "text": "eycs21",
+       "code": true
+      },
+      {
+       "text": ". A café about a kilometre away at (38.7139, −9.1334) has geohash "
+      },
+      {
+       "text": "eycs0p",
+       "code": true
+      },
+      {
+       "text": ". They share only four characters, "
+      },
+      {
+       "text": "eycs",
+       "code": true
+      },
+      {
+       "text": ", even though they're nearly neighbours, because a length-5 border runs between them."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The extreme cases are the "
+      },
+      {
+       "text": "equator",
+       "strong": true
+      },
+      {
+       "text": " and the "
+      },
+      {
+       "text": "prime meridian",
+       "strong": true
+      },
+      {
+       "text": ", where the very first bit differs. Two points a few metres apart across the equator can have completely different geohashes with no shared prefix at all."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The fix is simple and standard: "
+      },
+      {
+       "text": "always search the user's cell and its eight neighbours",
+       "strong": true
+      },
+      {
+       "text": ". Neighbouring geohashes can be computed directly from a geohash in constant time (libraries exist for every language). Nine prefix lookups cover the area around the user no matter where in the cell they stand."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A three-by-three block of geohash cells with the user's cell in the centre and its eight neighbours around it. Two points close together but separated by a cell border are both found because all nine cells are searched.",
+     "caption": "Search the user's cell plus its eight neighbours.",
+     "nodes": [
+      {
+       "id": "nw",
+       "label": "Neighbour",
+       "kind": "note",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "n",
+       "label": "Neighbour",
+       "kind": "note",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "ne",
+       "label": "Neighbour",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "w",
+       "label": "Neighbour",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "café here (eycs0p…)"
+      },
+      {
+       "id": "c",
+       "label": "User's cell",
+       "kind": "client",
+       "row": 1,
+       "col": 1,
+       "note": "eycs2…"
+      },
+      {
+       "id": "e",
+       "label": "Neighbour",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "sw",
+       "label": "Neighbour",
+       "kind": "note",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "s",
+       "label": "Neighbour",
+       "kind": "note",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "se",
+       "label": "Neighbour",
+       "kind": "note",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "w",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "geohash.not-enough-results",
+   "title": "Not enough results",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 81,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a quiet suburb, the user's cell and its neighbours at length 6 might contain only two businesses. Options:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Return what you have.",
+          "strong": true
+         },
+         {
+          "text": " Simple, but a poor experience."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Widen the search",
+          "strong": true
+         },
+         {
+          "text": ": drop the last character of the geohash (moving to a cell about 32 times larger) and search again with its neighbours, repeating until enough businesses are found or the maximum radius is reached."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The second is what users expect: \"nothing within 1 km, so here are places within 5 km\"."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "geohash.why-geohash-is-popular",
+   "title": "Why geohash is popular",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 217,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple",
+          "strong": true
+         },
+         {
+          "text": ": a string per business, computed once when the business is added."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Works anywhere",
+          "strong": true
+         },
+         {
+          "text": ": any database with string indexes supports prefix or exact-match lookups."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Easy updates",
+          "strong": true
+         },
+         {
+          "text": ": adding or removing a business is inserting or deleting a row; no tree to rebalance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Several precisions",
+          "strong": true
+         },
+         {
+          "text": ": lengths 4–6 cover the radius options."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Its main limitation is that cell size is "
+      },
+      {
+       "text": "fixed per length",
+       "strong": true
+      },
+      {
+       "text": ": it doesn't adapt to density. A length-6 cell in central Tokyo may still hold many businesses, which is where quadtrees come in (Lesson 6.1.4)."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Forgetting the neighbours",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Searching only the user's own cell misses nearby businesses whenever the user stands near a cell edge, and fails completely across the equator or prime meridian. Always include the eight neighbouring cells, then filter by true distance."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user in a quiet town searches with a 1 km radius and the nine length-6 cells return only three businesses. Describe how to return a useful result."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Widen the search by shortening the geohash by one character (length 5, a cell about 32 times larger), look up businesses in that cell and its eight neighbours, filter by true distance, and repeat with shorter geohashes until enough businesses are found or the maximum radius (for example 25 km) is reached. Sort the results by distance and tell the user the search was widened."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "geohash.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 107,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A geohash halves longitude and latitude alternately, interleaves the bits and encodes them in base 32; each character shrinks the cell about 32 times."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Choose the geohash length from the search radius (for example 6 for up to 1 km, 5 for 3 km, 4 for 10–25 km)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nearby search becomes prefix or exact-match lookups in an ordinary index."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Close points can straddle cell borders, especially at the equator and prime meridian, so always search the eight neighbours too."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If too few results come back, drop a character to widen the search."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Geohash is simple and easy to update, but cell sizes don't adapt to density."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "geohash.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 1 · Option 3: Geohash; Boundary issues; Not enough businesses"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

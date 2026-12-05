@@ -4,13 +4,672 @@
  "track": "part-6",
  "module": "proximity-service",
  "title": "Search options: 2-D queries and grids",
- "summary": "",
+ "summary": "Querying latitude and longitude ranges with ordinary indexes is slow, because each index narrows only one dimension and the intersection is large. Geospatial indexes divide the map into regions and map them to one-dimensional keys, either with hashing schemes such as fixed grids and geohash or with trees such as quadtrees, S2 and R-trees. A fixed grid fails because business density varies enormously.",
  "core": true,
  "order": 207,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 893,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-estimates-6-1",
+  "secondary-clustered-covering-and-multi-column-indexes"
+ ],
+ "sections": [
+  {
+   "id": "search-options-2-d-queries-and-grids.overview",
+   "title": "Search options: 2-D queries and grids",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Find businesses within 2 km of (38.7223, −9.1393)\" sounds like a simple database query. This lesson shows why it isn't, and lays out the families of solutions the next three lessons explore."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-options-2-d-queries-and-grids.the-obvious-query",
+   "title": "The obvious query",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 212,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Draw a circle of radius r around the user and find every business inside it. A database can't index a circle directly, but it can approximate one with a box. Convert the radius to degrees (about 111 km per degree of latitude, and fewer per degree of longitude away from the equator) and ask:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELECT business_id, latitude, longitude\n  FROM business\n WHERE latitude  BETWEEN :lat - :dlat AND :lat + :dlat\n   AND longitude BETWEEN :lng - :dlng AND :lng + :dlng;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Then filter the results precisely by true distance."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's correct. The trouble is speed. Add an index on latitude and another on longitude (Lesson 2.2.5):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The latitude index finds every business in a "
+         },
+         {
+          "text": "horizontal band",
+          "strong": true
+         },
+         {
+          "text": " around the user: a strip that circles the whole globe. Lisbon's band includes parts of Washington DC, Athens, Seoul and San Francisco."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The longitude index finds every business in a "
+         },
+         {
+          "text": "vertical band",
+          "strong": true
+         },
+         {
+          "text": " from pole to pole."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The database must "
+         },
+         {
+          "text": "intersect",
+          "strong": true
+         },
+         {
+          "text": " two enormous sets to find the small box where they cross."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With 120 million businesses, each band can contain millions of rows. Each index narrows only "
+      },
+      {
+       "text": "one",
+       "strong": true
+      },
+      {
+       "text": " dimension; neither helps with the other. A composite index on (latitude, longitude) helps only a little, because after the first column's range, the second column's values aren't in order."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why are separate B-tree indexes on latitude and longitude slow for nearby search?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "B-trees can't store decimal numbers"
+       }
+      ],
+      [
+       {
+        "text": "Each index only narrows one dimension, returning a huge band of rows, and the database must intersect two large sets"
+       }
+      ],
+      [
+       {
+        "text": "Latitude and longitude are always null"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The data is two-dimensional, but each index orders it in only one."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-options-2-d-queries-and-grids.the-key-idea-map-2-d-to-1-d",
+   "title": "The key idea: map 2-D to 1-D",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 133,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ordinary database indexes are good at one thing: finding keys in a "
+      },
+      {
+       "text": "one-dimensional",
+       "strong": true
+      },
+      {
+       "text": " order quickly. So the trick behind every geospatial index is to "
+      },
+      {
+       "text": "divide the map into regions",
+       "strong": true
+      },
+      {
+       "text": " and give each region a key, so that \"nearby\" becomes \"these few keys\"."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Approaches fall into two families:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Family"
+       }
+      ],
+      [
+       {
+        "text": "Examples"
+       }
+      ],
+      [
+       {
+        "text": "Idea"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Hash-based",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Evenly divided grid, geohash, Cartesian tiers"
+        }
+       ],
+       [
+        {
+         "text": "Divide the world into cells by fixed rules; a point's cell ID is computed directly from its coordinates"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Tree-based",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Quadtree, Google S2, R-tree"
+        }
+       ],
+       [
+        {
+         "text": "Recursively subdivide space (or group nearby objects) into a tree; cells adapt to where data is"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Several of these are built into databases: PostGIS adds R-tree-style (GiST) indexes to PostgreSQL, Redis offers geohash-based commands, and search engines such as Elasticsearch support geo queries. Understanding how they work lets you choose and explain one."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-options-2-d-queries-and-grids.option-an-evenly-divided-grid",
+   "title": "Option: an evenly divided grid",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 161,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest hashing scheme: lay a grid of equal-sized cells over the world, say 1 km × 1 km, and record each business's cell. To search, compute the user's cell, then fetch businesses in that cell and its neighbours."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's easy to build and to query. But it has a fatal flaw: "
+      },
+      {
+       "text": "business density varies enormously",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A 1 km cell in central Tokyo or Manhattan may contain thousands of businesses."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A 1 km cell in the Sahara, the Pacific or most of Siberia contains none."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Cells sized for cities are wastefully tiny elsewhere (billions of empty cells); cells sized for the countryside hold far too many businesses in cities (slow queries returning thousands of rows). Ideally, cells should be "
+      },
+      {
+       "text": "small where data is dense",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "large where it's sparse",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are smaller problems too: finding neighbouring cells needs care at the edges of the grid, and fixed-size cells in degrees aren't fixed-size on the ground, since longitude lines converge toward the poles."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A world map divided into equal grid cells. Some cells over cities hold thousands of businesses, while cells over oceans and deserts hold none.",
+     "caption": "Equal cells, very unequal contents.",
+     "nodes": [
+      {
+       "id": "city",
+       "label": "City-centre cell",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "thousands of businesses"
+      },
+      {
+       "id": "town",
+       "label": "Small-town cell",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "a handful"
+      },
+      {
+       "id": "sea",
+       "label": "Ocean cell",
+       "kind": "note",
+       "row": 0,
+       "col": 2,
+       "note": "none"
+      },
+      {
+       "id": "q",
+       "label": "Query cost",
+       "kind": "note",
+       "row": 1,
+       "col": 1,
+       "note": "very uneven"
+      }
+     ],
+     "edges": [
+      {
+       "from": "city",
+       "to": "q",
+       "style": "dashed"
+      },
+      {
+       "from": "town",
+       "to": "q",
+       "style": "dashed"
+      },
+      {
+       "from": "sea",
+       "to": "q",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-options-2-d-queries-and-grids.what-a-good-geospatial-index-needs",
+   "title": "What a good geospatial index needs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 248,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From these failures, a list of goals:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Turn two-dimensional proximity into "
+         },
+         {
+          "text": "a few one-dimensional lookups",
+          "strong": true
+         },
+         {
+          "text": " that ordinary indexes handle."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adapt to density",
+          "strong": true
+         },
+         {
+          "text": ", or at least offer several cell sizes to choose from."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Make it easy to find "
+         },
+         {
+          "text": "neighbouring",
+          "strong": true
+         },
+         {
+          "text": " cells, because a user near a cell edge needs results from next door."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Be cheap to "
+         },
+         {
+          "text": "update",
+          "strong": true
+         },
+         {
+          "text": " when businesses are added or removed (here, at least daily)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Geohash (Lesson 6.1.3) meets goals 1, 3 and 4 and offers a range of cell sizes. Quadtrees (Lesson 6.1.4) adapt to density directly. S2 (Lesson 6.1.5) combines both ideas on a sphere."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Distance on a sphere",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Degrees aren't distances. One degree of latitude is about 111 km everywhere, but one degree of longitude is about 111 km × cos(latitude): around 87 km in Lisbon and only 39 km at 70° north. Geospatial indexes find candidates; the final filter computes true distance with the haversine formula or a library."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does an evenly divided grid perform poorly for a worldwide business search, and what property should a better index have?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Business density varies hugely: equal cells in city centres contain thousands of businesses (slow queries, too many results), while cells over oceans and deserts are empty (wasted cells). Choosing any one cell size is wrong somewhere. A better index adapts cell size to density, small where businesses are dense and large where they're sparse, or at least offers several cell sizes so the query can choose one that matches the search radius."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-options-2-d-queries-and-grids.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A latitude/longitude range query with separate indexes returns huge bands and must intersect them, so it's slow at scale."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Geospatial indexes divide the map into regions and map them to one-dimensional keys so ordinary indexes can be used."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Two families: hash-based (fixed grid, geohash, Cartesian tiers) and tree-based (quadtree, S2, R-tree)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An evenly divided grid is simple but fails because business density varies enormously."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A good index maps 2-D to 1-D, adapts to density or offers several cell sizes, finds neighbours easily and is cheap to update."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "search-options-2-d-queries-and-grids.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 1 · Algorithms to fetch nearby businesses; Option 1: Two-dimensional search; Option 2: Evenly divided grid"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

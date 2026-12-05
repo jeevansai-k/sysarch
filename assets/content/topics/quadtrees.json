@@ -4,13 +4,777 @@
  "track": "part-6",
  "module": "proximity-service",
  "title": "Quadtrees",
- "summary": "",
+ "summary": "A quadtree splits the map into four quadrants, recursively, until each leaf holds at most a set number of businesses, so cells shrink where businesses are dense. It lives in memory on each search server, takes a few gigabytes for 120 million businesses, and is built at startup. Searching walks to the user's leaf and gathers neighbouring leaves until enough results are found; updates and startup time are the operational costs.",
  "core": true,
  "order": 209,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1024,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "geohash"
+ ],
+ "sections": [
+  {
+   "id": "quadtrees.overview",
+   "title": "Quadtrees",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Geohash cells have fixed sizes. A "
+      },
+      {
+       "text": "quadtree",
+       "strong": true
+      },
+      {
+       "text": " instead lets the "
+      },
+      {
+       "text": "data",
+       "strong": true
+      },
+      {
+       "text": " decide where cells should be small. It's the classic tree-based answer to the density problem from Lesson 6.1.2."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quadtrees.how-a-quadtree-is-built",
+   "title": "How a quadtree is built",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 117,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Start with one square covering the whole world, containing all 120 million businesses."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If a square holds "
+         },
+         {
+          "text": "more than k",
+          "strong": true
+         },
+         {
+          "text": " businesses (say k = 100), split it into "
+         },
+         {
+          "text": "four",
+          "strong": true
+         },
+         {
+          "text": " equal quadrants (north-west, north-east, south-west, south-east) and distribute its businesses among them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Repeat for each quadrant until every square holds at most k businesses."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The result is a tree where every internal node has exactly four children and every "
+      },
+      {
+       "text": "leaf",
+       "strong": true
+      },
+      {
+       "text": " holds up to 100 businesses. Over central Tokyo, the tree is very deep and the leaves are tiny; over the Pacific, a single shallow leaf may cover an ocean."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A quadtree. The root covers the world and splits into four quadrants. One busy quadrant splits again into four, and one of those splits once more into small leaves, while sparse quadrants remain single large leaves.",
+     "caption": "Split only where there are more than k businesses.",
+     "nodes": [
+      {
+       "id": "root",
+       "label": "World",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "120M businesses"
+      },
+      {
+       "id": "q1",
+       "label": "NW quadrant",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "leaf, 60 businesses"
+      },
+      {
+       "id": "q2",
+       "label": "NE quadrant",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "split"
+      },
+      {
+       "id": "q3",
+       "label": "SW and SE quadrants",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "split further…"
+      },
+      {
+       "id": "l1",
+       "label": "Four smaller leaves",
+       "kind": "note",
+       "row": 2,
+       "col": 1,
+       "note": "≤ 100 each"
+      }
+     ],
+     "edges": [
+      {
+       "from": "root",
+       "to": "q1"
+      },
+      {
+       "from": "root",
+       "to": "q2"
+      },
+      {
+       "from": "root",
+       "to": "q3"
+      },
+      {
+       "from": "q2",
+       "to": "l1"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The quadtree is an "
+      },
+      {
+       "text": "in-memory",
+       "strong": true
+      },
+      {
+       "text": " data structure, not a database table. Each search server builds its own copy at startup."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quadtrees.how-much-memory",
+   "title": "How much memory?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 178,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Count the nodes:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leaves",
+          "strong": true
+         },
+         {
+          "text": ": 120,000,000 ÷ 100 ≈ "
+         },
+         {
+          "text": "1.2 million",
+          "strong": true
+         },
+         {
+          "text": " leaves (in practice somewhat more, since many leaves are not full)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Internal nodes",
+          "strong": true
+         },
+         {
+          "text": ": every split creates four children, so a tree with L leaves has about L ÷ 3 internal nodes: roughly "
+         },
+         {
+          "text": "400,000",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Estimate the size of each:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "leaf",
+          "strong": true
+         },
+         {
+          "text": " stores its bounding box (four coordinates, 32 bytes) and up to 100 businesses. If it keeps each business's 8-byte ID plus its latitude and longitude (16 bytes) so distances can be computed without a database call, that's 24 bytes each: about "
+         },
+         {
+          "text": "2.4 KB",
+          "strong": true
+         },
+         {
+          "text": " per full leaf."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An "
+         },
+         {
+          "text": "internal node",
+          "strong": true
+         },
+         {
+          "text": " stores its bounding box (32 bytes) and four child pointers (32 bytes): about "
+         },
+         {
+          "text": "64 bytes",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Total: 1.2 million × 2.4 KB ≈ "
+      },
+      {
+       "text": "2.9 GB",
+       "strong": true
+      },
+      {
+       "text": " for leaves plus 400,000 × 64 B ≈ "
+      },
+      {
+       "text": "26 MB",
+       "strong": true
+      },
+      {
+       "text": " for internal nodes. Call it "
+      },
+      {
+       "text": "3 GB",
+       "strong": true
+      },
+      {
+       "text": ": it fits comfortably in a single server's memory. Every search server can hold the whole tree."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can every search server hold the entire quadtree in memory?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Because quadtrees compress businesses into a single number"
+       }
+      ],
+      [
+       {
+        "text": "Leaves store only IDs and coordinates for up to about 100 businesses each, so even 120 million businesses need only a few gigabytes"
+       }
+      ],
+      [
+       {
+        "text": "Because the tree stores only internal nodes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A few gigabytes fits easily in a server's RAM."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quadtrees.how-long-to-build",
+   "title": "How long to build?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Building inserts each business and splits squares as they overflow. The cost is roughly proportional to n × log n: for 120 million businesses, a few minutes on one server. That's acceptable, but it has operational consequences (below)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quadtrees.searching",
+   "title": "Searching",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 120,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To find businesses near the user:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Walk down from the root, choosing the child quadrant that contains the user's location, until reaching a "
+         },
+         {
+          "text": "leaf",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If that leaf holds enough businesses (say, at least the page size of 20) within the radius, return them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Otherwise, add businesses from "
+         },
+         {
+          "text": "neighbouring leaves",
+          "strong": true
+         },
+         {
+          "text": " (and their neighbours), working outward, until enough are found or the radius is exceeded."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Filter by true distance and sort."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because leaf size adapts to density, a search in a city stays inside a few tiny leaves, while a search in the countryside covers a large area with a few big leaves. Quadtrees also support "
+      },
+      {
+       "text": "k-nearest",
+       "strong": true
+      },
+      {
+       "text": " queries naturally (\"the 10 closest pharmacies, however far\"), which fixed-radius geohash cells handle less gracefully."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quadtrees.operational-costs",
+   "title": "Operational costs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 203,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In-memory trees are fast to query but bring operational work:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Startup time.",
+          "strong": true
+         },
+         {
+          "text": " A server can't serve searches until its tree is built, which takes minutes. Rolling out a new version to the whole fleet at once would take every server offline together. Deploy "
+         },
+         {
+          "text": "gradually",
+          "strong": true
+         },
+         {
+          "text": " (a few servers at a time) or "
+         },
+         {
+          "text": "blue/green",
+          "strong": true
+         },
+         {
+          "text": " (build the tree on new servers, then switch traffic), so capacity never drops too far."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updates.",
+          "strong": true
+         },
+         {
+          "text": " Businesses change daily. Options:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Rebuild nightly",
+             "strong": true
+            },
+            {
+             "text": ": each server rebuilds from the database, in rotation. Simple, and matches the \"visible next day\" requirement from Lesson 6.1.1. Cached results may be slightly stale until then."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Update in place",
+             "strong": true
+            },
+            {
+             "text": ": insert and remove businesses in the live tree. Possible, but the tree is shared by many request threads, so updates need careful "
+            },
+            {
+             "text": "locking",
+             "strong": true
+            },
+            {
+             "text": ", and removals may need to merge leaves. More complex and error-prone."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because of the next-day freshness requirement, nightly rebuilds in rotation are the sensible choice here."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Quadtree vs geohash",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A quadtree adapts cell size to density and supports k-nearest searches, but lives in memory, needs minutes to build at startup, and is harder to update in place. Geohash is a simple string column in any database with trivial updates, but its cells don't adapt to density."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quadtrees.a-quadtree-in-practice",
+   "title": "A quadtree in practice",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 200,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a quadtree over Western Europe with k = 100. Around central Paris, leaves are only a few hundred metres wide, because every block has cafés, shops and offices. Over the Massif Central, a single leaf might span tens of kilometres. A search for \"bakeries within 1 km\" in Paris touches one or two tiny leaves; the same search in a rural village climbs out to a few large ones. Each query does a similar amount of work, which is exactly what we wanted."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your search servers each hold a quadtree that takes 4 minutes to build. Describe how to deploy a new server version and how to apply the day's business changes without hurting availability."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Never restart the whole fleet at once: roll out gradually (a small batch of servers at a time, each serving again only after its tree is built) or use blue/green deployment, building trees on a new set of servers and switching traffic once they're ready. For business changes, since edits only need to be visible the next day, rebuild trees from the database nightly in rotation, a few servers at a time, rather than updating live trees in place, which would need complex locking."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quadtrees.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A quadtree recursively splits squares into four until each leaf holds at most k businesses, so cells shrink where data is dense."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's an in-memory structure; for 120 million businesses with k = 100 it needs only about 3 GB, so every search server can hold it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Building takes minutes (roughly n log n), so deployments must be gradual or blue/green."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search walks to the user's leaf, then expands to neighbouring leaves until enough results are found; k-nearest queries are natural."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updating a live tree needs locking; with next-day freshness, nightly rebuilds in rotation are simpler."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quadtrees.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 1 · Option 4: Quadtree; How much memory does it need to store the whole quadtree?; Data on a leaf node; How long does it take to build the whole quadtree?; How to get nearby businesses with quadtree?; Real-world quadtree example"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
