@@ -1,0 +1,103 @@
+summary: |
+  **Storage kinds:** block storage (raw blocks, fastest), file storage (shared directory tree), object storage (immutable objects in a flat namespace behind an HTTP API; huge scale, durability and low cost). Buckets are globally named; objects have a payload and metadata; folders are key prefixes.
+
+  **Design:** buckets, upload, download, versioning, listing; very high durability. Separate bulky immutable data from small mutable metadata, like inodes and data blocks. Stateless API servers coordinate IAM, the metadata store and the data store; store data first, then metadata.
+
+  **Data store:** stateless routing service, consensus-backed placement service with the cluster map and heartbeats, data nodes replicating from a primary. Pack small objects into large append-only files with a per-node object → file, offset, size table. Spread redundancy across failure domains; replication (200 % overhead, fast) vs erasure coding (e.g. 6 + 3, 50 % overhead, more CPU and latency); checksums and scrubbing catch corruption.
+
+  **Metadata and features:** bucket table with replicas; object table sharded by hash(bucket, key). Listing by scatter-gather or a bucket-sharded listing table; versions and delete markers; multipart upload; garbage collection by compaction.
+quiz:
+  - q: Which kind of storage stores immutable objects in a flat namespace accessed over HTTP?
+    options: [Block storage, Object storage, File storage, RAM disk]
+    answer: 1
+    why: Block and file storage support in-place updates through device or file APIs.
+    lesson: 5.7.1
+  - q: What is the key architectural split in an object store?
+    options: [Reads and writes, Object data in a data store and metadata in a separate metadata store, Small and large buckets, Hot and cold clients]
+    answer: 1
+    why: The two parts differ in size, mutability and access pattern.
+    lesson: 5.7.2
+  - q: Why does an upload store data before metadata?
+    options: [It's faster, A crash then leaves only an invisible orphan blob rather than metadata pointing at missing data, Metadata needs the data's size, IAM requires it]
+    answer: 1
+    why: Writing metadata last makes it the moment the object becomes visible.
+    lesson: 5.7.2
+  - q: What does the placement service maintain?
+    options: [Object payloads, The cluster map of data nodes, their locations and health, User passwords, Listing tokens]
+    answer: 1
+    why: It chooses where data goes and tracks node health via heartbeats.
+    lesson: 5.7.3
+  - q: Why pack many small objects into large files on a data node?
+    options: [To encrypt them, To avoid wasted blocks and inode exhaustion and keep writes sequential, To make objects mutable, To skip replication]
+    answer: 1
+    why: One file per tiny object wastes space and file-system metadata.
+    lesson: 5.7.3
+  - q: What is the storage overhead of 6 + 3 erasure coding?
+    options: [200 %, 50 %, 300 %, 0 %]
+    answer: 1
+    why: 3 parity chunks per 6 data chunks.
+    lesson: 5.7.4
+  - q: How is silent data corruption detected?
+    options: [By heartbeats, By checksums verified on reads and background scrubbing, By replication alone, By erasure coding alone]
+    answer: 1
+    why: Redundancy can only repair corruption that has been detected.
+    lesson: 5.7.4
+  - q: Which shard key suits the object table?
+    options: [Bucket name, A hash of bucket name and object key, Object size, Upload date]
+    answer: 1
+    why: It spreads load evenly and sends URI lookups to one shard.
+    lesson: 5.7.5
+  - q: With versioning on, what does a delete without a version do?
+    options: [Erases all versions, Adds a delete marker as the newest version, Erases the newest data, Nothing]
+    answer: 1
+    why: Older versions remain and can be restored.
+    lesson: 5.7.6
+  - q: What is the main benefit of multipart upload for large files?
+    options: [Smaller objects, Parts upload in parallel and failed parts are retried alone, No metadata needed, Automatic compression]
+    answer: 1
+    why: A network failure no longer means restarting the whole upload.
+    lesson: 5.7.6
+exercise:
+  title: Design an S3-like object storage service
+  problem: |
+    Design an object storage service that supports buckets, uploading and downloading objects from kilobytes to tens of gigabytes, versioning and listing by prefix. It must hold tens of petabytes, offer extremely high durability and high availability, and keep disk costs down.
+  steps:
+    - title: Storage kinds and scope
+      prompt: |
+        How does object storage differ from block and file storage, and what are the requirements and rough sizes?
+      model: |
+        Block: raw blocks, fastest, one server. File: shared directory tree, in-place updates. **Object**: immutable objects, flat namespace, HTTP API, huge scale and durability, low cost. Scope: buckets, upload, download, versioning, listing. 40 PB raw; size mix → ~86 MB average → **~190M objects**, ~190 GB metadata. Disk capacity and I/O dominate.
+    - title: High-level design
+      prompt: |
+        What are the main components, and how do uploads and downloads flow?
+      model: |
+        **Separate metadata from data** (like inodes and blocks). Load balancer → stateless **API service** → **IAM**, **metadata store**, **data store**. Upload: check permission, store data → object ID, write metadata (data first). Download: check permission, look up ID by bucket + key, fetch data.
+    - title: Data store internals
+      prompt: |
+        How does the data store place, write and organise data?
+      model: |
+        Stateless **routing service**; **placement service** (Raft cluster, cluster map, heartbeats) picks primary and replicas in different failure domains; **data nodes** append to large **read-write files** (several per node), sealed read-only when full; embedded table maps object ID → file, offset, size. Ack after all or a majority of replicas.
+    - title: Durability
+      prompt: |
+        How do you avoid losing data at the lowest reasonable cost?
+      model: |
+        Spread redundancy across **nodes, racks, zones**. **Replication** ×3 (200 % overhead, fast) for hot or small objects; **erasure coding** (6 + 3, 50 % overhead, tolerates 3 losses; more CPU and latency) for large or cold ones. **Checksums** per object and per file, verified on reads, plus **background scrubbing** and repair.
+    - title: Metadata
+      prompt: |
+        Design the metadata schema and scale it.
+      model: |
+        **bucket**(name, id, owner, versioning) on one DB with read replicas and API-server caching. **object**(bucket, key, version, object_id, attributes) **sharded by hash(bucket, key)**: even load, single-shard URI lookups. Strongly consistent shards for read-after-write.
+    - title: Listing, versioning, large uploads, cleanup
+      prompt: |
+        How do you support listing, versioning, very large uploads and space reclamation?
+      model: |
+        **Listing**: scatter-gather with per-shard cursors, or a **listing table sharded by bucket**. **Versioning**: a row per version; deletes add **delete markers**. **Multipart upload**: initiate → parts with ETags in parallel → complete. **Garbage collection**: lazy deletes, orphans, corrupt copies reclaimed by **compaction** with transactional mapping updates.
+  rubric:
+    - Distinguishes block, file and object storage and scopes the service
+    - Estimates object count and metadata size from an object-size mix
+    - Separates metadata from data and describes upload and download flows
+    - Designs the data store with routing, placement, data nodes and replication
+    - Packs small objects into large files with a per-node mapping
+    - Compares replication and erasure coding across failure domains and adds checksums
+    - Designs and shards the metadata tables appropriately
+    - Covers listing, versioning, multipart upload and garbage collection

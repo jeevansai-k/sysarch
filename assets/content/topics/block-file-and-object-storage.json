@@ -4,13 +4,909 @@
  "track": "part-5",
  "module": "s3-like-object-storage",
  "title": "Block, file and object storage",
- "summary": "",
+ "summary": "Block storage hands raw blocks to a server, file storage adds a shared hierarchy of directories and files, and object storage keeps immutable objects in a flat namespace behind an HTTP API. Object storage trades low latency and in-place updates for huge scale, high durability and low cost. Buckets, objects, keys, metadata and versions are the vocabulary.",
  "core": true,
  "order": 200,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 914,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "beyond-one-server-sync-conflicts",
+  "the-simplest-database-an-append-only-log"
+ ],
+ "sections": [
+  {
+   "id": "block-file-and-object-storage.overview",
+   "title": "Block, file and object storage",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Almost every design in this course has a box labelled \"object storage\": the video platform's transcoded files (Module 4.8), the file-sync service's blocks (Module 4.9), the ad pipeline's raw events (Module 5.6). This module opens that box and designs an object store like Amazon S3, Google Cloud Storage or Azure Blob Storage."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "First, though, it helps to see where object storage sits among the three broad kinds of storage."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-file-and-object-storage.block-storage",
+   "title": "Block storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Block storage",
+       "strong": true
+      },
+      {
+       "text": " offers a device made of fixed-size "
+      },
+      {
+       "text": "blocks",
+       "strong": true
+      },
+      {
+       "text": ", addressed by number, with no idea what they contain. A hard drive or SSD attached to a server is block storage; so is a network volume (a cloud \"disk\", or a SAN in a data centre) attached over the network."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "server",
+          "strong": true
+         },
+         {
+          "text": " that uses it decides everything: it formats the blocks with a file system, or hands them straight to a database that manages its own layout."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's the "
+         },
+         {
+          "text": "fastest and most flexible",
+          "strong": true
+         },
+         {
+          "text": " option: random reads and writes of individual blocks, low latency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's usually attached to "
+         },
+         {
+          "text": "one server at a time",
+          "strong": true
+         },
+         {
+          "text": ", so sharing is limited."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-file-and-object-storage.file-storage",
+   "title": "File storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 62,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "File storage",
+       "strong": true
+      },
+      {
+       "text": " builds on block storage and presents "
+      },
+      {
+       "text": "files inside directories",
+       "strong": true
+      },
+      {
+       "text": ": the familiar hierarchy. Network file systems (NFS, SMB) let many servers mount the same tree."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Easy to use: applications open, read, write and rename files with ordinary file APIs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Supports "
+         },
+         {
+          "text": "in-place updates",
+          "strong": true
+         },
+         {
+          "text": " and appends."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard to scale to billions of files across data centres: directory operations and locking must be coordinated."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-file-and-object-storage.object-storage",
+   "title": "Object storage",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 134,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Object storage",
+       "strong": true
+      },
+      {
+       "text": " gives up some of that convenience for scale, durability and cost."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data is stored as "
+         },
+         {
+          "text": "objects",
+          "strong": true
+         },
+         {
+          "text": ": a blob of bytes plus metadata, identified by a key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Objects are "
+         },
+         {
+          "text": "immutable",
+          "strong": true
+         },
+         {
+          "text": ". You don't edit part of an object; you replace it with a new version."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The namespace is "
+         },
+         {
+          "text": "flat",
+          "strong": true
+         },
+         {
+          "text": ". \"Folders\" in a console are just shared key prefixes such as "
+         },
+         {
+          "text": "photos/2026/",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Access is through an "
+         },
+         {
+          "text": "HTTP API",
+          "strong": true
+         },
+         {
+          "text": " (PUT, GET, DELETE, LIST), not through mounting a file system."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's built to hold "
+         },
+         {
+          "text": "exabytes",
+          "strong": true
+         },
+         {
+          "text": " cheaply across many machines and sites, with very high durability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency is "
+         },
+         {
+          "text": "higher",
+          "strong": true
+         },
+         {
+          "text": " than block storage, typically tens of milliseconds for the first byte."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which property is characteristic of object storage but not block storage?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Random in-place writes to individual blocks"
+       }
+      ],
+      [
+       {
+        "text": "Immutable objects in a flat namespace, accessed through an HTTP API"
+       }
+      ],
+      [
+       {
+        "text": "Lowest possible latency"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Object storage replaces objects whole and is reached over HTTP; block storage allows in-place block writes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-file-and-object-storage.side-by-side",
+   "title": "Side by side",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 175,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Block"
+       }
+      ],
+      [
+       {
+        "text": "File"
+       }
+      ],
+      [
+       {
+        "text": "Object"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Unit"
+        }
+       ],
+       [
+        {
+         "text": "Block"
+        }
+       ],
+       [
+        {
+         "text": "File in a directory tree"
+        }
+       ],
+       [
+        {
+         "text": "Object with a key"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Updates"
+        }
+       ],
+       [
+        {
+         "text": "In place"
+        }
+       ],
+       [
+        {
+         "text": "In place"
+        }
+       ],
+       [
+        {
+         "text": "Replace whole object (new version)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Access"
+        }
+       ],
+       [
+        {
+         "text": "Device driver, SCSI or NVMe over the network"
+        }
+       ],
+       [
+        {
+         "text": "File system calls, NFS or SMB"
+        }
+       ],
+       [
+        {
+         "text": "HTTP API"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Performance"
+        }
+       ],
+       [
+        {
+         "text": "Highest"
+        }
+       ],
+       [
+        {
+         "text": "Medium to high"
+        }
+       ],
+       [
+        {
+         "text": "Lower latency per request, huge aggregate throughput"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Scale"
+        }
+       ],
+       [
+        {
+         "text": "Per volume"
+        }
+       ],
+       [
+        {
+         "text": "Up to a large cluster"
+        }
+       ],
+       [
+        {
+         "text": "Effectively unlimited"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Cost"
+        }
+       ],
+       [
+        {
+         "text": "Highest"
+        }
+       ],
+       [
+        {
+         "text": "Medium"
+        }
+       ],
+       [
+        {
+         "text": "Lowest"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Typical use"
+        }
+       ],
+       [
+        {
+         "text": "Databases, VM disks"
+        }
+       ],
+       [
+        {
+         "text": "Shared home directories, general file sharing"
+        }
+       ],
+       [
+        {
+         "text": "Backups, media, logs, data lakes, static websites"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A useful mental model: "
+      },
+      {
+       "text": "block",
+       "strong": true
+      },
+      {
+       "text": " storage is for the systems that build storage (databases, file systems); "
+      },
+      {
+       "text": "file",
+       "strong": true
+      },
+      {
+       "text": " storage is for people and legacy applications that think in files; "
+      },
+      {
+       "text": "object",
+       "strong": true
+      },
+      {
+       "text": " storage is for applications that need to keep lots of data, cheaply and safely, and can live with whole-object writes."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Pick by access pattern",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If the workload needs small random updates and low latency, use block storage. If many servers must share a familiar file tree, use file storage. If you're writing whole blobs and reading them back, often at large scale, use object storage."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-file-and-object-storage.terminology",
+   "title": "Terminology",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 255,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The rest of the module uses these terms:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bucket",
+          "strong": true
+         },
+         {
+          "text": ": a named container of objects. Bucket names are "
+         },
+         {
+          "text": "globally unique",
+          "strong": true
+         },
+         {
+          "text": " across the service, and a bucket is the unit of ownership, permissions and settings such as versioning."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Object",
+          "strong": true
+         },
+         {
+          "text": ": the stored item. It has a "
+         },
+         {
+          "text": "payload",
+          "strong": true
+         },
+         {
+          "text": " (the bytes, which can be anything) and "
+         },
+         {
+          "text": "metadata",
+          "strong": true
+         },
+         {
+          "text": " (key-value pairs describing it: content type, size, checksums, user-defined tags)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Key",
+          "strong": true
+         },
+         {
+          "text": " (object name): the object's name within its bucket, such as "
+         },
+         {
+          "text": "invoices/2026/11/inv-80412.pdf",
+          "code": true
+         },
+         {
+          "text": ". Slashes are just characters; there are no real directories."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "URI",
+          "strong": true
+         },
+         {
+          "text": ": bucket plus key identifies an object, for example "
+         },
+         {
+          "text": "https://storage.example.com/acme-billing/invoices/2026/11/inv-80412.pdf",
+          "code": true
+         },
+         {
+          "text": ", or "
+         },
+         {
+          "text": "s3://acme-billing/invoices/…",
+          "code": true
+         },
+         {
+          "text": " in many tools."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Versioning",
+          "strong": true
+         },
+         {
+          "text": ": a bucket setting that keeps old versions of an object when it's overwritten or deleted, so mistakes can be undone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SLA",
+          "strong": true
+         },
+         {
+          "text": ": the service-level agreement, which states promised durability (how unlikely data loss is) and availability (how often the service answers)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "bucket:  acme-billing\nkey:     invoices/2026/11/inv-80412.pdf\ndata:    %PDF-1.7 …  (412 KB)\nmetadata:\n  content-type: application/pdf\n  content-length: 421,888\n  checksum: 9b1c…e04f\n  x-customer: 80412\nversion: 3 (versions 1 and 2 kept because versioning is on)"
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team stores files under keys like "
+        },
+        {
+         "text": "reports/2026/q3/summary.csv",
+         "code": true
+        },
+        {
+         "text": " and asks to rename the "
+        },
+        {
+         "text": "reports/2026",
+         "code": true
+        },
+        {
+         "text": " folder. Why is that expensive in object storage, and what does it involve?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "There are no real folders: "
+        },
+        {
+         "text": "reports/2026/",
+         "code": true
+        },
+        {
+         "text": " is just a shared prefix of many keys in a flat namespace. Renaming it means copying every object with that prefix to a new key and deleting the old ones, one object at a time, because objects are immutable and keys are their identity. With millions of objects that's a large, slow, non-atomic operation, unlike renaming a directory in a file system."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-file-and-object-storage.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Block storage exposes raw blocks to one server: fastest and most flexible, used by databases and file systems."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "File storage presents a shared directory tree with in-place updates, easy to use but hard to scale enormously."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Object storage stores immutable objects in a flat namespace behind an HTTP API: huge scale, high durability and low cost, at higher latency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Buckets are globally named containers; objects have a payload and metadata and are identified by a key; versioning keeps old versions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Folder-like paths are just key prefixes, so \"renaming a folder\" means copying every object."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "block-file-and-object-storage.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 9 · S3-like Object Storage; Storage System 101; Block storage; File storage; Object storage; Comparison; Terminology"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

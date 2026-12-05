@@ -3037,9 +3037,58 @@
    "title": "S3-like object storage",
    "refs": "SDI-2 ch. 9, pp. 253–288",
    "order": 32,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storage kinds:",
+       "strong": true
+      },
+      {
+       "text": " block storage (raw blocks, fastest), file storage (shared directory tree), object storage (immutable objects in a flat namespace behind an HTTP API; huge scale, durability and low cost). Buckets are globally named; objects have a payload and metadata; folders are key prefixes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Design:",
+       "strong": true
+      },
+      {
+       "text": " buckets, upload, download, versioning, listing; very high durability. Separate bulky immutable data from small mutable metadata, like inodes and data blocks. Stateless API servers coordinate IAM, the metadata store and the data store; store data first, then metadata."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data store:",
+       "strong": true
+      },
+      {
+       "text": " stateless routing service, consensus-backed placement service with the cluster map and heartbeats, data nodes replicating from a primary. Pack small objects into large append-only files with a per-node object → file, offset, size table. Spread redundancy across failure domains; replication (200 % overhead, fast) vs erasure coding (e.g. 6 + 3, 50 % overhead, more CPU and latency); checksums and scrubbing catch corruption."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Metadata and features:",
+       "strong": true
+      },
+      {
+       "text": " bucket table with replicas; object table sharded by hash(bucket, key). Listing by scatter-gather or a bucket-sharded listing table; versions and delete markers; multipart upload; garbage collection by compaction."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "block-file-and-object-storage",
     "scope-and-high-level-design",

@@ -1,0 +1,355 @@
+{
+ "id": "s3-like-object-storage-exercise",
+ "kind": "design",
+ "title": "Design an S3-like object storage service",
+ "order": 32,
+ "module": "s3-like-object-storage",
+ "relatedTopics": [
+  "block-file-and-object-storage",
+  "scope-and-high-level-design",
+  "data-store-routing-and-placement",
+  "durability-replication-vs-erasure-coding-checksums",
+  "metadata-model-and-scaling",
+  "listing-versioning-multipart-upload-garbage-collection"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design an object storage service that supports buckets, uploading and downloading objects from kilobytes to tens of gigabytes, versioning and listing by prefix. It must hold tens of petabytes, offer extremely high durability and high availability, and keep disk costs down."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "s3-like-object-storage-exercise.step-1",
+   "title": "Storage kinds and scope",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does object storage differ from block and file storage, and what are the requirements and rough sizes?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Block: raw blocks, fastest, one server. File: shared directory tree, in-place updates. "
+      },
+      {
+       "text": "Object",
+       "strong": true
+      },
+      {
+       "text": ": immutable objects, flat namespace, HTTP API, huge scale and durability, low cost. Scope: buckets, upload, download, versioning, listing. 40 PB raw; size mix → ~86 MB average → "
+      },
+      {
+       "text": "~190M objects",
+       "strong": true
+      },
+      {
+       "text": ", ~190 GB metadata. Disk capacity and I/O dominate."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3-like-object-storage-exercise.step-2",
+   "title": "High-level design",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What are the main components, and how do uploads and downloads flow?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Separate metadata from data",
+       "strong": true
+      },
+      {
+       "text": " (like inodes and blocks). Load balancer → stateless "
+      },
+      {
+       "text": "API service",
+       "strong": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "IAM",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "metadata store",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "data store",
+       "strong": true
+      },
+      {
+       "text": ". Upload: check permission, store data → object ID, write metadata (data first). Download: check permission, look up ID by bucket + key, fetch data."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3-like-object-storage-exercise.step-3",
+   "title": "Data store internals",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does the data store place, write and organise data?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stateless "
+      },
+      {
+       "text": "routing service",
+       "strong": true
+      },
+      {
+       "text": "; "
+      },
+      {
+       "text": "placement service",
+       "strong": true
+      },
+      {
+       "text": " (Raft cluster, cluster map, heartbeats) picks primary and replicas in different failure domains; "
+      },
+      {
+       "text": "data nodes",
+       "strong": true
+      },
+      {
+       "text": " append to large "
+      },
+      {
+       "text": "read-write files",
+       "strong": true
+      },
+      {
+       "text": " (several per node), sealed read-only when full; embedded table maps object ID → file, offset, size. Ack after all or a majority of replicas."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3-like-object-storage-exercise.step-4",
+   "title": "Durability",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you avoid losing data at the lowest reasonable cost?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Spread redundancy across "
+      },
+      {
+       "text": "nodes, racks, zones",
+       "strong": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "Replication",
+       "strong": true
+      },
+      {
+       "text": " ×3 (200 % overhead, fast) for hot or small objects; "
+      },
+      {
+       "text": "erasure coding",
+       "strong": true
+      },
+      {
+       "text": " (6 + 3, 50 % overhead, tolerates 3 losses; more CPU and latency) for large or cold ones. "
+      },
+      {
+       "text": "Checksums",
+       "strong": true
+      },
+      {
+       "text": " per object and per file, verified on reads, plus "
+      },
+      {
+       "text": "background scrubbing",
+       "strong": true
+      },
+      {
+       "text": " and repair."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3-like-object-storage-exercise.step-5",
+   "title": "Metadata",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Design the metadata schema and scale it."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "bucket",
+       "strong": true
+      },
+      {
+       "text": "(name, id, owner, versioning) on one DB with read replicas and API-server caching. "
+      },
+      {
+       "text": "object",
+       "strong": true
+      },
+      {
+       "text": "(bucket, key, version, object_id, attributes) "
+      },
+      {
+       "text": "sharded by hash(bucket, key)",
+       "strong": true
+      },
+      {
+       "text": ": even load, single-shard URI lookups. Strongly consistent shards for read-after-write."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3-like-object-storage-exercise.step-6",
+   "title": "Listing, versioning, large uploads, cleanup",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you support listing, versioning, very large uploads and space reclamation?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Listing",
+       "strong": true
+      },
+      {
+       "text": ": scatter-gather with per-shard cursors, or a "
+      },
+      {
+       "text": "listing table sharded by bucket",
+       "strong": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "Versioning",
+       "strong": true
+      },
+      {
+       "text": ": a row per version; deletes add "
+      },
+      {
+       "text": "delete markers",
+       "strong": true
+      },
+      {
+       "text": ". "
+      },
+      {
+       "text": "Multipart upload",
+       "strong": true
+      },
+      {
+       "text": ": initiate → parts with ETags in parallel → complete. "
+      },
+      {
+       "text": "Garbage collection",
+       "strong": true
+      },
+      {
+       "text": ": lazy deletes, orphans, corrupt copies reclaimed by "
+      },
+      {
+       "text": "compaction",
+       "strong": true
+      },
+      {
+       "text": " with transactional mapping updates."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Distinguishes block, file and object storage and scopes the service",
+  "Estimates object count and metadata size from an object-size mix",
+  "Separates metadata from data and describes upload and download flows",
+  "Designs the data store with routing, placement, data nodes and replication",
+  "Packs small objects into large files with a per-node mapping",
+  "Compares replication and erasure coding across failure domains and adds checksums",
+  "Designs and shards the metadata tables appropriately",
+  "Covers listing, versioning, multipart upload and garbage collection"
+ ]
+}

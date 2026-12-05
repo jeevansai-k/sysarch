@@ -4,13 +4,965 @@
  "track": "part-5",
  "module": "s3-like-object-storage",
  "title": "Listing, versioning, multipart upload, garbage collection",
- "summary": "",
+ "summary": "Listing by prefix is a simple range query on one database but needs scatter-gather and careful pagination across shards, so a separate listing table sharded by bucket is often used. Versioning adds rows and delete markers instead of overwriting. Multipart upload splits large objects into independently retried parts. Garbage collection reclaims space from deleted, orphaned and corrupted data by compacting files.",
  "core": false,
  "order": 205,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1078,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "metadata-model-and-scaling"
+ ],
+ "sections": [
+  {
+   "id": "listing-versioning-multipart-upload-garbage-collection.overview",
+   "title": "Listing, versioning, multipart upload, garbage collection",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The core of the object store is in place. This lesson covers four features that look simple from outside and each hide a real design problem."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "listing-versioning-multipart-upload-garbage-collection.listing-objects",
+   "title": "Listing objects",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 342,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The API offers three listing operations:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "List all "
+         },
+         {
+          "text": "buckets",
+          "strong": true
+         },
+         {
+          "text": " owned by an account: a simple query on the bucket table."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "List all "
+         },
+         {
+          "text": "objects in a bucket",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "List objects in a bucket whose keys start with a "
+         },
+         {
+          "text": "prefix",
+          "strong": true
+         },
+         {
+          "text": ", such as "
+         },
+         {
+          "text": "invoices/2026/11/",
+          "code": true
+         },
+         {
+          "text": ". With a "
+         },
+         {
+          "text": "delimiter",
+          "strong": true
+         },
+         {
+          "text": " (usually "
+         },
+         {
+          "text": "/",
+          "code": true
+         },
+         {
+          "text": "), the response groups deeper keys into \"common prefixes\", which is how consoles show \"folders\"."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Results are returned in "
+      },
+      {
+       "text": "key order",
+       "strong": true
+      },
+      {
+       "text": ", a page at a time (say 1,000 keys), with a "
+      },
+      {
+       "text": "continuation token",
+       "strong": true
+      },
+      {
+       "text": " the client sends to get the next page."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "On a single database"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Easy: a range query."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELECT object_name FROM object\n WHERE bucket_name = 'acme-billing'\n   AND object_name LIKE 'invoices/2026/11/%'\n   AND object_name > :last_key_of_previous_page\n ORDER BY object_name\n LIMIT 1000;"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The continuation token is simply the last key returned."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "On a sharded object table"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With the object table sharded by hash(bucket, key) (Lesson 5.7.5), a bucket's keys are scattered across every shard. A listing becomes "
+      },
+      {
+       "text": "scatter-gather",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Send the prefix query to "
+         },
+         {
+          "text": "every",
+          "strong": true
+         },
+         {
+          "text": " shard, each returning its first 1,000 matching keys in order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Merge",
+          "strong": true
+         },
+         {
+          "text": " the sorted streams and return the first 1,000 overall."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The continuation token must now record a position "
+         },
+         {
+          "text": "per shard",
+          "strong": true
+         },
+         {
+          "text": ", because each shard contributed a different number of keys to the page."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That works but it's expensive: every listing touches every shard, and pagination state grows with the shard count."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "A dedicated listing table"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Listing is much less frequent than lookups, and it can tolerate being slightly slower. A common approach is a "
+      },
+      {
+       "text": "separate listing table",
+       "strong": true
+      },
+      {
+       "text": " (or index) "
+      },
+      {
+       "text": "sharded by bucket",
+       "strong": true
+      },
+      {
+       "text": ", holding (bucket, key, version, a few attributes), kept in sync with the object table on each write (synchronously, or through a change stream as in Lesson 5.2.3). Listing a bucket then reads a single shard's sorted range, while lookups still use the evenly sharded object table. Very large buckets can be split further by key range."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Listing design",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Scatter-gather over the hash-sharded object table needs no extra storage, but every listing hits every shard and pagination tracks a cursor per shard. A listing table sharded by bucket makes listing a single sorted range scan, at the cost of storing and keeping in sync a second copy of the keys."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "listing-versioning-multipart-upload-garbage-collection.versioning",
+   "title": "Versioning",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a bucket has "
+      },
+      {
+       "text": "versioning",
+       "strong": true
+      },
+      {
+       "text": " on, writes never destroy old data:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Overwriting",
+          "strong": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "report.csv",
+          "code": true
+         },
+         {
+          "text": " adds a "
+         },
+         {
+          "text": "new row",
+          "strong": true
+         },
+         {
+          "text": " with a new version (a time-ordered UUID makes \"newest\" easy), pointing to the new data. The old row and its data remain."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reading",
+          "strong": true
+         },
+         {
+          "text": " without a version returns the newest version that isn't a delete marker. Reading with "
+         },
+         {
+          "text": "?versionId=…",
+          "code": true
+         },
+         {
+          "text": " returns that specific version."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deleting",
+          "strong": true
+         },
+         {
+          "text": " without a version doesn't remove anything; it inserts a "
+         },
+         {
+          "text": "delete marker",
+          "strong": true
+         },
+         {
+          "text": " as the newest version. A normal GET now returns \"not found\", but the previous versions can be restored by removing the marker."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Permanently deleting a specific version removes that row; its data becomes garbage (below)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "acme-billing / reports/monthly.csv\n  version 01J…F3  delete marker      ← newest: GET returns 404\n  version 01J…C9  object_id 0a77…    ← restore by deleting the marker\n  version 01J…A1  object_id 6f1e…"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost is storage: every version keeps its data. "
+      },
+      {
+       "text": "Lifecycle rules",
+       "strong": true
+      },
+      {
+       "text": " (for example, \"delete non-current versions after 30 days\") keep it in check."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With versioning on, what happens when a user deletes an object without naming a version?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "All versions are permanently removed"
+       }
+      ],
+      [
+       {
+        "text": "A delete marker is added as the newest version, so normal reads return not found while older versions remain restorable"
+       }
+      ],
+      [
+       {
+        "text": "The newest version's data is erased"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Versioned deletes are reversible by design."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "listing-versioning-multipart-upload-garbage-collection.uploading-large-files-multipart-upload",
+   "title": "Uploading large files: multipart upload",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 162,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Uploading a 20 GB video in one HTTP request is fragile: a network blip at 19 GB means starting over, and one connection limits throughput. "
+      },
+      {
+       "text": "Multipart upload",
+       "strong": true
+      },
+      {
+       "text": " fixes both:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Initiate",
+          "strong": true
+         },
+         {
+          "text": ": the client asks to start a multipart upload for bucket + key and gets an "
+         },
+         {
+          "text": "upload ID",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upload parts",
+          "strong": true
+         },
+         {
+          "text": ": the client splits the file into parts (for example 100 MB each, so 200 parts) and uploads each with the upload ID and a "
+         },
+         {
+          "text": "part number",
+          "strong": true
+         },
+         {
+          "text": ", in parallel if it likes. Each response returns an "
+         },
+         {
+          "text": "ETag",
+          "strong": true
+         },
+         {
+          "text": ", usually a checksum of that part. A failed part is retried alone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Complete",
+          "strong": true
+         },
+         {
+          "text": ": the client sends the list of part numbers and ETags. The service verifies them, assembles the object from the parts (in order), writes the metadata, and the object becomes visible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Abort",
+          "strong": true
+         },
+         {
+          "text": " (or expiry): if the client gives up, the parts are discarded."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "After assembly, the individual parts are no longer needed, and parts of abandoned uploads are garbage too, which leads to the last topic."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The client initiates a multipart upload and receives an upload ID, uploads numbered parts in parallel each returning an ETag, then sends a complete request listing part numbers and ETags. The service assembles the parts into one object and writes its metadata; leftover parts are garbage collected.",
+     "caption": "Initiate, upload parts in parallel, complete; clean up parts afterwards.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "20 GB file"
+      },
+      {
+       "id": "api",
+       "label": "API service",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "parts",
+       "label": "Parts 1…200",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "ETag per part"
+      },
+      {
+       "id": "obj",
+       "label": "Assembled object",
+       "kind": "store",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "meta",
+       "label": "Metadata store",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "gc",
+       "label": "Garbage collector",
+       "kind": "service",
+       "row": 0,
+       "col": 3,
+       "note": "old parts"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "api",
+       "label": "initiate / parts / complete"
+      },
+      {
+       "from": "api",
+       "to": "parts"
+      },
+      {
+       "from": "parts",
+       "to": "obj"
+      },
+      {
+       "from": "api",
+       "to": "meta"
+      },
+      {
+       "from": "gc",
+       "to": "parts",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "listing-versioning-multipart-upload-garbage-collection.garbage-collection",
+   "title": "Garbage collection",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 272,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Deleting an object's metadata is instant, but its bytes still sit inside a large data file (Lesson 5.7.3). Space must be reclaimed later by a "
+      },
+      {
+       "text": "garbage collector",
+       "strong": true
+      },
+      {
+       "text": ". Garbage comes from:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deleted",
+          "strong": true
+         },
+         {
+          "text": " objects and permanently deleted versions (deletes are "
+         },
+         {
+          "text": "lazy",
+          "strong": true
+         },
+         {
+          "text": ": mark now, reclaim later)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Orphaned",
+          "strong": true
+         },
+         {
+          "text": " data: uploads that stored data but crashed before writing metadata (Lesson 5.7.2), and parts of completed or abandoned multipart uploads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Corrupted",
+          "strong": true
+         },
+         {
+          "text": " data that failed checksum verification and was replaced."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reclaiming works by "
+      },
+      {
+       "text": "compaction",
+       "strong": true
+      },
+      {
+       "text": ", like LSM-tree compaction (Lesson 2.2.2):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pick read-only files with a high fraction of garbage (say over 40 %)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Copy the "
+         },
+         {
+          "text": "live",
+          "strong": true
+         },
+         {
+          "text": " objects from them into a "
+         },
+         {
+          "text": "new",
+          "strong": true
+         },
+         {
+          "text": " file."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Update the object-to-file mapping (file name, offset) for the moved objects, in a "
+         },
+         {
+          "text": "transaction",
+          "strong": true
+         },
+         {
+          "text": ", so readers never see a half-updated mapping."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delete the old files."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compaction is done on every replica (or for every erasure-coded chunk) and is throttled so it doesn't compete with customer traffic."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A customer uploads a 20 GB file over an unreliable mobile connection. Design the upload and say what happens to leftover data."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Use multipart upload: initiate to get an upload ID, split the file into parts (for example 100 MB), upload them in parallel with part numbers, retry only the parts that fail, and finish with a complete request listing part numbers and ETags; the service verifies and assembles the object and writes its metadata. The individual parts, and the parts of any abandoned upload (after an abort or expiry), become garbage: the garbage collector compacts the files containing them, copying live data to new files, updating the mapping table transactionally and deleting the old files."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "listing-versioning-multipart-upload-garbage-collection.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 100,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Listing returns keys in order with prefix, delimiter and continuation tokens; on one database it's a range query."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On a hash-sharded table, listing is a scatter-gather with per-shard cursors; a listing table sharded by bucket avoids that at the cost of a second copy of keys."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Versioning adds a row per version and turns deletes into delete markers; lifecycle rules limit the storage cost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multipart upload splits big objects into parts uploaded in parallel and retried individually, then assembled on completion."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Garbage collection reclaims space from deleted, orphaned and corrupted data by compacting files and transactionally updating the object mapping."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "listing-versioning-multipart-upload-garbage-collection.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 9 · Listing objects in a bucket; Single database; Distributed databases; Object versioning; Optimizing uploads of large files; Garbage collection; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

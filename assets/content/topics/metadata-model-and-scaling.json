@@ -4,13 +4,868 @@
  "track": "part-5",
  "module": "s3-like-object-storage",
  "title": "Metadata model and scaling",
- "summary": "",
+ "summary": "The metadata store holds a small bucket table and a very large object table. The bucket table fits one database with read replicas. The object table must be sharded; sharding by a hash of bucket name plus object key spreads load evenly and serves the most common operations, lookups by full URI, from a single shard.",
  "core": false,
  "order": 204,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 950,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "durability-replication-vs-erasure-coding-checksums",
+  "by-hash-of-key-skew-and-hot"
+ ],
+ "sections": [
+  {
+   "id": "metadata-model-and-scaling.overview",
+   "title": "Metadata model and scaling",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every upload and download passes through the metadata store (Lesson 5.7.2). It's small next to the data, but it's on the critical path of every request, so its design matters a lot."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-model-and-scaling.what-the-metadata-store-must-answer",
+   "title": "What the metadata store must answer",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Three kinds of query dominate:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Find an object by name",
+          "strong": true
+         },
+         {
+          "text": ": given bucket and key (the URI), return the object ID and metadata. Every download and many other operations start here."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write an object's metadata",
+          "strong": true
+         },
+         {
+          "text": ": insert a row on upload, or a new version on overwrite."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "List objects in a bucket",
+          "strong": true
+         },
+         {
+          "text": ", optionally filtered by a key prefix (Lesson 5.7.6)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-model-and-scaling.the-schema",
+   "title": "The schema",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two tables are enough for the core features."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "bucket",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "column"
+       }
+      ],
+      [
+       {
+        "text": "example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "bucket_name (unique)"
+        }
+       ],
+       [
+        {
+         "text": "acme-billing"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "bucket_id"
+        }
+       ],
+       [
+        {
+         "text": "7a41…e2"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "owner_id"
+        }
+       ],
+       [
+        {
+         "text": "acct-30917"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "versioning_enabled"
+        }
+       ],
+       [
+        {
+         "text": "true"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "created_at"
+        }
+       ],
+       [
+        {
+         "text": "2026-03-14T09:20:00Z"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "object",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "column"
+       }
+      ],
+      [
+       {
+        "text": "example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "bucket_name"
+        }
+       ],
+       [
+        {
+         "text": "acme-billing"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "object_name"
+        }
+       ],
+       [
+        {
+         "text": "invoices/2026/11/inv-80412.pdf"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "object_version"
+        }
+       ],
+       [
+        {
+         "text": "3 (or a time-ordered UUID)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "object_id"
+        }
+       ],
+       [
+        {
+         "text": "6f1e…c2 (the data store's ID)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "size, content_type, checksum"
+        }
+       ],
+       [
+        {
+         "text": "421,888 · application/pdf · 9b1c…"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "is_delete_marker"
+        }
+       ],
+       [
+        {
+         "text": "false"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pair (bucket_name, object_name) plus object_version identifies a row."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-model-and-scaling.scaling-the-bucket-table",
+   "title": "Scaling the bucket table",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 99,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most accounts own a modest number of buckets, often capped (say at a few thousand per account). Even with a million customers each owning a few dozen buckets, the table has tens of millions of rows of perhaps 1 KB: "
+      },
+      {
+       "text": "tens of gigabytes",
+       "strong": true
+      },
+      {
+       "text": ". That fits comfortably on one database server."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The bucket table is read on almost every request (does the bucket exist? is versioning on? who owns it?), so the bottleneck is "
+      },
+      {
+       "text": "read throughput",
+       "strong": true
+      },
+      {
+       "text": ", not size. Add "
+      },
+      {
+       "text": "read replicas",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.1.1) and cache bucket rows in the API servers, with short expiry or invalidation on change."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-model-and-scaling.scaling-the-object-table",
+   "title": "Scaling the object table",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 253,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The object table is much larger. At our 190 million objects (Lesson 5.7.2) it's around 190 GB, and it grows with every upload and every version, potentially to billions of rows and many terabytes. It needs "
+      },
+      {
+       "text": "sharding",
+       "strong": true
+      },
+      {
+       "text": " (Module 3.2). The question is the shard key."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 1: shard by bucket.",
+       "strong": true
+      },
+      {
+       "text": " All of a bucket's objects live on one shard."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Listing a bucket is easy: it's on one shard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "But bucket sizes are wildly "
+         },
+         {
+          "text": "skewed",
+          "strong": true
+         },
+         {
+          "text": ". One customer's log bucket may hold billions of objects and take millions of requests a second, while most buckets are tiny. That shard becomes a "
+         },
+         {
+          "text": "hot spot",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 3.2.2) that no amount of hardware fixes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 2: shard by object ID.",
+       "strong": true
+      },
+      {
+       "text": " Load spreads evenly."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "But the most common query, \"find the object at this bucket and key\", doesn't know the object ID. It would have to ask "
+         },
+         {
+          "text": "every",
+          "strong": true
+         },
+         {
+          "text": " shard."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 3: shard by hash(bucket_name, object_name).",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load spreads evenly, even for giant buckets, because each object hashes independently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lookups by URI",
+          "strong": true
+         },
+         {
+          "text": " (the most common query) and "
+         },
+         {
+          "text": "writes",
+          "strong": true
+         },
+         {
+          "text": " compute the hash and go to exactly "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " shard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Listing a bucket now touches "
+         },
+         {
+          "text": "many",
+          "strong": true
+         },
+         {
+          "text": " shards, which is the price paid (Lesson 5.7.6 deals with it)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 3 fits the access pattern best: optimise for the operation that happens on every request, and accept extra work for the less frequent one."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is sharding the object table by bucket a poor choice?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Buckets can't be hashed"
+       }
+      ],
+      [
+       {
+        "text": "Bucket sizes are highly skewed, so a huge, busy bucket would overload a single shard"
+       }
+      ],
+      [
+       {
+        "text": "It makes listing slower"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "One giant bucket becomes a hot spot that can't be split."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The API service computes hash of bucket name and object name to pick one of several object-table shards for lookups and writes. The small bucket table lives on a primary database with read replicas, cached in the API servers.",
+     "caption": "Object table sharded by hash(bucket, key); bucket table replicated and cached.",
+     "nodes": [
+      {
+       "id": "api",
+       "label": "API service",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "bucket cache"
+      },
+      {
+       "id": "h",
+       "label": "hash(bucket, key)",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "s1",
+       "label": "Object shard 1",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "s2",
+       "label": "Object shard 2",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "s3",
+       "label": "Object shard N",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "b",
+       "label": "Bucket table",
+       "kind": "db",
+       "row": 3,
+       "col": 1,
+       "note": "primary + read replicas"
+      }
+     ],
+     "edges": [
+      {
+       "from": "api",
+       "to": "h"
+      },
+      {
+       "from": "h",
+       "to": "s1"
+      },
+      {
+       "from": "h",
+       "to": "s2"
+      },
+      {
+       "from": "h",
+       "to": "s3"
+      },
+      {
+       "from": "api",
+       "to": "b",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-model-and-scaling.consistency-of-metadata",
+   "title": "Consistency of metadata",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Object stores today generally offer "
+      },
+      {
+       "text": "strong read-after-write consistency",
+       "strong": true
+      },
+      {
+       "text": ": once an upload returns success, every subsequent GET or LIST sees it (Lesson 3.6.2). With sharding by hash(bucket, key), each object's rows live on one shard, so this means each shard must be strongly consistent, for example a leader with synchronous replicas or a consensus-replicated store. Cross-shard operations such as listing are harder; they're typically made consistent by reading from shard leaders."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some older object stores offered only "
+      },
+      {
+       "text": "eventual",
+       "strong": true
+      },
+      {
+       "text": " consistency for overwrites and listings, which surprised users (\"I uploaded it and LIST didn't show it\"). Strong consistency is now the expectation."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-model-and-scaling.choosing-the-database",
+   "title": "Choosing the database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 211,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The metadata store needs: strong consistency per object, high read and write throughput, horizontal scale and good range scans (for listing by prefix). Options include sharded relational databases, distributed SQL databases that shard and replicate automatically, or ordered key-value stores. A key designed as "
+      },
+      {
+       "text": "hash_prefix / bucket / key / version",
+       "code": true
+      },
+      {
+       "text": " in an ordered store gives single-shard lookups and supports range scans within a shard."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Don't forget versions",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With versioning on, an object table row isn't \"the object\" but \"one version of it\". Lookups must find the latest non-deleted version, which means an index ordered by version within (bucket, key), and deletes become new rows (delete markers), not removals."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A customer's single bucket receives 500,000 uploads and lookups a second, far more than any other. How does the chosen sharding scheme cope, and what operation becomes harder?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sharding the object table by a hash of bucket name plus object key spreads that bucket's objects across all shards, so its 500,000 requests a second are divided among them rather than overloading one; each lookup or upload still goes to exactly one shard because its full URI determines the hash. The cost is listing: the bucket's objects are scattered, so listing it (especially sorted by key with pagination) must query and merge results from many shards."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-model-and-scaling.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The metadata store answers lookups by URI (most common), metadata writes and bucket listings."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A bucket table (name, ID, owner, versioning) and an object table (bucket, key, version, object ID, attributes) are enough."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The bucket table is small: one database with read replicas and caching handles it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The object table must be sharded; hash(bucket_name, object_name) spreads load evenly and serves URI lookups from one shard, at the cost of multi-shard listing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each shard must be strongly consistent to provide read-after-write consistency; versioning turns rows into versions and deletes into markers."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-model-and-scaling.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 9 · Metadata data model; Schema; Scale the bucket table; Scale the object table"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

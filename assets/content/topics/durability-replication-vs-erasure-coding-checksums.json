@@ -4,13 +4,902 @@
  "track": "part-5",
  "module": "s3-like-object-storage",
  "title": "Durability: replication vs erasure coding; checksums",
- "summary": "",
+ "summary": "Disks fail every day at scale, so durability comes from redundancy placed across independent failure domains. Replication is simple and fast but triples storage; erasure coding splits data into data and parity chunks that can rebuild lost pieces at about half the overhead, at the cost of more computation and slower repairs and reads. Checksums catch silent corruption.",
  "core": true,
  "order": 203,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 984,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "data-store-routing-and-placement",
+  "reliability-and-hardware-faults",
+  "trust-but-verify-auditing"
+ ],
+ "sections": [
+  {
+   "id": "durability-replication-vs-erasure-coding-checksums.overview",
+   "title": "Durability: replication vs erasure coding; checksums",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 41,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Durability is the promise that data, once stored, won't be lost. For an object store it's the requirement that matters most. This lesson looks at what threatens it and the two main ways to defend against loss, then at silent corruption."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "durability-replication-vs-erasure-coding-checksums.failures-are-routine",
+   "title": "Failures are routine",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 150,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At the scale of an object store, hardware failure isn't an exception; it's the weather (Lesson 1.1.2):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard drives fail at a rate of very roughly "
+         },
+         {
+          "text": "1–2 % a year",
+          "strong": true
+         },
+         {
+          "text": ". With 20,000 drives, that's a few hundred failures a year, about one a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Whole "
+         },
+         {
+          "text": "servers",
+          "strong": true
+         },
+         {
+          "text": " fail (power supplies, motherboards)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Racks",
+          "strong": true
+         },
+         {
+          "text": " lose power or their top-of-rack switch."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Entire "
+         },
+         {
+          "text": "data centres",
+          "strong": true
+         },
+         {
+          "text": " (or availability zones) suffer outages from power, cooling, network or disasters."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each level is a "
+      },
+      {
+       "text": "failure domain",
+       "strong": true
+      },
+      {
+       "text": ": a set of components that can fail together. Copies of the same data must be spread across domains, or one event destroys them all. A typical rule: replicas on different "
+      },
+      {
+       "text": "nodes",
+       "strong": true
+      },
+      {
+       "text": ", in different "
+      },
+      {
+       "text": "racks",
+       "strong": true
+      },
+      {
+       "text": ", and for the highest durability, in different "
+      },
+      {
+       "text": "availability zones",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why must replicas of an object be placed in different racks or zones, not just on different disks?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To speed up writes"
+       }
+      ],
+      [
+       {
+        "text": "A single rack or zone failure can take out every disk inside it, so copies sharing a failure domain can be lost together"
+       }
+      ],
+      [
+       {
+        "text": "Because disks can only hold one replica"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Redundancy only protects against failures the copies don't share."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "durability-replication-vs-erasure-coding-checksums.option-1-replication",
+   "title": "Option 1: replication",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Keep "
+      },
+      {
+       "text": "three full copies",
+       "strong": true
+      },
+      {
+       "text": " of each object on nodes in different failure domains (Lesson 5.7.3)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple",
+          "strong": true
+         },
+         {
+          "text": ": a read can go to any healthy replica; a lost replica is rebuilt by copying another one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast",
+          "strong": true
+         },
+         {
+          "text": ": no computation to read or write; reads of the whole object come from one node."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Expensive",
+          "strong": true
+         },
+         {
+          "text": ": every byte is stored three times, a "
+         },
+         {
+          "text": "200 % overhead",
+          "strong": true
+         },
+         {
+          "text": ". For 16 PB of user data, that's 48 PB of disk."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Three copies across independent domains already give very high durability, because all three would have to fail before any one is repaired."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "durability-replication-vs-erasure-coding-checksums.option-2-erasure-coding",
+   "title": "Option 2: erasure coding",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 181,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Erasure coding",
+       "strong": true
+      },
+      {
+       "text": " splits an object into "
+      },
+      {
+       "text": "k data chunks",
+       "strong": true
+      },
+      {
+       "text": " and computes "
+      },
+      {
+       "text": "m parity chunks",
+       "strong": true
+      },
+      {
+       "text": " from them, using maths that lets the original be rebuilt from "
+      },
+      {
+       "text": "any k",
+       "strong": true
+      },
+      {
+       "text": " of the k + m chunks. The chunks are placed on k + m different nodes in different failure domains."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example with "
+      },
+      {
+       "text": "6 + 3",
+       "strong": true
+      },
+      {
+       "text": " (k = 6, m = 3):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A 60 MB object becomes six 10 MB data chunks plus three 10 MB parity chunks: 90 MB stored."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Any three",
+          "strong": true
+         },
+         {
+          "text": " chunks can be lost (three nodes, three racks) and the object can still be rebuilt from the remaining six."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Overhead is 3/6 = "
+         },
+         {
+          "text": "50 %",
+          "strong": true
+         },
+         {
+          "text": ", against replication's 200 %. 16 PB of user data needs about "
+         },
+         {
+          "text": "24 PB",
+          "strong": true
+         },
+         {
+          "text": " of disk instead of 48 PB."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A simple intuition for parity: if you store two numbers, 41 and 17, plus their sum 58, you can lose any one of the three and recover it from the other two. Real erasure codes (Reed–Solomon and others) generalise this to several parity chunks."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Wider codes such as 10 + 4 (40 % overhead, tolerates four losses) push efficiency further, but each object spans more nodes."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "An object is split into six data chunks and three parity chunks, each stored on a different node in a different failure domain. Any six of the nine chunks are enough to rebuild the object.",
+     "caption": "Erasure coding 6 + 3: survive three losses with 50 % overhead.\n",
+     "nodes": [
+      {
+       "id": "o",
+       "label": "Object",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "60 MB"
+      },
+      {
+       "id": "ec",
+       "label": "Encoder",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "d",
+       "label": "Data chunks d1–d6",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "10 MB each, 6 nodes"
+      },
+      {
+       "id": "p",
+       "label": "Parity chunks p1–p3",
+       "kind": "store",
+       "row": 2,
+       "col": 2,
+       "note": "10 MB each, 3 nodes"
+      },
+      {
+       "id": "r",
+       "label": "Any 6 of 9 → rebuild",
+       "kind": "note",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "o",
+       "to": "ec"
+      },
+      {
+       "from": "ec",
+       "to": "d"
+      },
+      {
+       "from": "ec",
+       "to": "p"
+      },
+      {
+       "from": "d",
+       "to": "r",
+       "style": "dashed"
+      },
+      {
+       "from": "p",
+       "to": "r",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "durability-replication-vs-erasure-coding-checksums.replication-vs-erasure-coding",
+   "title": "Replication vs erasure coding",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Replication (3 copies)"
+       }
+      ],
+      [
+       {
+        "text": "Erasure coding (6 + 3)"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Storage overhead"
+        }
+       ],
+       [
+        {
+         "text": "200 %"
+        }
+       ],
+       [
+        {
+         "text": "50 %"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Losses tolerated"
+        }
+       ],
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "3"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Compute"
+        }
+       ],
+       [
+        {
+         "text": "None"
+        }
+       ],
+       [
+        {
+         "text": "Encoding on write, decoding on degraded reads and repair"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Write latency"
+        }
+       ],
+       [
+        {
+         "text": "Lower"
+        }
+       ],
+       [
+        {
+         "text": "Higher: compute parity, write to 9 nodes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Read latency"
+        }
+       ],
+       [
+        {
+         "text": "Lower: one node"
+        }
+       ],
+       [
+        {
+         "text": "Higher: gather chunks from several nodes; much higher when rebuilding"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Repair cost"
+        }
+       ],
+       [
+        {
+         "text": "Copy one replica"
+        }
+       ],
+       [
+        {
+         "text": "Read k chunks to rebuild one"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Best for"
+        }
+       ],
+       [
+        {
+         "text": "Hot, latency-sensitive data; small objects"
+        }
+       ],
+       [
+        {
+         "text": "Large, colder data where cost dominates"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many real systems use "
+      },
+      {
+       "text": "both",
+       "strong": true
+      },
+      {
+       "text": ": replicate new or hot objects for fast access, and convert older or larger objects to erasure coding to save space."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Replication or erasure coding?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Replication is simple, fast to read, write and repair, but triples storage. Erasure coding gives equal or better durability at a fraction of the overhead, but costs CPU, adds read and write latency, and makes repairs read many nodes. Choose by data temperature and object size, or use both in tiers."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "durability-replication-vs-erasure-coding-checksums.correctness-catching-silent-corruption",
+   "title": "Correctness: catching silent corruption",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 264,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Losing a disk is loud: the node notices. "
+      },
+      {
+       "text": "Silent corruption",
+       "strong": true
+      },
+      {
+       "text": " isn't: a disk or memory error flips bits and the data reads back without any error (Lesson 5.3.7). Redundancy can't help if you don't know which copy is bad."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The defence is "
+      },
+      {
+       "text": "checksums",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When an object is written, compute a checksum (for example CRC32 or a cryptographic hash) and store it "
+         },
+         {
+          "text": "next to",
+          "strong": true
+         },
+         {
+          "text": " the object in the data file."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a read-only file is sealed, compute a checksum for the "
+         },
+         {
+          "text": "whole file",
+          "strong": true
+         },
+         {
+          "text": " too."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On every "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": ", recompute and compare. On a mismatch, treat the copy as bad: read from another replica (or rebuild from other erasure-coded chunks), return good data to the client, and repair the bad copy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Background scrubbing",
+          "strong": true
+         },
+         {
+          "text": " reads every file periodically, even if nobody asks for it, so corruption is found and repaired before the other copies also fail."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "read-only file f-000418\n  [object 6f1e…c2][checksum 0x9b1c04ef]\n  [object 0a77…91][checksum 0x1d33a8c0]\n  …\n  [file checksum 0x77e2b9d1]"
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "You must store 16 PB of rarely read archive objects, each around 500 MB, with very high durability at the lowest disk cost. Which redundancy scheme would you choose, and what would you add to protect against silent corruption?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Erasure coding, for example 6 + 3 or 10 + 4, with chunks spread across nodes, racks and zones: it tolerates three or four simultaneous losses with 40–50 % overhead (roughly 22–24 PB of disk) instead of replication's 48 PB, and the extra read latency and CPU matter little for rarely read archives. Add per-object and per-file checksums verified on every read, background scrubbing that rereads data regularly, and automatic repair from the remaining chunks when a mismatch or loss is found."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "durability-replication-vs-erasure-coding-checksums.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At scale, drives, servers, racks and zones fail routinely; spread redundancy across independent failure domains."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Three-way replication is simple and fast but has 200 % storage overhead."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Erasure coding (k data + m parity chunks) survives m losses with m/k overhead, such as 50 % for 6 + 3, at the cost of computation, latency and heavier repairs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use replication for hot or small objects and erasure coding for large or cold ones, or tier between them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Checksums on objects and files, verified on every read and by background scrubbing, catch silent corruption."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "durability-replication-vs-erasure-coding-checksums.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 9 · Durability; Hardware failure and failure domain; Erasure coding; Correctness verification"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

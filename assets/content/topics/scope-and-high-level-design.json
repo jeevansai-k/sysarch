@@ -4,13 +4,1143 @@
  "track": "part-5",
  "module": "s3-like-object-storage",
  "title": "Scope and high-level design",
- "summary": "",
+ "summary": "Scope an object store to buckets, uploads, downloads, versioning and listing, for small and very large objects, with very high durability and availability. The key design idea is separating mutable metadata from immutable data, much like a file system separates inodes from data blocks. Stateless API servers coordinate an identity service, a metadata store and a data store for every upload and download.",
  "core": true,
  "order": 201,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 963,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "block-file-and-object-storage"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-high-level-design.overview",
+   "title": "Scope and high-level design",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With the vocabulary from Lesson 5.7.1, we can scope an object store and sketch its architecture."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.functional-scope",
+   "title": "Functional scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A reasonable interview scope:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create buckets",
+          "strong": true
+         },
+         {
+          "text": " (and delete them)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upload",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "download",
+          "strong": true
+         },
+         {
+          "text": " objects."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Versioning",
+          "strong": true
+         },
+         {
+          "text": ": keep old versions when objects are overwritten or deleted."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "List",
+          "strong": true
+         },
+         {
+          "text": " the objects in a bucket, optionally by key prefix."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Support both "
+         },
+         {
+          "text": "small",
+          "strong": true
+         },
+         {
+          "text": " objects (kilobytes) and "
+         },
+         {
+          "text": "very large",
+          "strong": true
+         },
+         {
+          "text": " ones (many gigabytes)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Out of scope for now: access-control policies in detail, lifecycle rules (automatically move or delete old data), cross-region replication, static website hosting, event notifications."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.non-functional-requirements",
+   "title": "Non-functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Capacity",
+          "strong": true
+         },
+         {
+          "text": ": say "
+         },
+         {
+          "text": "40 PB",
+          "strong": true
+         },
+         {
+          "text": " of raw disk added this year."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Durability",
+          "strong": true
+         },
+         {
+          "text": ": extremely high. Losing customer data is the one unforgivable failure. Major providers advertise \"eleven nines\" (99.999999999 %) of durability; in an interview, pick an ambitious target and design for it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability",
+          "strong": true
+         },
+         {
+          "text": ": high, for example 99.99 %, so the API answers almost always."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Storage efficiency",
+          "strong": true
+         },
+         {
+          "text": ": keep durability high while "
+         },
+         {
+          "text": "reducing",
+          "strong": true
+         },
+         {
+          "text": " the raw bytes stored per user byte, because disk is the main cost."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 160,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Object stores are usually bound by "
+      },
+      {
+       "text": "disk capacity",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "disk I/O",
+       "strong": true
+      },
+      {
+       "text": " (operations per second), not CPU or network. Assume this object-size mix:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Share of objects"
+       }
+      ],
+      [
+       {
+        "text": "Size range"
+       }
+      ],
+      [
+       {
+        "text": "Median"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "30 %"
+        }
+       ],
+       [
+        {
+         "text": "small, under 1 MB"
+        }
+       ],
+       [
+        {
+         "text": "256 KB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "55 %"
+        }
+       ],
+       [
+        {
+         "text": "medium, 1–64 MB"
+        }
+       ],
+       [
+        {
+         "text": "16 MB"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "15 %"
+        }
+       ],
+       [
+        {
+         "text": "large, over 64 MB"
+        }
+       ],
+       [
+        {
+         "text": "512 MB"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The weighted average is about 0.30 × 0.256 + 0.55 × 16 + 0.15 × 512 ≈ "
+      },
+      {
+       "text": "86 MB",
+       "strong": true
+      },
+      {
+       "text": " per object. If the 40 PB is filled to 40 % in the first year (16 PB of usable data, before redundancy), that's about 16 PB ÷ 86 MB ≈ "
+      },
+      {
+       "text": "190 million objects",
+       "strong": true
+      },
+      {
+       "text": ". At about 1 KB of metadata each, the metadata is roughly "
+      },
+      {
+       "text": "190 GB",
+       "strong": true
+      },
+      {
+       "text": ": tiny compared with the data, but read and written constantly."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That contrast, petabytes of bulky data versus gigabytes of hot metadata, drives the design."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "For this workload, which resource is most likely to limit an object store?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "CPU for computing checksums"
+       }
+      ],
+      [
+       {
+        "text": "Disk capacity and disk I/O operations"
+       }
+      ],
+      [
+       {
+        "text": "Memory for the API servers"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Object stores mostly move and keep bytes, so disks dominate cost and performance."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.separate-metadata-from-data",
+   "title": "Separate metadata from data",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 158,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most important idea in the design is to "
+      },
+      {
+       "text": "split",
+       "strong": true
+      },
+      {
+       "text": " each object into two very different parts:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Object data"
+       }
+      ],
+      [
+       {
+        "text": "Object metadata"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Size"
+        }
+       ],
+       [
+        {
+         "text": "Large (KB to GB)"
+        }
+       ],
+       [
+        {
+         "text": "Small (~1 KB)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Mutability"
+        }
+       ],
+       [
+        {
+         "text": "Immutable"
+        }
+       ],
+       [
+        {
+         "text": "Changes (versions, tags)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Volume"
+        }
+       ],
+       [
+        {
+         "text": "Petabytes"
+        }
+       ],
+       [
+        {
+         "text": "Gigabytes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Access"
+        }
+       ],
+       [
+        {
+         "text": "Sequential reads and writes of whole objects"
+        }
+       ],
+       [
+        {
+         "text": "Many small lookups and updates"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Best home"
+        }
+       ],
+       [
+        {
+         "text": "A "
+        },
+        {
+         "text": "data store",
+         "strong": true
+        },
+        {
+         "text": " on many disks"
+        }
+       ],
+       [
+        {
+         "text": "A "
+        },
+        {
+         "text": "metadata store",
+         "strong": true
+        },
+        {
+         "text": ", a sharded database"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each part goes to a system built for it. The data store doesn't know object names; it stores immutable blobs and returns an "
+      },
+      {
+       "text": "ID",
+       "strong": true
+      },
+      {
+       "text": " (a UUID). The metadata store maps "
+      },
+      {
+       "text": "bucket + key",
+       "strong": true
+      },
+      {
+       "text": " to that ID and keeps the rest of the metadata."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "UNIX file systems work the same way: a file's name lives in a directory entry, which points to an "
+      },
+      {
+       "text": "inode",
+       "strong": true
+      },
+      {
+       "text": " holding metadata and the addresses of the "
+      },
+      {
+       "text": "data blocks",
+       "strong": true
+      },
+      {
+       "text": ". Renaming a file touches the directory, not the data. Our object store's metadata plays the inode's role; the data store plays the disk's."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.the-components",
+   "title": "The components",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancer",
+          "strong": true
+         },
+         {
+          "text": ": spreads API requests across API servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API service",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "stateless",
+          "strong": true
+         },
+         {
+          "text": " servers that handle the HTTP API, orchestrating the other components. Easy to scale horizontally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Identity and access management (IAM)",
+          "strong": true
+         },
+         {
+          "text": ": authenticates the caller (who are you?) and authorises the action (may you write to this bucket?)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata store",
+          "strong": true
+         },
+         {
+          "text": ": buckets and object metadata (Lesson 5.7.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data store",
+          "strong": true
+         },
+         {
+          "text": ": stores and retrieves object data by ID (Lessons 5.7.3 and 5.7.4)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Clients call a load balancer in front of stateless API servers. The API servers check identity and access with IAM, read and write object metadata in the metadata store, and read and write object data in the data store.",
+     "caption": "Stateless API servers coordinate IAM, metadata and data.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Clients",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "api",
+       "label": "API service",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "stateless"
+      },
+      {
+       "id": "iam",
+       "label": "IAM",
+       "kind": "service",
+       "row": 0,
+       "col": 3,
+       "note": "authn + authz"
+      },
+      {
+       "id": "meta",
+       "label": "Metadata store",
+       "kind": "db",
+       "row": 1,
+       "col": 3,
+       "note": "bucket + key → object ID"
+      },
+      {
+       "id": "data",
+       "label": "Data store",
+       "kind": "store",
+       "row": 2,
+       "col": 3,
+       "note": "object ID → bytes"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "api",
+       "to": "iam"
+      },
+      {
+       "from": "api",
+       "to": "meta"
+      },
+      {
+       "from": "api",
+       "to": "data"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.uploading-an-object",
+   "title": "Uploading an object",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create the bucket.",
+          "strong": true
+         },
+         {
+          "text": " The client sends "
+         },
+         {
+          "text": "PUT /acme-billing",
+          "code": true
+         },
+         {
+          "text": ". The API service asks IAM whether the caller may create buckets, then inserts a row in the metadata store's bucket table and returns success."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upload.",
+          "strong": true
+         },
+         {
+          "text": " The client sends "
+         },
+         {
+          "text": "PUT /acme-billing/invoices/2026/11/inv-80412.pdf",
+          "code": true
+         },
+         {
+          "text": " with the bytes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The API service checks with IAM that the caller has "
+         },
+         {
+          "text": "write",
+          "strong": true
+         },
+         {
+          "text": " permission on the bucket."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It streams the bytes to the "
+         },
+         {
+          "text": "data store",
+          "strong": true
+         },
+         {
+          "text": ", which persists them durably and returns a new "
+         },
+         {
+          "text": "object ID",
+          "strong": true
+         },
+         {
+          "text": " (UUID)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It writes a row to the "
+         },
+         {
+          "text": "metadata store",
+          "strong": true
+         },
+         {
+          "text": ": (bucket, key, object ID, size, checksum, …)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It returns success to the client."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The order matters: data is stored "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " metadata. If the server crashes after step 4, there's an orphaned blob nobody references, which garbage collection will clean up later (Lesson 5.7.6). The reverse order could leave metadata pointing at data that doesn't exist."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.downloading-an-object",
+   "title": "Downloading an object",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client sends "
+         },
+         {
+          "text": "GET /acme-billing/invoices/2026/11/inv-80412.pdf",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The API service checks "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": " permission with IAM."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It looks up bucket + key in the "
+         },
+         {
+          "text": "metadata store",
+          "strong": true
+         },
+         {
+          "text": " and gets the object ID."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It fetches the bytes from the "
+         },
+         {
+          "text": "data store",
+          "strong": true
+         },
+         {
+          "text": " by that ID and streams them back."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Lead with the split",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Say early that metadata and data are stored separately, and why: different sizes, mutability and access patterns. It frames every later deep dive and shows you understand the problem's shape."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the upload path store the object's data before writing its metadata?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If the server crashes between the two steps, writing data first leaves only an orphaned blob that no metadata points to, which is invisible to users and can be garbage collected later. Writing metadata first could leave a visible object whose data doesn't exist, so downloads would fail. Data-then-metadata makes the metadata write the point at which the object becomes visible."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: buckets, upload, download, versioning, listing, small and huge objects; very high durability and availability with efficient use of disk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Disk capacity and I/O, not CPU, bound an object store; an object-size mix gives object counts and metadata size."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate immutable, bulky object data from small, mutable, hot metadata, as file systems separate data blocks from inodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Components: load balancer, stateless API service, IAM, metadata store and data store."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Uploads store data first, then metadata; downloads look up metadata, then fetch data by object ID."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-high-level-design.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 9 · Step 1 – Understand the Problem and Establish Design Scope; Non-functional requirements; Back-of-the-envelope estimation; Step 2 – Propose High-level Design and Get Buy-in; High-level design; Uploading an object; Downloading an object"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
