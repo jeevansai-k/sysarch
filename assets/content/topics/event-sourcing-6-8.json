@@ -4,13 +4,792 @@
  "track": "part-6",
  "module": "digital-wallet",
  "title": "Event sourcing",
- "summary": "",
+ "summary": "Event sourcing makes the history the source of truth. Commands express intentions, a deterministic state machine validates each command against current state and emits events, which are immutable facts, and applying events produces state. Replaying events reproduces any past balance exactly, which gives the wallet auditability, debugging and safe verification of code changes.",
  "core": true,
  "order": 250,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 821,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "distributed-transactions-2pc-tc-c-sagas",
+  "event-sourcing"
+ ],
+ "sections": [
+  {
+   "id": "event-sourcing-6-8.overview",
+   "title": "Event sourcing",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Distributed transactions make transfers atomic, but the design from Lessons 6.8.2 and 6.8.3 still stores only "
+      },
+      {
+       "text": "current balances",
+       "strong": true
+      },
+      {
+       "text": ". When an auditor asks \"what was this wallet's balance at 14:03 last Tuesday, and how did it get there?\", a balance table can't answer. "
+      },
+      {
+       "text": "Event sourcing",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.2.4) can."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing-6-8.four-concepts",
+   "title": "Four concepts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 163,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Command.",
+       "strong": true
+      },
+      {
+       "text": " An "
+      },
+      {
+       "text": "intention",
+       "strong": true
+      },
+      {
+       "text": " from the outside world: \"transfer €25 from A to B\". Commands are requests; they may be "
+      },
+      {
+       "text": "rejected",
+       "strong": true
+      },
+      {
+       "text": " (A has only €10). Commands are queued in order (a FIFO queue), so the system processes them one at a time per partition."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event.",
+       "strong": true
+      },
+      {
+       "text": " A "
+      },
+      {
+       "text": "fact",
+       "strong": true
+      },
+      {
+       "text": " the system has accepted: \"A was debited €25 (transfer t-01J9X)\", \"B was credited €25\". Events describe what "
+      },
+      {
+       "text": "happened",
+       "strong": true
+      },
+      {
+       "text": ", in the past tense, and are "
+      },
+      {
+       "text": "immutable",
+       "strong": true
+      },
+      {
+       "text": ". One command may produce zero, one or several events."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "State.",
+       "strong": true
+      },
+      {
+       "text": " What you get by applying events: here, each wallet's "
+      },
+      {
+       "text": "balance",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "State machine.",
+       "strong": true
+      },
+      {
+       "text": " The component that ties them together, with two jobs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Validate commands",
+          "strong": true
+         },
+         {
+          "text": " against the current state and, if valid, "
+         },
+         {
+          "text": "generate events",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Apply events",
+          "strong": true
+         },
+         {
+          "text": " to update the state."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The state machine must be "
+      },
+      {
+       "text": "deterministic",
+       "strong": true
+      },
+      {
+       "text": ": the same events applied in the same order always produce the same state. No reading the clock, no random numbers, no external calls while applying events (any such values must be captured "
+      },
+      {
+       "text": "inside",
+       "strong": true
+      },
+      {
+       "text": " the event when it's created)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Commands enter a FIFO command queue. The state machine reads each command, validates it against the current state, and appends resulting events to an append-only event list. It then applies each event to update the state, the wallet balances.",
+     "caption": "Command → validate → event (fact) → apply → state.",
+     "nodes": [
+      {
+       "id": "cq",
+       "label": "Command queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 0,
+       "note": "transfer €25 A → B"
+      },
+      {
+       "id": "sm",
+       "label": "State machine",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "deterministic"
+      },
+      {
+       "id": "ev",
+       "label": "Event list",
+       "kind": "store",
+       "row": 0,
+       "col": 2,
+       "note": "append-only facts"
+      },
+      {
+       "id": "st",
+       "label": "State",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "balances"
+      }
+     ],
+     "edges": [
+      {
+       "from": "cq",
+       "to": "sm"
+      },
+      {
+       "from": "sm",
+       "to": "ev",
+       "label": "1. validate → events"
+      },
+      {
+       "from": "ev",
+       "to": "sm",
+       "style": "dashed"
+      },
+      {
+       "from": "sm",
+       "to": "st",
+       "label": "2. apply"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing-6-8.the-wallet-as-an-event-sourced-system",
+   "title": "The wallet as an event-sourced system",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 111,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A transfer command arrives: "
+         },
+         {
+          "text": "Transfer(t-01J9X, from A, to B, €25)",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The state machine checks the current state: does A have at least €25? Has transaction t-01J9X already been processed (idempotency)?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If valid, it appends events: "
+         },
+         {
+          "text": "Debited(A, €25, t-01J9X)",
+          "code": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "Credited(B, €25, t-01J9X)",
+          "code": true
+         },
+         {
+          "text": ". If not, it records a rejection (or emits a "
+         },
+         {
+          "text": "TransferRejected",
+          "code": true
+         },
+         {
+          "text": " event) and nothing changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It applies the events: A's balance −25, B's +25."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(If A and B live on different partitions, the cross-partition coordination of Lesson 6.8.3 still applies; Lesson 6.8.7 returns to it.)"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is the difference between a command and an event in event sourcing?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "They're the same thing"
+       }
+      ],
+      [
+       {
+        "text": "A command is a request that may be rejected; an event is an immutable fact that the system has accepted"
+       }
+      ],
+      [
+       {
+        "text": "Events come from users; commands come from the database"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Validation turns intentions into facts."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing-6-8.reproducibility",
+   "title": "Reproducibility",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 234,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because the "
+      },
+      {
+       "text": "event list",
+       "strong": true
+      },
+      {
+       "text": " is complete and ordered, and applying events is deterministic:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "current",
+          "strong": true
+         },
+         {
+          "text": " state can always be rebuilt by replaying all events from the start."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The state at "
+         },
+         {
+          "text": "any past moment",
+          "strong": true
+         },
+         {
+          "text": " is the result of replaying events up to that moment. \"A's balance at 14:03 last Tuesday\" = apply all events with timestamps up to 14:03."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How",
+          "strong": true
+         },
+         {
+          "text": " a balance came about is answered by listing the events for that account."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This gives the wallet powerful capabilities:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Need"
+       }
+      ],
+      [
+       {
+        "text": "How event sourcing helps"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Audits and disputes"
+        }
+       ],
+       [
+        {
+         "text": "Show the exact sequence of debits and credits for an account"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Debugging"
+        }
+       ],
+       [
+        {
+         "text": "Replay events into a test environment to reproduce a bug exactly"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Verifying a code change"
+        }
+       ],
+       [
+        {
+         "text": "Replay history through the new state machine and check it produces the same balances"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Fixing a bug"
+        }
+       ],
+       [
+        {
+         "text": "Correct the code, replay events to rebuild state; past mistakes are corrected with new compensating events, never edits"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "New features"
+        }
+       ],
+       [
+        {
+         "text": "Build new views (monthly statements, spending categories) from the full history"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is the same idea as the double-entry ledger in Lesson 6.7.2, taken further: the history isn't a side record next to the balances; "
+      },
+      {
+       "text": "the history is the data",
+       "strong": true
+      },
+      {
+       "text": ", and balances are derived from it."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Determinism is non-negotiable",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If applying an event reads the current time, calls another service or uses randomness, replaying history can give different balances. Capture every such value inside the event when it's created, and keep event application pure."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing-6-8.costs",
+   "title": "Costs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 177,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Storage",
+          "strong": true
+         },
+         {
+          "text": ": the event list grows forever. Snapshots (Lesson 6.8.6) and archiving old events to cheaper storage help."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replay time",
+          "strong": true
+         },
+         {
+          "text": ": rebuilding from the very beginning gets slower over time, again solved with snapshots."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Schema evolution",
+          "strong": true
+         },
+         {
+          "text": ": old events must remain readable as the code changes; version event formats carefully (Lesson 2.3.1 discussed encoding and evolution)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Querying",
+          "strong": true
+         },
+         {
+          "text": ": answering many different questions from an event list is awkward; that's what CQRS (Lesson 6.8.5) solves."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An auditor asks for wallet w-20931's balance at 09:00 on 1 March and an explanation of every change since then. How does an event-sourced wallet answer?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Rebuild the balance at 09:00 on 1 March by replaying, through the deterministic state machine, all events affecting w-20931 up to that timestamp (or starting from the latest snapshot before then). Then list every subsequent event for that account in order (debits and credits with their transaction IDs, amounts and recorded times) to explain each change up to now. Because events are immutable and replay is deterministic, the answer is exact and verifiable."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing-6-8.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event sourcing stores the history (events) as the source of truth and derives state from it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commands are intentions that may be rejected; events are immutable facts; state is the result of applying events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A deterministic state machine validates commands into events and applies events to state."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replaying events reproduces any past state exactly, enabling audits, debugging, verifying code changes and new views."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Costs include ever-growing storage, replay time, event schema evolution and awkward queries."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "event-sourcing-6-8.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 7,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 12 · Event sourcing; Background; Reproducibility"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

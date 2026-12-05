@@ -3589,9 +3589,58 @@
    "title": "Digital wallet",
    "refs": "SDI-2 ch. 12, pp. 341–378",
    "order": 40,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " wallet-to-wallet transfers at 600k/s (~1.2M balance operations/s), strict transactional correctness, reproducible balances for audits, 99.99 % availability. API with a transaction ID for idempotency."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sharded balances:",
+       "strong": true
+      },
+      {
+       "text": " an in-memory store sharded by account (partition map in a coordination service) is fast but a transfer is two non-atomic updates; transactional DB shards add durability but cross-shard transfers need distributed transactions. 2PC locks across the network and blocks on coordinator failure; TC/C reserves (Try), then Confirms or Cancels as local transactions with a phase status table, in-flight accounting and out-of-order handling; sagas run steps in sequence with compensations."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event sourcing and CQRS:",
+       "strong": true
+      },
+      {
+       "text": " commands (intentions) → deterministic state machine → events (immutable facts) → state; replay reproduces any past balance. CQRS: one command side writes events; read-only state machines build views (balances, history, statements), eventually consistent and rebuildable."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Performance and reliability:",
+       "strong": true
+      },
+      {
+       "text": " local append-only command and event files (mmap), embedded RocksDB state, snapshots in durable storage. Events are what must never be lost: replicate each partition's event list with Raft (commit on majority), partition across many Raft groups, reverse proxy with pull or push results, TC/C or sagas across partitions with an event-sourced coordinator."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-and-estimates-6-8",
     "in-memory-sharded-solution",

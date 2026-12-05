@@ -1,0 +1,286 @@
+{
+ "id": "digital-wallet-exercise",
+ "kind": "design",
+ "title": "Design a digital wallet",
+ "order": 40,
+ "module": "digital-wallet",
+ "relatedTopics": [
+  "scope-and-estimates-6-8",
+  "in-memory-sharded-solution",
+  "distributed-transactions-2pc-tc-c-sagas",
+  "event-sourcing-6-8",
+  "cqrs",
+  "high-performance-event-sourcing-files-snapshots",
+  "reliability-with-raft-distributed-event-sourcing"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design the wallet service for a large payment platform. Users hold balances and transfer money to each other instantly. Support 600,000 transfers a second at peak, never create or destroy money, be able to reproduce any wallet's balance at any past moment for audits, and stay available through machine failures."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "digital-wallet-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify the requirements, estimate the load and define the API."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Transfers, strict correctness, reproducibility, 99.99 %. 600k transfers/s → "
+      },
+      {
+       "text": "1.2M balance ops/s",
+       "strong": true
+      },
+      {
+       "text": " → hundreds of nodes at ~5k ops/node. "
+      },
+      {
+       "text": "POST /v1/wallet/balance_transfer",
+       "code": true
+      },
+      {
+       "text": " {from, to, amount (string), currency, "
+      },
+      {
+       "text": "transaction_id",
+       "strong": true
+      },
+      {
+       "text": "}."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "digital-wallet-exercise.step-2",
+   "title": "Sharded balances",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What happens with balances sharded across nodes?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sharded in-memory store + partition map in a coordination service: fast but "
+      },
+      {
+       "text": "debit and credit on different shards aren't atomic",
+       "strong": true
+      },
+      {
+       "text": "; weak durability; no history. DB shards add durability and local atomicity; cross-shard still needs distributed transactions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "digital-wallet-exercise.step-3",
+   "title": "Distributed transactions",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare ways to make cross-shard transfers atomic."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2PC",
+       "strong": true
+      },
+      {
+       "text": ": locks across network, blocks on coordinator failure. "
+      },
+      {
+       "text": "TC/C",
+       "strong": true
+      },
+      {
+       "text": ": Try reserves, Confirm finalises, Cancel releases; "
+      },
+      {
+       "text": "phase status table",
+       "strong": true
+      },
+      {
+       "text": "; in-flight (unbalanced) state; ignore Try after Cancel. "
+      },
+      {
+       "text": "Saga",
+       "strong": true
+      },
+      {
+       "text": ": sequential steps with compensations. All idempotent by transaction ID."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "digital-wallet-exercise.step-4",
+   "title": "Event sourcing and CQRS",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you make balances reproducible?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Commands",
+       "strong": true
+      },
+      {
+       "text": " → deterministic "
+      },
+      {
+       "text": "state machine",
+       "strong": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "events",
+       "strong": true
+      },
+      {
+       "text": " (immutable facts) → "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": ". Replay to any point for audits, debugging, verifying code. "
+      },
+      {
+       "text": "CQRS",
+       "strong": true
+      },
+      {
+       "text": ": command side writes events; read-only state machines build balance, history and statement views; handle lag with read-your-writes."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "digital-wallet-exercise.step-5",
+   "title": "Performance and reliability",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you make it fast and fault-tolerant at scale?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Local "
+      },
+      {
+       "text": "append-only command/event files",
+       "strong": true
+      },
+      {
+       "text": " (mmap), "
+      },
+      {
+       "text": "embedded RocksDB",
+       "strong": true
+      },
+      {
+       "text": " state, "
+      },
+      {
+       "text": "snapshots",
+       "strong": true
+      },
+      {
+       "text": " in object storage. "
+      },
+      {
+       "text": "Raft",
+       "strong": true
+      },
+      {
+       "text": " per partition: events committed on a majority, leader failover. Many partitions; "
+      },
+      {
+       "text": "reverse proxy",
+       "strong": true
+      },
+      {
+       "text": " routing with pull or push results; cross-partition transfers via "
+      },
+      {
+       "text": "TC/C or saga",
+       "strong": true
+      },
+      {
+       "text": " with an event-sourced coordinator."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Estimates balance operations and recognises partitioning is required",
+  "Identifies the atomicity flaw of naive sharded balances",
+  "Explains 2PC, TC/C (with phase table, unbalanced state and out-of-order handling) and sagas",
+  "Uses idempotent transaction IDs throughout",
+  "Applies event sourcing with a deterministic state machine for reproducibility",
+  "Uses CQRS views and handles their lag",
+  "Optimises with local logs, embedded state and snapshots",
+  "Replicates events with Raft and coordinates cross-partition transfers"
+ ]
+}

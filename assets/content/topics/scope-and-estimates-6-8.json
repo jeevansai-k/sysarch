@@ -4,13 +4,816 @@
  "track": "part-6",
  "module": "digital-wallet",
  "title": "Scope and estimates",
- "summary": "",
+ "summary": "A digital wallet holds money for users and moves it between wallets instantly. Scope it to balance transfers at very high throughput, with strict transactional correctness, the ability to reproduce any past balance for audits, and high availability. At hundreds of thousands of transfers a second, each touching two accounts, one database is far from enough.",
  "core": false,
  "order": 247,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 840,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "ledger-and-wallet",
+  "what-a-transaction-is-the-meaning-of"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-estimates-6-8.overview",
+   "title": "Scope and estimates",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 6.7 collected money from cards through providers. Many payment apps also keep money "
+      },
+      {
+       "text": "inside",
+       "strong": true
+      },
+      {
+       "text": " the platform: a "
+      },
+      {
+       "text": "digital wallet",
+       "strong": true
+      },
+      {
+       "text": " that users top up and spend, and that lets them send money to each other instantly. Because the money never leaves the platform during a transfer, the platform itself must guarantee every transfer is correct, at very high volume."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-8.scope",
+   "title": "Scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Users hold a "
+         },
+         {
+          "text": "balance",
+          "strong": true
+         },
+         {
+          "text": " in one or more currencies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The core operation is a "
+         },
+         {
+          "text": "balance transfer",
+          "strong": true
+         },
+         {
+          "text": " from one wallet to another."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Topping up from cards and withdrawing to banks use the payment system from Module 6.7; here we focus on internal transfers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-functional requirements:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Correctness",
+          "strong": true
+         },
+         {
+          "text": ": transfers are "
+         },
+         {
+          "text": "transactional",
+          "strong": true
+         },
+         {
+          "text": ": money is never created or destroyed; a transfer either fully happens or doesn't."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Throughput",
+          "strong": true
+         },
+         {
+          "text": ": support "
+         },
+         {
+          "text": "600,000 transfers a second",
+          "strong": true
+         },
+         {
+          "text": " at peak, for a large payment platform during busy periods."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reproducibility",
+          "strong": true
+         },
+         {
+          "text": ": be able to "
+         },
+         {
+          "text": "reconstruct any wallet's balance at any past moment",
+          "strong": true
+         },
+         {
+          "text": " by replaying history, for audits, disputes and verifying fixes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability",
+          "strong": true
+         },
+         {
+          "text": ": 99.99 % or better."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-8.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 162,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each transfer changes "
+      },
+      {
+       "text": "two",
+       "strong": true
+      },
+      {
+       "text": " balances: debit the sender, credit the receiver. So 600,000 transfers a second means about "
+      },
+      {
+       "text": "1.2 million balance operations a second",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How many database nodes? It depends on hardware and transaction shape, but suppose a well-tuned relational node handles about "
+      },
+      {
+       "text": "5,000",
+       "strong": true
+      },
+      {
+       "text": " such transactional operations a second. Then we need about "
+      },
+      {
+       "text": "240 nodes",
+       "strong": true
+      },
+      {
+       "text": " just for balances, before replication."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Quantity"
+       }
+      ],
+      [
+       {
+        "text": "Value"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Transfers"
+        }
+       ],
+       [
+        {
+         "text": "600,000 a second"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Balance operations"
+        }
+       ],
+       [
+        {
+         "text": "~1.2 million a second"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "At ~5,000 ops a second per node"
+        }
+       ],
+       [
+        {
+         "text": "~240 nodes"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If a faster design handled 20,000 operations a second per node (Lessons 6.8.4 to 6.8.6 aim for that), we'd need about 60 nodes. Either way, the data must be "
+      },
+      {
+       "text": "partitioned",
+       "strong": true
+      },
+      {
+       "text": ", and most transfers will involve accounts on "
+      },
+      {
+       "text": "different",
+       "strong": true
+      },
+      {
+       "text": " partitions. That's the central difficulty of this module."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does a wallet with 600,000 transfers a second need around 1.2 million balance operations a second?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Each transfer is retried once"
+       }
+      ],
+      [
+       {
+        "text": "Every transfer debits one account and credits another"
+       }
+      ],
+      [
+       {
+        "text": "Balances are stored twice for backup"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Two balances change per transfer."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-8.api",
+   "title": "API",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "POST /v1/wallet/balance_transfer\n{\n  \"from_account\": \"w-20931\",\n  \"to_account\": \"w-77410\",\n  \"amount\": \"25.00\",\n  \"currency\": \"EUR\",\n  \"transaction_id\": \"t-01J9X…\"     ← unique, the idempotency key\n}\n\n200 OK\n{ \"status\": \"success\" }"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As in Module 6.7: amounts as exact decimal strings, and a client-generated "
+      },
+      {
+       "text": "transaction ID",
+       "strong": true
+      },
+      {
+       "text": " used for idempotency so a retried request doesn't move money twice."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-8.what-makes-it-hard",
+   "title": "What makes it hard",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 242,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Three requirements pull against each other:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale",
+          "strong": true
+         },
+         {
+          "text": " forces data across hundreds of nodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Correctness",
+          "strong": true
+         },
+         {
+          "text": " needs each transfer to be atomic, but its two accounts usually live on different nodes, so atomicity must span machines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reproducibility",
+          "strong": true
+         },
+         {
+          "text": " needs a complete, ordered history, not just current balances."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A client sends a balance transfer to the wallet service. The sender's and receiver's balances live on different partitions among hundreds of database nodes, so the transfer must update two machines atomically, and the full history must be kept for replay.",
+     "caption": "One transfer, two partitions, and a need for atomicity and history.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Client",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "transfer €25 A → B"
+      },
+      {
+       "id": "ws",
+       "label": "Wallet service",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "pa",
+       "label": "Partition holding A",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "pb",
+       "label": "Partition holding B",
+       "kind": "db",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "h",
+       "label": "Ordered history",
+       "kind": "store",
+       "row": 1,
+       "col": 3,
+       "note": "for reproducibility"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "ws"
+      },
+      {
+       "from": "ws",
+       "to": "pa",
+       "label": "debit"
+      },
+      {
+       "from": "ws",
+       "to": "pb",
+       "label": "credit"
+      },
+      {
+       "from": "pa",
+       "to": "h",
+       "style": "dashed"
+      },
+      {
+       "from": "pb",
+       "to": "h",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The module explores three designs in turn:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sharded balances with distributed transactions",
+          "strong": true
+         },
+         {
+          "text": " (Lessons 6.8.2 and 6.8.3): familiar, but reproducibility is weak and cross-shard coordination is costly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Event sourcing and CQRS",
+          "strong": true
+         },
+         {
+          "text": " (Lessons 6.8.4 and 6.8.5): history becomes the source of truth."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High-performance, replicated, distributed event sourcing",
+          "strong": true
+         },
+         {
+          "text": " (Lessons 6.8.6 and 6.8.7): making it fast and fault-tolerant."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Reproducibility is the twist",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Many systems can move money correctly. Being able to answer \"what was this wallet's balance at 14:03 last Tuesday, and exactly why?\" requires keeping and replaying an ordered history, which shapes the whole architecture."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Summarise the three requirements that make the digital wallet design difficult, and how they conflict."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Scale (about 1.2 million balance operations a second) forces balances to be partitioned across hundreds of nodes. Correctness requires each transfer to be atomic, debiting and crediting together, but the two accounts are usually on different partitions, so atomicity must span machines, which costs latency and throughput. Reproducibility requires a complete, ordered history of every change so past balances can be rebuilt, which plain balance tables don't provide. Meeting all three means combining partitioning, cross-partition coordination and a history-first storage design."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-8.questions-worth-asking-first",
+   "title": "Questions worth asking first",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 149,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A few clarifying questions change the design noticeably, so raise them early:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Single or multiple currencies?",
+          "strong": true
+         },
+         {
+          "text": " With several currencies, each wallet holds a balance per currency, and a cross-currency transfer becomes a conversion plus a transfer, recorded with the exchange rate used."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Can balances go negative?",
+          "strong": true
+         },
+         {
+          "text": " Usually not; the debit must be checked against the current balance at the moment of the transfer, which is what makes concurrent transfers from one account tricky."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How fresh must the balance shown in the app be?",
+          "strong": true
+         },
+         {
+          "text": " Showing a balance that lags by a second is often fine; deciding a transfer on a stale balance never is. That distinction becomes the read/write split in Lesson 6.8.5."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How far back must history be reproducible, and for whom?",
+          "strong": true
+         },
+         {
+          "text": " Regulators may require years of records, which affects storage and archiving."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing the answers down as assumptions keeps the rest of the interview focused."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-8.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A digital wallet holds balances and performs instant transfers between users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requirements: strict transactional correctness, very high throughput, reproducible balances from history, high availability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "600,000 transfers a second means about 1.2 million balance operations a second and hundreds of nodes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The API takes from, to, amount, currency and a transaction ID used for idempotency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Most transfers span partitions, so atomicity across machines, and a replayable history, are the central challenges."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-8.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 24,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 12 · Step 1 – Understand the Problem and Establish Design Scope; Back-of-the-envelope estimation; Step 2 – Propose High-level Design and Get Buy-in; API design"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

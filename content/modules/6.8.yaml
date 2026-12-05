@@ -1,0 +1,98 @@
+summary: |
+  **Scope:** wallet-to-wallet transfers at 600k/s (~1.2M balance operations/s), strict transactional correctness, reproducible balances for audits, 99.99 % availability. API with a transaction ID for idempotency.
+
+  **Sharded balances:** an in-memory store sharded by account (partition map in a coordination service) is fast but a transfer is two non-atomic updates; transactional DB shards add durability but cross-shard transfers need distributed transactions. 2PC locks across the network and blocks on coordinator failure; TC/C reserves (Try), then Confirms or Cancels as local transactions with a phase status table, in-flight accounting and out-of-order handling; sagas run steps in sequence with compensations.
+
+  **Event sourcing and CQRS:** commands (intentions) → deterministic state machine → events (immutable facts) → state; replay reproduces any past balance. CQRS: one command side writes events; read-only state machines build views (balances, history, statements), eventually consistent and rebuildable.
+
+  **Performance and reliability:** local append-only command and event files (mmap), embedded RocksDB state, snapshots in durable storage. Events are what must never be lost: replicate each partition's event list with Raft (commit on majority), partition across many Raft groups, reverse proxy with pull or push results, TC/C or sagas across partitions with an event-sourced coordinator.
+quiz:
+  - q: Why does 600,000 transfers a second mean about 1.2 million balance operations a second?
+    options: [Retries, Each transfer debits one account and credits another, Backups, Logging]
+    answer: 1
+    why: Two balances change per transfer.
+    lesson: 6.8.1
+  - q: What is the main flaw of transferring between two shards of an in-memory store?
+    options: [It's slow, The debit and credit aren't atomic, so a failure can create or destroy money, It needs SQL, It can't scale]
+    answer: 1
+    why: Two independent updates on two machines.
+    lesson: 6.8.2
+  - q: In TC/C, what does the Try phase do for the sender?
+    options: [Final debit, Reserves the amount reversibly, Nothing, Sends an email]
+    answer: 1
+    why: Cancel must be able to undo it.
+    lesson: 6.8.3
+  - q: How should a participant treat a Try that arrives after its Cancel?
+    options: [Execute it, Ignore it because the transaction was already cancelled, Retry the cancel, Crash]
+    answer: 1
+    why: Record cancellations so late tries become no-ops.
+    lesson: 6.8.3
+  - q: What is an event in event sourcing?
+    options: [A request that may be rejected, An immutable fact the system accepted, A cached balance, A log line]
+    answer: 1
+    why: Commands are intentions; events are facts.
+    lesson: 6.8.4
+  - q: Why must the state machine be deterministic?
+    options: [For speed, So replaying events always yields the same state, To save storage, For encryption]
+    answer: 1
+    why: Reproducibility depends on it.
+    lesson: 6.8.4
+  - q: What do read-only state machines do in CQRS?
+    options: [Accept commands, Build query views from events, Elect leaders, Store snapshots only]
+    answer: 1
+    why: They never change the source of truth.
+    lesson: 6.8.5
+  - q: How do snapshots speed up recovery?
+    options: [They compress events, Load the snapshot and replay only later events, They remove the need for events, They replicate data]
+    answer: 1
+    why: Replay starts from the snapshot's position.
+    lesson: 6.8.6
+  - q: Which data must never be lost in an event-sourced wallet?
+    options: [State, Events, Snapshots, Caches]
+    answer: 1
+    why: Everything else can be rebuilt from events.
+    lesson: 6.8.7
+  - q: When is an event committed in a Raft group?
+    options: [When the leader writes it, When a majority of nodes have stored it, When the client reads it, After a snapshot]
+    answer: 1
+    why: Majority storage survives leader failure.
+    lesson: 6.8.7
+exercise:
+  title: Design a digital wallet
+  problem: |
+    Design the wallet service for a large payment platform. Users hold balances and transfer money to each other instantly. Support 600,000 transfers a second at peak, never create or destroy money, be able to reproduce any wallet's balance at any past moment for audits, and stay available through machine failures.
+  steps:
+    - title: Scope and estimates
+      prompt: |
+        Clarify the requirements, estimate the load and define the API.
+      model: |
+        Transfers, strict correctness, reproducibility, 99.99 %. 600k transfers/s → **1.2M balance ops/s** → hundreds of nodes at ~5k ops/node. `POST /v1/wallet/balance_transfer` {from, to, amount (string), currency, **transaction_id**}.
+    - title: Sharded balances
+      prompt: |
+        What happens with balances sharded across nodes?
+      model: |
+        Sharded in-memory store + partition map in a coordination service: fast but **debit and credit on different shards aren't atomic**; weak durability; no history. DB shards add durability and local atomicity; cross-shard still needs distributed transactions.
+    - title: Distributed transactions
+      prompt: |
+        Compare ways to make cross-shard transfers atomic.
+      model: |
+        **2PC**: locks across network, blocks on coordinator failure. **TC/C**: Try reserves, Confirm finalises, Cancel releases; **phase status table**; in-flight (unbalanced) state; ignore Try after Cancel. **Saga**: sequential steps with compensations. All idempotent by transaction ID.
+    - title: Event sourcing and CQRS
+      prompt: |
+        How do you make balances reproducible?
+      model: |
+        **Commands** → deterministic **state machine** → **events** (immutable facts) → **state**. Replay to any point for audits, debugging, verifying code. **CQRS**: command side writes events; read-only state machines build balance, history and statement views; handle lag with read-your-writes.
+    - title: Performance and reliability
+      prompt: |
+        How do you make it fast and fault-tolerant at scale?
+      model: |
+        Local **append-only command/event files** (mmap), **embedded RocksDB** state, **snapshots** in object storage. **Raft** per partition: events committed on a majority, leader failover. Many partitions; **reverse proxy** routing with pull or push results; cross-partition transfers via **TC/C or saga** with an event-sourced coordinator.
+  rubric:
+    - Estimates balance operations and recognises partitioning is required
+    - Identifies the atomicity flaw of naive sharded balances
+    - Explains 2PC, TC/C (with phase table, unbalanced state and out-of-order handling) and sagas
+    - Uses idempotent transaction IDs throughout
+    - Applies event sourcing with a deterministic state machine for reproducibility
+    - Uses CQRS views and handles their lag
+    - Optimises with local logs, embedded state and snapshots
+    - Replicates events with Raft and coordinates cross-partition transfers

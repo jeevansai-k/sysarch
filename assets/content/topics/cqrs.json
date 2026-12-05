@@ -4,13 +4,821 @@
  "track": "part-6",
  "module": "digital-wallet",
  "title": "CQRS",
- "summary": "",
+ "summary": "Command-query responsibility segregation separates the one state machine that accepts commands and writes events from any number of read-only state machines that consume the events and build views for queries, such as balances, statements and analytics. Writes stay simple and fast, reads scale independently, and each view can be rebuilt from events, at the cost of views lagging slightly behind.",
  "core": false,
  "order": 251,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 753,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "event-sourcing-6-8",
+  "designing-applications-around-dataflow"
+ ],
+ "sections": [
+  {
+   "id": "cqrs.overview",
+   "title": "CQRS",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event sourcing (Lesson 6.8.4) makes the event list the source of truth. But users don't want to read an event list; they want answers: \"what's my balance?\", \"show my transactions this month\", \"how much did I spend on food?\". And the support team, fraud analysts and finance team each want different views. Answering all of these from the core state machine would slow down the one component that must stay fast and correct."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CQRS",
+       "strong": true
+      },
+      {
+       "text": " (command-query responsibility segregation) solves this by splitting the system in two."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cqrs.two-sides",
+   "title": "Two sides",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 207,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The command side (writes).",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One state machine per partition accepts "
+         },
+         {
+          "text": "commands",
+          "strong": true
+         },
+         {
+          "text": ", validates them, writes "
+         },
+         {
+          "text": "events",
+          "strong": true
+         },
+         {
+          "text": " and keeps the state it needs for validation (current balances)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It does nothing else: no reporting queries, no analytics."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "publishes",
+          "strong": true
+         },
+         {
+          "text": " its events in order."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The query side (reads).",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Any number of "
+         },
+         {
+          "text": "read-only state machines",
+          "strong": true
+         },
+         {
+          "text": " consume the published events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each builds a "
+         },
+         {
+          "text": "view",
+          "strong": true
+         },
+         {
+          "text": " (also called a projection or read model) shaped for particular queries, and stores it in whatever store suits the query."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They never accept commands and never change the source of truth."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Examples for the wallet:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "View"
+       }
+      ],
+      [
+       {
+        "text": "Built from events"
+       }
+      ],
+      [
+       {
+        "text": "Stored in"
+       }
+      ],
+      [
+       {
+        "text": "Answers"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Current balances"
+        }
+       ],
+       [
+        {
+         "text": "apply every debit and credit"
+        }
+       ],
+       [
+        {
+         "text": "key-value store"
+        }
+       ],
+       [
+        {
+         "text": "\"What's my balance?\""
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Transaction history"
+        }
+       ],
+       [
+        {
+         "text": "append each event to the account's list"
+        }
+       ],
+       [
+        {
+         "text": "wide-column store, by account and time"
+        }
+       ],
+       [
+        {
+         "text": "\"Show this month's transactions\""
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Monthly statements"
+        }
+       ],
+       [
+        {
+         "text": "aggregate per account per month"
+        }
+       ],
+       [
+        {
+         "text": "relational database"
+        }
+       ],
+       [
+        {
+         "text": "statements, tax documents"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Fraud features"
+        }
+       ],
+       [
+        {
+         "text": "rolling counts and amounts per account"
+        }
+       ],
+       [
+        {
+         "text": "in-memory store"
+        }
+       ],
+       [
+        {
+         "text": "real-time risk scoring"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Finance reporting"
+        }
+       ],
+       [
+        {
+         "text": "aggregate across all accounts"
+        }
+       ],
+       [
+        {
+         "text": "data warehouse"
+        }
+       ],
+       [
+        {
+         "text": "daily totals, reconciliation"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is the \"derive many views from one log\" pattern of Module 5.3, applied inside one product."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The command side's state machine accepts transfer commands, writes events to the event list, and publishes them. Several read-only state machines on the query side consume the events and build separate views: balances, transaction history, statements and fraud features, which answer user and internal queries.",
+     "caption": "One writer of events; many read-only views built from them.",
+     "nodes": [
+      {
+       "id": "cmd",
+       "label": "Commands",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "sm",
+       "label": "Command-side state machine",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ev",
+       "label": "Published events",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "v1",
+       "label": "Balance view",
+       "kind": "cache",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "v2",
+       "label": "Transaction history view",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "v3",
+       "label": "Statements and analytics",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "q",
+       "label": "Queries",
+       "kind": "client",
+       "row": 1,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "cmd",
+       "to": "sm"
+      },
+      {
+       "from": "sm",
+       "to": "ev"
+      },
+      {
+       "from": "ev",
+       "to": "v1"
+      },
+      {
+       "from": "ev",
+       "to": "v2"
+      },
+      {
+       "from": "ev",
+       "to": "v3"
+      },
+      {
+       "from": "q",
+       "to": "v1",
+       "style": "dashed"
+      },
+      {
+       "from": "q",
+       "to": "v2",
+       "style": "dashed"
+      },
+      {
+       "from": "q",
+       "to": "v3",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In CQRS, which component may change the wallet's source of truth?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Any read-only view"
+       }
+      ],
+      [
+       {
+        "text": "Only the command-side state machine, which validates commands and writes events"
+       }
+      ],
+      [
+       {
+        "text": "The analytics warehouse"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Views only consume events; they never write the source of truth."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cqrs.benefits",
+   "title": "Benefits",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast, simple writes.",
+          "strong": true
+         },
+         {
+          "text": " The command side does one job. Its throughput isn't affected by heavy reporting queries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Independent scaling.",
+          "strong": true
+         },
+         {
+          "text": " Popular views (balances, history) get more replicas; rarely used ones need few."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Right store for each query.",
+          "strong": true
+         },
+         {
+          "text": " A key-value store for balances, a wide-column store for history, a warehouse for finance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rebuildable views.",
+          "strong": true
+         },
+         {
+          "text": " If a view has a bug, fix the code and rebuild the view by replaying events. New views can be added at any time from the full history."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Isolation.",
+          "strong": true
+         },
+         {
+          "text": " A slow analytics job can't affect transfers."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cqrs.costs",
+   "title": "Costs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 288,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Eventual consistency.",
+          "strong": true
+         },
+         {
+          "text": " A view is updated "
+         },
+         {
+          "text": "after",
+          "strong": true
+         },
+         {
+          "text": " the event is written, so it may lag by milliseconds or, during a backlog, longer. A user who has just sent money may briefly see the old balance in the app."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "More moving parts.",
+          "strong": true
+         },
+         {
+          "text": " Event publishing, consumers, multiple stores and monitoring of view lag."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Duplicate data.",
+          "strong": true
+         },
+         {
+          "text": " The same information lives in several views."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Dealing with lag"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For the "
+         },
+         {
+          "text": "user who made the change",
+          "strong": true
+         },
+         {
+          "text": ", return the result from the command side directly (\"transfer succeeded, new balance €115\") and show that until the view catches up: a read-your-writes trick (Lesson 3.1.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Include the "
+         },
+         {
+          "text": "event position",
+          "strong": true
+         },
+         {
+          "text": " (sequence number) in responses; a client can ask a view to answer only once it has processed at least that position."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitor",
+          "strong": true
+         },
+         {
+          "text": " each view's lag behind the event stream, and alert on it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "One model vs CQRS",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A single model serving both writes and reads is simpler and immediately consistent, but heavy queries compete with critical writes and one schema must serve every purpose. CQRS keeps writes lean and lets each query use a purpose-built, rebuildable view, at the cost of eventual consistency and more infrastructure."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A user sends €30 and immediately opens their transaction history, which doesn't show the transfer yet. Why, and how can the design avoid confusing them?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The transaction history is a read-only view on the query side, updated asynchronously after the command side writes the events, so it can lag briefly behind. To avoid confusion, the transfer response returns the result and new balance from the command side, and the app shows that transaction locally until the view catches up; alternatively the response includes the event sequence number, and the app asks the history view to wait until it has processed that position before answering."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cqrs.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CQRS separates the command side (validates commands, writes events) from the query side (read-only state machines building views)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each view is shaped for its queries and stored in a suitable store; all are derived from the same events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Benefits: lean, fast writes; independently scaled reads; rebuildable and new views; isolation from heavy queries."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Costs: eventual consistency of views, more components and duplicated data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Handle lag with read-your-writes from the command side, event positions, and lag monitoring."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cqrs.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 7,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 12 · Command-query responsibility segregation (CQRS)"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

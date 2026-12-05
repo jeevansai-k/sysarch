@@ -4,13 +4,917 @@
  "track": "part-6",
  "module": "digital-wallet",
  "title": "Distributed transactions: 2PC, TC/C, sagas",
- "summary": "",
+ "summary": "Three ways to make a cross-shard transfer atomic. Two-phase commit locks rows on both databases until a coordinator decides, which is simple to use but blocks and depends on the coordinator. Try-Confirm/Cancel splits the transfer into application-level local transactions with reversible reservations, at the cost of temporary unbalanced states and out-of-order messages. A saga runs local steps in sequence with compensations.",
  "core": true,
  "order": 249,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 950,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "in-memory-sharded-solution",
+  "atomic-commit-and-two-phase-commit",
+  "consistency-across-services-2pc-vs-saga"
+ ],
+ "sections": [
+  {
+   "id": "distributed-transactions-2pc-tc-c-sagas.overview",
+   "title": "Distributed transactions: 2PC, TC/C, sagas",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 49,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A transfer from account A (on shard 1) to account B (on shard 2) must debit A and credit B "
+      },
+      {
+       "text": "atomically",
+       "strong": true
+      },
+      {
+       "text": ". Lesson 6.4.5 introduced 2PC and sagas for hotel bookings; here we look at them, plus a third approach, with money moving between shards at high volume."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-2pc-tc-c-sagas.option-1-two-phase-commit-at-the-database-level",
+   "title": "Option 1: two-phase commit at the database level",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 109,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "coordinator",
+       "strong": true
+      },
+      {
+       "text": " (often the wallet service, using the databases' XA support) runs (Lesson 3.6.9):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prepare",
+          "strong": true
+         },
+         {
+          "text": ": both databases execute their part (A −€25, B +€25) inside a transaction, "
+         },
+         {
+          "text": "lock",
+          "strong": true
+         },
+         {
+          "text": " the rows, and vote yes or no."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commit",
+          "strong": true
+         },
+         {
+          "text": " if both voted yes; otherwise "
+         },
+         {
+          "text": "abort",
+          "strong": true
+         },
+         {
+          "text": " both."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pros",
+          "strong": true
+         },
+         {
+          "text": ": true atomicity; the application writes ordinary SQL; databases handle locking and rollback."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cons",
+          "strong": true
+         },
+         {
+          "text": ": rows stay "
+         },
+         {
+          "text": "locked",
+          "strong": true
+         },
+         {
+          "text": " across a network round trip and the coordinator's decision; under heavy traffic on popular accounts, transfers queue up. If the coordinator "
+         },
+         {
+          "text": "crashes",
+          "strong": true
+         },
+         {
+          "text": " after prepare, participants are stuck holding locks until it recovers. Not every database supports XA well. Throughput suffers at 1.2 million operations a second."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-2pc-tc-c-sagas.option-2-try-confirmcancel-tcc",
+   "title": "Option 2: Try-Confirm/Cancel (TC/C)",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 369,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "TC/C",
+       "strong": true
+      },
+      {
+       "text": " moves the two phases into the "
+      },
+      {
+       "text": "application",
+       "strong": true
+      },
+      {
+       "text": ": each phase is a set of "
+      },
+      {
+       "text": "independent local transactions",
+       "strong": true
+      },
+      {
+       "text": ", and locks are released as soon as each local transaction commits."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For transferring €25 from A to B:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Phase"
+       }
+      ],
+      [
+       {
+        "text": "Account A (shard 1)"
+       }
+      ],
+      [
+       {
+        "text": "Account B (shard 2)"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Try",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Reserve: move €25 from A's balance into a pending/frozen amount (local transaction)"
+        }
+       ],
+       [
+        {
+         "text": "Do nothing (or record intent)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Confirm",
+         "strong": true
+        },
+        {
+         "text": " (all tries succeeded)"
+        }
+       ],
+       [
+        {
+         "text": "Finalise: remove the frozen €25"
+        }
+       ],
+       [
+        {
+         "text": "Credit €25 to B"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Cancel",
+         "strong": true
+        },
+        {
+         "text": " (any try failed)"
+        }
+       ],
+       [
+        {
+         "text": "Release: return the frozen €25 to A's balance"
+        }
+       ],
+       [
+        {
+         "text": "Nothing to undo"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Key ideas:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each phase step is a "
+         },
+         {
+          "text": "separate local transaction",
+          "strong": true
+         },
+         {
+          "text": ", committed immediately. No locks are held across machines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The Try phase must be "
+         },
+         {
+          "text": "reversible",
+          "strong": true
+         },
+         {
+          "text": ": it reserves rather than destroys. Cancel undoes Try; Confirm completes it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "coordinator",
+          "strong": true
+         },
+         {
+          "text": " drives the phases and records progress in a "
+         },
+         {
+          "text": "phase status table",
+          "strong": true
+         },
+         {
+          "text": " (transaction ID, current phase, the status of each participant's Try/Confirm/Cancel), stored durably, so after a crash it can "
+         },
+         {
+          "text": "resume",
+          "strong": true
+         },
+         {
+          "text": " where it left off."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every step must be "
+         },
+         {
+          "text": "idempotent",
+          "strong": true
+         },
+         {
+          "text": ": the coordinator may retry any of them."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "The unbalanced state"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "After Try and before Confirm, €25 has left A's spendable balance but hasn't reached B. If you add up all balances at that moment, the system appears "
+      },
+      {
+       "text": "€25 short",
+       "strong": true
+      },
+      {
+       "text": ". That's expected: money is "
+      },
+      {
+       "text": "in flight",
+       "strong": true
+      },
+      {
+       "text": ". Track it explicitly (the frozen amounts, or an in-flight account) so reconciliation includes it, and make sure Confirm or Cancel eventually happens so the system returns to balance."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Out-of-order execution"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Messages can arrive out of order. Suppose B's Try is slow and times out; the coordinator decides to Cancel and sends Cancel to B's shard, which arrives "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " the delayed Try. If the late Try then executes, B would hold a reservation for a transfer that was cancelled."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The fix: when a participant receives "
+      },
+      {
+       "text": "Cancel",
+       "strong": true
+      },
+      {
+       "text": " for a transaction it hasn't seen Try for, it "
+      },
+      {
+       "text": "records",
+       "strong": true
+      },
+      {
+       "text": " \"cancelled before try\" for that transaction ID. If the Try arrives later, it sees the record and "
+      },
+      {
+       "text": "does nothing",
+       "strong": true
+      },
+      {
+       "text": ". Each participant keeps a small table of transaction IDs and the phases it has processed."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In TC/C, why is the Try phase for the sender a reservation rather than a final debit?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Reservations are faster to compute"
+       }
+      ],
+      [
+       {
+        "text": "So Cancel can undo it cleanly by releasing the reserved amount if the transfer can't complete"
+       }
+      ],
+      [
+       {
+        "text": "Because the receiver must approve it"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Try must be reversible; Confirm finalises it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-2pc-tc-c-sagas.option-3-saga",
+   "title": "Option 3: saga",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "saga",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 6.4.5) runs the steps "
+      },
+      {
+       "text": "in sequence",
+       "strong": true
+      },
+      {
+       "text": ", each a local transaction with a "
+      },
+      {
+       "text": "compensating",
+       "strong": true
+      },
+      {
+       "text": " transaction:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Debit A (compensation: credit A back)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Credit B (compensation: debit B)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If step 2 fails, run the compensation for step 1. Sagas are usually "
+      },
+      {
+       "text": "orchestrated",
+       "strong": true
+      },
+      {
+       "text": " by a coordinator that persists progress."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-2pc-tc-c-sagas.comparing-tcc-and-saga",
+   "title": "Comparing TC/C and saga",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 252,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "TC/C"
+       }
+      ],
+      [
+       {
+        "text": "Saga"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Order of steps"
+        }
+       ],
+       [
+        {
+         "text": "Try steps can run "
+        },
+        {
+         "text": "in parallel",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Steps run "
+        },
+        {
+         "text": "in sequence",
+         "strong": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Undo"
+        }
+       ],
+       [
+        {
+         "text": "Cancel phase reverses reservations"
+        }
+       ],
+       [
+        {
+         "text": "Compensations reverse completed steps, in reverse order"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Intermediate state"
+        }
+       ],
+       [
+        {
+         "text": "Reserved (frozen) funds, visible as in-flight"
+        }
+       ],
+       [
+        {
+         "text": "Completed steps visible (A debited before B credited)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Latency"
+        }
+       ],
+       [
+        {
+         "text": "Lower when participants are many and parallelisable"
+        }
+       ],
+       [
+        {
+         "text": "Higher for long chains"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Complexity"
+        }
+       ],
+       [
+        {
+         "text": "Reservation logic per participant, out-of-order handling"
+        }
+       ],
+       [
+        {
+         "text": "Compensation per step, ordering"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For a two-party transfer, both work. TC/C's parallel Try and explicit reservations suit latency-sensitive transfers; sagas are simpler to reason about for linear workflows."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A TC/C coordinator records each transaction in a phase status table. In the Try phase it reserves funds on the sender's shard and records intent on the receiver's shard in parallel. If both succeed it sends Confirm to both; if either fails it sends Cancel. Participants keep processed-phase records to ignore late Try messages after Cancel.",
+     "caption": "TC/C: reserve, then confirm or cancel, all as local transactions.\n",
+     "nodes": [
+      {
+       "id": "co",
+       "label": "TC/C coordinator",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "pst",
+       "label": "Phase status table",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "txn, phase, per-shard status"
+      },
+      {
+       "id": "sa",
+       "label": "Shard with A",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "Try: freeze €25"
+      },
+      {
+       "id": "sb",
+       "label": "Shard with B",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "Try: record intent"
+      }
+     ],
+     "edges": [
+      {
+       "from": "co",
+       "to": "pst",
+       "dir": "both"
+      },
+      {
+       "from": "co",
+       "to": "sa",
+       "label": "Try → Confirm/Cancel"
+      },
+      {
+       "from": "co",
+       "to": "sb",
+       "label": "Try → Confirm/Cancel"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Database 2PC vs application-level TC/C",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "2PC lets the database guarantee atomicity with ordinary transactions, but holds locks across the network and blocks if the coordinator fails. TC/C releases locks after each local step and survives coordinator crashes via a durable phase table, but requires reversible business operations, in-flight accounting and careful handling of retries and out-of-order messages."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a TC/C transfer, the coordinator times out waiting for the receiver's Try, sends Cancel, and later the delayed Try arrives at the receiver's shard. What should happen, and how is it implemented?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The late Try must be ignored, because the transaction was already cancelled. Each participant keeps a record of processed phases per transaction ID. When the receiver's shard got the Cancel for a transaction whose Try it had not seen, it stored a \"cancelled before try\" marker. When the delayed Try arrives, the shard finds the marker and does nothing (returning a no-op), so no reservation or credit is created for a cancelled transfer."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-2pc-tc-c-sagas.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database-level 2PC gives atomicity with locks held across the network; it blocks if the coordinator fails and limits throughput."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TC/C splits a transfer into local transactions: Try reserves reversibly, then Confirm finalises or Cancel releases, driven by a coordinator with a durable phase status table."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TC/C creates a temporary unbalanced state (money in flight) that must be tracked, and must ignore Try messages arriving after Cancel."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sagas run local steps in sequence with compensations, usually orchestrated."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "TC/C can run Try steps in parallel; sagas are linear; both need idempotent steps."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-transactions-2pc-tc-c-sagas.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 12 · Distributed transactions; Distributed transaction: Two-phase commit; Distributed transaction: Try-Confirm/Cancel (TC/C); Unbalanced state; Out-of-order execution; Distributed transaction: Saga; Comparison between TC/C and Saga"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

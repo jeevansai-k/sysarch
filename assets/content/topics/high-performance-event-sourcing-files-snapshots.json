@@ -4,13 +4,711 @@
  "track": "part-6",
  "module": "digital-wallet",
  "title": "High-performance event sourcing: files, snapshots",
- "summary": "",
+ "summary": "To make event sourcing fast, keep the command and event lists as append-only files on the node's local disk instead of a remote database, access them through memory-mapped files, and hold state in an embedded local store such as RocksDB. Periodic snapshots of state, saved to durable storage, let a node restart or rebuild without replaying all history.",
  "core": false,
  "order": 252,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 802,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "cqrs",
+  "sstables-and-lsm-trees"
+ ],
+ "sections": [
+  {
+   "id": "high-performance-event-sourcing-files-snapshots.overview",
+   "title": "High-performance event sourcing: files, snapshots",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 55,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Event sourcing gives correctness and reproducibility. But if every command and event is a write to a "
+      },
+      {
+       "text": "remote",
+       "strong": true
+      },
+      {
+       "text": " database over the network, each transfer pays several network round trips, and the 1.2 million operations a second from Lesson 6.8.1 need hundreds of nodes. This lesson makes event sourcing fast on each node."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-performance-event-sourcing-files-snapshots.keep-everything-local",
+   "title": "Keep everything local",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 287,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The state machine for a partition does three kinds of I/O:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Append "
+         },
+         {
+          "text": "commands",
+          "strong": true
+         },
+         {
+          "text": " to the command list."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Append "
+         },
+         {
+          "text": "events",
+          "strong": true
+         },
+         {
+          "text": " to the event list."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read and update "
+         },
+         {
+          "text": "state",
+          "strong": true
+         },
+         {
+          "text": " (balances) to validate commands and apply events."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A remote database for each costs a network round trip, often hundreds of microseconds to milliseconds. Doing them "
+      },
+      {
+       "text": "on the local machine",
+       "strong": true
+      },
+      {
+       "text": " removes the network from the critical path."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "File-based command and event lists"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Commands and events are "
+      },
+      {
+       "text": "append-only",
+       "strong": true
+      },
+      {
+       "text": " and read sequentially: exactly the workload of a "
+      },
+      {
+       "text": "log file",
+       "strong": true
+      },
+      {
+       "text": " (Lessons 2.2.1 and 5.4.3)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Append new commands and events to files on the node's "
+         },
+         {
+          "text": "local disk",
+          "strong": true
+         },
+         {
+          "text": " (preferably SSD)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sequential appends are fast, and the OS writes them efficiently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use "
+         },
+         {
+          "text": "memory-mapped files",
+          "strong": true
+         },
+         {
+          "text": " ("
+         },
+         {
+          "text": "mmap",
+          "code": true
+         },
+         {
+          "text": "): the file is mapped into the process's address space, so reading and writing it looks like accessing memory; the OS page cache handles the actual disk I/O. Recently written events stay in memory, so the state machine and any readers access them without system-call overhead."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To guarantee durability, the node must flush ("
+      },
+      {
+       "text": "fsync",
+       "code": true
+      },
+      {
+       "text": ") appended events to disk before acknowledging a command, or rely on replication (Lesson 6.8.7). Batching several commands per flush keeps throughput high."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "File-based state"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "State (balances keyed by account) needs fast "
+      },
+      {
+       "text": "random",
+       "strong": true
+      },
+      {
+       "text": " reads and writes. Rather than a remote database, use an "
+      },
+      {
+       "text": "embedded",
+       "strong": true
+      },
+      {
+       "text": " key-value store running inside the process, such as "
+      },
+      {
+       "text": "RocksDB",
+       "strong": true
+      },
+      {
+       "text": " (an LSM-tree engine, Lesson 2.2.2):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "LSM trees turn writes into sequential appends and compactions, which suits the constant balance updates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hot accounts stay in memory caches."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No network hop."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On one node, the state machine appends commands and events to local memory-mapped log files and reads and updates balances in an embedded RocksDB store. A snapshot job periodically writes the state plus the event position to durable object storage.",
+     "caption": "Local logs, local state, periodic snapshots.",
+     "nodes": [
+      {
+       "id": "sm",
+       "label": "State machine",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "cl",
+       "label": "Command list",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "mmap file, append-only"
+      },
+      {
+       "id": "el",
+       "label": "Event list",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "mmap file, append-only"
+      },
+      {
+       "id": "st",
+       "label": "State",
+       "kind": "db",
+       "row": 2,
+       "col": 1,
+       "note": "embedded RocksDB"
+      },
+      {
+       "id": "snap",
+       "label": "Snapshots",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "state @ event N, object storage"
+      }
+     ],
+     "edges": [
+      {
+       "from": "sm",
+       "to": "cl"
+      },
+      {
+       "from": "sm",
+       "to": "el"
+      },
+      {
+       "from": "sm",
+       "to": "st",
+       "dir": "both"
+      },
+      {
+       "from": "st",
+       "to": "snap",
+       "label": "periodic",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why store the command and event lists as local append-only files rather than in a remote database?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Remote databases can't store events"
+       }
+      ],
+      [
+       {
+        "text": "Appending to local files avoids network round trips on every command and suits the sequential, append-only access pattern, greatly increasing throughput"
+       }
+      ],
+      [
+       {
+        "text": "Files are easier to query"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Removing the network from the critical path is the main speed-up."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-performance-event-sourcing-files-snapshots.snapshots",
+   "title": "Snapshots",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 114,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replaying all events since the wallet launched could take hours. A "
+      },
+      {
+       "text": "snapshot",
+       "strong": true
+      },
+      {
+       "text": " captures the "
+      },
+      {
+       "text": "state",
+       "strong": true
+      },
+      {
+       "text": " at a known point in the event list:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "snapshot-000041:\n  event position: 9,812,334,507\n  balances: { w-20931: 140.00, w-77410: 12.50, … }"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Take snapshots periodically (for example hourly, or every N events), typically from a "
+         },
+         {
+          "text": "replica",
+          "strong": true
+         },
+         {
+          "text": " or a copy-on-write view, so the live state machine isn't paused."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store them in "
+         },
+         {
+          "text": "durable, cheap storage",
+          "strong": true
+         },
+         {
+          "text": " such as object storage (Module 5.7)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Restart or rebuild",
+          "strong": true
+         },
+         {
+          "text": ": load the latest snapshot, then replay only events "
+         },
+         {
+          "text": "after",
+          "strong": true
+         },
+         {
+          "text": " its position."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Audit queries",
+          "strong": true
+         },
+         {
+          "text": " for a past moment: load the nearest earlier snapshot and replay forward, instead of starting from the beginning."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Old events before a retained snapshot can be moved to colder storage; they're kept for audit but rarely read."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-performance-event-sourcing-files-snapshots.how-fast-can-it-go",
+   "title": "How fast can it go?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 254,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With local logs, embedded state and no network on the critical path, a single partition's state machine can process tens of thousands of commands a second (exact numbers depend on hardware and command complexity). At around 20,000 operations a second per node, the 1.2 million operations a second of Lesson 6.8.1 need about "
+      },
+      {
+       "text": "60",
+       "strong": true
+      },
+      {
+       "text": " nodes rather than 240."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But this design puts everything for a partition on "
+      },
+      {
+       "text": "one machine",
+       "strong": true
+      },
+      {
+       "text": ". If that machine's disk dies, its events are gone, and losing events means losing money records. Lesson 6.8.7 adds replication."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Local files vs remote database",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Local append-only files, memory mapping and an embedded store give very high throughput and low latency, but each node is now a single point of failure for its data until replication is added. A remote database is durable and shared, but every command pays network round trips."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A wallet partition's node restarts after maintenance. Its event list has 9.8 billion events and the latest snapshot is at position 9,812,000,000. How does it recover its state, and why is the snapshot important?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It loads the latest snapshot from durable storage, which contains all balances as of event 9,812,000,000, into its embedded state store, then replays only the events after that position from its event list (a few hundred thousand events) through the deterministic state machine. Without the snapshot it would have to replay all 9.8 billion events from the beginning, which could take hours; the snapshot cuts recovery to seconds or minutes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-performance-event-sourcing-files-snapshots.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Remote database writes for every command make event sourcing slow; keep commands, events and state on the local node."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Append commands and events to local log files, using memory-mapped files for fast access, flushing or replicating before acknowledging."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep state in an embedded LSM-tree store such as RocksDB."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Periodic snapshots (state plus event position) in durable storage make restarts, rebuilds and historical queries fast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The local design is fast but makes each node a single point of failure until replicated."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-performance-event-sourcing-files-snapshots.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 12 · Step 3 – Design Deep Dive; Reliable high-performance event sourcing"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
