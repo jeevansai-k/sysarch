@@ -4,13 +4,1252 @@
  "track": "part-8",
  "module": "capstone-designs",
  "title": "Collaborative document editor",
- "summary": "",
+ "summary": "A full design for a real-time collaborative document editor. Edits are small operations sent over persistent connections, ordered by a per-document session leader and merged with operational transformation or CRDTs so everyone converges. Documents are stored as operation logs with snapshots, which gives version history for free; presence, comments, permissions, search and offline editing complete the design.",
  "core": false,
  "order": 334,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1242,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "ride-hailing-platform",
+  "handling-write-conflicts",
+  "event-sourcing-6-8"
+ ],
+ "sections": [
+  {
+   "id": "collaborative-document-editor.overview",
+   "title": "Collaborative document editor",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The second capstone: an editor where many people edit the same document at once and see each other's changes within a fraction of a second, like popular online document tools. It's a lesson in "
+      },
+      {
+       "text": "concurrency",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "ordering",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "event sourcing",
+       "strong": true
+      },
+      {
+       "text": ", wrapped in a real-time user experience."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.requirements",
+   "title": "Requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Functional",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create, open, edit and share documents (text with formatting)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Several users edit the "
+         },
+         {
+          "text": "same document simultaneously",
+          "strong": true
+         },
+         {
+          "text": "; each sees others' changes and cursors within a few hundred milliseconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version history",
+          "strong": true
+         },
+         {
+          "text": ": view and restore earlier versions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Comments",
+          "strong": true
+         },
+         {
+          "text": " and suggestions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Offline editing",
+          "strong": true
+         },
+         {
+          "text": " on laptops and phones, merged when back online."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sharing with view, comment or edit permissions."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-functional",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low latency",
+          "strong": true
+         },
+         {
+          "text": " for typing: local edits appear instantly; remote edits within ~200 ms."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Convergence",
+          "strong": true
+         },
+         {
+          "text": ": after everyone stops typing, all copies are "
+         },
+         {
+          "text": "identical",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Durability",
+          "strong": true
+         },
+         {
+          "text": ": no acknowledged edit is ever lost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale",
+          "strong": true
+         },
+         {
+          "text": ": tens of millions of users, most documents with few concurrent editors, a few with hundreds."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose "
+      },
+      {
+       "text": "3 million",
+       "strong": true
+      },
+      {
+       "text": " documents are open for editing at peak, "
+      },
+      {
+       "text": "20 %",
+       "strong": true
+      },
+      {
+       "text": " of them with someone typing at a given moment, at about "
+      },
+      {
+       "text": "2 operations a second",
+       "strong": true
+      },
+      {
+       "text": " per active typist (operations are batched keystrokes):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "3,000,000 × 0.2 × 2 ≈ "
+         },
+         {
+          "text": "1.2 million operations a second",
+          "strong": true
+         },
+         {
+          "text": " in total."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "But per document it's tiny: usually a few operations a second, even with several editors."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the load is "
+      },
+      {
+       "text": "huge in aggregate but naturally partitioned by document",
+       "strong": true
+      },
+      {
+       "text": ". That shapes everything."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.the-core-problem-concurrent-edits",
+   "title": "The core problem: concurrent edits",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 224,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ana and Bruno both see the text "
+      },
+      {
+       "text": "cat",
+       "code": true
+      },
+      {
+       "text": ". At the same moment, Ana inserts "
+      },
+      {
+       "text": "s",
+       "code": true
+      },
+      {
+       "text": " at position 3 ("
+      },
+      {
+       "text": "cats",
+       "code": true
+      },
+      {
+       "text": ") and Bruno inserts "
+      },
+      {
+       "text": "a ",
+       "code": true
+      },
+      {
+       "text": " at position 0 ("
+      },
+      {
+       "text": "a cat",
+       "code": true
+      },
+      {
+       "text": "). If each simply applies the other's operation as sent, Ana's copy applies \"insert "
+      },
+      {
+       "text": "a ",
+       "code": true
+      },
+      {
+       "text": " at 0\" and gets "
+      },
+      {
+       "text": "a cats",
+       "code": true
+      },
+      {
+       "text": "; Bruno's applies \"insert "
+      },
+      {
+       "text": "s",
+       "code": true
+      },
+      {
+       "text": " at 3\" to "
+      },
+      {
+       "text": "a cat",
+       "code": true
+      },
+      {
+       "text": " and gets "
+      },
+      {
+       "text": "a csat",
+       "code": true
+      },
+      {
+       "text": ". The copies "
+      },
+      {
+       "text": "diverge",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is the write-conflict problem of multi-leader replication (Lessons 3.1.6 and 3.1.7): every client is a leader for its own edits. Two families of solutions:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Operational transformation (OT)",
+          "strong": true
+         },
+         {
+          "text": ": when an operation arrives that was made concurrently with others, "
+         },
+         {
+          "text": "transform",
+          "strong": true
+         },
+         {
+          "text": " it against them. Bruno's insert at 0 shifted the text by two characters, so Ana's \"insert at 3\" becomes \"insert at 5\" on Bruno's copy. Usually used with a "
+         },
+         {
+          "text": "central server",
+          "strong": true
+         },
+         {
+          "text": " that defines the order of operations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CRDTs",
+          "strong": true
+         },
+         {
+          "text": " (conflict-free replicated data types): give every character a unique, ordered identity, so concurrent inserts and deletes can be merged in "
+         },
+         {
+          "text": "any order",
+          "strong": true
+         },
+         {
+          "text": " with the same result, without a central server. Suits peer-to-peer and offline-heavy use, at the cost of more metadata per character."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Either way, the goal is the same: "
+      },
+      {
+       "text": "all copies converge",
+       "strong": true
+      },
+      {
+       "text": " to the same document."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do two users' concurrent edits make their copies diverge if applied naively?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Networks corrupt operations"
+       }
+      ],
+      [
+       {
+        "text": "Each operation's positions refer to the document as its author saw it, so applying them in different orders on different copies changes their meaning"
+       }
+      ],
+      [
+       {
+        "text": "Editors forget operations"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Concurrent operations must be transformed or designed to commute."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.high-level-design",
+   "title": "High-level design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 0,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Clients connect over WebSockets to collaboration servers. Each open document has one session leader on one collaboration server, found through a routing table. The leader orders incoming operations, transforms them, appends them to the document's operation log, broadcasts them to all connected editors, and periodically writes snapshots. A document service handles metadata, permissions and sharing; comments, presence and a search index are fed from the operation stream.",
+     "caption": "One ordering point per document; an operation log plus snapshots for storage.",
+     "nodes": [
+      {
+       "id": "cl",
+       "label": "Editors' clients",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "local edits applied instantly"
+      },
+      {
+       "id": "rt",
+       "label": "Session routing",
+       "kind": "cache",
+       "row": 0,
+       "col": 1,
+       "note": "doc → leader"
+      },
+      {
+       "id": "cs",
+       "label": "Collaboration server",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "per-doc leader: order + transform"
+      },
+      {
+       "id": "log",
+       "label": "Operation log",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "per document"
+      },
+      {
+       "id": "snap",
+       "label": "Snapshots",
+       "kind": "store",
+       "row": 2,
+       "col": 2,
+       "note": "every N ops"
+      },
+      {
+       "id": "ds",
+       "label": "Document service",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "metadata, permissions"
+      },
+      {
+       "id": "side",
+       "label": "Presence, comments, search",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "cl",
+       "to": "cs",
+       "dir": "both"
+      },
+      {
+       "from": "cs",
+       "to": "rt",
+       "style": "dashed"
+      },
+      {
+       "from": "cs",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "snap"
+      },
+      {
+       "from": "cs",
+       "to": "ds"
+      },
+      {
+       "from": "cs",
+       "to": "side"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.deep-dive-1-one-leader-per-document",
+   "title": "Deep dive 1: one leader per document",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 187,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients hold a "
+         },
+         {
+          "text": "WebSocket",
+          "strong": true
+         },
+         {
+          "text": " connection (Lesson 4.6.2) to a "
+         },
+         {
+          "text": "collaboration server",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each open document has exactly "
+         },
+         {
+          "text": "one session leader",
+          "strong": true
+         },
+         {
+          "text": ": a collaboration server that owns its live editing session. A routing table (in a coordination service, Lesson 3.6.12) maps document ID to leader; all editors of a document connect to that server. Documents are spread across servers by consistent hashing (Module 3.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The leader is a natural "
+         },
+         {
+          "text": "sequencer",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 6.9.4): it assigns each operation a revision number, transforms it against concurrent operations (OT), appends it to the "
+         },
+         {
+          "text": "operation log",
+          "strong": true
+         },
+         {
+          "text": ", then broadcasts it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients apply their own edits "
+         },
+         {
+          "text": "locally and immediately",
+          "strong": true
+         },
+         {
+          "text": " (optimistic), send them with the revision they were based on, and transform incoming operations against their unacknowledged local ones. Typing never waits for the network."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the leader fails, the routing table moves the document to another server, which loads the latest snapshot, replays the log tail (Lesson 6.8.6), and clients reconnect and resend unacknowledged operations, deduplicated by operation ID."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most documents have few editors, so one server per document is plenty; partitioning by document gives near-perfect horizontal scaling."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.deep-dive-2-storage-as-an-event-log",
+   "title": "Deep dive 2: storage as an event log",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The document "
+      },
+      {
+       "text": "is",
+       "strong": true
+      },
+      {
+       "text": " its history:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every operation is appended to the document's "
+         },
+         {
+          "text": "operation log",
+          "strong": true
+         },
+         {
+          "text": ": event sourcing (Lesson 6.8.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An operation is acknowledged only after it's durably written (replicated), so no acknowledged edit is lost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every few hundred operations, a "
+         },
+         {
+          "text": "snapshot",
+          "strong": true
+         },
+         {
+          "text": " of the document is written, so opening a document means loading the latest snapshot and replaying a short tail."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version history",
+          "strong": true
+         },
+         {
+          "text": " comes almost for free: any past version is a snapshot plus replay to that point. Named versions are bookmarks in the log. Restoring an old version is a "
+         },
+         {
+          "text": "new",
+          "strong": true
+         },
+         {
+          "text": " operation that sets the content, keeping history immutable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Storage: logs in a wide-column store partitioned by document ID (Lesson 6.5.4 used the same shape for email), snapshots in object storage (Module 5.7)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.deep-dive-3-everything-around-the-text",
+   "title": "Deep dive 3: everything around the text",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 132,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Presence and cursors",
+          "strong": true
+         },
+         {
+          "text": ": ephemeral data broadcast through the leader but "
+         },
+         {
+          "text": "not",
+          "strong": true
+         },
+         {
+          "text": " logged; losing a cursor update is harmless, like location updates (Lesson 6.2.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Comments",
+          "strong": true
+         },
+         {
+          "text": ": anchored to positions that shift as text changes; anchors are transformed along with text operations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Permissions",
+          "strong": true
+         },
+         {
+          "text": ": checked when a client joins a session and on every operation, using the document service; revoking access disconnects the user immediately."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search",
+          "strong": true
+         },
+         {
+          "text": ": a CQRS-style read model (Lesson 6.8.5) fed by the operation stream updates a per-user search index asynchronously."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Offline editing",
+          "strong": true
+         },
+         {
+          "text": ": the client keeps working, recording operations locally. On reconnect, it sends them based on its last known revision; the leader transforms them against everything that happened meanwhile. Long offline periods produce large merges; CRDT-based designs handle this more gracefully, which is one reason some editors use them."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.engineering-practices",
+   "title": "Engineering practices",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Convergence bugs are subtle, so test the transformation logic with "
+         },
+         {
+          "text": "property-based tests",
+          "strong": true
+         },
+         {
+          "text": ": generate random concurrent operation sequences and assert that every replica converges (Lesson 7.7.7's \"no logic in tests\" still applies to the checks)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fuzz",
+          "strong": true
+         },
+         {
+          "text": " collaboration servers with dropped and reordered messages in "
+         },
+         {
+          "text": "hermetic",
+          "strong": true
+         },
+         {
+          "text": " multi-client tests (Lesson 7.13.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Roll out changes to the transformation algorithm with "
+         },
+         {
+          "text": "flags",
+          "strong": true
+         },
+         {
+          "text": " per document and "
+         },
+         {
+          "text": "A/B diff",
+          "strong": true
+         },
+         {
+          "text": " comparisons of resulting documents (Lesson 7.7.15)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.trade-offs-to-discuss",
+   "title": "Trade-offs to discuss",
+   "level": 1,
+   "kind": "lesson",
+   "order": 9,
+   "words": 190,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Decision"
+       }
+      ],
+      [
+       {
+        "text": "Options"
+       }
+      ],
+      [
+       {
+        "text": "Considerations"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Merge algorithm"
+        }
+       ],
+       [
+        {
+         "text": "OT with central leader vs CRDT"
+        }
+       ],
+       [
+        {
+         "text": "OT: compact, needs a server; CRDT: offline and peer-friendly, more metadata"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Ordering"
+        }
+       ],
+       [
+        {
+         "text": "One leader per document"
+        }
+       ],
+       [
+        {
+         "text": "Simple, scales by document; failover must recover state"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Storage"
+        }
+       ],
+       [
+        {
+         "text": "Operation log + snapshots"
+        }
+       ],
+       [
+        {
+         "text": "History and recovery for free; log grows, so snapshot and compact"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Presence"
+        }
+       ],
+       [
+        {
+         "text": "Ephemeral, not logged"
+        }
+       ],
+       [
+        {
+         "text": "Cheap; occasional loss harmless"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Name the convergence problem",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Start the deep dive by showing two concurrent inserts that diverge when applied naively. It proves you understand why collaborative editing is hard, and leads naturally into OT, CRDTs and a per-document leader."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A document with 300 simultaneous editors (a company all-hands notes doc) overwhelms its single collaboration server. How could the design cope?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Keep one ordering leader per document, but reduce its work: batch operations from each client into larger chunks, throttle cursor and presence updates (sample them and send only for visible regions), and offload broadcasting to a fan-out tier of edge servers that subscribe to the leader's ordered stream and push to clients. Run hot documents on more powerful dedicated servers. Viewers who aren't editing can receive a delayed or snapshot-based view. Ordering remains in one place, preserving convergence."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "collaborative-document-editor.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 10,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load is huge in aggregate but partitioned by document; design around one session leader per document."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concurrent edits diverge unless merged with operational transformation (central ordering) or CRDTs (order-independent merging)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients apply edits locally at once and reconcile with the leader's ordered, transformed stream."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store each document as an operation log with snapshots: durability, fast loading and version history."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Presence is ephemeral; comments move with text; search is a read model; offline edits are merged on reconnect."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test convergence with property-based and fault-injection tests."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

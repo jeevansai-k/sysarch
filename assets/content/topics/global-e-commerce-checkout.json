@@ -4,13 +4,1136 @@
  "track": "part-8",
  "module": "capstone-designs",
  "title": "Global e-commerce checkout",
- "summary": "",
+ "summary": "A full design for a global e-commerce checkout. Carts and catalogues serve from regional caches; checkout runs as an orchestrated saga of inventory reservation, pricing and tax, payment and order creation, each idempotent; inventory uses the reservation and concurrency patterns of hotel booking; payments follow the ledger and reconciliation design. Multi-region deployment, flash-sale queues, data residency and safe rollouts complete it.",
  "core": false,
  "order": 335,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1079,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "collaborative-document-editor",
+  "consistency-across-services-2pc-vs-saga",
+  "failures-retries-idempotency-exactly-once"
+ ],
+ "sections": [
+  {
+   "id": "global-e-commerce-checkout.overview",
+   "title": "Global e-commerce checkout",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The third capstone: the checkout of a large online store selling in many countries. Checkout is where browsing becomes money, so it combines the "
+      },
+      {
+       "text": "scale",
+       "strong": true
+      },
+      {
+       "text": " of read-heavy web systems with the "
+      },
+      {
+       "text": "correctness",
+       "strong": true
+      },
+      {
+       "text": " of reservations and payments."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.requirements",
+   "title": "Requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Functional",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Browse a product catalogue; add items to a cart that persists across devices."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Checkout: confirm address, shipping options, taxes and total in the local currency; pay; receive an order confirmation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Never sell stock that doesn't exist (beyond agreed limits); never charge twice; never lose an order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Support flash sales where many people try to buy limited stock at once."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-functional",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability",
+          "strong": true
+         },
+         {
+          "text": ": checkout downtime directly loses revenue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low latency",
+          "strong": true
+         },
+         {
+          "text": " for browsing worldwide; checkout within a couple of seconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Correctness",
+          "strong": true
+         },
+         {
+          "text": " for inventory, money and orders."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compliance",
+          "strong": true
+         },
+         {
+          "text": ": tax rules per country, payment security, data residency for customer data."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume "
+      },
+      {
+       "text": "30 million orders a day",
+       "strong": true
+      },
+      {
+       "text": " globally, with sales events reaching "
+      },
+      {
+       "text": "10×",
+       "strong": true
+      },
+      {
+       "text": " normal:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Average: 30,000,000 ÷ 86,400 ≈ "
+         },
+         {
+          "text": "350 orders a second",
+          "strong": true
+         },
+         {
+          "text": "; peaks around "
+         },
+         {
+          "text": "3,500 a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Browsing is "
+         },
+         {
+          "text": "100 to 1,000 times",
+          "strong": true
+         },
+         {
+          "text": " that in requests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each order touches cart, inventory, pricing, tax, payment and order services."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reads dominate overall; writes are moderate but correctness-critical, and spiky."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.high-level-design",
+   "title": "High-level design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 0,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Shoppers reach the nearest region through a CDN and global load balancing. Catalogue and product pages are served from caches and read replicas. Carts are stored per user in a regional key-value store. Checkout requests go to a checkout orchestrator that runs a saga: reserve inventory, compute price and tax, charge payment through a PSP, create the order, then publish an order-placed event consumed by fulfilment, email and analytics. Each step is idempotent, and failures trigger compensations.",
+     "caption": "Cached browsing, regional carts, and a saga for checkout.",
+     "nodes": [
+      {
+       "id": "sh",
+       "label": "Shoppers",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "cdn",
+       "label": "CDN + global LB",
+       "kind": "cdn",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "cat",
+       "label": "Catalogue",
+       "kind": "cache",
+       "row": 0,
+       "col": 2,
+       "note": "cache + read replicas"
+      },
+      {
+       "id": "cart",
+       "label": "Cart service",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "regional KV"
+      },
+      {
+       "id": "orch",
+       "label": "Checkout orchestrator",
+       "kind": "service",
+       "row": 2,
+       "col": 1,
+       "note": "saga, idempotency key"
+      },
+      {
+       "id": "inv",
+       "label": "Inventory",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "reserve / release"
+      },
+      {
+       "id": "pt",
+       "label": "Pricing and tax",
+       "kind": "service",
+       "row": 3,
+       "col": 2
+      },
+      {
+       "id": "pay",
+       "label": "Payments",
+       "kind": "service",
+       "row": 2,
+       "col": 3,
+       "note": "PSP, ledger"
+      },
+      {
+       "id": "ord",
+       "label": "Orders",
+       "kind": "queue",
+       "row": 3,
+       "col": 3,
+       "note": "→ order-placed events"
+      }
+     ],
+     "edges": [
+      {
+       "from": "sh",
+       "to": "cdn"
+      },
+      {
+       "from": "cdn",
+       "to": "cat"
+      },
+      {
+       "from": "sh",
+       "to": "cart"
+      },
+      {
+       "from": "sh",
+       "to": "orch"
+      },
+      {
+       "from": "orch",
+       "to": "inv"
+      },
+      {
+       "from": "orch",
+       "to": "pt"
+      },
+      {
+       "from": "orch",
+       "to": "pay"
+      },
+      {
+       "from": "orch",
+       "to": "ord"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.deep-dive-1-browsing-and-carts",
+   "title": "Deep dive 1: browsing and carts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Product pages and images are cached at the "
+         },
+         {
+          "text": "CDN",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 1.2.7); product data comes from "
+         },
+         {
+          "text": "caches",
+          "strong": true
+         },
+         {
+          "text": " in front of read replicas (Lessons 1.2.5 and 1.2.6), and search from a dedicated index fed by change data capture (Lesson 5.2.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Displayed",
+          "strong": true
+         },
+         {
+          "text": " stock (\"only 3 left\") comes from an inventory "
+         },
+         {
+          "text": "cache",
+          "strong": true
+         },
+         {
+          "text": ", which may be slightly stale; the checkout decides authoritatively (Lesson 6.4.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Carts",
+          "strong": true
+         },
+         {
+          "text": " live in a regional key-value store keyed by user ID, replicated within the region. A cart is small and only its owner writes it, so last-writer-wins conflicts across devices are rare and tolerable, unlike orders."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.deep-dive-2-the-checkout-saga",
+   "title": "Deep dive 2: the checkout saga",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 229,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Checkout spans several services, so it can't be one database transaction (Lesson 6.4.5). An "
+      },
+      {
+       "text": "orchestrated saga",
+       "strong": true
+      },
+      {
+       "text": " runs it:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Step"
+       }
+      ],
+      [
+       {
+        "text": "Action"
+       }
+      ],
+      [
+       {
+        "text": "Compensation on later failure"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "Reserve inventory for each item (hold for 15 minutes)"
+        }
+       ],
+       [
+        {
+         "text": "Release reservation"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "Compute final price, discounts, shipping and "
+        },
+        {
+         "text": "tax",
+         "strong": true
+        },
+        {
+         "text": " in local currency, as exact decimals (Lesson 6.7.1)"
+        }
+       ],
+       [
+        {
+         "text": "None needed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "Charge payment through the PSP"
+        }
+       ],
+       [
+        {
+         "text": "Refund"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4"
+        }
+       ],
+       [
+        {
+         "text": "Create order (state CONFIRMED) and commit inventory"
+        }
+       ],
+       [
+        {
+         "text": "Cancel order"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "5"
+        }
+       ],
+       [
+        {
+         "text": "Publish "
+        },
+        {
+         "text": "order-placed",
+         "strong": true
+        },
+        {
+         "text": " event"
+        }
+       ],
+       [
+        {
+         "text": "—"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Key points:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client generates a "
+         },
+         {
+          "text": "checkout ID",
+          "strong": true
+         },
+         {
+          "text": " when the checkout page opens, used as the "
+         },
+         {
+          "text": "idempotency key",
+          "strong": true
+         },
+         {
+          "text": " for the whole saga and for the PSP call (Lessons 6.4.2 and 6.7.6). Double-clicks and retries return the existing result."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The orchestrator "
+         },
+         {
+          "text": "persists saga state",
+          "strong": true
+         },
+         {
+          "text": " after each step, so a crash resumes rather than restarting."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inventory",
+          "strong": true
+         },
+         {
+          "text": " reservations use the per-item counters and concurrency control of Lesson 6.4.3: a conditional decrement ("
+         },
+         {
+          "text": "available >= qty",
+          "code": true
+         },
+         {
+          "text": ") or a check constraint, partitioned by product."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Payment pending",
+          "strong": true
+         },
+         {
+          "text": " states (bank authentication, Lesson 6.7.5) keep the reservation alive until the webhook arrives or the hold expires."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Downstream work (fulfilment, emails, analytics, recommendations) consumes the "
+         },
+         {
+          "text": "order-placed event",
+          "strong": true
+         },
+         {
+          "text": " asynchronously (Lesson 6.7.5), so it never slows or breaks checkout."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The payment step succeeds but the service crashes before creating the order. What happens?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The customer is charged with no order"
+       }
+      ],
+      [
+       {
+        "text": "The orchestrator's persisted saga state shows payment completed, so on recovery it resumes at order creation, using the same checkout ID so nothing is repeated"
+       }
+      ],
+      [
+       {
+        "text": "The payment is refunded automatically and silently"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Durable saga state plus idempotent steps make recovery resume correctly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.deep-dive-3-flash-sales",
+   "title": "Deep dive 3: flash sales",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 116,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A flash sale (Lesson 6.4.3) sends tens of thousands of shoppers at a few hundred items in seconds. Direct concurrent decrements on one inventory row create massive contention and retries."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Put a "
+         },
+         {
+          "text": "virtual waiting room",
+          "strong": true
+         },
+         {
+          "text": " in front: admit shoppers into checkout at a controlled rate, with a fair queue position (Lesson 4.1.1 rate limiting)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pre-split hot inventory into several "
+         },
+         {
+          "text": "counter shards",
+          "strong": true
+         },
+         {
+          "text": " (for example 10 shards of 50 units) so reservations spread across rows, rebalancing near the end."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Or process reservations for the hot item through a "
+         },
+         {
+          "text": "single sequential queue",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 5.3.6), which serialises demand cleanly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Show \"sold out\" quickly once stock runs out, and release expired holds back into stock."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.deep-dive-4-going-global",
+   "title": "Deep dive 4: going global",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 115,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Regional deployment",
+          "strong": true
+         },
+         {
+          "text": ": each region runs the full stack near its customers (Lesson 1.2.9). Customer data stays in its home region for "
+         },
+         {
+          "text": "data residency",
+          "strong": true
+         },
+         {
+          "text": " laws (Lesson 5.3.8)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inventory",
+          "strong": true
+         },
+         {
+          "text": " is usually tied to warehouses, so it's owned by the region (or warehouse) that ships it; cross-region purchases call the owning region, keeping one decider per item (Lesson 5.3.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Payments",
+          "strong": true
+         },
+         {
+          "text": " use local PSPs and payment methods per country; the ledger records currency and exchange rates (Lesson 6.7.7)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Failover",
+          "strong": true
+         },
+         {
+          "text": ": if a region fails, browsing can be served from another region's caches, but checkout for that region's inventory may pause rather than risk overselling: a deliberate consistency-over-availability choice (Lesson 3.6.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.engineering-practices",
+   "title": "Engineering practices",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 228,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Checkout changes ship behind "
+         },
+         {
+          "text": "feature flags",
+          "strong": true
+         },
+         {
+          "text": " with "
+         },
+         {
+          "text": "canaries",
+          "strong": true
+         },
+         {
+          "text": " and automatic rollback on error-rate or conversion drops (Lessons 7.13.4 and 7.7.15)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hermetic",
+          "strong": true
+         },
+         {
+          "text": " end-to-end tests with fake PSPs and inventory (Lessons 7.7.11 and 7.13.2), plus "
+         },
+         {
+          "text": "load tests",
+          "strong": true
+         },
+         {
+          "text": " before big sales (Lesson 7.7.15)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reconciliation",
+          "strong": true
+         },
+         {
+          "text": " of orders, payments and inventory daily (Lesson 6.7.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitoring",
+          "strong": true
+         },
+         {
+          "text": " on user-facing symptoms: checkout success rate and latency by region and payment method (Lesson 5.5.6)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Draw the saga table",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "For checkout questions, a table of steps with their compensations, plus a sentence on idempotency keys and persisted saga state, shows you can reason about correctness across services, which is what the question is really testing."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Marketing plans a sale of 500 limited-edition sneakers at 10:00, expecting 200,000 visitors. How would you adapt the checkout?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Put a virtual waiting room in front of the product's checkout, admitting shoppers at a rate the inventory and payment systems can handle, with fair queue positions. Handle reservations for the hot item through a single sequential processor or pre-split stock into counter shards to avoid row contention, with short reservation holds that are released on timeout. Keep the rest of the saga unchanged (idempotent checkout IDs, payment, order). Cache the product page at the CDN, show sold-out status immediately, load-test beforehand, and monitor and be ready to roll back with flags."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "global-e-commerce-checkout.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 9,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serve browsing from CDNs, caches and read replicas; keep carts in a regional key-value store; treat displayed stock as approximate."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run checkout as an orchestrated saga (reserve, price and tax, pay, create order, publish event) with compensations, persisted state and one idempotency key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use hotel-style inventory concurrency control; handle flash sales with waiting rooms, sharded counters or sequential processing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deploy per region, respect data residency, keep one decider per inventory item, and prefer pausing checkout over overselling during failures."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ship with flags and canaries, test hermetically and under load, reconcile daily and monitor symptoms."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

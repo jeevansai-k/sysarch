@@ -1,0 +1,49 @@
+summary: |
+  **Ride-hailing:** separate the 500k/s loss-tolerant driver location stream (in-memory, city-partitioned geohash or S2 index) from correctness-critical trips (durable state machine, one driver per trip via conditional updates). Rank by ETA, compute surge from streams, pay idempotently with a ledger, and isolate cities as cells.
+
+  **Collaborative editor:** load is huge but partitioned by document. One session leader per document orders operations; OT or CRDTs make concurrent edits converge; clients apply edits locally first. Store each document as an operation log with snapshots for durability and version history; presence is ephemeral; test convergence with property-based tests.
+
+  **Global checkout:** cached browsing and regional carts; checkout as an orchestrated saga (reserve inventory, price and tax, pay, create order, publish event) with compensations, persisted state and one idempotency key. Waiting rooms and sharded or sequential inventory for flash sales; regional deployment with data residency and one decider per item.
+
+  **Observability platform:** millions of series, tens of terabytes of logs a day and a million spans a second. Non-blocking agents, a partitioned queue, a TSDB, hot and cold log tiers, tail-sampled traces linked by trace IDs; quotas, cardinality limits and showback; SLO burn-rate alerting on a protected path.
+quiz:
+  - q: In the ride-hailing design, why are location updates and trips designed differently?
+    options: [Different languages, Locations are a huge loss-tolerant stream; trips are few but need strict correctness, Trips are more frequent, Locations need payments]
+    answer: 1
+    why: Each workload's shape drives its design.
+    lesson: 8.1.1
+  - q: How does the ride-hailing design ensure one driver per trip?
+    options: [Random assignment, A conditional update on the driver's state or a single decider per partition, A daily batch job, Rider confirmation]
+    answer: 1
+    why: It's the last-room concurrency problem.
+    lesson: 8.1.1
+  - q: Why do naive concurrent document edits diverge?
+    options: [Network corruption, Positions refer to each author's view, so different application orders change their meaning, Fonts differ, Servers forget edits]
+    answer: 1
+    why: Edits must be transformed or commute.
+    lesson: 8.1.2
+  - q: How does the editor provide version history cheaply?
+    options: [Daily backups, Each document is an operation log with snapshots, so any version can be replayed, Copying files on save, Git commits]
+    answer: 1
+    why: Event sourcing keeps the full history.
+    lesson: 8.1.2
+  - q: Why is checkout run as a saga?
+    options: [It's faster, It spans several services and an external PSP, so one transaction isn't possible, Sagas need no idempotency, Regulations require it]
+    answer: 1
+    why: Local steps with compensations replace a distributed transaction.
+    lesson: 8.1.3
+  - q: Which technique handles flash-sale inventory contention?
+    options: [Bigger databases only, A virtual waiting room with sharded or sequential inventory reservations, Disabling payments, Caching orders]
+    answer: 1
+    why: Demand must be serialised or spread.
+    lesson: 8.1.3
+  - q: Why must observability agents be able to drop data?
+    options: [To save disk, Telemetry must never block or crash the services it observes, Data is unimportant, To speed queries]
+    answer: 1
+    why: Observability is best-effort for senders.
+    lesson: 8.1.4
+  - q: What does tail sampling of traces keep?
+    options: [Only the first spans, All error and slow traces plus a random sample of normal ones, Every trace, Only metrics]
+    answer: 1
+    why: It keeps the interesting traces affordably.
+    lesson: 8.1.4

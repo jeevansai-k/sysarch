@@ -4,13 +4,1218 @@
  "track": "part-8",
  "module": "capstone-designs",
  "title": "Observability platform for 1,000 services",
- "summary": "",
+ "summary": "A full design for an observability platform serving 1,000 services, covering metrics, logs and traces. Agents collect telemetry and send it through a partitioned queue to purpose-built stores, a time-series database, a log index with tiered storage and a sampled trace store, linked by shared identifiers. Cardinality and cost controls, SLO-based alerting, multi-tenancy and the platform's own reliability are the hard parts.",
  "core": false,
  "order": 336,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1242,
+ "estMinutes": 8,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "global-e-commerce-checkout",
+  "alerting-and-visualization",
+  "delivery-semantics-and-advanced-features"
+ ],
+ "sections": [
+  {
+   "id": "observability-platform-for-1-000-services.overview",
+   "title": "Observability platform for 1,000 services",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The final capstone turns the lens inward: the platform that lets engineers "
+      },
+      {
+       "text": "see",
+       "strong": true
+      },
+      {
+       "text": " what their systems are doing. An organisation with 1,000 services can't operate without it, and the platform itself is one of the largest data systems the organisation runs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.requirements",
+   "title": "Requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 129,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Functional",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metrics",
+          "strong": true
+         },
+         {
+          "text": ": time series for every service (rates, errors, latency percentiles, saturation), with dashboards and queries (Module 5.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Logs",
+          "strong": true
+         },
+         {
+          "text": ": searchable structured logs from every instance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Traces",
+          "strong": true
+         },
+         {
+          "text": ": follow a single request across many services to see where time went and what failed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alerting",
+          "strong": true
+         },
+         {
+          "text": " on service-level objectives, with routing to the owning team's on-call."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Correlation",
+          "strong": true
+         },
+         {
+          "text": ": jump from an alert to the relevant dashboards, traces and logs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-functional",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ingestion must never block",
+          "strong": true
+         },
+         {
+          "text": " the services being observed; telemetry is best-effort for the sender."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fresh data",
+          "strong": true
+         },
+         {
+          "text": ": metrics within seconds, logs within a minute."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliable alerting",
+          "strong": true
+         },
+         {
+          "text": ", even during large incidents, which is exactly when everything else is under stress."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cost control",
+          "strong": true
+         },
+         {
+          "text": ": observability bills can rival production costs if unmanaged."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multi-tenancy",
+          "strong": true
+         },
+         {
+          "text": ": 1,000 services owned by ~150 teams, with fair sharing and per-team cost visibility."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 126,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume "
+      },
+      {
+       "text": "1,000 services",
+       "strong": true
+      },
+      {
+       "text": " with "
+      },
+      {
+       "text": "50 instances",
+       "strong": true
+      },
+      {
+       "text": " each on average: "
+      },
+      {
+       "text": "50,000 instances",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metrics",
+          "strong": true
+         },
+         {
+          "text": ": about 500 series per instance → "
+         },
+         {
+          "text": "25 million active series",
+          "strong": true
+         },
+         {
+          "text": "; at one point every 10 s, "
+         },
+         {
+          "text": "2.5 million points a second",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 5.5.1 did the same arithmetic)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Logs",
+          "strong": true
+         },
+         {
+          "text": ": about 20 lines a second per instance at ~500 bytes → "
+         },
+         {
+          "text": "1 million lines a second",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "500 MB/s",
+          "strong": true
+         },
+         {
+          "text": ", about "
+         },
+         {
+          "text": "43 TB a day",
+          "strong": true
+         },
+         {
+          "text": " before compression."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Traces",
+          "strong": true
+         },
+         {
+          "text": ": 100,000 incoming requests a second at the edge, ~10 spans each → "
+         },
+         {
+          "text": "1 million spans a second",
+          "strong": true
+         },
+         {
+          "text": ". Keeping all of them is unaffordable; "
+         },
+         {
+          "text": "sampling",
+          "strong": true
+         },
+         {
+          "text": " is essential."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Logs dominate volume; metrics dominate cardinality risk; traces dominate the need for sampling."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why must traces be sampled in this platform?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Traces are less important than logs"
+       }
+      ],
+      [
+       {
+        "text": "At about a million spans a second, storing every span is unaffordable, so the platform keeps a representative sample plus all interesting traces"
+       }
+      ],
+      [
+       {
+        "text": "Sampling makes traces more accurate"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Volume forces sampling; smart sampling keeps the useful traces."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.high-level-design",
+   "title": "High-level design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 0,
+   "blocks": [
+    {
+     "type": "diagram",
+     "alt": "Each instance runs an agent or SDK that collects metrics, logs and trace spans and sends them asynchronously to regional collectors. Collectors write to a partitioned message queue by signal type. Separate pipelines consume it: metrics into a time-series database with downsampling, logs into a log index with hot and cold tiers, and spans through a tail-sampling stage into a trace store. A query layer and dashboards read all three, linked by trace IDs and service labels. An alerting system evaluates SLO rules and pages owners.",
+     "caption": "One collection path, three specialised stores, shared identifiers.",
+     "nodes": [
+      {
+       "id": "inst",
+       "label": "Service instances",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "agent / SDK"
+      },
+      {
+       "id": "col",
+       "label": "Regional collectors",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "batch, drop if needed"
+      },
+      {
+       "id": "q",
+       "label": "Partitioned queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "metrics, logs, spans"
+      },
+      {
+       "id": "tsdb",
+       "label": "Time-series DB",
+       "kind": "db",
+       "row": 0,
+       "col": 3,
+       "note": "downsampling, tiers"
+      },
+      {
+       "id": "logs",
+       "label": "Log index",
+       "kind": "store",
+       "row": 1,
+       "col": 3,
+       "note": "hot index + cold object storage"
+      },
+      {
+       "id": "tr",
+       "label": "Trace store",
+       "kind": "store",
+       "row": 2,
+       "col": 3,
+       "note": "tail-sampled"
+      },
+      {
+       "id": "ui",
+       "label": "Query",
+       "kind": "service",
+       "row": 1,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "inst",
+       "to": "col"
+      },
+      {
+       "from": "col",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "tsdb"
+      },
+      {
+       "from": "q",
+       "to": "logs"
+      },
+      {
+       "from": "q",
+       "to": "tr"
+      },
+      {
+       "from": "tsdb",
+       "to": "ui"
+      },
+      {
+       "from": "logs",
+       "to": "ui"
+      },
+      {
+       "from": "tr",
+       "to": "ui"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.deep-dive-1-collection-without-hurting-services",
+   "title": "Deep dive 1: collection without hurting services",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each instance runs a lightweight "
+         },
+         {
+          "text": "agent",
+          "strong": true
+         },
+         {
+          "text": " (or in-process SDK) that buffers telemetry and sends it "
+         },
+         {
+          "text": "asynchronously",
+          "strong": true
+         },
+         {
+          "text": " in batches (Lesson 5.5.3, push model). If the platform is slow, the agent "
+         },
+         {
+          "text": "drops",
+          "strong": true
+         },
+         {
+          "text": " the oldest data rather than blocking the service or exhausting its memory: observability must never cause an outage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Agents "
+         },
+         {
+          "text": "pre-aggregate",
+          "strong": true
+         },
+         {
+          "text": " metrics (counters and histograms per interval, Lesson 5.5.4) to cut volume."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Regional "
+         },
+         {
+          "text": "collectors",
+          "strong": true
+         },
+         {
+          "text": " behind load balancers accept data, authenticate tenants, enforce "
+         },
+         {
+          "text": "quotas",
+          "strong": true
+         },
+         {
+          "text": ", and write to a "
+         },
+         {
+          "text": "partitioned queue",
+          "strong": true
+         },
+         {
+          "text": " (Module 5.4), which absorbs bursts and decouples ingestion from storage (Lesson 5.5.4)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.deep-dive-2-three-stores",
+   "title": "Deep dive 2: three stores",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 269,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Metrics",
+       "strong": true
+      },
+      {
+       "text": " go to a "
+      },
+      {
+       "text": "time-series database",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.5.2) with compression, downsampling and retention tiers (Lesson 5.5.5). The main risk is "
+      },
+      {
+       "text": "cardinality",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.5.1): one team adding "
+      },
+      {
+       "text": "user_id",
+       "code": true
+      },
+      {
+       "text": " as a label can create millions of series and destabilise the store for everyone. Defences: per-tenant series limits enforced at collectors, rejecting or aggregating new series beyond the quota, and a dashboard showing each team's cardinality."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Logs",
+       "strong": true
+      },
+      {
+       "text": " are the largest volume:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "hot tier",
+          "strong": true
+         },
+         {
+          "text": " indexes recent logs (say 3 to 7 days) for fast search, using an inverted index over structured fields and text (Lesson 2.2.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Older logs move to "
+         },
+         {
+          "text": "cold object storage",
+          "strong": true
+         },
+         {
+          "text": " in compressed columnar files (Lesson 2.2.9), searchable more slowly when needed, and are deleted after the retention period."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Structured logging",
+          "strong": true
+         },
+         {
+          "text": " (JSON with standard fields such as service, level, trace ID) makes logs queryable and links them to traces."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cost controls: per-team quotas, sampling of noisy debug logs, and dropping or aggregating repetitive lines."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Traces",
+       "strong": true
+      },
+      {
+       "text": ": each request gets a "
+      },
+      {
+       "text": "trace ID",
+       "strong": true
+      },
+      {
+       "text": " at the edge, propagated through every service call; each service records "
+      },
+      {
+       "text": "spans",
+       "strong": true
+      },
+      {
+       "text": " (start, end, parent span, attributes)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Head sampling",
+          "strong": true
+         },
+         {
+          "text": " decides at the start of a request whether to keep its trace (say 1 %), which is cheap but may miss rare problems."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tail sampling",
+          "strong": true
+         },
+         {
+          "text": " buffers a trace's spans briefly in a stream processor (Module 5.2), then keeps "
+         },
+         {
+          "text": "all",
+          "strong": true
+         },
+         {
+          "text": " traces with errors or high latency plus a random sample of normal ones. More useful, more costly to run."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At 1 % plus all slow and failed traces, the store holds roughly 10,000 to 20,000 spans a second: manageable."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.deep-dive-3-correlation-and-alerting",
+   "title": "Deep dive 3: correlation and alerting",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 154,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shared identifiers",
+          "strong": true
+         },
+         {
+          "text": " connect everything: service and instance labels on metrics and logs, and the "
+         },
+         {
+          "text": "trace ID",
+          "strong": true
+         },
+         {
+          "text": " in logs and in metric "
+         },
+         {
+          "text": "exemplars",
+          "strong": true
+         },
+         {
+          "text": " (sample trace IDs attached to histogram buckets). An engineer can go from a latency spike, to an example slow trace, to the logs of the failing span."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SLO-based alerting",
+          "strong": true
+         },
+         {
+          "text": ": each service defines service-level objectives (for example 99.9 % of checkout requests succeed within 400 ms). Alerts fire on "
+         },
+         {
+          "text": "error-budget burn rate",
+          "strong": true
+         },
+         {
+          "text": ", a user-facing symptom (Lesson 5.5.6), rather than on hundreds of cause metrics, cutting noise."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alerts route by "
+         },
+         {
+          "text": "ownership",
+          "strong": true
+         },
+         {
+          "text": " data (who owns which service) to the right team's on-call, with grouping and deduplication."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "alerting path is protected",
+          "strong": true
+         },
+         {
+          "text": ": it runs on separate, high-priority capacity, reads recent metrics directly, and has its own monitoring, because the incident that overloads everything else is exactly when alerts matter most. A simple external "
+         },
+         {
+          "text": "dead man's switch",
+          "strong": true
+         },
+         {
+          "text": " alerts if the alerting system itself goes silent."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.multi-tenancy-cost-and-operations",
+   "title": "Multi-tenancy, cost and operations",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Quotas and fairness",
+          "strong": true
+         },
+         {
+          "text": " per team for series, log volume and trace volume, enforced at ingestion, so one team's mistake can't starve others."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Chargeback or showback",
+          "strong": true
+         },
+         {
+          "text": ": each team sees what its telemetry costs (Lesson 7.1.3), which changes behaviour quickly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Defaults that scale",
+          "strong": true
+         },
+         {
+          "text": ": SDKs with sensible metrics, structured logs and trace propagation built in, so 1,000 services get good observability without each team designing it (Lesson 7.1.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Platform rollouts",
+          "strong": true
+         },
+         {
+          "text": " use canaries and flags like any other service (Lesson 7.13.4); the platform is monitored by an "
+         },
+         {
+          "text": "independent, simpler",
+          "strong": true
+         },
+         {
+          "text": " monitoring stack, so it isn't blind when it breaks itself."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.trade-offs-to-discuss",
+   "title": "Trade-offs to discuss",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 228,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Decision"
+       }
+      ],
+      [
+       {
+        "text": "Options"
+       }
+      ],
+      [
+       {
+        "text": "Considerations"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Collection"
+        }
+       ],
+       [
+        {
+         "text": "Push agents vs pull scraping"
+        }
+       ],
+       [
+        {
+         "text": "Push suits huge fleets and short jobs; pull eases health detection (Lesson 5.5.3)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Log storage"
+        }
+       ],
+       [
+        {
+         "text": "Index everything vs hot index + cold storage"
+        }
+       ],
+       [
+        {
+         "text": "Full indexing is fast but very costly"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Trace sampling"
+        }
+       ],
+       [
+        {
+         "text": "Head vs tail"
+        }
+       ],
+       [
+        {
+         "text": "Head is cheap; tail keeps the interesting traces"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Alerting"
+        }
+       ],
+       [
+        {
+         "text": "Cause-based vs SLO burn-rate"
+        }
+       ],
+       [
+        {
+         "text": "SLOs cut noise and focus on users"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Build vs buy"
+        }
+       ],
+       [
+        {
+         "text": "In-house vs vendor"
+        }
+       ],
+       [
+        {
+         "text": "Vendors are faster to adopt; at this scale cost and control often favour in-house or open-source stacks"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Lead with cost and cardinality",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "At this scale, the hard problems aren't drawing boxes for metrics, logs and traces; they're volume, cost and cardinality. Estimate early, then show sampling, tiers, quotas and pre-aggregation as first-class design elements."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "During a major outage, the observability platform itself is overloaded by a surge of error logs, and alerts arrive late. How should the design prevent this?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Protect the critical paths: agents drop or sample logs when collectors push back, rather than flooding them, and collectors enforce per-tenant quotas and prioritise metrics and alert-relevant data over bulk logs. Run alert evaluation on separate, high-priority capacity that reads recent metrics directly, independent of the log pipeline. Use SLO burn-rate alerts on pre-aggregated metrics so alerting doesn't depend on querying logs. Add a dead man's switch and an independent, simpler monitoring stack for the platform itself, and load-test with incident-scale bursts."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "observability-platform-for-1-000-services.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 9,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Observability for 1,000 services is a large data system: tens of millions of series, terabytes of logs a day, and a million spans a second."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collection must never hurt services: asynchronous, batched, pre-aggregated, and willing to drop data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use specialised stores: a time-series database for metrics, a hot index plus cold storage for logs, and a sampled trace store, linked by shared identifiers and trace IDs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Control cardinality and cost with quotas, sampling, tiers and showback."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Alert on SLO burn rates, route by ownership, and protect the alerting path and the platform's own monitoring."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
