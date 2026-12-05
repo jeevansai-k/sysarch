@@ -4,13 +4,832 @@
  "track": "part-7",
  "module": "dependencies-and-large-scale-changes",
  "title": "Static, SemVer, bundled, live-at-head",
- "summary": "",
+ "summary": "There are four broad models for managing dependency versions. A static model pins versions and never upgrades, which works only briefly. Semantic versioning labels breaking changes and lets solvers pick compatible versions. Bundled distributions curate sets of versions known to work together. Live at head has everyone track the latest code, with library authors testing their users before changing anything.",
  "core": true,
  "order": 319,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 829,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "importing-dependencies-safely"
+ ],
+ "sections": [
+  {
+   "id": "static-semver-bundled-live-at-head.overview",
+   "title": "Static, SemVer, bundled, live-at-head",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How should an ecosystem decide which versions of dependencies a project uses, and how should upgrades happen? There are four broad models. Real ecosystems mix them, but each has a clear logic and clear costs."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "static-semver-bundled-live-at-head.model-1-nothing-changes-static-dependencies",
+   "title": "Model 1: nothing changes (static dependencies)",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pin every dependency to an exact version and never upgrade."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple",
+          "strong": true
+         },
+         {
+          "text": " and perfectly "
+         },
+         {
+          "text": "reproducible",
+          "strong": true
+         },
+         {
+          "text": ": the build is the same forever."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Works for short-lived code, or software frozen after delivery."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But for long-lived software (Lesson 7.1.1), it breaks down:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security fixes",
+          "strong": true
+         },
+         {
+          "text": " arrive only in new versions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "New dependencies you add may require "
+         },
+         {
+          "text": "newer",
+          "strong": true
+         },
+         {
+          "text": " versions of shared libraries, causing diamonds (Lesson 7.12.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When you finally must upgrade, you're many versions behind, and the jump is enormous."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Nothing changes\" isn't a strategy; it's postponing the cost."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "static-semver-bundled-live-at-head.model-2-semantic-versioning-semver",
+   "title": "Model 2: semantic versioning (SemVer)",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 148,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Semantic versioning",
+       "strong": true
+      },
+      {
+       "text": " labels each release "
+      },
+      {
+       "text": "MAJOR.MINOR.PATCH",
+       "code": true
+      },
+      {
+       "text": ", with a promise about compatibility:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "PATCH",
+          "strong": true
+         },
+         {
+          "text": " (1.4.2 → 1.4.3): bug fixes only, fully compatible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "MINOR",
+          "strong": true
+         },
+         {
+          "text": " (1.4.3 → 1.5.0): new features, backwards compatible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "MAJOR",
+          "strong": true
+         },
+         {
+          "text": " (1.5.0 → 2.0.0): breaking changes allowed."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Projects then declare "
+      },
+      {
+       "text": "ranges",
+       "strong": true
+      },
+      {
+       "text": " they accept, such as \"1.4 or later, below 2.0\" (often written "
+      },
+      {
+       "text": "^1.4",
+       "code": true
+      },
+      {
+       "text": "). A "
+      },
+      {
+       "text": "dependency solver",
+       "strong": true
+      },
+      {
+       "text": " in the package manager finds a set of versions satisfying everyone's ranges. If "
+      },
+      {
+       "text": "report-gen",
+       "code": true
+      },
+      {
+       "text": " accepts "
+      },
+      {
+       "text": "templating ^1.3",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "mailer",
+       "code": true
+      },
+      {
+       "text": " accepts "
+      },
+      {
+       "text": "templating ^1.6",
+       "code": true
+      },
+      {
+       "text": ", the solver can choose "
+      },
+      {
+       "text": "1.6",
+       "code": true
+      },
+      {
+       "text": " or later 1.x, and both are happy."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SemVer is the most widely used model (npm, Cargo, many others), and it works reasonably well, with limits explored in Lesson 7.12.4."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Under semantic versioning, which version change may include breaking changes?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "2.3.1 → 2.3.2"
+       }
+      ],
+      [
+       {
+        "text": "2.3.1 → 2.4.0"
+       }
+      ],
+      [
+       {
+        "text": "2.3.1 → 3.0.0"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Only a major version bump allows breaking changes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "static-semver-bundled-live-at-head.model-3-bundled-distributions",
+   "title": "Model 3: bundled distributions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Someone "
+      },
+      {
+       "text": "curates",
+       "strong": true
+      },
+      {
+       "text": " a set of versions of many packages that are known to work together, and users take the whole "
+      },
+      {
+       "text": "bundle",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Linux distributions",
+          "strong": true
+         },
+         {
+          "text": " pick one version of each of thousands of packages, test them together, and patch them to fit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Language ecosystems have similar ideas: curated platform releases, or a \"bill of materials\" listing compatible versions of a framework's libraries."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Benefits: users don't solve version puzzles themselves; the distributor resolves conflicts and backports security fixes. Costs: someone must do that curation work continuously, and users may wait for the next bundle to get newer versions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "static-semver-bundled-live-at-head.model-4-live-at-head",
+   "title": "Model 4: live at head",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 368,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Everyone depends on the "
+      },
+      {
+       "text": "latest",
+       "strong": true
+      },
+      {
+       "text": " version (the \"head\") of each dependency, all the time, and upgrades are continuous:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Library authors "
+         },
+         {
+          "text": "must not break",
+          "strong": true
+         },
+         {
+          "text": " their users. Before changing an API, they "
+         },
+         {
+          "text": "test the change against all their users' code",
+          "strong": true
+         },
+         {
+          "text": " and fix or migrate users as part of the change (Lesson 7.12.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Users get improvements and fixes immediately; there are no version numbers to choose and no diamonds."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is essentially how a "
+      },
+      {
+       "text": "monorepo with one version",
+       "strong": true
+      },
+      {
+       "text": " works (Lesson 7.9.3): a library changes, and all callers in the repository are updated and tested in the same change."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It requires:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Visibility into "
+         },
+         {
+          "text": "all",
+          "strong": true
+         },
+         {
+          "text": " users' code (code search, Lesson 7.9.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The ability to "
+         },
+         {
+          "text": "run all users' tests",
+          "strong": true
+         },
+         {
+          "text": " against a proposed change (continuous integration at ecosystem scale)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tools for "
+         },
+         {
+          "text": "automated migration",
+          "strong": true
+         },
+         {
+          "text": " across users' code."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Inside one organisation, that's achievable. Across an open-source ecosystem, it's much harder: authors can't see or test every user. Some projects encourage users to live at head and provide migration tools, as a partial version of the model."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Four dependency models. Static: pin versions and never upgrade. Semantic versioning: version numbers signal breaking changes and a solver picks compatible versions within declared ranges. Bundled distribution: a curator selects and tests a set of versions that work together. Live at head: everyone uses the latest code, and authors test and migrate all users before changing.",
+     "caption": "Four ways to decide which versions you use.",
+     "nodes": [
+      {
+       "id": "st",
+       "label": "Static",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "pin forever"
+      },
+      {
+       "id": "sv",
+       "label": "Semantic versioning",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "ranges + solver"
+      },
+      {
+       "id": "bd",
+       "label": "Bundled distribution",
+       "kind": "store",
+       "row": 1,
+       "col": 0,
+       "note": "curated sets"
+      },
+      {
+       "id": "lh",
+       "label": "Live at head",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "latest; authors test users"
+      }
+     ],
+     "edges": []
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Model"
+       }
+      ],
+      [
+       {
+        "text": "Who carries the cost"
+       }
+      ],
+      [
+       {
+        "text": "Works best"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Static"
+        }
+       ],
+       [
+        {
+         "text": "Users, later, all at once"
+        }
+       ],
+       [
+        {
+         "text": "Short-lived or frozen software"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "SemVer"
+        }
+       ],
+       [
+        {
+         "text": "Authors label changes; users and solvers pick"
+        }
+       ],
+       [
+        {
+         "text": "Open ecosystems with many independent parties"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Bundled"
+        }
+       ],
+       [
+        {
+         "text": "Curators"
+        }
+       ],
+       [
+        {
+         "text": "Platforms and distributions"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Live at head"
+        }
+       ],
+       [
+        {
+         "text": "Library authors (testing and migrating users)"
+        }
+       ],
+       [
+        {
+         "text": "Organisations with full visibility, such as monorepos"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Who pays for compatibility?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In SemVer, users pay when they choose to cross major versions. In live at head, library authors pay up front by testing and migrating every user. Bundles move the cost to curators. Static pinning defers everyone's cost until it's largest."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain why a company monorepo can practise live at head when an open-source ecosystem mostly can't."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Live at head requires library authors to see and test all their users' code and migrate it as part of every change. In a monorepo with one version, all users are in the same repository: code search finds every caller, CI can run every affected test against the proposed change, and automated tools can update callers in the same change. In an open ecosystem, authors can't see or test unknown users' private code, so they rely on version numbers (SemVer) and let users decide when to upgrade."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "static-semver-bundled-live-at-head.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Static pinning is simple and reproducible but defers upgrade costs until they're huge and blocks security fixes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Semantic versioning (MAJOR.MINOR.PATCH) signals breaking changes; solvers choose versions within declared ranges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bundled distributions curate tested sets of versions; curators carry the cost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Live at head has everyone use the latest code, with authors testing and migrating users; it fits monorepos with one version."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each model shifts the cost of compatibility to different people."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "static-semver-bundled-live-at-head.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 23,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 21 · Dependency Management, In Theory; Nothing Changes (aka The Static Dependency Model); Semantic Versioning; Bundled Distribution Models; Live at Head"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

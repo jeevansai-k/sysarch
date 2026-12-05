@@ -4,13 +4,798 @@
  "track": "part-7",
  "module": "dependencies-and-large-scale-changes",
  "title": "LSC infrastructure and culture",
- "summary": "",
+ "summary": "Large-scale changes need both culture and tools. Policies let approved LSCs land with lightweight owner review, and owners accept that their code will be changed by others. Insight tools such as code search and build graphs find every affected place; change-management tools shard, test, route and submit changes; and language tooling that understands code makes safe automated edits possible.",
  "core": false,
  "order": 322,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 846,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "large-scale-changes-barriers-to-atomic-changes"
+ ],
+ "sections": [
+  {
+   "id": "lsc-infrastructure-and-culture.overview",
+   "title": "LSC infrastructure and culture",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 39,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.12.5 showed why large-scale changes must be split into many pieces. Making that routine, so that an infrastructure team can safely change 30,000 files in a few weeks, takes deliberate investment in "
+      },
+      {
+       "text": "culture",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "infrastructure",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lsc-infrastructure-and-culture.policies-and-culture",
+   "title": "Policies and culture",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 194,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "LSCs only work if the people whose code is being changed "
+      },
+      {
+       "text": "accept",
+       "strong": true
+      },
+      {
+       "text": " it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shared ownership of the codebase.",
+          "strong": true
+         },
+         {
+          "text": " Teams own their code, but the organisation owns the codebase. Owners accept that infrastructure teams will edit their files for good reasons, just as the infrastructure teams accept responsibility for doing it well."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lightweight approval for mechanical changes.",
+          "strong": true
+         },
+         {
+          "text": " Requiring a full review from every owner of every shard would stall any LSC. Organisations typically have a process where an LSC is "
+         },
+         {
+          "text": "approved once",
+          "strong": true
+         },
+         {
+          "text": " (its purpose and transformation reviewed by experienced engineers), and then individual shards get a quicker owner review, or, for trivially safe changes, approval from a small group of trusted global reviewers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Quality bar for LSC authors.",
+          "strong": true
+         },
+         {
+          "text": " In return, LSC authors are held to high standards: changes must be correct, well described, tested and easy to understand; problems are fixed promptly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No haunted graveyards",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 7.12.5): code must be testable and owned."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Without this culture, every LSC becomes a negotiation with hundreds of teams, and the \"churn rule\" (Lesson 7.1.2) collapses."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do organisations allow lightweight approval for large-scale change shards?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Because owners don't care about their code"
+       }
+      ],
+      [
+       {
+        "text": "Because full review by every owner of every shard would stall the change; the overall transformation is reviewed once by experts instead"
+       }
+      ],
+      [
+       {
+        "text": "Because tools never make mistakes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Central approval plus quick per-owner checks keeps LSCs moving."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lsc-infrastructure-and-culture.codebase-insight",
+   "title": "Codebase insight",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before changing everything, you must "
+      },
+      {
+       "text": "find",
+       "strong": true
+      },
+      {
+       "text": " everything:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code search",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 7.9.4), with its API, finds textual occurrences."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Semantic indexes",
+          "strong": true
+         },
+         {
+          "text": " resolve symbols properly: \"every call to "
+         },
+         {
+          "text": "Calendar.isOpen",
+          "code": true
+         },
+         {
+          "text": "\", not every line containing \"isOpen\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Build dependency graphs",
+          "strong": true
+         },
+         {
+          "text": " (Module 7.10) show which targets depend on a library, and therefore which tests are affected."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Runtime data",
+          "strong": true
+         },
+         {
+          "text": " (logs, metrics) may show which services actually use a feature."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Insight tools answer \"how big is this change?\" before anyone commits to it, and track progress (\"2,312 call sites remaining\") during it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lsc-infrastructure-and-culture.change-management",
+   "title": "Change management",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A dedicated "
+      },
+      {
+       "text": "change management",
+       "strong": true
+      },
+      {
+       "text": " system takes a huge change and handles the mechanics:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shards",
+          "strong": true
+         },
+         {
+          "text": " it into many small changes, typically by owner or directory."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tests",
+          "strong": true
+         },
+         {
+          "text": " each shard independently (only tests affected by that shard), retrying flaky failures."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sends",
+          "strong": true
+         },
+         {
+          "text": " each shard to the right reviewers, with a standard description linking to the LSC's documentation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Submits",
+          "strong": true
+         },
+         {
+          "text": " shards automatically once approved and passing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tracks",
+          "strong": true
+         },
+         {
+          "text": " progress and failures across thousands of shards, rebasing as the codebase moves."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Google's internal tool for this is called "
+      },
+      {
+       "text": "Rosie",
+       "strong": true
+      },
+      {
+       "text": "; other organisations build similar automation, or use bots that open and track many pull requests."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lsc-infrastructure-and-culture.testing",
+   "title": "Testing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "LSCs depend on the testing infrastructure of Module 7.13:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast "
+         },
+         {
+          "text": "selection",
+          "strong": true
+         },
+         {
+          "text": " of affected tests per shard, via the build graph."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Massive "
+         },
+         {
+          "text": "parallelism",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 7.10.2) so thousands of shards can be tested quickly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flake detection",
+          "strong": true
+         },
+         {
+          "text": " so random failures don't block shards (Lesson 7.7.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "And, above all, a codebase where behaviour that matters "
+         },
+         {
+          "text": "is tested",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 7.7.2): an LSC author can only rely on tests that exist."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lsc-infrastructure-and-culture.language-support",
+   "title": "Language support",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 256,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mechanical edits at scale need tools that "
+      },
+      {
+       "text": "understand code",
+       "strong": true
+      },
+      {
+       "text": ", not just text:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Refactoring tools",
+          "strong": true
+         },
+         {
+          "text": " that parse code into syntax trees, apply transformations correctly and reformat the result (Lesson 7.5.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Type information",
+          "strong": true
+         },
+         {
+          "text": ", so a tool knows that "
+         },
+         {
+          "text": "isOpen",
+          "code": true
+         },
+         {
+          "text": " here is "
+         },
+         {
+          "text": "Calendar.isOpen",
+          "code": true
+         },
+         {
+          "text": " and not some other function."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Static typing",
+          "strong": true
+         },
+         {
+          "text": " helps greatly: the compiler catches mistakes in the transformation immediately. Dynamically typed code needs more tests to give the same confidence."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automatic formatters",
+          "strong": true
+         },
+         {
+          "text": " ensure generated changes look hand-written, keeping diffs clean."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The infrastructure behind large-scale changes. Codebase insight (code search, semantic indexes, build graphs) finds every affected location. Language-aware refactoring tools generate the edits. A change management system shards the change by owner, tests each shard with affected tests and flake handling, routes it to reviewers, submits approved shards and tracks progress. Culture and policies underpin it all.",
+     "caption": "Find, transform, shard, test, review, submit, track.",
+     "nodes": [
+      {
+       "id": "ins",
+       "label": "Codebase insight",
+       "kind": "db",
+       "row": 0,
+       "col": 0,
+       "note": "search, semantic index, build graph"
+      },
+      {
+       "id": "tool",
+       "label": "Refactoring tools",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "syntax and type aware"
+      },
+      {
+       "id": "cm",
+       "label": "Change management",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "shard, test, route, submit, track"
+      },
+      {
+       "id": "test",
+       "label": "Test infrastructure",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "affected tests, flake handling"
+      },
+      {
+       "id": "cul",
+       "label": "Policies and culture",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "shared ownership, lightweight approval"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ins",
+       "to": "tool"
+      },
+      {
+       "from": "tool",
+       "to": "cm"
+      },
+      {
+       "from": "cm",
+       "to": "test",
+       "dir": "both"
+      },
+      {
+       "from": "cul",
+       "to": "cm",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Start small",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "You don't need a custom platform to do LSCs. A script that finds call sites, a codemod tool for your language, a bot that opens one pull request per owner with CI running, and an agreement that owners approve mechanical changes quickly get most of the benefit."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A 500-engineer company wants its platform team to be able to migrate all services off an old HTTP client in weeks rather than a year. What culture and infrastructure should it put in place?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Culture: agree that the platform team may change other teams' code for approved migrations, with the overall change reviewed once and per-team shards getting quick owner approval, while the platform team commits to high-quality, tested, well-described changes. Infrastructure: code search and semantic or build-graph tools to find every use; a syntax- and type-aware codemod to rewrite calls and a formatter; automation that splits the change per owner, runs affected tests with flake retries, opens and tracks the changes, and merges approved ones; and adequate test coverage in services so the changes can be trusted."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lsc-infrastructure-and-culture.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "LSCs need culture: shared ownership of the codebase, one-time approval of the overall change with lightweight shard review, high standards for LSC authors, and no haunted graveyards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Codebase insight (code search, semantic indexes, build graphs, runtime data) finds every affected place and tracks progress."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Change management tools shard, test, route, submit and track thousands of changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Testing infrastructure must select affected tests, run in parallel and handle flakes; code must actually be tested."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Language-aware refactoring tools, type information, static typing and formatters make automated edits safe."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lsc-infrastructure-and-culture.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 22 · LSC Infrastructure; Policies and Culture; Codebase Insight; Change Management; Language Support"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

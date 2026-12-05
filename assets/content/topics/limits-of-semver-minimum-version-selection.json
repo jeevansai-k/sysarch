@@ -4,13 +4,768 @@
  "track": "part-7",
  "module": "dependencies-and-large-scale-changes",
  "title": "Limits of SemVer; minimum version selection",
- "summary": "",
+ "summary": "SemVer is useful but imperfect. It can overconstrain, rejecting combinations that would work because a major bump didn't affect you, and it can overpromise, since by Hyrum's Law even a minor release can break someone. Minimum version selection picks the lowest versions that satisfy all requirements, giving predictable builds. Ultimately compatibility is best established by testing, and publishing a library is a long-term promise.",
  "core": false,
  "order": 320,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 977,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "static-semver-bundled-live-at-head",
+  "time-and-change-hyrums-law"
+ ],
+ "sections": [
+  {
+   "id": "limits-of-semver-minimum-version-selection.overview",
+   "title": "Limits of SemVer; minimum version selection",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 37,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Semantic versioning (Lesson 7.12.3) is the dominant model for open ecosystems, and it's far better than nothing. But version numbers are "
+      },
+      {
+       "text": "predictions made by humans",
+       "strong": true
+      },
+      {
+       "text": " about compatibility, and predictions can be wrong in both directions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.semver-might-overconstrain",
+   "title": "SemVer might overconstrain",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 123,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A major version bump says \"something might break\". It doesn't say "
+      },
+      {
+       "text": "what",
+       "strong": true
+      },
+      {
+       "text": ". A library might bump from 2.x to 3.0 because it removed one rarely used function. If your code never called that function, version 3 is perfectly compatible "
+      },
+      {
+       "text": "for you",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But dependency ranges are written in terms of versions, not actual usage. If "
+      },
+      {
+       "text": "report-gen",
+       "code": true
+      },
+      {
+       "text": " declares "
+      },
+      {
+       "text": "templating ^2.0",
+       "code": true
+      },
+      {
+       "text": " (below 3.0), the solver will refuse "
+      },
+      {
+       "text": "templating 3.0",
+       "code": true
+      },
+      {
+       "text": ", even though "
+      },
+      {
+       "text": "report-gen",
+       "code": true
+      },
+      {
+       "text": " would work fine with it. Combined with another dependency that needs 3.x, you get an "
+      },
+      {
+       "text": "unnecessary",
+       "strong": true
+      },
+      {
+       "text": " diamond (Lesson 7.12.1): a conflict that exists on paper but not in reality."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So SemVer can "
+      },
+      {
+       "text": "block",
+       "strong": true
+      },
+      {
+       "text": " combinations that would work, forcing people to wait for maintainers to widen ranges."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.semver-might-overpromise",
+   "title": "SemVer might overpromise",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 111,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The opposite problem: a "
+      },
+      {
+       "text": "minor",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "patch",
+       "strong": true
+      },
+      {
+       "text": " release is supposed to be compatible. But \"compatible\" is the maintainer's judgement about what users rely on. By Hyrum's Law (Lesson 7.1.1), with enough users, "
+      },
+      {
+       "text": "any",
+       "strong": true
+      },
+      {
+       "text": " observable change breaks someone:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A bug fix changes behaviour that someone relied on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A performance change alters timing that someone's code depended on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An error message is reworded and someone was parsing it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So a patch release, chosen automatically by the solver, can still break your build or your production behaviour. The version number promised more than reality delivered."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How can a semantic-versioning patch release still break a user?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It can't; patch releases are always safe"
+       }
+      ],
+      [
+       {
+        "text": "By Hyrum's Law, any observable change, even a bug fix, can break users who depended on the old behaviour"
+       }
+      ],
+      [
+       {
+        "text": "Patch releases remove APIs"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Compatibility is a prediction, not a guarantee."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.motivations-matter",
+   "title": "Motivations matter",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Version numbers are also shaped by "
+      },
+      {
+       "text": "incentives",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Maintainers may avoid major bumps because they look alarming, labelling breaking changes as minor."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Others bump the major version for marketing or caution, signalling breakage that isn't there."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Volunteer maintainers have limited time to judge compatibility carefully."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SemVer encodes a social contract, and it's only as reliable as the people applying it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.minimum-version-selection",
+   "title": "Minimum version selection",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 168,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How a solver "
+      },
+      {
+       "text": "chooses",
+       "strong": true
+      },
+      {
+       "text": " among acceptable versions also matters. Many package managers pick the "
+      },
+      {
+       "text": "newest",
+       "strong": true
+      },
+      {
+       "text": " version that satisfies all ranges. That means a build today and a build tomorrow can get different versions, because a new release appeared overnight, even though nothing in your project changed. Lock files help, but upgrades still happen in surprising jumps."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Minimum version selection",
+       "strong": true
+      },
+      {
+       "text": " (used by Go modules) takes the opposite approach:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each dependency declares the "
+         },
+         {
+          "text": "minimum",
+          "strong": true
+         },
+         {
+          "text": " version it needs of each of its dependencies."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The build uses, for each package, the "
+         },
+         {
+          "text": "lowest version that satisfies all the minimums",
+          "strong": true
+         },
+         {
+          "text": ", which is the highest of the declared minimums."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A newer version is used only when some module in the build "
+         },
+         {
+          "text": "asks",
+          "strong": true
+         },
+         {
+          "text": " for it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Benefits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reproducible",
+          "strong": true
+         },
+         {
+          "text": ": the result depends only on declared requirements, not on what was released yesterday."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tested",
+          "strong": true
+         },
+         {
+          "text": ": the chosen version is one some module actually declared (and presumably tested with)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Predictable upgrades",
+          "strong": true
+         },
+         {
+          "text": ": versions change only when someone changes a requirement."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost: you don't automatically get the latest fixes; upgrades are explicit."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "your-app requires:   report-gen >= 1.2,  mailer >= 3.1\nreport-gen 1.2 requires: templating >= 1.4\nmailer 3.1 requires:     templating >= 1.6\n\nMinimum version selection → templating 1.6\n(newest-version selection might pick 1.9, released last night)"
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.so-does-semver-work",
+   "title": "So, does SemVer work?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 49,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Mostly, at small and medium scale: it's a useful "
+      },
+      {
+       "text": "signal",
+       "strong": true
+      },
+      {
+       "text": ", much better than no information. But at large scale, compatibility can only really be established by "
+      },
+      {
+       "text": "testing",
+       "strong": true
+      },
+      {
+       "text": ": running your code (and your tests) against the new version. A version number is an estimate; a passing test suite is evidence."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.with-infinite-resources",
+   "title": "With infinite resources",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Imagine you could afford anything. The ideal would be: whenever any dependency publishes a change, "
+      },
+      {
+       "text": "build and test every project that depends on it",
+       "strong": true
+      },
+      {
+       "text": " against that change, and tell the author exactly who would break, before release. That's live at head (Lesson 7.12.3) applied to a whole ecosystem."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nobody has infinite resources, but pieces of this exist: ecosystems that build and test many dependent packages against new compiler or library versions, automated tools that open upgrade pull requests and run each project's CI, and organisations doing exactly this internally with a monorepo and continuous integration."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.exporting-dependencies",
+   "title": "Exporting dependencies",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 228,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The other side: when your team "
+      },
+      {
+       "text": "publishes",
+       "strong": true
+      },
+      {
+       "text": " a library for others to use, you're making a long-term "
+      },
+      {
+       "text": "promise",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Users will depend on its observable behaviour (Hyrum's Law), so every change becomes harder."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "You'll be asked to fix bugs, answer questions and keep it compatible for years."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If you stop maintaining it, users are stranded."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Publish deliberately: be clear about what you promise (support period, compatibility policy), keep the public API small, and plan for deprecation from the start (Lesson 7.8.1). Code released to the world can rarely be taken back."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Newest vs minimum version selection",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Choosing the newest compatible versions gets fixes quickly but makes builds change unexpectedly when new releases appear. Minimum version selection makes builds reproducible and predictable, but upgrades must be requested explicitly."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your build broke overnight with no code changes because a dependency's new patch release was picked up automatically. Explain why this happened and two ways to prevent it."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The package manager chose the newest version within the declared range, and the new patch release changed some behaviour your code relied on (Hyrum's Law), so SemVer overpromised. To prevent it: use lock files or minimum version selection so versions change only when you explicitly update requirements; and upgrade dependencies deliberately through changes that run your full test suite in CI (for example automated upgrade pull requests), so breakage is caught before it reaches your main build."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SemVer overconstrains when major bumps don't affect you, blocking combinations that would work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SemVer overpromises because, by Hyrum's Law, even minor and patch changes can break users; incentives also distort version numbers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Minimum version selection picks the lowest versions satisfying all requirements, making builds reproducible and upgrades explicit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Version numbers are estimates; testing against the new version is evidence."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Publishing a library is a long-term promise; keep APIs small, state your policy and plan for deprecation."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits-of-semver-minimum-version-selection.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 21 · The Limitations of SemVer; SemVer Might Overconstrain; SemVer Might Overpromise; Motivations; Minimum Version Selection; So, Does SemVer Work?; Dependency Management with Infinite Resources; Exporting Dependencies"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

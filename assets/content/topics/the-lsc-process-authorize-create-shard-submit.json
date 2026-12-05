@@ -4,13 +4,791 @@
  "track": "part-7",
  "module": "dependencies-and-large-scale-changes",
  "title": "The LSC process: authorize, create, shard, submit, clean up",
- "summary": "",
+ "summary": "A large-scale change follows four stages. Authorisation reviews a short proposal of its purpose and method. Change creation generates the edits with tools, designing the change so each piece is safe alone. Sharding and submitting splits the edits by owner, tests, reviews and lands them, handling failures. Cleanup removes the old code, prevents it from returning and records what was learned.",
  "core": false,
  "order": 323,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 760,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "lsc-infrastructure-and-culture"
+ ],
+ "sections": [
+  {
+   "id": "the-lsc-process-authorize-create-shard-submit.overview",
+   "title": "The LSC process: authorize, create, shard, submit, clean up",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 58,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lessons 7.12.5 and 7.12.6 explained why large-scale changes are split and what infrastructure they need. This lesson walks through the "
+      },
+      {
+       "text": "process",
+       "strong": true
+      },
+      {
+       "text": " of one, end to end, using a running example: migrating all callers from an old function "
+      },
+      {
+       "text": "parse_date(text)",
+       "code": true
+      },
+      {
+       "text": " to a new, stricter "
+      },
+      {
+       "text": "Dates.parse(text, tz)",
+       "code": true
+      },
+      {
+       "text": " that requires an explicit time zone."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-lsc-process-authorize-create-shard-submit.1-authorisation",
+   "title": "1. Authorisation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 109,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before touching thousands of files, write a short "
+      },
+      {
+       "text": "proposal",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What",
+          "strong": true
+         },
+         {
+          "text": " changes and "
+         },
+         {
+          "text": "why",
+          "strong": true
+         },
+         {
+          "text": ": \""
+         },
+         {
+          "text": "parse_date",
+          "code": true
+         },
+         {
+          "text": " silently assumes UTC, causing time-zone bugs in 14 incidents last year. All callers move to "
+         },
+         {
+          "text": "Dates.parse",
+          "code": true
+         },
+         {
+          "text": ", which requires a time zone.\""
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How",
+          "strong": true
+         },
+         {
+          "text": ": the transformation, the tools, and how safety is ensured (tests, staged rollout)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope",
+          "strong": true
+         },
+         {
+          "text": ": how many call sites, which teams (from codebase insight, Lesson 7.12.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Risks",
+          "strong": true
+         },
+         {
+          "text": " and how behaviour preservation is checked."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A small group of experienced engineers reviews and "
+      },
+      {
+       "text": "approves",
+       "strong": true
+      },
+      {
+       "text": " it. Approval means the overall change is endorsed, so individual shards can get lightweight review (Lesson 7.12.6). The review also catches LSCs that shouldn't happen at all."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-lsc-process-authorize-create-shard-submit.2-change-creation",
+   "title": "2. Change creation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 133,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Generate the edits with tools, not by hand:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simple cases: syntax-aware search-and-replace."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Most cases: a "
+         },
+         {
+          "text": "codemod",
+          "strong": true
+         },
+         {
+          "text": " or refactoring tool that understands the language, rewriting each call ("
+         },
+         {
+          "text": "parse_date(s)",
+          "code": true
+         },
+         {
+          "text": " → "
+         },
+         {
+          "text": "Dates.parse(s, tz=UTC)",
+          "code": true
+         },
+         {
+          "text": ", preserving today's behaviour exactly) and reformatting."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Edge cases the tool can't handle are listed for manual work by the LSC team or owners."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Crucially, design the change so "
+      },
+      {
+       "text": "each piece is safe on its own",
+       "strong": true
+      },
+      {
+       "text": ", because shards land at different times:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add",
+          "strong": true
+         },
+         {
+          "text": " the new API first, alongside the old one."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Migrate",
+          "strong": true
+         },
+         {
+          "text": " callers in shards; old and new coexist during the migration."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Remove",
+          "strong": true
+         },
+         {
+          "text": " the old API only when no callers remain."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Never require two shards to land together."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why must each shard of a large-scale change be safe on its own?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Reviewers prefer small diffs"
+       }
+      ],
+      [
+       {
+        "text": "Shards are tested and submitted at different times, so the codebase must work after any subset of them has landed"
+       }
+      ],
+      [
+       {
+        "text": "Version control can't store dependencies between commits"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Independent landing means no shard may depend on another."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-lsc-process-authorize-create-shard-submit.3-sharding-and-submitting",
+   "title": "3. Sharding and submitting",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 126,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The change management system (Lesson 7.12.6):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Splits",
+          "strong": true
+         },
+         {
+          "text": " the edits into shards, usually by owner or directory, sized for quick review (Lesson 7.5.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tests",
+          "strong": true
+         },
+         {
+          "text": " each shard with its affected tests; retries flaky failures; reports real failures."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Routes",
+          "strong": true
+         },
+         {
+          "text": " each shard to an appropriate reviewer with a standard description linking to the proposal."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Submits",
+          "strong": true
+         },
+         {
+          "text": " shards as they pass and are approved."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rebases",
+          "strong": true
+         },
+         {
+          "text": " and regenerates shards as the codebase changes underneath."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Handling problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test failures",
+          "strong": true
+         },
+         {
+          "text": ": often reveal a case the tool handled wrongly. Fix the tool and regenerate, rather than hand-editing, so the fix applies everywhere."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Owner concerns",
+          "strong": true
+         },
+         {
+          "text": ": answer quickly; sometimes they spot real issues."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stragglers",
+          "strong": true
+         },
+         {
+          "text": ": after most shards land, a long tail remains (code with unusual patterns, unresponsive owners). The LSC team handles these individually."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-lsc-process-authorize-create-shard-submit.4-cleanup",
+   "title": "4. Cleanup",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 249,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The job isn't done when the last caller moves:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Remove",
+          "strong": true
+         },
+         {
+          "text": " the old API ("
+         },
+         {
+          "text": "parse_date",
+          "code": true
+         },
+         {
+          "text": ") and its tests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prevent backsliding",
+          "strong": true
+         },
+         {
+          "text": ": add a presubmit or static analysis check that blocks new uses of the old pattern (Lesson 7.8.2), in case it survives in documentation, branches or copy-pasted examples."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Update documentation",
+          "strong": true
+         },
+         {
+          "text": " and examples."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Record lessons",
+          "strong": true
+         },
+         {
+          "text": ": what the tool missed, how long shards took, what to improve next time."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An LSC that stops before cleanup leaves two ways of doing things, exactly the half-finished state Lesson 7.8.1 warned about."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The four stages of a large-scale change. Authorisation: a proposal is reviewed and approved. Change creation: tools generate edits, staged as add new API, migrate callers, remove old API. Sharding and submitting: shards are tested, reviewed by owners and submitted, with failures fixed in the tool and stragglers handled manually. Cleanup: the old API is removed, a check blocks new uses, and docs are updated.",
+     "caption": "Authorise, create, shard and submit, clean up.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Authorise",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "proposal reviewed"
+      },
+      {
+       "id": "c",
+       "label": "Create",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "codemod; add → migrate → remove"
+      },
+      {
+       "id": "s",
+       "label": "Shard and submit",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "test, review, land, rebase"
+      },
+      {
+       "id": "cl",
+       "label": "Clean up",
+       "kind": "store",
+       "row": 1,
+       "col": 3,
+       "note": "remove old API, block regressions"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "s"
+      },
+      {
+       "from": "s",
+       "to": "cl"
+      },
+      {
+       "from": "s",
+       "to": "c",
+       "label": "fix the tool",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Fix the generator, not the output",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When a shard fails because the transformation was wrong, fix the codemod and regenerate. Hand-fixing individual shards hides the bug in the tool, which then repeats the mistake elsewhere."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Plan a large-scale change that replaces every use of an internal deprecated retry helper with a new resilience library across 3,000 files."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Authorise: write a short proposal covering why (problems with the old helper), how (a codemod mapping old calls to equivalent new ones), scope from code search and build graphs, risks, and get it approved. Create: add the new library first, write a syntax- and type-aware codemod that preserves current behaviour, and list cases needing manual work. Shard and submit: split per owner, run affected tests with flake retries, route to reviewers with a standard description, submit as approved, fix failures in the codemod and regenerate, and handle stragglers manually. Clean up: delete the old helper, add a presubmit check blocking its return, update docs and record lessons."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-lsc-process-authorize-create-shard-submit.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Authorisation: a short proposal of purpose, method, scope and risks, approved once by experienced reviewers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Change creation: tool-generated edits, staged so each piece is safe alone (add new API, migrate, remove old)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sharding and submitting: split by owner, test, review, submit, rebase; fix the tool on failures; handle stragglers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cleanup: remove the old code, block regressions with checks, update docs and record lessons; stopping early leaves two ways of doing things."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-lsc-process-authorize-create-shard-submit.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 14,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 22 · The LSC Process; Authorization; Change Creation; Sharding and Submitting; Cleanup"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

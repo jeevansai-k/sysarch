@@ -4,13 +4,685 @@
  "track": "part-7",
  "module": "dependencies-and-large-scale-changes",
  "title": "Importing dependencies safely",
- "summary": "",
+ "summary": "Before importing a dependency, understand what compatibility its maintainers promise, from strong long-term guarantees to none at all. Check whether it's tested, maintained, widely used, appropriately licensed and secure, how many dependencies it brings, and who in your organisation will own updating it. Large organisations centralise imports with a single version, a named owner and a review.",
  "core": false,
  "order": 318,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 782,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "why-dependency-management-is-hard-diamond-dependencies"
+ ],
+ "sections": [
+  {
+   "id": "importing-dependencies-safely.overview",
+   "title": "Importing dependencies safely",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 53,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Adding a dependency is one of the easiest things an engineer can do: one line in a build file. It's also one of the longest-lasting decisions, because the dependency will need updating, securing and eventually replacing for as long as your code lives (Lesson 7.12.1). This lesson is about importing deliberately."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "importing-dependencies-safely.compatibility-promises",
+   "title": "Compatibility promises",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 182,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Different projects promise very different things about future changes. Before depending on something, find out what its maintainers promise:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Strong, long-term compatibility.",
+          "strong": true
+         },
+         {
+          "text": " Some languages and libraries commit to not breaking code written against them, for years. For example, the Go language promised that programs written for Go 1 keep compiling with later 1.x releases, and many standard libraries make similar commitments. Upgrading is cheap and safe."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Versioned compatibility.",
+          "strong": true
+         },
+         {
+          "text": " Many libraries follow semantic versioning (Lesson 7.12.3): breaking changes only in major versions. Upgrades within a major version are expected to be safe; major upgrades need work."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"Live at head\".",
+          "strong": true
+         },
+         {
+          "text": " Some projects ask users to track their latest version closely and promise tools to migrate automatically when they change APIs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No promise.",
+          "strong": true
+         },
+         {
+          "text": " Many libraries, especially young or hobby projects, change APIs whenever they like. Every upgrade may break you."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "None of these is wrong for the maintainer, but they have very different costs for you over a decade of use."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why should you check a library's compatibility promise before depending on it?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To decide which colour its documentation uses"
+       }
+      ],
+      [
+       {
+        "text": "Because it determines how costly and risky every future upgrade will be over the life of your code"
+       }
+      ],
+      [
+       {
+        "text": "Because libraries with promises are always faster"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Compatibility promises set the long-term cost of the dependency."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "importing-dependencies-safely.considerations-when-importing",
+   "title": "Considerations when importing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 198,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A checklist worth going through before adding a dependency:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Question"
+       }
+      ],
+      [
+       {
+        "text": "Why it matters"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Does it have "
+        },
+        {
+         "text": "tests",
+         "strong": true
+        },
+        {
+         "text": ", and do they pass?"
+        }
+       ],
+       [
+        {
+         "text": "Untested code is risky to run and to upgrade"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Is it "
+        },
+        {
+         "text": "maintained",
+         "strong": true
+        },
+        {
+         "text": "? Recent releases, responsive maintainers, issues addressed"
+        }
+       ],
+       [
+        {
+         "text": "Abandoned dependencies don't get security fixes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Is it "
+        },
+        {
+         "text": "widely used",
+         "strong": true
+        },
+        {
+         "text": "?"
+        }
+       ],
+       [
+        {
+         "text": "Popular libraries have bugs found and fixed faster, and attract replacements if abandoned"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "What's its "
+        },
+        {
+         "text": "compatibility",
+         "strong": true
+        },
+        {
+         "text": " promise?"
+        }
+       ],
+       [
+        {
+         "text": "Sets the cost of future upgrades"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "What does its "
+        },
+        {
+         "text": "licence",
+         "strong": true
+        },
+        {
+         "text": " allow?"
+        }
+       ],
+       [
+        {
+         "text": "Some licences impose obligations incompatible with your product"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How many "
+        },
+        {
+         "text": "transitive dependencies",
+         "strong": true
+        },
+        {
+         "text": " does it bring?"
+        }
+       ],
+       [
+        {
+         "text": "Each one is another dependency with the same questions"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "What's its "
+        },
+        {
+         "text": "security",
+         "strong": true
+        },
+        {
+         "text": " record and process?"
+        }
+       ],
+       [
+        {
+         "text": "Vulnerabilities in dependencies are a common attack route"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "How much of it do you "
+        },
+        {
+         "text": "need",
+         "strong": true
+        },
+        {
+         "text": "?"
+        }
+       ],
+       [
+        {
+         "text": "Pulling a large framework for one function is rarely worth it"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Who will own",
+         "strong": true
+        },
+        {
+         "text": " updating it in your organisation?"
+        }
+       ],
+       [
+        {
+         "text": "Without an owner, it will drift out of date"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Could you "
+        },
+        {
+         "text": "write it yourself",
+         "strong": true
+        },
+        {
+         "text": " easily, or fork it if necessary?"
+        }
+       ],
+       [
+        {
+         "text": "Small, simple functionality may be cheaper to own"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common mistake is weighing only the first day (\"it saves me an afternoon\") and not the next five years (\"we'll need to track its upgrades and vulnerabilities forever\")."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "importing-dependencies-safely.how-google-handles-imports",
+   "title": "How Google handles imports",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 273,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Google's approach illustrates practices many organisations adopt in some form:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Third-party code lives in one place",
+          "strong": true
+         },
+         {
+          "text": " in the monorepo (Lesson 7.9.3), typically a dedicated directory, rather than being fetched at build time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One version",
+          "strong": true
+         },
+         {
+          "text": " of each external library is available to everyone, preventing internal diamonds (Lesson 7.12.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every imported library has named owners",
+          "strong": true
+         },
+         {
+          "text": ", responsible for updating it, responding to vulnerabilities and helping users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "New imports are reviewed",
+          "strong": true
+         },
+         {
+          "text": ", including licence checks, and security-sensitive ones get extra scrutiny."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updating",
+          "strong": true
+         },
+         {
+          "text": " an import means updating everything in the codebase that uses it, typically by the owners, with tests across all users (Lesson 7.12.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The result: importing is slightly slower than adding a line to a build file, but the organisation knows exactly which external code it runs, at which version, and who is responsible for it."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A request to import an external library goes through a review of tests, maintenance, licence, security and transitive dependencies. If approved, a single pinned version is placed in a central third-party area of the repository with named owners. All projects use that version, and owners handle updates and vulnerability fixes.",
+     "caption": "Import deliberately: review, one version, named owners.\n",
+     "nodes": [
+      {
+       "id": "req",
+       "label": "Import request",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "rev",
+       "label": "Review",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "tests, licence, security, deps"
+      },
+      {
+       "id": "tp",
+       "label": "Third-party area",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "one pinned version"
+      },
+      {
+       "id": "own",
+       "label": "Named owners",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "updates, vulnerabilities"
+      },
+      {
+       "id": "users",
+       "label": "All projects",
+       "kind": "client",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "req",
+       "to": "rev"
+      },
+      {
+       "from": "rev",
+       "to": "tp"
+      },
+      {
+       "from": "own",
+       "to": "tp",
+       "style": "dashed"
+      },
+      {
+       "from": "tp",
+       "to": "users"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Read the dependency tree before adding",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Most package managers can print the full tree a new dependency would add. If one small utility brings dozens of packages, look for a lighter alternative or write the small piece yourself."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An engineer wants to add a small, popular open-source date-formatting library to a payments service. What should be checked before approving it, and what organisational practices help afterwards?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Check its compatibility promise and versioning, test suite, maintenance activity and responsiveness, popularity, licence compatibility, security history, how many transitive dependencies it brings, and whether the needed functionality is small enough to use the standard library or write in-house. If approved, import a single pinned version in a central location, assign named owners responsible for upgrades and vulnerability response, and have the import reviewed (including licence and security), so every service uses that one version."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "importing-dependencies-safely.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adding a dependency is easy; living with it lasts as long as your code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compatibility promises range from strong long-term guarantees to none; they determine upgrade costs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Before importing, check tests, maintenance, popularity, compatibility, licence, transitive dependencies, security, scope, ownership and whether you could write it yourself."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Organisations benefit from central third-party code, one version, named owners and reviewed imports."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "importing-dependencies-safely.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 16,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 21 · Importing Dependencies; Compatibility Promises; Considerations When Importing; How Google Handles Importing Dependencies"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,813 @@
  "track": "part-7",
  "module": "dependencies-and-large-scale-changes",
  "title": "Why dependency management is hard: diamond dependencies",
- "summary": "",
+ "summary": "Dependency management is about code you rely on but don't control, released on someone else's schedule. It's hard because dependencies form large networks with conflicting version requirements. The classic example is the diamond dependency, where two of your dependencies need incompatible versions of a third library and no single version satisfies both.",
  "core": true,
  "order": 317,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 847,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "analysis-platforms-fixes-presubmits-compiler-integration",
+  "one-version-rule-and-monorepos"
+ ],
+ "sections": [
+  {
+   "id": "why-dependency-management-is-hard-diamond-dependencies.overview",
+   "title": "Why dependency management is hard: diamond dependencies",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.9.1 distinguished version control (your own code) from "
+      },
+      {
+       "text": "dependency management",
+       "strong": true
+      },
+      {
+       "text": " (other people's code you rely on). This module covers the second, and then "
+      },
+      {
+       "text": "large-scale changes",
+       "strong": true
+      },
+      {
+       "text": ": how to change code across an entire codebase at once."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many engineers find dependency management the hardest problem in Part 7, because unlike most problems, it can't be solved entirely by good engineering inside one team. It depends on other people's decisions over time."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-dependency-management-is-hard-diamond-dependencies.what-makes-it-hard",
+   "title": "What makes it hard",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 187,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "dependency",
+       "strong": true
+      },
+      {
+       "text": " is code you use but don't control: an open-source library, a framework, another team's package, a language's standard library. Each has:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Its "
+         },
+         {
+          "text": "own release schedule",
+          "strong": true
+         },
+         {
+          "text": ": new versions arrive when its maintainers decide."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Its "
+         },
+         {
+          "text": "own compatibility decisions",
+          "strong": true
+         },
+         {
+          "text": ": which changes they consider \"breaking\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Its "
+         },
+         {
+          "text": "own dependencies",
+          "strong": true
+         },
+         {
+          "text": ", which have their own schedules, and so on."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So a project isn't just using a few libraries; it sits inside a "
+      },
+      {
+       "text": "network",
+       "strong": true
+      },
+      {
+       "text": " of dependencies, often hundreds deep when transitive dependencies are counted. A typical web application can easily pull in more than a thousand packages."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Managing this means answering questions like:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Which version of each dependency should we use?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When and how do we upgrade?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What happens when two parts of our system need different versions of the same thing?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How do we know an upgrade won't break us (Hyrum's Law, Lesson 7.1.1)?"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "And time makes it worse (Lesson 7.1.1): a project that never upgrades falls further behind, until a forced upgrade (a security fix) becomes a crisis."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is dependency management harder than managing your own code?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Dependencies are always badly written"
+       }
+      ],
+      [
+       {
+        "text": "Dependencies are released on others' schedules with their own compatibility decisions and their own dependencies, forming a network you don't control"
+       }
+      ],
+      [
+       {
+        "text": "Version control can't store dependencies"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The network and its timing are outside your control."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-dependency-management-is-hard-diamond-dependencies.conflicting-requirements",
+   "title": "Conflicting requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The core difficulty: different parts of a system can "
+      },
+      {
+       "text": "need different versions",
+       "strong": true
+      },
+      {
+       "text": " of the same dependency."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: your application uses two libraries:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "report-gen",
+          "code": true
+         },
+         {
+          "text": " (to produce PDF reports), which requires "
+         },
+         {
+          "text": "templating",
+          "code": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "version 1.x",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "mailer",
+          "code": true
+         },
+         {
+          "text": " (to send emails), which requires "
+         },
+         {
+          "text": "templating",
+          "code": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "version 2.x",
+          "strong": true
+         },
+         {
+          "text": ", because version 2 changed the API in incompatible ways."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "          your-app\n          /      \\\n   report-gen    mailer\n         \\        /\n      templating 1.x ✗ 2.x"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This shape, with your application at the top, two dependencies in the middle and one shared dependency at the bottom, is called a "
+      },
+      {
+       "text": "diamond dependency",
+       "strong": true
+      },
+      {
+       "text": ". Your application needs one version of "
+      },
+      {
+       "text": "templating",
+       "code": true
+      },
+      {
+       "text": ", but no single version satisfies both sides."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-dependency-management-is-hard-diamond-dependencies.why-not-just-use-both-versions",
+   "title": "Why not just use both versions?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 120,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some ecosystems allow "
+      },
+      {
+       "text": "multiple versions",
+       "strong": true
+      },
+      {
+       "text": " of the same library in one program (for example by nesting copies per dependency). This can work for isolated, internal use, but has problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Type incompatibilities",
+          "strong": true
+         },
+         {
+          "text": ": if "
+         },
+         {
+          "text": "report-gen",
+          "code": true
+         },
+         {
+          "text": " returns a "
+         },
+         {
+          "text": "Template",
+          "code": true
+         },
+         {
+          "text": " object from version 1 and you pass it to "
+         },
+         {
+          "text": "mailer",
+          "code": true
+         },
+         {
+          "text": ", which expects version 2's "
+         },
+         {
+          "text": "Template",
+          "code": true
+         },
+         {
+          "text": ", they're different types; things fail at compile time or, worse, at runtime."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Global state",
+          "strong": true
+         },
+         {
+          "text": " in the library (registries, caches, configuration) is duplicated and inconsistent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bloat",
+          "strong": true
+         },
+         {
+          "text": ": larger binaries and more to patch when a vulnerability is found in every copy."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many languages and runtimes don't allow two versions of the same library at all (for instance when classes share a single namespace at runtime), so the conflict must be resolved."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-dependency-management-is-hard-diamond-dependencies.ways-out-of-a-diamond",
+   "title": "Ways out of a diamond",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 279,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a diamond appears, the options are all imperfect:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Upgrade",
+          "strong": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "report-gen",
+          "code": true
+         },
+         {
+          "text": " to a version that supports "
+         },
+         {
+          "text": "templating",
+          "code": true
+         },
+         {
+          "text": " 2.x, if one exists."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Downgrade",
+          "strong": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "mailer",
+          "code": true
+         },
+         {
+          "text": " to a version that uses 1.x, giving up its newer features and fixes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wait",
+          "strong": true
+         },
+         {
+          "text": " for maintainers to update, or "
+         },
+         {
+          "text": "contribute",
+          "strong": true
+         },
+         {
+          "text": " the update yourself."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fork",
+          "strong": true
+         },
+         {
+          "text": " one library and adapt it, taking on its maintenance forever."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replace",
+          "strong": true
+         },
+         {
+          "text": " one of the libraries."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each costs time, and the more dependencies you have, the more often diamonds appear. That's why the "
+      },
+      {
+       "text": "one-version",
+       "strong": true
+      },
+      {
+       "text": " idea (Lesson 7.9.3) is so valuable inside an organisation: if everyone uses the same version of each library, internal diamonds can't arise. For external dependencies, the next lessons look at how ecosystems try to manage compatibility."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A diamond dependency. The application depends on report-gen and mailer. Report-gen requires templating 1.x and mailer requires templating 2.x. No single version of templating satisfies both, so the application cannot be built without upgrading, downgrading, forking or replacing one of them.",
+     "caption": "The diamond: two dependencies need incompatible versions of a third.\n",
+     "nodes": [
+      {
+       "id": "app",
+       "label": "your-app",
+       "kind": "client",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "rg",
+       "label": "report-gen",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "needs templating 1.x"
+      },
+      {
+       "id": "ml",
+       "label": "mailer",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "needs templating 2.x"
+      },
+      {
+       "id": "tp",
+       "label": "templating",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "1.x or 2.x?"
+      }
+     ],
+     "edges": [
+      {
+       "from": "app",
+       "to": "rg"
+      },
+      {
+       "from": "app",
+       "to": "ml"
+      },
+      {
+       "from": "rg",
+       "to": "tp"
+      },
+      {
+       "from": "ml",
+       "to": "tp"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Every dependency is a long-term relationship",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Adding a library takes a minute; living with it, through upgrades, conflicts and vulnerabilities, lasts as long as your code does. Count the transitive dependencies it brings, not just the one you add (Lesson 7.12.2)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your service depends on an HTTP client that needs a JSON library v3, and on a metrics SDK that needs the same JSON library v4, which changed its API. Describe the problem and your options."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "It's a diamond dependency: the service needs one version of the JSON library, but its two dependencies require incompatible major versions. Options: upgrade the HTTP client to a release that supports JSON v4 (or contribute that change upstream); downgrade or replace the metrics SDK with a version or alternative using v3; fork one library to support the other version, accepting ongoing maintenance; or, if the ecosystem allows multiple versions and the types never cross between them, isolate them, which risks type mismatches, duplicated state and larger binaries."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-dependency-management-is-hard-diamond-dependencies.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dependency management handles code you use but don't control, released on others' schedules with their own compatibility decisions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Projects sit inside large networks of transitive dependencies; time makes falling behind costly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Different parts of a system can need incompatible versions of the same dependency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The diamond dependency is the classic conflict; using multiple versions risks type mismatches, duplicated state and bloat, and many runtimes forbid it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ways out (upgrade, downgrade, wait, contribute, fork, replace) all cost effort; one version internally prevents internal diamonds."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why-dependency-management-is-hard-diamond-dependencies.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 21 · Why Is Dependency Management So Difficult?; Conflicting Requirements and Diamond Dependencies"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
