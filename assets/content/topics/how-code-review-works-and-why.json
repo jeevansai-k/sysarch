@@ -4,13 +4,704 @@
  "track": "part-7",
  "module": "style-code-review-and-review-tooling",
  "title": "How code review works and why",
- "summary": "",
+ "summary": "In code review, another engineer examines a change before it's merged. A typical flow is to write a change, request review, discuss and revise, get approval and merge; at Google, every change needs approval for correctness, from an owner of the code, and for language readability. Review catches some bugs, but its larger benefits are that other people understand the code, the codebase stays consistent, ownership is shared and knowledge spreads.",
  "core": true,
  "order": 281,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 820,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "applying-rules-error-checkers-and-formatters"
+ ],
+ "sections": [
+  {
+   "id": "how-code-review-works-and-why.overview",
+   "title": "How code review works and why",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Code review",
+       "strong": true
+      },
+      {
+       "text": " is the practice of having someone other than the author examine a code change before it becomes part of the codebase. Almost every serious software organisation does it, in some form. This lesson explains how it typically works and, more importantly, "
+      },
+      {
+       "text": "why",
+       "strong": true
+      },
+      {
+       "text": " it's worth the time."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-code-review-works-and-why.the-basic-flow",
+   "title": "The basic flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 89,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write a change.",
+          "strong": true
+         },
+         {
+          "text": " The author makes a self-contained modification and creates a "
+         },
+         {
+          "text": "change",
+          "strong": true
+         },
+         {
+          "text": " (also called a pull request or changelist) with a description."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Request review.",
+          "strong": true
+         },
+         {
+          "text": " The author picks reviewers or a tool suggests them (Lesson 7.5.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Review and discuss.",
+          "strong": true
+         },
+         {
+          "text": " Reviewers read the diff and leave comments: questions, suggestions, required fixes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Revise.",
+          "strong": true
+         },
+         {
+          "text": " The author updates the change and replies to comments. Steps 3 and 4 repeat as needed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Approve.",
+          "strong": true
+         },
+         {
+          "text": " Reviewers mark the change as acceptable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Merge.",
+          "strong": true
+         },
+         {
+          "text": " Automated checks pass and the change is committed (Lesson 7.5.7)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The code review loop. The author writes a change and requests review. Reviewers comment; the author revises; this loop repeats until reviewers approve. Automated checks run, and the change is merged.",
+     "caption": "Write, request, comment, revise, approve, merge.",
+     "nodes": [
+      {
+       "id": "w",
+       "label": "Author writes change",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "r",
+       "label": "Request review",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "c",
+       "label": "Reviewers comment",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "v",
+       "label": "Author revises",
+       "kind": "client",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "a",
+       "label": "Approved",
+       "kind": "note",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "m",
+       "label": "Checks pass",
+       "kind": "store",
+       "row": 1,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "w",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "v"
+      },
+      {
+       "from": "v",
+       "to": "c",
+       "style": "dashed"
+      },
+      {
+       "from": "c",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "m"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-code-review-works-and-why.code-review-at-google",
+   "title": "Code review at Google",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 146,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Google requires each change to have three kinds of approval, which may come from one or more people:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Correctness and comprehension",
+          "strong": true
+         },
+         {
+          "text": ": another engineer confirms the code does what it should and is understandable. This is the classic \"looks good to me\" (LGTM)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ownership",
+          "strong": true
+         },
+         {
+          "text": ": someone listed as an "
+         },
+         {
+          "text": "owner",
+          "strong": true
+         },
+         {
+          "text": " of the affected directories (recorded in owners files in the repository) approves that the change belongs there and fits that part of the codebase."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Readability",
+          "strong": true
+         },
+         {
+          "text": ": someone certified in the language (Lesson 7.2.5) approves that the code follows the language's idioms and style."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Often one experienced reviewer provides all three. The structure ensures every change is checked for correctness, by the people responsible for that code, and for consistency with organisation-wide practice."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Smaller organisations usually have one or two reviewers and perhaps a code-owners file (many hosting platforms support one) to route reviews to the right people."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-code-review-works-and-why.why-review-code",
+   "title": "Why review code?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 268,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Correctness"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reviewers do catch bugs: off-by-one errors, missed edge cases, unsafe concurrency, security holes. Studies of review consistently find it catches a meaningful share of defects, and it's much cheaper to catch them here than in production (Lesson 7.1.4). But correctness is "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " review's only, or even main, benefit; tests and static analysis catch many bugs more reliably."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Comprehension"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A review is the "
+      },
+      {
+       "text": "first test of whether the code can be understood",
+       "strong": true
+      },
+      {
+       "text": " by someone other than its author. If the reviewer is confused, future readers will be too. Clear code is cheaper to maintain for the rest of its life (Lesson 7.1.1)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Consistency"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Review keeps code aligned with the style guide, common patterns and architectural decisions, so the codebase stays coherent and any engineer can work in any part of it."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Psychological and cultural benefits"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Validation",
+          "strong": true
+         },
+         {
+          "text": ": a reviewer's approval gives the author confidence the change is sound."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shared ownership",
+          "strong": true
+         },
+         {
+          "text": ": code that two people have looked at belongs to the team, not one person; it's less \"my code\" and more \"our code\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Humility",
+          "strong": true
+         },
+         {
+          "text": ": knowing someone will read your code encourages care, and accepting comments is practice in humility (Lesson 7.2.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Knowledge sharing"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every review spreads knowledge in both directions:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "reviewer",
+          "strong": true
+         },
+         {
+          "text": " learns about a part of the system they may need to work on later, which raises the bus factor (Lesson 7.2.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "author",
+          "strong": true
+         },
+         {
+          "text": " learns better techniques, APIs and conventions from the reviewer's comments."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Over thousands of reviews, best practices spread across the organisation."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which is a benefit of code review beyond catching bugs?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It removes the need for tests"
+       }
+      ],
+      [
+       {
+        "text": "It checks that someone other than the author can understand the code, and spreads knowledge about it across the team"
+       }
+      ],
+      [
+       {
+        "text": "It makes changes merge faster"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Comprehension and knowledge sharing are major benefits."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-code-review-works-and-why.the-cost",
+   "title": "The cost",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Review takes time: the reviewer's attention and the author's waiting. Organisations reduce the cost with fast turnaround expectations, small changes and automation (Lesson 7.5.4). The aim is for review to be a "
+      },
+      {
+       "text": "quick, routine conversation",
+       "strong": true
+      },
+      {
+       "text": ", not a gate that blocks work for days."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Review is a conversation, not a test",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The best reviews feel like two colleagues improving code together. When they feel like an exam with a grader, people hide work and make large, infrequent changes, which makes everything worse."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A start-up's founder argues code review is wasted effort because \"our tests catch bugs\". Make the case for review."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Tests catch many bugs, but review adds benefits tests can't: it checks that another engineer can understand the code (which matters for every future change), keeps the codebase consistent with agreed patterns and architecture, spreads knowledge of each part of the system so more than one person can maintain it, and teaches both author and reviewer better practices. It also catches design and security problems tests don't cover. With small changes, fast turnaround and automation, the cost is modest compared with the long-term maintenance savings."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-code-review-works-and-why.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code review flow: write a change, request review, comment and revise, approve, merge."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Google requires approval for correctness, from an owner of the code, and for language readability, often by one reviewer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Review catches bugs, but its larger benefits are comprehension, consistency, shared ownership and knowledge sharing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Review costs time; keep it fast and routine with small changes and automation."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-code-review-works-and-why.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 9 · Code Review Flow; How Code Review Works at Google; Code Review Benefits; Code Correctness; Comprehension of Code; Code Consistency; Psychological and Cultural Benefits; Knowledge Sharing"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,788 @@
  "track": "part-7",
  "module": "style-code-review-and-review-tooling",
  "title": "Applying rules: error checkers and formatters",
- "summary": "",
+ "summary": "Rules only help if they're followed, and humans are bad at enforcing them consistently. Teach the reasons, then let tools do the enforcing. Error checkers and linters flag rule violations automatically, ideally with fixes, and automatic formatters make layout a non-issue. Run them in editors and before review so humans can focus on design and logic.",
  "core": false,
  "order": 280,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 743,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "why-rules-exist-how-rules-are-made"
+ ],
+ "sections": [
+  {
+   "id": "applying-rules-error-checkers-and-formatters.overview",
+   "title": "Applying rules: error checkers and formatters",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A style guide that lives only in a document is followed patchily: people forget, newcomers don't know it, and reviewers waste time pointing out the same things. The better approach is to "
+      },
+      {
+       "text": "teach",
+       "strong": true
+      },
+      {
+       "text": " the reasons behind rules and let "
+      },
+      {
+       "text": "tools",
+       "strong": true
+      },
+      {
+       "text": " enforce them wherever possible."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "applying-rules-error-checkers-and-formatters.education-first",
+   "title": "Education first",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "People follow rules better when they understand them. Ways to spread understanding:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Style guides that explain "
+         },
+         {
+          "text": "why",
+          "strong": true
+         },
+         {
+          "text": " each rule exists (Lesson 7.5.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Code review",
+          "strong": true
+         },
+         {
+          "text": " comments that link to the relevant rule (Lesson 7.2.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Onboarding material and examples."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "But education alone doesn't scale. Thousands of engineers will never all remember hundreds of rules, and reviewers get tired of repeating themselves."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "applying-rules-error-checkers-and-formatters.tooling-enforcement-without-nagging",
+   "title": "Tooling: enforcement without nagging",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Whenever a rule can be checked mechanically, a tool should check it. Benefits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistency",
+          "strong": true
+         },
+         {
+          "text": ": tools apply rules the same way every time, to everyone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Speed",
+          "strong": true
+         },
+         {
+          "text": ": feedback in seconds, in the editor, rather than days later in review."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Less friction",
+          "strong": true
+         },
+         {
+          "text": ": a tool pointing out a problem feels impersonal; a colleague doing it for the fifth time can feel like nitpicking."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale",
+          "strong": true
+         },
+         {
+          "text": ": one tool covers the whole codebase."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Freedom for reviewers",
+          "strong": true
+         },
+         {
+          "text": ": humans can focus on what tools can't judge, such as design, naming, readability and correctness (Lesson 7.5.3)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "applying-rules-error-checkers-and-formatters.error-checkers-and-linters",
+   "title": "Error checkers and linters",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 135,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Error checkers",
+       "strong": true
+      },
+      {
+       "text": " (also called linters or static analysers, Module 7.11) analyse code for rule violations and likely bugs:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Banned APIs",
+          "strong": true
+         },
+         {
+          "text": ": \"Don't call this deprecated or unsafe function; use this replacement.\""
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dangerous patterns",
+          "strong": true
+         },
+         {
+          "text": ": comparing strings by reference, ignoring returned errors, unused variables, unreachable code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Style rules that need understanding of code",
+          "strong": true
+         },
+         {
+          "text": ": naming conventions, import ordering, documentation on public APIs."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The best checkers:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Report problems "
+         },
+         {
+          "text": "with a clear explanation and a link",
+          "strong": true
+         },
+         {
+          "text": " to the rule."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Offer an "
+         },
+         {
+          "text": "automatic fix",
+          "strong": true
+         },
+         {
+          "text": " where possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Have very "
+         },
+         {
+          "text": "few false positives",
+          "strong": true
+         },
+         {
+          "text": "; a checker that cries wolf gets ignored (Lesson 7.11.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run "
+         },
+         {
+          "text": "early",
+          "strong": true
+         },
+         {
+          "text": ": in the editor, as a pre-commit hook, and as a presubmit check (Module 7.13)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "users/profile_handler.py:42: [banned-api] `pickle.loads` on untrusted input\n  is not allowed (security). Use `json.loads` or the safe_deserialize helper.\n  See go/style-python#deserialization.  Suggested fix available."
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why are tool-enforced rules usually better than relying on reviewers to enforce them?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Tools never have bugs"
+       }
+      ],
+      [
+       {
+        "text": "Tools apply rules consistently, give instant feedback, scale to the whole codebase, and free reviewers to focus on design and logic"
+       }
+      ],
+      [
+       {
+        "text": "Reviewers can't read code"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Machines are better at mechanical checks; people at judgement."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "applying-rules-error-checkers-and-formatters.code-formatters",
+   "title": "Code formatters",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 146,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Formatting (indentation, spacing, line breaks, brace placement) is the clearest case for automation. "
+      },
+      {
+       "text": "Automatic formatters",
+       "strong": true
+      },
+      {
+       "text": " rewrite code into one canonical layout:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Examples include "
+         },
+         {
+          "text": "gofmt",
+          "code": true
+         },
+         {
+          "text": " for Go, "
+         },
+         {
+          "text": "clang-format",
+          "code": true
+         },
+         {
+          "text": " for C and C++, "
+         },
+         {
+          "text": "Black",
+          "code": true
+         },
+         {
+          "text": " for Python, "
+         },
+         {
+          "text": "Prettier",
+          "code": true
+         },
+         {
+          "text": " for JavaScript and TypeScript, "
+         },
+         {
+          "text": "rustfmt",
+          "code": true
+         },
+         {
+          "text": " for Rust and "
+         },
+         {
+          "text": "dart format",
+          "code": true
+         },
+         {
+          "text": " for Dart."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run on save in the editor and checked before merge, they make formatting simply "
+         },
+         {
+          "text": "not a topic",
+          "strong": true
+         },
+         {
+          "text": " in review."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Some languages ship a formatter as part of the standard tooling, so every project in that language looks the same."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Benefits beyond saved time:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Smaller diffs",
+          "strong": true
+         },
+         {
+          "text": ": formatting changes don't mix with logic changes, because everything is already formatted."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automated refactoring",
+          "strong": true
+         },
+         {
+          "text": ": tools that rewrite code across thousands of files (Module 7.12) can run the formatter afterwards, so their output looks hand-written."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No debates",
+          "strong": true
+         },
+         {
+          "text": ": the formatter's choice is final. Engineers may disagree with a detail, but everyone stops arguing about it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Rule enforcement as early as possible. In the editor, a formatter runs on save and linters show warnings. A pre-commit hook re-runs them. Presubmit checks in CI block changes that violate rules. Human reviewers then focus on design and logic rather than style.",
+     "caption": "Machines enforce the mechanical rules; people review what machines can't.",
+     "nodes": [
+      {
+       "id": "ed",
+       "label": "Editor",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "format on save, lint warnings"
+      },
+      {
+       "id": "hook",
+       "label": "Pre-commit hook",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ci",
+       "label": "Presubmit checks",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "block violations"
+      },
+      {
+       "id": "rev",
+       "label": "Human review",
+       "kind": "client",
+       "row": 1,
+       "col": 3,
+       "note": "design, logic, naming"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ed",
+       "to": "hook"
+      },
+      {
+       "from": "hook",
+       "to": "ci"
+      },
+      {
+       "from": "ci",
+       "to": "rev"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "applying-rules-error-checkers-and-formatters.what-tools-cant-do",
+   "title": "What tools can't do",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some rules need judgement: \"names should be descriptive\", \"functions should do one thing\", \"prefer clarity over cleverness\". These stay with "
+      },
+      {
+       "text": "human reviewers",
+       "strong": true
+      },
+      {
+       "text": ", guided by the style guide. The division of labour is the point: tools handle the mechanical, people handle the meaningful."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Adopt a formatter before arguing about style",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If a team keeps debating formatting in reviews, adopt the standard formatter for the language, run it over the whole codebase in one change, and enforce it in CI. The debates usually stop that week."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team's code reviews are full of comments about spacing, import order and a forbidden logging function. Propose a plan to fix this."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Adopt the language's standard formatter and an import sorter, reformat the whole codebase in one mechanical change, and run them on save in editors and as a CI check so formatting never reaches review. Add a linter rule that flags the forbidden logging function with an explanation, a link to the style guide and an automatic fix, and run it in the editor, a pre-commit hook and presubmit. Reviewers then focus on design, logic and naming, which tools can't judge."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "applying-rules-error-checkers-and-formatters.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Teach why rules exist, but rely on tools to enforce them; education alone doesn't scale."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tool enforcement is consistent, fast, impersonal, scalable, and frees reviewers for judgement."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Error checkers flag banned APIs, dangerous patterns and checkable style rules, ideally with explanations, links and automatic fixes, and few false positives."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automatic formatters make layout a non-issue, shrink diffs and support automated refactoring."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run checks as early as possible: editor, pre-commit, presubmit; humans review what tools can't judge."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "applying-rules-error-checkers-and-formatters.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 8 · Applying the Rules; Error Checkers; Code Formatters"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

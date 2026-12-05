@@ -4,13 +4,874 @@
  "track": "part-7",
  "module": "style-code-review-and-review-tooling",
  "title": "A review tool's stages: create, request, comment",
- "summary": "",
+ "summary": "A good review tool is simple, trustworthy, supports open communication and fits into engineers' existing workflow. Its first stages are creating a change with clear diffs, requesting review with reviewer suggestions based on ownership, history and load, and understanding and commenting on the change with threaded, resolvable comments and suggested edits.",
  "core": false,
  "order": 284,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 754,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "types-of-reviews"
+ ],
+ "sections": [
+  {
+   "id": "a-review-tools-stages-create-request-comment.overview",
+   "title": "A review tool's stages: create, request, comment",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 69,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lessons 7.5.3 to 7.5.5 described code review as a practice. This lesson and the next two look at the "
+      },
+      {
+       "text": "tool",
+       "strong": true
+      },
+      {
+       "text": " that supports it. Google's in-house review tool is called "
+      },
+      {
+       "text": "Critique",
+       "strong": true
+      },
+      {
+       "text": "; open-source and hosted tools such as Gerrit, GitHub and GitLab pull requests, and Phabricator follow similar ideas. Understanding what makes such a tool good helps you use one well, or build features into your own."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-review-tools-stages-create-request-comment.principles-for-review-tooling",
+   "title": "Principles for review tooling",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Simplicity",
+          "strong": true
+         },
+         {
+          "text": ": reviewing should be fast and focused, without clutter. Reviewers do this many times a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trust",
+          "strong": true
+         },
+         {
+          "text": ": the tool should support a culture of trust: authors can merge once approved, reviewers' comments are visible to all, history is transparent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Communication",
+          "strong": true
+         },
+         {
+          "text": ": the tool is primarily a conversation medium. Comments, replies and resolution must be easy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Workflow integration",
+          "strong": true
+         },
+         {
+          "text": ": it should connect to everything else engineers use (version control, CI, static analysis, code search, issue trackers), so they don't switch between many tools."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-review-tools-stages-create-request-comment.the-flow-as-a-tool-sees-it",
+   "title": "The flow, as a tool sees it",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 43,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "From the tool's perspective, a review passes through stages:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create",
+          "strong": true
+         },
+         {
+          "text": " a change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Request",
+          "strong": true
+         },
+         {
+          "text": " review."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Understand",
+          "strong": true
+         },
+         {
+          "text": " the change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Comment",
+          "strong": true
+         },
+         {
+          "text": " on it, and iterate."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Approve",
+          "strong": true
+         },
+         {
+          "text": " (score) it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commit",
+          "strong": true
+         },
+         {
+          "text": " it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This lesson covers stages 1 to 4; Lesson 7.5.7 covers approval, commit and history."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-review-tools-stages-create-request-comment.stage-1-create-a-change",
+   "title": "Stage 1: create a change",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 153,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The author uploads a "
+      },
+      {
+       "text": "snapshot",
+       "strong": true
+      },
+      {
+       "text": " of their work. The tool:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shows a "
+         },
+         {
+          "text": "diff",
+          "strong": true
+         },
+         {
+          "text": " against the base version."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Runs "
+         },
+         {
+          "text": "automated checks",
+          "strong": true
+         },
+         {
+          "text": " immediately (formatting, lint, tests, analysis; Lesson 7.5.8), so the author can fix issues before anyone else spends time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Lets the author "
+         },
+         {
+          "text": "review their own change",
+          "strong": true
+         },
+         {
+          "text": " first, adding notes for reviewers (\"this part is the interesting one; the rest is mechanical\")."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Diffing"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The diff is the reviewer's main view, so its quality matters:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Side-by-side",
+          "strong": true
+         },
+         {
+          "text": " or unified views, as the reviewer prefers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Intra-line highlighting",
+          "strong": true
+         },
+         {
+          "text": ", so a one-character change in a long line stands out."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Move detection",
+          "strong": true
+         },
+         {
+          "text": ", so moved code isn't shown as a deletion plus an unrelated addition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Options to "
+         },
+         {
+          "text": "ignore whitespace",
+          "strong": true
+         },
+         {
+          "text": " changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Diffs between snapshots",
+          "strong": true
+         },
+         {
+          "text": " of the same change: \"what changed since I last reviewed?\" is a crucial question when the author revises."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is \"diff between snapshots\" an important feature of a review tool?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It makes changes smaller"
+       }
+      ],
+      [
+       {
+        "text": "It lets reviewers see only what the author changed since their last look, instead of re-reading the whole change"
+       }
+      ],
+      [
+       {
+        "text": "It hides comments"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Revisions are common; re-reviewing everything wastes time."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-review-tools-stages-create-request-comment.stage-2-request-review",
+   "title": "Stage 2: request review",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The author chooses reviewers. Good tools "
+      },
+      {
+       "text": "suggest",
+       "strong": true
+      },
+      {
+       "text": " them, based on:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ownership",
+          "strong": true
+         },
+         {
+          "text": ": who owns the affected files (owners files, Lesson 7.5.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "History",
+          "strong": true
+         },
+         {
+          "text": ": who has recently changed or reviewed these files, and so knows the code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load and availability",
+          "strong": true
+         },
+         {
+          "text": ": who isn't overloaded or on holiday."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The goal: the fewest reviewers (Lesson 7.5.4) who together can approve everything required, and who'll respond quickly."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-review-tools-stages-create-request-comment.stages-3-and-4-understand-and-comment",
+   "title": "Stages 3 and 4: understand and comment",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 240,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reviewers read the change, with context available in one click: the full file, related code via code search (Module 7.9), the linked issue or design doc, and test results."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Commenting",
+       "strong": true
+      },
+      {
+       "text": " features that matter:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Inline comments",
+          "strong": true
+         },
+         {
+          "text": " on specific lines or ranges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Threads",
+          "strong": true
+         },
+         {
+          "text": ": replies stay attached to the original comment, forming a conversation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Resolution",
+          "strong": true
+         },
+         {
+          "text": ": each thread can be marked "
+         },
+         {
+          "text": "resolved",
+          "strong": true
+         },
+         {
+          "text": ", so everyone sees what's outstanding. Unresolved comments are a clear to-do list for the author."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Suggested edits",
+          "strong": true
+         },
+         {
+          "text": ": a reviewer can propose exact replacement code that the author applies with one click, saving a round trip for small fixes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Drafts",
+          "strong": true
+         },
+         {
+          "text": ": reviewers write all their comments, then publish them together, so the author gets a complete picture at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ways to mark comments as "
+         },
+         {
+          "text": "optional",
+          "strong": true
+         },
+         {
+          "text": " or "
+         },
+         {
+          "text": "blocking",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A review tool's first four stages. Stage 1: the author creates a change, sees diffs and automated check results. Stage 2: the tool suggests reviewers by ownership, history and load. Stages 3 and 4: reviewers understand the change with context and leave threaded, resolvable comments and suggested edits, and the author revises.",
+     "caption": "Create, request, understand and comment.",
+     "nodes": [
+      {
+       "id": "s1",
+       "label": "1. Create change",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "diff, automated checks"
+      },
+      {
+       "id": "s2",
+       "label": "2. Request review",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "suggested reviewers"
+      },
+      {
+       "id": "s3",
+       "label": "3. Understand",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "context, code search, tests"
+      },
+      {
+       "id": "s4",
+       "label": "4. Comment",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "threads, resolution, suggested edits"
+      },
+      {
+       "id": "rev",
+       "label": "Author revises",
+       "kind": "client",
+       "row": 1,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "s1",
+       "to": "s2"
+      },
+      {
+       "from": "s2",
+       "to": "s3"
+      },
+      {
+       "from": "s3",
+       "to": "s4"
+      },
+      {
+       "from": "s4",
+       "to": "rev"
+      },
+      {
+       "from": "rev",
+       "to": "s3",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Use suggested edits for small fixes",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When a fix is a one-line rename or a typo, a suggested edit the author can accept with one click is faster and clearer than a comment describing the change."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Your team's reviews often stall because authors miss comments and reviewers re-read entire changes after every revision. Which tool features would help?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Threaded comments with explicit resolution, so unresolved threads form a clear to-do list for the author and nothing gets missed; publishing all comments together from drafts; suggested edits for small fixes; and diffs between snapshots, so reviewers see only what changed since their last look. Reviewer suggestions based on ownership, history and load would also help route changes to people who can respond quickly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-review-tools-stages-create-request-comment.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Good review tools are simple, support trust and communication, and integrate with the rest of the workflow."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The flow has six stages: create, request, understand, comment, approve, commit."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Creating a change shows rich diffs (side-by-side, intra-line, move detection, whitespace options, diffs between snapshots) and runs automated checks immediately."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requesting review benefits from suggestions based on ownership, history and load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Commenting needs inline threads, resolution status, suggested edits, drafts and optional versus blocking markers."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-review-tools-stages-create-request-comment.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 19 · Code Review Tooling Principles; Code Review Flow; Stage 1: Create a Change; Diffing; Stage 2: Request Review; Stages 3 and 4: Understanding and Commenting on a Change; Commenting"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,797 @@
  "track": "part-7",
  "module": "style-code-review-and-review-tooling",
  "title": "Types of reviews",
- "summary": "",
+ "summary": "Different changes need different review emphasis. Brand-new code should be reviewed as a design first, with attention to APIs, tests and ownership. Behaviour changes and optimisations need tests and, for performance, benchmarks. Bug fixes should add a test that reproduces the bug, and rollbacks should be quick and lightly reviewed. Automated refactorings and large-scale changes are reviewed for the pattern rather than line by line.",
  "core": false,
  "order": 283,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 797,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "review-best-practices-small-changes-good-descriptions"
+ ],
+ "sections": [
+  {
+   "id": "types-of-reviews.overview",
+   "title": "Types of reviews",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 40,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not every code change is the same, and a reviewer who approaches every change identically wastes time on some and misses risks in others. This lesson looks at the main kinds of change and what to focus on in each."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-of-reviews.greenfield-code",
+   "title": "Greenfield code",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 138,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Greenfield",
+       "strong": true
+      },
+      {
+       "text": " code is brand-new: a new service, library or major component. It's the most important kind to review carefully, because its decisions will be lived with for years (Lesson 7.1.1)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Review the design first.",
+          "strong": true
+         },
+         {
+          "text": " By the time thousands of lines of code exist, it's too late to question the architecture cheaply. New systems should go through a design review (Module 7.6) "
+         },
+         {
+          "text": "before",
+          "strong": true
+         },
+         {
+          "text": " implementation; the code review then checks that the implementation follows it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Focus on the API.",
+          "strong": true
+         },
+         {
+          "text": " Public interfaces are hard to change once others depend on them (Hyrum's Law). Are names clear? Is the API minimal? Is it hard to misuse?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Require tests",
+          "strong": true
+         },
+         {
+          "text": " from the start. New code without tests becomes untestable code."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consider ownership and maintenance.",
+          "strong": true
+         },
+         {
+          "text": " Who will own and operate this? Is it justified, or does an existing system already do this?"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-of-reviews.behaviour-changes-improvements-and-optimisations",
+   "title": "Behaviour changes, improvements and optimisations",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 117,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most day-to-day changes modify existing behaviour: a new feature, a changed rule, an improvement."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Is the change needed?",
+          "strong": true
+         },
+         {
+          "text": " Does it solve the stated problem?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tests",
+          "strong": true
+         },
+         {
+          "text": ": does the change add or update tests to cover the new behaviour? Do existing tests still pass, and if tests were changed, why?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compatibility",
+          "strong": true
+         },
+         {
+          "text": ": who depends on the old behaviour (Lesson 7.1.1)? Is a migration needed?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Optimisations",
+          "strong": true
+         },
+         {
+          "text": " need evidence: "
+         },
+         {
+          "text": "benchmarks",
+          "strong": true
+         },
+         {
+          "text": " showing the improvement, and confirmation that the gain justifies any added complexity. Performance changes without measurements often don't improve anything, or make code harder to maintain for negligible benefit."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What should a reviewer ask for when reviewing a performance optimisation?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nothing; faster is always better"
+       }
+      ],
+      [
+       {
+        "text": "Benchmarks demonstrating the improvement, and confirmation that the gain justifies any extra complexity"
+       }
+      ],
+      [
+       {
+        "text": "A longer description"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Optimisations without measurements often add complexity for no real gain."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-of-reviews.bug-fixes-and-rollbacks",
+   "title": "Bug fixes and rollbacks",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 138,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Bug fixes",
+       "strong": true
+      },
+      {
+       "text": " should:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fix "
+         },
+         {
+          "text": "only",
+          "strong": true
+         },
+         {
+          "text": " the bug. Mixing a fix with unrelated cleanups makes it harder to review and to cherry-pick into a release."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Include a "
+         },
+         {
+          "text": "test that fails without the fix",
+          "strong": true
+         },
+         {
+          "text": " and passes with it, so the bug can't silently return."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Explain the cause in the description, linking to the issue."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rollbacks",
+       "strong": true
+      },
+      {
+       "text": " (reverting a change that caused a problem) are special:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They should be "
+         },
+         {
+          "text": "fast",
+          "strong": true
+         },
+         {
+          "text": ". When production is broken, rolling back the offending change is often the quickest fix."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They need "
+         },
+         {
+          "text": "minimal review",
+          "strong": true
+         },
+         {
+          "text": ": a rollback restores a previously reviewed state. Many organisations allow rollbacks with a quick approval or even immediately, with review afterwards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The original author is told, so the change can be fixed and resubmitted properly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rollbacks should be "
+         },
+         {
+          "text": "easy",
+          "strong": true
+         },
+         {
+          "text": ": small changes (Lesson 7.5.4) and tooling that creates a revert in one click."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-of-reviews.refactorings-and-large-scale-changes",
+   "title": "Refactorings and large-scale changes",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 267,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some changes touch hundreds or thousands of files: renaming a widely used function, migrating to a new API, applying a new lint rule. These are typically produced by "
+      },
+      {
+       "text": "tools",
+       "strong": true
+      },
+      {
+       "text": " (Module 7.12)."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reviewers can't usefully read 3,000 near-identical edits. Instead, review the "
+         },
+         {
+          "text": "transformation",
+          "strong": true
+         },
+         {
+          "text": ": the tool or script that generates the changes, and a sample of results."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large changes are "
+         },
+         {
+          "text": "split",
+          "strong": true
+         },
+         {
+          "text": " (sharded) by owner, so each team reviews only its part and can approve quickly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reviewers mainly check that the change is "
+         },
+         {
+          "text": "safe for their code",
+          "strong": true
+         },
+         {
+          "text": " and that tests pass."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pure refactorings should not change behaviour; tests should pass unchanged."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Change type"
+       }
+      ],
+      [
+       {
+        "text": "Main review focus"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Greenfield"
+        }
+       ],
+       [
+        {
+         "text": "Design (reviewed earlier), API, tests, ownership"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Behaviour change"
+        }
+       ],
+       [
+        {
+         "text": "Need, tests, compatibility"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Optimisation"
+        }
+       ],
+       [
+        {
+         "text": "Benchmarks, complexity trade-off"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Bug fix"
+        }
+       ],
+       [
+        {
+         "text": "Only the fix, regression test, explanation"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Rollback"
+        }
+       ],
+       [
+        {
+         "text": "Speed; minimal review"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Refactoring / LSC"
+        }
+       ],
+       [
+        {
+         "text": "The transformation, a sample, per-owner shards, tests"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Different change types route to different review emphases. Greenfield code goes through design review first, then API- and test-focused code review. Behaviour changes need tests and compatibility checks. Bug fixes need regression tests. Rollbacks get fast, minimal review. Large-scale refactorings are reviewed by their transformation and sharded per owner.",
+     "caption": "Match the review to the kind of change.",
+     "nodes": [
+      {
+       "id": "g",
+       "label": "Greenfield",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "design first, API, tests"
+      },
+      {
+       "id": "b",
+       "label": "Behaviour change",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "tests, compatibility"
+      },
+      {
+       "id": "f",
+       "label": "Bug fix",
+       "kind": "client",
+       "row": 2,
+       "col": 0,
+       "note": "regression test"
+      },
+      {
+       "id": "rb",
+       "label": "Rollback",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "fast, minimal review"
+      },
+      {
+       "id": "lsc",
+       "label": "Large-scale refactoring",
+       "kind": "client",
+       "row": 2,
+       "col": 2,
+       "note": "review the transformation, per-owner shards"
+      },
+      {
+       "id": "rev",
+       "label": "Review",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "g",
+       "to": "rev"
+      },
+      {
+       "from": "b",
+       "to": "rev"
+      },
+      {
+       "from": "f",
+       "to": "rev"
+      },
+      {
+       "from": "rb",
+       "to": "rev"
+      },
+      {
+       "from": "lsc",
+       "to": "rev"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Say what kind of change it is",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Start the description with the type (\"Refactoring, no behaviour change\", \"Bug fix for #8812\", \"Rollback of change 41207\") so reviewers immediately know what to focus on."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "You're asked to review a change that both fixes a reported crash and reorganises the surrounding module. What should you ask the author to do, and what should the fix include?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ask them to split it into two changes: the bug fix alone (so it can be reviewed quickly, cherry-picked into a release and rolled back independently) and the reorganisation as a separate refactoring with no behaviour change. The bug fix should include a test that reproduces the crash, failing without the fix and passing with it, and a description explaining the cause with a link to the issue."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-of-reviews.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Greenfield code: review the design before the code; focus on APIs, tests and ownership."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Behaviour changes: check the need, tests and compatibility; optimisations need benchmarks that justify added complexity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bug fixes: only the fix, plus a test that fails without it; rollbacks: fast, with minimal review."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Large-scale and automated refactorings: review the transformation and a sample, split by owner, and rely on tests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stating the change type in the description helps reviewers focus."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "types-of-reviews.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 24,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 9 · Types of Code Reviews; Greenfield Code Reviews; Behavioral Changes, Improvements, and Optimizations; Bug Fixes and Rollbacks; Refactorings and Large-Scale Changes"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
