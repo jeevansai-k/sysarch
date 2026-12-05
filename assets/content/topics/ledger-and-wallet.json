@@ -4,13 +4,1035 @@
  "track": "part-6",
  "module": "payment-system",
  "title": "Ledger and wallet",
- "summary": "",
+ "summary": "Payment data lives in a relational database with payment event and payment order tables, each order moving through not-started, executing, success and failed states, with flags recording whether the wallet and ledger were updated. The wallet tracks balances; the ledger is an append-only, double-entry record where every movement is a debit and an equal credit, so the books always balance and errors are corrected by new entries.",
  "core": true,
  "order": 241,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 856,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-pay-in-flow-and-payment-service",
+  "event-sourcing"
+ ],
+ "sections": [
+  {
+   "id": "ledger-and-wallet.overview",
+   "title": "Ledger and wallet",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 6.7.1 traced money through the system. This lesson designs where the records live: the payment service's tables, the wallet and the ledger."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ledger-and-wallet.choosing-a-database",
+   "title": "Choosing a database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Payment data is small in volume (tens of writes a second) but critical. The deciding factors:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Proven reliability",
+          "strong": true
+         },
+         {
+          "text": " over many years in finance, with mature tooling for backups, auditing and monitoring."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "ACID transactions",
+          "strong": true
+         },
+         {
+          "text": " to update related rows atomically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A large pool of engineers and DBAs who know it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A traditional "
+      },
+      {
+       "text": "relational database",
+       "strong": true
+      },
+      {
+       "text": " wins easily. Payment systems are not the place for the newest, least proven datastore, however fast."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ledger-and-wallet.the-payment-tables",
+   "title": "The payment tables",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 205,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "payment_event",
+       "strong": true
+      },
+      {
+       "text": " (one per checkout):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Column"
+       }
+      ],
+      [
+       {
+        "text": "Notes"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "checkout_id"
+        }
+       ],
+       [
+        {
+         "text": "primary key"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "buyer_info"
+        }
+       ],
+       [
+        {
+         "text": "buyer reference"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "seller_info"
+        }
+       ],
+       [
+        {
+         "text": "sellers involved"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "payment_method_token"
+        }
+       ],
+       [
+        {
+         "text": "a token from the PSP, never a raw card number"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "is_payment_done"
+        }
+       ],
+       [
+        {
+         "text": "true once all orders succeed"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "payment_order",
+       "strong": true
+      },
+      {
+       "text": " (one per seller in the checkout):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Column"
+       }
+      ],
+      [
+       {
+        "text": "Notes"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "payment_order_id"
+        }
+       ],
+       [
+        {
+         "text": "primary key; idempotency key for the PSP"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "checkout_id"
+        }
+       ],
+       [
+        {
+         "text": "links to the event"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "buyer_account, seller_account"
+        }
+       ],
+       [
+        {
+         "text": "who pays, who is owed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "amount, currency"
+        }
+       ],
+       [
+        {
+         "text": "exact decimal and ISO currency code"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "payment_order_status"
+        }
+       ],
+       [
+        {
+         "text": "NOT_STARTED, EXECUTING, SUCCESS, FAILED"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "ledger_updated, wallet_updated"
+        }
+       ],
+       [
+        {
+         "text": "booleans"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "created_at, updated_at"
+        }
+       ],
+       [
+        {
+         "text": "timestamps"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "status",
+       "strong": true
+      },
+      {
+       "text": " is a small "
+      },
+      {
+       "text": "state machine",
+       "strong": true
+      },
+      {
+       "text": ": an order starts as NOT_STARTED, moves to EXECUTING when sent to the PSP, then to SUCCESS or FAILED. Only valid transitions are allowed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "ledger_updated",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "wallet_updated",
+       "strong": true
+      },
+      {
+       "text": " flags record whether those follow-up steps happened. If the service crashes after the PSP reports success but before the wallet is updated, a recovery job finds orders with SUCCESS and "
+      },
+      {
+       "text": "wallet_updated = false",
+       "code": true
+      },
+      {
+       "text": " and finishes the work. Every step is idempotent, so redoing it is safe."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the payment_order table have ledger_updated and wallet_updated flags?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "For display in the user interface"
+       }
+      ],
+      [
+       {
+        "text": "So that if the service fails after a successful charge, recovery can find orders whose follow-up steps haven't completed and finish them idempotently"
+       }
+      ],
+      [
+       {
+        "text": "Because the PSP requires them"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The flags make partial progress visible and recoverable."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ledger-and-wallet.the-wallet",
+   "title": "The wallet",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "wallet service",
+       "strong": true
+      },
+      {
+       "text": " keeps the "
+      },
+      {
+       "text": "current balance",
+       "strong": true
+      },
+      {
+       "text": " of each seller (and possibly buyers' store credit): how much the marketplace owes them. On a successful pay-in, the seller's balance increases by their share (minus fees); on pay-out, it decreases."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A wallet answers \"what is the balance now?\" quickly. But a balance alone can't explain "
+      },
+      {
+       "text": "how",
+       "strong": true
+      },
+      {
+       "text": " it got there. That's the ledger's job."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ledger-and-wallet.the-ledger-double-entry-bookkeeping",
+   "title": "The ledger: double-entry bookkeeping",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 193,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Accountants solved the problem of keeping trustworthy money records centuries ago with "
+      },
+      {
+       "text": "double-entry bookkeeping",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Every movement of money is recorded as "
+         },
+         {
+          "text": "two entries",
+          "strong": true
+         },
+         {
+          "text": " of equal amount: a "
+         },
+         {
+          "text": "debit",
+          "strong": true
+         },
+         {
+          "text": " to one account and a "
+         },
+         {
+          "text": "credit",
+          "strong": true
+         },
+         {
+          "text": " to another."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For every transaction, "
+         },
+         {
+          "text": "debits equal credits",
+          "strong": true
+         },
+         {
+          "text": ", so the sum across all accounts is always "
+         },
+         {
+          "text": "zero",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the totals ever don't balance, something is wrong, and you know immediately."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A buyer pays €84.50 for two sellers' items, with a 10 % marketplace fee:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Entry"
+       }
+      ],
+      [
+       {
+        "text": "Account"
+       }
+      ],
+      [
+       {
+        "text": "Debit"
+       }
+      ],
+      [
+       {
+        "text": "Credit"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "Buyer card funds (via PSP)"
+        }
+       ],
+       [],
+       [
+        {
+         "text": "€84.50"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "Marketplace funds held"
+        }
+       ],
+       [
+        {
+         "text": "€84.50"
+        }
+       ],
+       []
+      ],
+      [
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "Marketplace funds held"
+        }
+       ],
+       [],
+       [
+        {
+         "text": "€34.20"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "Seller s-1188 payable"
+        }
+       ],
+       [
+        {
+         "text": "€34.20"
+        }
+       ],
+       []
+      ],
+      [
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "Marketplace funds held"
+        }
+       ],
+       [],
+       [
+        {
+         "text": "€41.85"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "Seller s-5021 payable"
+        }
+       ],
+       [
+        {
+         "text": "€41.85"
+        }
+       ],
+       []
+      ],
+      [
+       [
+        {
+         "text": "4"
+        }
+       ],
+       [
+        {
+         "text": "Marketplace funds held"
+        }
+       ],
+       [],
+       [
+        {
+         "text": "€8.45"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4"
+        }
+       ],
+       [
+        {
+         "text": "Marketplace fee revenue"
+        }
+       ],
+       [
+        {
+         "text": "€8.45"
+        }
+       ],
+       []
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each numbered transaction balances (€38.00 × 0.9 = €34.20; €46.50 × 0.9 = €41.85; fees €3.80 + €4.65 = €8.45), and the held-funds account returns to zero once the money is allocated."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(Which side is \"debit\" depends on account type in real accounting; what matters for system design is the invariant that each transaction's entries sum to zero.)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ledger-and-wallet.ledger-properties",
+   "title": "Ledger properties",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 215,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Append-only and immutable.",
+          "strong": true
+         },
+         {
+          "text": " Entries are never updated or deleted. A mistake is corrected with a "
+         },
+         {
+          "text": "reversing entry",
+          "strong": true
+         },
+         {
+          "text": " plus a correct one, so history stays complete. This is event sourcing (Lesson 5.2.4) applied to money."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Auditable.",
+          "strong": true
+         },
+         {
+          "text": " Any balance can be recomputed from the entries; auditors can trace every cent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Checked continuously.",
+          "strong": true
+         },
+         {
+          "text": " A job verifies that each transaction balances and that wallet balances equal the ledger's computed balances (Lesson 6.7.4)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A successful payment order triggers the wallet service to update seller balances and the ledger service to append balanced debit and credit entries. A verification job recomputes balances from the ledger and compares them with the wallet.",
+     "caption": "Wallet for current balances; ledger for the balanced, immutable history.",
+     "nodes": [
+      {
+       "id": "ps",
+       "label": "Payment service",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "po",
+       "label": "payment_order",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "status, flags"
+      },
+      {
+       "id": "w",
+       "label": "Wallet service",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "current balances"
+      },
+      {
+       "id": "l",
+       "label": "Ledger service",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "append-only debits and credits"
+      },
+      {
+       "id": "v",
+       "label": "Verification job",
+       "kind": "service",
+       "row": 1,
+       "col": 3,
+       "note": "ledger vs wallet"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ps",
+       "to": "po"
+      },
+      {
+       "from": "ps",
+       "to": "w"
+      },
+      {
+       "from": "ps",
+       "to": "l"
+      },
+      {
+       "from": "l",
+       "to": "v",
+       "style": "dashed"
+      },
+      {
+       "from": "w",
+       "to": "v",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Wallet and ledger",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A wallet gives instant current balances but can't explain them and can drift if a bug updates it wrongly. An append-only double-entry ledger explains every cent and catches errors because entries must balance, but computing a balance from it means summing entries. Keep both, and reconcile them."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A seller was credited €20 too much because of a bug. How should the ledger be corrected, and why not just edit the entry?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Append a reversing entry that debits the seller's payable account and credits the original account by €20 (or reverse the whole wrong transaction and post a corrected one), with a reference explaining the correction. The original entry stays unchanged because the ledger is append-only and immutable: editing history would destroy the audit trail, hide how balances evolved and make reconciliation with external records unreliable. The wallet balance is then adjusted to match."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ledger-and-wallet.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use a proven relational database for payments: ACID, mature tooling, well understood."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "payment_event (per checkout) and payment_order (per seller) tables; orders follow a NOT_STARTED → EXECUTING → SUCCESS or FAILED state machine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "ledger_updated and wallet_updated flags let recovery finish interrupted follow-up steps idempotently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The wallet holds current balances; the ledger is an append-only double-entry record where every transaction's debits equal its credits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Correct ledger mistakes with reversing entries, never edits; regularly check the wallet against the ledger."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ledger-and-wallet.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 11 · The data model for payment service"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

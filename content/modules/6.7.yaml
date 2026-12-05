@@ -1,0 +1,103 @@
+summary: |
+  **Scope and pay-in:** a marketplace collects from buyers (pay-in) and pays sellers (pay-out); ~20 transactions/s, so correctness dominates. A checkout is a payment event with one payment order per seller; the payment service runs risk checks, the executor calls the PSP, which uses card schemes and banks. Money as exact decimals, never floats; payment order IDs as idempotency keys.
+
+  **Records:** relational DB with payment_event and payment_order (NOT_STARTED → EXECUTING → SUCCESS/FAILED, wallet and ledger flags). Wallet holds balances; the ledger is append-only double-entry (debits = credits), corrected by reversing entries.
+
+  **PSP integration and pay-out:** hosted payment pages keep card data out of PCI scope; register with an idempotency key, get a token, trust the verified webhook. Pay-out on a schedule after a holding period, with KYC. Daily reconciliation of settlement files vs ledger and ledger vs wallet; classify mismatches.
+
+  **Reliability:** pending payments with polling and webhooks; async queues for side effects; durable state, retries with back-off, retry and dead-letter queues; exactly-once = retries + idempotency at API and PSP. Read from primaries; TLS, tokenisation, rate limits, fraud checks, least privilege.
+quiz:
+  - q: At about 20 payments a second, what should the design focus on?
+    options: [Sharding, Correctness: idempotency, failures and reconciliation, Image caching, GPU usage]
+    answer: 1
+    why: Volume is small; mistakes are costly.
+    lesson: 6.7.1
+  - q: Why are money amounts sent as strings?
+    options: [Shorter payloads, To avoid floating-point rounding errors, PSPs require it, For encryption]
+    answer: 1
+    why: Exact decimals prevent drift.
+    lesson: 6.7.1
+  - q: What property does a double-entry ledger guarantee?
+    options: [Fast reads, Every transaction's debits equal its credits, No storage cost, Automatic refunds]
+    answer: 1
+    why: Imbalances reveal errors immediately.
+    lesson: 6.7.2
+  - q: How are ledger mistakes corrected?
+    options: [Edit the entry, Append reversing and correcting entries, Delete the row, Ignore them]
+    answer: 1
+    why: The ledger is immutable for auditability.
+    lesson: 6.7.2
+  - q: Why use a PSP-hosted payment page?
+    options: [It's faster, Card data never touches the merchant's servers, reducing PCI scope, It's free, It removes webhooks]
+    answer: 1
+    why: Handling card numbers brings heavy compliance.
+    lesson: 6.7.3
+  - q: What does reconciliation compare externally?
+    options: [Logs with metrics, The PSP's settlement file with the ledger, Two replicas, Client caches]
+    answer: 1
+    why: Independent records reveal lost messages.
+    lesson: 6.7.4
+  - q: How is a payment pending bank authentication handled?
+    options: [Block the request, PSP reports pending; client polls; webhook confirms later, Reject it, Retry immediately]
+    answer: 1
+    why: Long waits are handled asynchronously.
+    lesson: 6.7.5
+  - q: Which errors should be retried automatically?
+    options: [Card declined, Transient errors such as timeouts and 503s, Invalid card number, Fraud blocks]
+    answer: 1
+    why: Permanent errors won't change on retry.
+    lesson: 6.7.6
+  - q: Exactly-once payment effect combines which two properties?
+    options: [Encryption and compression, At-least-once delivery and at-most-once effect via idempotency, Sharding and caching, Polling and push]
+    answer: 1
+    why: Retries ensure delivery; idempotency prevents duplicates.
+    lesson: 6.7.6
+  - q: Why read payment status from the primary database?
+    options: [It's cheaper, Replicas may lag and cause wrong decisions like duplicate retries, Replicas are encrypted, Primaries are faster for analytics]
+    answer: 1
+    why: Stale reads can move money incorrectly.
+    lesson: 6.7.7
+exercise:
+  title: Design a marketplace payment system
+  problem: |
+    Design the payment backend for an online marketplace with 1.7 million orders a day. Buyers pay at checkout for baskets containing items from several sellers; sellers are paid weekly. Buyers must never be charged twice, no payment may be lost, and the books must always balance.
+  steps:
+    - title: Scope and pay-in
+      prompt: |
+        Define requirements, estimate load and describe the pay-in flow and APIs.
+      model: |
+        Pay-in, pay-out, reliability, reconciliation, security. ~**20 TPS**: correctness matters, not scale. Checkout → **payment event** with one **payment order per seller** → risk check → executor → **PSP** → card schemes; success → wallet and ledger. `POST /v1/payments` (amounts as strings, payment_order_id as idempotency key), `GET /v1/payments/{id}`.
+    - title: Data, wallet and ledger
+      prompt: |
+        How are payments and balances recorded?
+      model: |
+        Relational DB: payment_event, payment_order (state machine, wallet_updated, ledger_updated). **Wallet** for balances; **double-entry ledger**, append-only, debits = credits, corrections by reversing entries.
+    - title: PSP integration and pay-out
+      prompt: |
+        How do card payments reach the PSP, and how are sellers paid?
+      model: |
+        **Hosted payment page**: register with idempotency key → token → PSP form → redirect + **verified webhook** (authoritative, idempotent). Pay-out on schedule after a **holding period**, idempotent pay-out orders via a provider, KYC and sanctions checks.
+    - title: Reconciliation and delays
+      prompt: |
+        How do you detect discrepancies and handle slow payments?
+      model: |
+        Daily **settlement file vs ledger**, ledger vs wallet; classify mismatches (auto-fix, finance queue, investigate). Pending payments: client polls, webhook confirms, timeouts check PSP status. **Async queues** for side effects.
+    - title: Failures and exactly-once
+      prompt: |
+        How do you guarantee no double charges despite failures?
+      model: |
+        Durable state before acting; recovery for stuck EXECUTING orders; retry transient errors with **exponential back-off + jitter**; **retry and dead-letter queues**. Exactly-once = retries + **idempotency keys** (unique constraint at API; payment order ID at PSP).
+    - title: Consistency and security
+      prompt: |
+        How do you keep data consistent and secure?
+      model: |
+        Exactly-once internally; idempotency, webhooks, polling and reconciliation with the PSP; read from **primary** or consensus DB. TLS, signed webhooks, **tokenisation**, encryption at rest, rate limiting, fraud checks, least privilege, audit logs, compliance.
+  rubric:
+    - Recognises correctness over throughput and models events and per-seller payment orders
+    - Represents money exactly and uses payment order IDs as idempotency keys
+    - Designs payment tables with a state machine and recovery flags
+    - Explains wallet versus double-entry ledger and immutable corrections
+    - Uses hosted payment pages, tokens and verified webhooks, and designs pay-out
+    - Includes daily reconciliation with mismatch classification
+    - Handles delays, retries, dead-letter queues and exactly-once charging
+    - Addresses replica consistency and payment security

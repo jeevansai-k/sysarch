@@ -3520,9 +3520,58 @@
    "title": "Payment system",
    "refs": "SDI-2 ch. 11, pp. 315–340",
    "order": 39,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope and pay-in:",
+       "strong": true
+      },
+      {
+       "text": " a marketplace collects from buyers (pay-in) and pays sellers (pay-out); ~20 transactions/s, so correctness dominates. A checkout is a payment event with one payment order per seller; the payment service runs risk checks, the executor calls the PSP, which uses card schemes and banks. Money as exact decimals, never floats; payment order IDs as idempotency keys."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Records:",
+       "strong": true
+      },
+      {
+       "text": " relational DB with payment_event and payment_order (NOT_STARTED → EXECUTING → SUCCESS/FAILED, wallet and ledger flags). Wallet holds balances; the ledger is append-only double-entry (debits = credits), corrected by reversing entries."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "PSP integration and pay-out:",
+       "strong": true
+      },
+      {
+       "text": " hosted payment pages keep card data out of PCI scope; register with an idempotency key, get a token, trust the verified webhook. Pay-out on a schedule after a holding period, with KYC. Daily reconciliation of settlement files vs ledger and ledger vs wallet; classify mismatches."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reliability:",
+       "strong": true
+      },
+      {
+       "text": " pending payments with polling and webhooks; async queues for side effects; durable state, retries with back-off, retry and dead-letter queues; exactly-once = retries + idempotency at API and PSP. Read from primaries; TLS, tokenisation, rate limits, fraud checks, least privilege."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-pay-in-flow-and-payment-service",
     "ledger-and-wallet",

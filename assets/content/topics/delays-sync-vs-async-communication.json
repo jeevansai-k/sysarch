@@ -4,13 +4,708 @@
  "track": "part-6",
  "module": "payment-system",
  "title": "Delays, sync vs async communication",
- "summary": "",
+ "summary": "Some payments take seconds, others minutes or days, because of fraud reviews, extra bank authentication or slow banks. The PSP reports them as pending and confirms later by webhook, while the client shows a pending state and polls. Inside the system, synchronous calls chain failures and latency together, so side effects such as wallet, ledger, notifications and analytics flow through message queues.",
  "core": false,
  "order": 244,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 744,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "reconciliation",
+  "messaging-models-topics-partitions-consumer-groups"
+ ],
+ "sections": [
+  {
+   "id": "delays-sync-vs-async-communication.overview",
+   "title": "Delays, sync vs async communication",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In a perfect world, a payment request returns \"approved\" in half a second. In practice, some payments take much longer, and the system's internal communication must cope with that."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delays-sync-vs-async-communication.why-payments-can-be-slow",
+   "title": "Why payments can be slow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fraud and risk review.",
+          "strong": true
+         },
+         {
+          "text": " The PSP's risk engine flags an unusual transaction for manual review, which can take hours."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Strong customer authentication.",
+          "strong": true
+         },
+         {
+          "text": " The buyer's bank requires extra verification, such as a one-time code or an approval in the banking app (for example 3-D Secure). The buyer may take minutes, or abandon it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Slow payment methods.",
+          "strong": true
+         },
+         {
+          "text": " Bank transfers and some local payment methods settle over hours or days."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delays-sync-vs-async-communication.handling-delays",
+   "title": "Handling delays",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 150,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The PSP doesn't keep the request open while it waits. Instead:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The PSP responds with "
+         },
+         {
+          "text": "pending",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The payment service records the order as pending (still in the EXECUTING state, Lesson 6.7.2) and returns that to the client."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client shows a "
+         },
+         {
+          "text": "\"payment processing\"",
+          "strong": true
+         },
+         {
+          "text": " page and "
+         },
+         {
+          "text": "polls",
+          "strong": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "GET /v1/payments/{id}",
+          "code": true
+         },
+         {
+          "text": " every few seconds (or receives a push)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the PSP finishes, it notifies the payment service by "
+         },
+         {
+          "text": "webhook",
+          "strong": true
+         },
+         {
+          "text": ". The service updates the order, wallet and ledger, and the client's next poll sees the final status."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If no result arrives within a time limit, the payment service queries the PSP's status API and eventually treats the payment as failed, cancelling the order and notifying the buyer."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A bank requires the buyer to approve a payment in their banking app, which takes two minutes. How does the system handle it?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The payment service blocks the HTTP request for two minutes"
+       }
+      ],
+      [
+       {
+        "text": "The PSP reports pending, the client shows a processing page and polls, and the PSP's webhook later delivers the final status to the payment service"
+       }
+      ],
+      [
+       {
+        "text": "The payment is rejected automatically"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Long waits are handled asynchronously with pending states and webhooks."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delays-sync-vs-async-communication.synchronous-communication-between-services",
+   "title": "Synchronous communication between services",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Inside the marketplace, services call each other. With "
+      },
+      {
+       "text": "synchronous",
+       "strong": true
+      },
+      {
+       "text": " calls (HTTP or RPC), the caller waits for the response:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "checkout → payment service → payment executor → PSP\n                           → wallet service\n                           → ledger service\n                           → notification service\n                           → analytics"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Easy to understand for small systems, but problems grow:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency adds up.",
+          "strong": true
+         },
+         {
+          "text": " The user waits for the slowest call in the chain."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Poor failure isolation.",
+          "strong": true
+         },
+         {
+          "text": " If the notification service is down, the whole payment request fails, even though the money moved fine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tight coupling.",
+          "strong": true
+         },
+         {
+          "text": " The payment service must know every downstream service and change when new ones are added."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hard to absorb spikes.",
+          "strong": true
+         },
+         {
+          "text": " A sale event overloads every service in the chain at once."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delays-sync-vs-async-communication.asynchronous-communication",
+   "title": "Asynchronous communication",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 318,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With "
+      },
+      {
+       "text": "message queues",
+       "strong": true
+      },
+      {
+       "text": " (Module 5.4), services publish events and others consume them in their own time:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Single receiver",
+          "strong": true
+         },
+         {
+          "text": ": a queue where each message is processed by "
+         },
+         {
+          "text": "one",
+          "strong": true
+         },
+         {
+          "text": " consumer and then removed. Good for work distribution, such as payment executor jobs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Multiple receivers",
+          "strong": true
+         },
+         {
+          "text": ": a log-based system such as Kafka where "
+         },
+         {
+          "text": "many",
+          "strong": true
+         },
+         {
+          "text": " consumer groups each read every message (Lesson 5.4.2). Good for events like \"payment succeeded\" that matter to several services."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A good split for the payment system:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Synchronous",
+          "strong": true
+         },
+         {
+          "text": " where the user needs the answer now and only one step is involved: the client calling the payment service; the payment service registering with the PSP."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asynchronous",
+          "strong": true
+         },
+         {
+          "text": " for everything that follows a successful payment: wallet update, ledger entries, order fulfilment, seller notifications, analytics, fraud model updates. The payment service publishes "
+         },
+         {
+          "text": "PaymentSucceeded",
+          "code": true
+         },
+         {
+          "text": "; each consumer reacts independently and retries on its own."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The payment service publishes payment-succeeded events to a message log. Separate consumer groups for the wallet, ledger, order fulfilment, notifications and analytics each read the events independently and retry on failure.",
+     "caption": "One event, many independent consumers.",
+     "nodes": [
+      {
+       "id": "ps",
+       "label": "Payment service",
+       "kind": "service",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "k",
+       "label": "PaymentSucceeded events",
+       "kind": "queue",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "w",
+       "label": "Wallet",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "l",
+       "label": "Ledger",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "f",
+       "label": "Order fulfilment",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "n",
+       "label": "Notifications",
+       "kind": "service",
+       "row": 3,
+       "col": 2
+      },
+      {
+       "id": "a",
+       "label": "Analytics",
+       "kind": "service",
+       "row": 4,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "ps",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "w"
+      },
+      {
+       "from": "k",
+       "to": "l"
+      },
+      {
+       "from": "k",
+       "to": "f"
+      },
+      {
+       "from": "k",
+       "to": "n"
+      },
+      {
+       "from": "k",
+       "to": "a"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Asynchronous designs bring their own needs: consumers must be "
+      },
+      {
+       "text": "idempotent",
+       "strong": true
+      },
+      {
+       "text": " (messages can be delivered twice), events need clear "
+      },
+      {
+       "text": "schemas",
+       "strong": true
+      },
+      {
+       "text": ", and the system needs "
+      },
+      {
+       "text": "monitoring",
+       "strong": true
+      },
+      {
+       "text": " of queue lag so a stuck consumer is noticed. Lesson 6.7.6 covers the failure handling."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Sync vs async between services",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Synchronous calls are simple and give immediate answers, but chain latency and failures together and couple services tightly. Asynchronous messaging isolates failures, absorbs spikes and lets services evolve independently, but adds eventual consistency, duplicate handling and more infrastructure to operate."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The notification service is down for 20 minutes during a sale. Compare what buyers experience with synchronous calls versus an asynchronous design."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With synchronous calls from the payment service to notifications, every payment request in that window fails or times out, even though charging the card worked, causing errors, retries and confused buyers. With an asynchronous design, the payment service publishes PaymentSucceeded events and returns success immediately; wallet, ledger and fulfilment consumers proceed normally, and the notification consumer catches up on the queued events when it recovers, so buyers just receive their confirmation emails a little late."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delays-sync-vs-async-communication.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Payments can be delayed by risk reviews, extra bank authentication and slow methods; the PSP returns pending and confirms later by webhook."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients show a processing state and poll; the payment service times out and checks the PSP's status for stuck payments."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Synchronous chains add latency, spread failures and couple services tightly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use asynchronous messaging for post-payment side effects: single-receiver queues for work, multi-receiver logs for events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Async consumers must be idempotent, and queue lag must be monitored."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delays-sync-vs-async-communication.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 11 · Communication among internal services; Asynchronous communication"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

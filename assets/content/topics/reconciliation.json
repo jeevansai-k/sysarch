@@ -4,13 +4,625 @@
  "track": "part-6",
  "module": "payment-system",
  "title": "Reconciliation",
- "summary": "",
+ "summary": "Messages between the marketplace and its providers can be lost or duplicated, so the books must be checked against independent records. Every day, compare the PSP's settlement file with the ledger, and the ledger with the wallet. Sort mismatches into ones that can be fixed automatically, ones finance staff must fix, and unexplained ones to investigate.",
  "core": true,
  "order": 243,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 740,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "pay-out-flow-and-hosted-payment-pages",
+  "trust-but-verify-auditing"
+ ],
+ "sections": [
+  {
+   "id": "reconciliation.overview",
+   "title": "Reconciliation",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 55,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Even with careful idempotency and retries, a payment system talks to external parties over unreliable networks. A webhook can be lost. A PSP can process a refund the marketplace never recorded. A bug can update a wallet twice. "
+      },
+      {
+       "text": "Reconciliation",
+       "strong": true
+      },
+      {
+       "text": " is the safety net: regularly comparing independent records and fixing differences. In finance, it's not optional."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reconciliation.what-gets-compared",
+   "title": "What gets compared",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "External reconciliation: PSP vs ledger.",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each day, the PSP sends a "
+      },
+      {
+       "text": "settlement file",
+       "strong": true
+      },
+      {
+       "text": " (or makes a report available) listing every transaction it processed: payments, refunds, chargebacks, fees, and the net amount it will pay into the marketplace's bank account."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The reconciliation job matches each line against the marketplace's "
+      },
+      {
+       "text": "ledger",
+       "strong": true
+      },
+      {
+       "text": " by reference (payment order ID, PSP transaction ID) and checks amounts, currencies and statuses."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Internal reconciliation.",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ledger vs wallet",
+          "strong": true
+         },
+         {
+          "text": ": recompute each account's balance from ledger entries and compare it with the wallet."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Payment orders vs ledger",
+          "strong": true
+         },
+         {
+          "text": ": every order marked SUCCESS should have balanced ledger entries; every ledger movement should trace back to an order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bank statements",
+          "strong": true
+         },
+         {
+          "text": ": the money the PSP actually deposited should match the settlement file's net amount."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This is the \"trust, but verify\" principle (Lesson 5.3.7) applied to money: independent records checked end to end."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What does external reconciliation compare?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Two copies of the same database table"
+       }
+      ],
+      [
+       {
+        "text": "The PSP's settlement records with the marketplace's ledger, transaction by transaction"
+       }
+      ],
+      [
+       {
+        "text": "Server logs with CDN logs"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Independent external records reveal lost messages and mismatches."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reconciliation.an-example",
+   "title": "An example",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The settlement file for 5 December shows 41,207 transactions. The ledger has 41,205 for that day."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Mismatch"
+       }
+      ],
+      [
+       {
+        "text": "Likely cause"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Payment po-7d41a9-2 in PSP file, status succeeded; ledger has no entry, order still EXECUTING"
+        }
+       ],
+       [
+        {
+         "text": "The success webhook was lost"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Refund r-0931 in PSP file; no refund in ledger"
+        }
+       ],
+       [
+        {
+         "text": "A refund issued directly in the PSP dashboard by support"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Payment po-55c1-1 amount €46.50 in ledger, €45.60 in PSP file"
+        }
+       ],
+       [
+        {
+         "text": "Currency or data entry error, or a partial capture"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reconciliation.classifying-mismatches",
+   "title": "Classifying mismatches",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 145,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Not every difference needs a human. Sort them into three groups:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Classifiable and automatable.",
+          "strong": true
+         },
+         {
+          "text": " The cause is known and the fix is safe to automate. Example: the PSP shows success, the order is EXECUTING and the amounts match → mark it SUCCESS, update wallet and ledger (idempotently), log the correction."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Classifiable but needs a person.",
+          "strong": true
+         },
+         {
+          "text": " The cause is understood, but fixing it involves judgement or money decisions. Example: a refund issued outside the system → finance staff confirm and post the ledger entries. These go to a "
+         },
+         {
+          "text": "work queue",
+          "strong": true
+         },
+         {
+          "text": " for the finance or operations team."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unclassifiable.",
+          "strong": true
+         },
+         {
+          "text": " Nobody knows why yet. Example: amounts differ for no recognisable reason. These go to an "
+         },
+         {
+          "text": "investigation queue",
+          "strong": true
+         },
+         {
+          "text": " for engineers and finance specialists. Each investigated case may lead to a new rule, moving similar future cases into group 1 or 2."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Over time, the automatable share grows and the manual queues shrink."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A daily reconciliation job reads the PSP settlement file and the ledger, matches transactions, and routes mismatches: automatable ones to an automatic fixer, classifiable ones needing judgement to a finance work queue, and unclassifiable ones to an investigation queue.",
+     "caption": "Match records daily; fix the known, queue the rest.",
+     "nodes": [
+      {
+       "id": "sf",
+       "label": "PSP settlement file",
+       "kind": "external",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "led",
+       "label": "Ledger",
+       "kind": "db",
+       "row": 2,
+       "col": 0
+      },
+      {
+       "id": "rj",
+       "label": "Reconciliation job",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "auto",
+       "label": "Automatic fixes",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "fin",
+       "label": "Finance work queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "inv",
+       "label": "Investigation queue",
+       "kind": "queue",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "sf",
+       "to": "rj"
+      },
+      {
+       "from": "led",
+       "to": "rj"
+      },
+      {
+       "from": "rj",
+       "to": "auto"
+      },
+      {
+       "from": "rj",
+       "to": "fin"
+      },
+      {
+       "from": "rj",
+       "to": "inv"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reconciliation.practicalities",
+   "title": "Practicalities",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 241,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Timing differences.",
+          "strong": true
+         },
+         {
+          "text": " A payment made at 23:59 may appear in the next day's settlement. Match across a window of days, and treat \"not yet settled\" separately from \"missing\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fees and currency conversion.",
+          "strong": true
+         },
+         {
+          "text": " Settlement files report net amounts after fees and sometimes in a different currency. Record fees and exchange rates in the ledger so they reconcile."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Idempotent fixes.",
+          "strong": true
+         },
+         {
+          "text": " Automatic corrections may run more than once; they must not double-apply."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitoring.",
+          "strong": true
+         },
+         {
+          "text": " Track the number and value of mismatches per day. A sudden jump usually signals a bug or an integration problem worth an alert."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Reconciliation is part of the design",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Interviewers expect payment designs to include reconciliation. Say what is compared (PSP settlement vs ledger, ledger vs wallet), how often, and how mismatches are classified and resolved. It shows you know that distributed systems with external parties will drift."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The daily reconciliation finds a payment that the PSP reports as succeeded, while the marketplace's payment order is still EXECUTING and no ledger entries exist. What probably happened, and how should it be handled?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Most likely the PSP's success webhook was lost or failed to process, so the payment service never learned of the success. This is a classifiable, automatable mismatch: if the amounts and references match, the reconciliation process marks the order SUCCESS, triggers the wallet update and ledger entries using the same idempotent operations as the normal flow, and logs the correction. It's also worth checking webhook processing for failures, since repeated cases indicate a bug."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reconciliation.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 64,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reconciliation regularly compares independent records to catch lost messages, duplicates and bugs; in payments it's mandatory."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "External: match the PSP's daily settlement file against the ledger; internal: ledger vs wallet, orders vs ledger, bank deposits vs settlement."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Classify mismatches: automatable fixes, classifiable cases for a finance queue, and unclassifiable cases for investigation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Handle timing differences, fees and currencies; make fixes idempotent; monitor mismatch rates."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "reconciliation.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 4,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 11 · Reconciliation"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

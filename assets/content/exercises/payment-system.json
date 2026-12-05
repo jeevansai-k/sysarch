@@ -1,0 +1,306 @@
+{
+ "id": "payment-system-exercise",
+ "kind": "design",
+ "title": "Design a marketplace payment system",
+ "order": 39,
+ "module": "payment-system",
+ "relatedTopics": [
+  "scope-pay-in-flow-and-payment-service",
+  "ledger-and-wallet",
+  "pay-out-flow-and-hosted-payment-pages",
+  "reconciliation",
+  "delays-sync-vs-async-communication",
+  "failures-retries-idempotency-exactly-once",
+  "consistency-and-security"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design the payment backend for an online marketplace with 1.7 million orders a day. Buyers pay at checkout for baskets containing items from several sellers; sellers are paid weekly. Buyers must never be charged twice, no payment may be lost, and the books must always balance."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "payment-system-exercise.step-1",
+   "title": "Scope and pay-in",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Define requirements, estimate load and describe the pay-in flow and APIs."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pay-in, pay-out, reliability, reconciliation, security. ~"
+      },
+      {
+       "text": "20 TPS",
+       "strong": true
+      },
+      {
+       "text": ": correctness matters, not scale. Checkout → "
+      },
+      {
+       "text": "payment event",
+       "strong": true
+      },
+      {
+       "text": " with one "
+      },
+      {
+       "text": "payment order per seller",
+       "strong": true
+      },
+      {
+       "text": " → risk check → executor → "
+      },
+      {
+       "text": "PSP",
+       "strong": true
+      },
+      {
+       "text": " → card schemes; success → wallet and ledger. "
+      },
+      {
+       "text": "POST /v1/payments",
+       "code": true
+      },
+      {
+       "text": " (amounts as strings, payment_order_id as idempotency key), "
+      },
+      {
+       "text": "GET /v1/payments/{id}",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "payment-system-exercise.step-2",
+   "title": "Data, wallet and ledger",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How are payments and balances recorded?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Relational DB: payment_event, payment_order (state machine, wallet_updated, ledger_updated). "
+      },
+      {
+       "text": "Wallet",
+       "strong": true
+      },
+      {
+       "text": " for balances; "
+      },
+      {
+       "text": "double-entry ledger",
+       "strong": true
+      },
+      {
+       "text": ", append-only, debits = credits, corrections by reversing entries."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "payment-system-exercise.step-3",
+   "title": "PSP integration and pay-out",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do card payments reach the PSP, and how are sellers paid?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hosted payment page",
+       "strong": true
+      },
+      {
+       "text": ": register with idempotency key → token → PSP form → redirect + "
+      },
+      {
+       "text": "verified webhook",
+       "strong": true
+      },
+      {
+       "text": " (authoritative, idempotent). Pay-out on schedule after a "
+      },
+      {
+       "text": "holding period",
+       "strong": true
+      },
+      {
+       "text": ", idempotent pay-out orders via a provider, KYC and sanctions checks."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "payment-system-exercise.step-4",
+   "title": "Reconciliation and delays",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you detect discrepancies and handle slow payments?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Daily "
+      },
+      {
+       "text": "settlement file vs ledger",
+       "strong": true
+      },
+      {
+       "text": ", ledger vs wallet; classify mismatches (auto-fix, finance queue, investigate). Pending payments: client polls, webhook confirms, timeouts check PSP status. "
+      },
+      {
+       "text": "Async queues",
+       "strong": true
+      },
+      {
+       "text": " for side effects."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "payment-system-exercise.step-5",
+   "title": "Failures and exactly-once",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you guarantee no double charges despite failures?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Durable state before acting; recovery for stuck EXECUTING orders; retry transient errors with "
+      },
+      {
+       "text": "exponential back-off + jitter",
+       "strong": true
+      },
+      {
+       "text": "; "
+      },
+      {
+       "text": "retry and dead-letter queues",
+       "strong": true
+      },
+      {
+       "text": ". Exactly-once = retries + "
+      },
+      {
+       "text": "idempotency keys",
+       "strong": true
+      },
+      {
+       "text": " (unique constraint at API; payment order ID at PSP)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "payment-system-exercise.step-6",
+   "title": "Consistency and security",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you keep data consistent and secure?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Exactly-once internally; idempotency, webhooks, polling and reconciliation with the PSP; read from "
+      },
+      {
+       "text": "primary",
+       "strong": true
+      },
+      {
+       "text": " or consensus DB. TLS, signed webhooks, "
+      },
+      {
+       "text": "tokenisation",
+       "strong": true
+      },
+      {
+       "text": ", encryption at rest, rate limiting, fraud checks, least privilege, audit logs, compliance."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Recognises correctness over throughput and models events and per-seller payment orders",
+  "Represents money exactly and uses payment order IDs as idempotency keys",
+  "Designs payment tables with a state machine and recovery flags",
+  "Explains wallet versus double-entry ledger and immutable corrections",
+  "Uses hosted payment pages, tokens and verified webhooks, and designs pay-out",
+  "Includes daily reconciliation with mismatch classification",
+  "Handles delays, retries, dead-letter queues and exactly-once charging",
+  "Addresses replica consistency and payment security"
+ ]
+}

@@ -4,13 +4,875 @@
  "track": "part-6",
  "module": "payment-system",
  "title": "Consistency and security",
- "summary": "",
+ "summary": "Payment data is spread across internal services, external providers and database replicas, so keep it consistent with idempotent exactly-once processing internally, idempotency plus reconciliation with providers, and reads from primaries or consensus-replicated stores. Protect the system with TLS, encryption, tokenisation instead of card storage, rate limiting, fraud checks, strict access control and compliance.",
  "core": false,
  "order": 246,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 843,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "failures-retries-idempotency-exactly-once",
+  "replication-lag-reading-your-own-writes"
+ ],
+ "sections": [
+  {
+   "id": "consistency-and-security.overview",
+   "title": "Consistency and security",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This final lesson of the payment module asks two questions: how do all the copies of payment state stay consistent, and how is the system protected?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-and-security.where-inconsistency-can-creep-in",
+   "title": "Where inconsistency can creep in",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Payment state lives in several places at once:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Internal services",
+          "strong": true
+         },
+         {
+          "text": ": payment service, executor, wallet, ledger, each with its own data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Internal services and external providers",
+          "strong": true
+         },
+         {
+          "text": ": the marketplace's view of a payment versus the PSP's."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Database replicas",
+          "strong": true
+         },
+         {
+          "text": ": a primary and its replicas may briefly disagree."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-and-security.1-between-internal-services",
+   "title": "1. Between internal services",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 56,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Services exchange messages and may receive duplicates or crash mid-step. The tools from earlier lessons keep them consistent:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly-once processing",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 6.7.6): retries plus idempotency, so each message's effect happens once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Durable state machines and flags",
+          "strong": true
+         },
+         {
+          "text": ": partial progress is visible and resumable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Internal reconciliation",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 6.7.4): ledger vs wallet, orders vs ledger."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-and-security.2-with-external-providers",
+   "title": "2. With external providers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The PSP is outside our control and communicates over unreliable networks:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Idempotency keys",
+          "strong": true
+         },
+         {
+          "text": " on every request, so retries are safe."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Webhooks",
+          "strong": true
+         },
+         {
+          "text": " handled idempotently, plus "
+         },
+         {
+          "text": "status polling",
+          "strong": true
+         },
+         {
+          "text": " for payments stuck in pending."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reconciliation",
+          "strong": true
+         },
+         {
+          "text": " against settlement files, because some messages will always be lost."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The marketplace can never be perfectly in sync with the PSP at every instant, but it can guarantee it will "
+      },
+      {
+       "text": "converge",
+       "strong": true
+      },
+      {
+       "text": " and that differences are "
+      },
+      {
+       "text": "detected",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-and-security.3-database-replicas",
+   "title": "3. Database replicas",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With asynchronous replication (Lesson 3.1.4), a read from a replica can be stale: a payment just marked SUCCESS on the primary may still look EXECUTING on a replica. For payment decisions, that's dangerous (a stale read could trigger a duplicate charge attempt)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Options:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read and write payment state only from the primary.",
+          "strong": true
+         },
+         {
+          "text": " Replicas serve backups, reporting and analytics. Simple and effective at the modest volume of payments."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use a consensus-replicated database",
+          "strong": true
+         },
+         {
+          "text": " (for example one built on Raft, Lesson 3.6.11), where reads can be linearizable from any healthy node. More infrastructure, but strong consistency with high availability."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why should the payment service avoid reading payment status from asynchronous read replicas when deciding whether to retry a charge?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Replicas are always slower"
+       }
+      ],
+      [
+       {
+        "text": "A replica may lag and show an old status, leading the service to retry a payment that already succeeded"
+       }
+      ],
+      [
+       {
+        "text": "Replicas can't store payments"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Stale reads can drive incorrect, money-moving decisions."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-and-security.security",
+   "title": "Security",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 160,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Payment systems attract attackers. A typical threat list and the defences:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Threat"
+       }
+      ],
+      [
+       {
+        "text": "Defence"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Eavesdropping on requests"
+        }
+       ],
+       [
+        {
+         "text": "HTTPS/TLS everywhere, including between internal services"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Tampering with data in transit"
+        }
+       ],
+       [
+        {
+         "text": "TLS integrity protection; signed webhooks and requests"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Man-in-the-middle attacks"
+        }
+       ],
+       [
+        {
+         "text": "Certificate validation; certificate pinning in mobile apps"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Card data theft"
+        }
+       ],
+       [
+        {
+         "text": "Never store raw card numbers; use PSP-hosted pages and "
+        },
+        {
+         "text": "tokenisation",
+         "strong": true
+        },
+        {
+         "text": " (the PSP returns a token that represents the card)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Data loss"
+        }
+       ],
+       [
+        {
+         "text": "Replication across zones, regular backups and restore tests"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Denial of service"
+        }
+       ],
+       [
+        {
+         "text": "Rate limiting (Module 4.1), web application firewalls, CDN protection"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Fraud (stolen cards, account takeover)"
+        }
+       ],
+       [
+        {
+         "text": "Risk checks, address and card verification, behaviour analysis, 3-D Secure, velocity limits"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Insider misuse"
+        }
+       ],
+       [
+        {
+         "text": "Least-privilege access, separation of duties, audit logs of every access and change"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compliance",
+       "strong": true
+      },
+      {
+       "text": " is part of the design too: PCI DSS for card data (minimised by hosted pages), financial regulations for holding and paying out funds, data protection laws for buyer and seller information, and record-keeping requirements that the immutable ledger supports."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The payment system sits behind TLS, a web application firewall and rate limiting. Card data goes directly to the PSP, which returns tokens. Internal services communicate over TLS with least-privilege access and audit logs. Data is encrypted at rest and replicated across zones with backups.",
+     "caption": "Defence in depth around money and card data.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Buyers and sellers",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "edge",
+       "label": "WAF, rate limiting, TLS",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ps",
+       "label": "Payment services",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "least privilege, audit logs"
+      },
+      {
+       "id": "db",
+       "label": "Encrypted",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "backups"
+      },
+      {
+       "id": "psp",
+       "label": "PSP",
+       "kind": "external",
+       "row": 0,
+       "col": 2,
+       "note": "card data, tokens"
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "edge"
+      },
+      {
+       "from": "edge",
+       "to": "ps"
+      },
+      {
+       "from": "ps",
+       "to": "db"
+      },
+      {
+       "from": "c",
+       "to": "psp",
+       "label": "card details",
+       "style": "dashed"
+      },
+      {
+       "from": "ps",
+       "to": "psp",
+       "label": "tokens only"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-and-security.wrapping-up-the-payment-design",
+   "title": "Wrapping up the payment design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 274,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pay-in through a PSP with hosted pages; pay-out on a schedule after a holding period."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Relational storage: payment events and orders with state machines; wallet balances; an immutable "
+         },
+         {
+          "text": "double-entry ledger",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asynchronous",
+          "strong": true
+         },
+         {
+          "text": " side effects through queues; "
+         },
+         {
+          "text": "retry",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "dead-letter",
+          "strong": true
+         },
+         {
+          "text": " queues."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly-once",
+          "strong": true
+         },
+         {
+          "text": " charges through retries plus idempotency keys, internally and at the PSP."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reconciliation",
+          "strong": true
+         },
+         {
+          "text": " daily against settlement files and internally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistency",
+          "strong": true
+         },
+         {
+          "text": " through primaries or consensus storage; "
+         },
+         {
+          "text": "security",
+          "strong": true
+         },
+         {
+          "text": " and compliance throughout."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Extensions worth mentioning: "
+      },
+      {
+       "text": "multiple currencies",
+       "strong": true
+      },
+      {
+       "text": " (store amounts with currency, record exchange rates in the ledger), "
+      },
+      {
+       "text": "refunds and chargebacks",
+       "strong": true
+      },
+      {
+       "text": " (as reversing ledger entries and payout holds), "
+      },
+      {
+       "text": "multiple PSPs",
+       "strong": true
+      },
+      {
+       "text": " (routing and failover between providers), and "
+      },
+      {
+       "text": "risk scoring",
+       "strong": true
+      },
+      {
+       "text": " with machine learning."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Correctness first, then scale",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In payment interviews, spend most of the time on idempotency, failure handling, the ledger and reconciliation. Scaling to 20 transactions a second is easy; showing you never double charge and always know where every cent is, is what matters."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "List the measures that together keep a marketplace's payment records correct even when the PSP's webhook for a successful payment is lost and a service crashes during processing."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Payment orders have durable state (EXECUTING before the PSP call) so a recovery job finds stuck orders; it polls the PSP's status or retries with the same payment order ID as idempotency key, getting the original result without a second charge. Post-payment steps (wallet, ledger) are idempotent and tracked with flags, so they're completed exactly once. Messages that keep failing go to retry and dead-letter queues rather than being lost. Payment state is read from the primary, avoiding stale replica reads. Finally, daily reconciliation against the PSP settlement file and between ledger and wallet catches anything still missing and fixes it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-and-security.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistency issues arise between internal services, with external providers, and between database replicas."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Internally, rely on exactly-once processing, durable state and internal reconciliation; externally, on idempotency keys, webhooks plus polling, and settlement reconciliation."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read payment state from the primary, or use a consensus-replicated store, to avoid stale decisions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Secure with TLS, signing, tokenisation, encryption at rest, rate limiting, fraud checks, least privilege and audit logs, within regulatory compliance."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In interviews, put correctness (idempotency, ledger, reconciliation) ahead of scale."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consistency-and-security.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 11 · Consistency; Payment security; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

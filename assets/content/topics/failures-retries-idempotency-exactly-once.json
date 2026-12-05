@@ -4,13 +4,902 @@
  "track": "part-6",
  "module": "payment-system",
  "title": "Failures, retries, idempotency, exactly-once",
- "summary": "",
+ "summary": "Track every payment's state durably so failures can be detected and resumed. Retry transient failures with sensible strategies such as exponential back-off, route repeated failures to a retry queue and finally a dead-letter queue. Exactly-once payment equals at-least-once delivery through retries plus at-most-once effect through idempotency keys enforced by unique constraints, at the marketplace and at the PSP.",
  "core": true,
  "order": 245,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 861,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "delays-sync-vs-async-communication",
+  "delivery-semantics-and-advanced-features",
+  "end-to-end-correctness-and-exactly-once"
+ ],
+ "sections": [
+  {
+   "id": "failures-retries-idempotency-exactly-once.overview",
+   "title": "Failures, retries, idempotency, exactly-once",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Failures in payments are certain: networks drop, services crash, PSPs time out. The goal is that every payment ends in a "
+      },
+      {
+       "text": "known, correct state",
+       "strong": true
+      },
+      {
+       "text": ", and that no buyer is ever "
+      },
+      {
+       "text": "charged twice",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failures-retries-idempotency-exactly-once.tracking-payment-state",
+   "title": "Tracking payment state",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 107,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every payment order's state lives in the durable database (Lesson 6.7.2), and every change is written "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " acting on it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "NOT_STARTED → EXECUTING (about to call the PSP) → SUCCESS or FAILED."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Plus follow-up flags: wallet_updated, ledger_updated."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because the state is durable, a crashed process can be replaced and the work "
+      },
+      {
+       "text": "resumed",
+       "strong": true
+      },
+      {
+       "text": ": a recovery job finds orders stuck in EXECUTING for too long and asks the PSP what happened (or retries with the same idempotency key, below), and finds SUCCESS orders whose follow-ups aren't done."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Payment state changes are often written as "
+      },
+      {
+       "text": "append-only events",
+       "strong": true
+      },
+      {
+       "text": " too, giving an audit trail of exactly what happened when."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failures-retries-idempotency-exactly-once.retry-strategies",
+   "title": "Retry strategies",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 116,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some failures are "
+      },
+      {
+       "text": "transient",
+       "strong": true
+      },
+      {
+       "text": " (a timeout, a 503 from the PSP); retrying may succeed. Others are "
+      },
+      {
+       "text": "permanent",
+       "strong": true
+      },
+      {
+       "text": " (card declined, insufficient funds); retrying is pointless and annoying. Classify errors first, then retry only transient ones."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Strategy"
+       }
+      ],
+      [
+       {
+        "text": "Behaviour"
+       }
+      ],
+      [
+       {
+        "text": "Use"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Immediate retry"
+        }
+       ],
+       [
+        {
+         "text": "Retry at once"
+        }
+       ],
+       [
+        {
+         "text": "Rarely; may hit the same problem"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Fixed interval"
+        }
+       ],
+       [
+        {
+         "text": "Wait a constant time between tries"
+        }
+       ],
+       [
+        {
+         "text": "Simple background jobs"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Incremental"
+        }
+       ],
+       [
+        {
+         "text": "Wait longer each time, linearly"
+        }
+       ],
+       [
+        {
+         "text": "Moderate cases"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Exponential back-off",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Double the wait each time (1 s, 2 s, 4 s, 8 s…), with random "
+        },
+        {
+         "text": "jitter",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "The usual default for network calls"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Cancel"
+        }
+       ],
+       [
+        {
+         "text": "Stop and fail"
+        }
+       ],
+       [
+        {
+         "text": "Permanent errors, or too many attempts"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Jitter spreads retries out so thousands of clients don't retry in lockstep after an outage."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failures-retries-idempotency-exactly-once.retry-and-dead-letter-queues",
+   "title": "Retry and dead-letter queues",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 120,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In an asynchronous design (Lesson 6.7.5):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A consumer tries to process a message (for example, call the PSP or update the wallet)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On a "
+         },
+         {
+          "text": "transient",
+          "strong": true
+         },
+         {
+          "text": " failure, it puts the message on a "
+         },
+         {
+          "text": "retry queue",
+          "strong": true
+         },
+         {
+          "text": " with a delay and moves on."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A retry consumer tries again, following the back-off strategy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "After too many attempts, or on a non-retryable error, the message goes to a "
+         },
+         {
+          "text": "dead-letter queue (DLQ)",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Engineers or finance staff inspect the DLQ, fix the cause, and replay the messages."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nothing is silently dropped, and one failing message doesn't block the rest (Lesson 5.4.8 introduced the same pattern)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The payment executor processes a payment order. On success it records the result. On a retryable failure it sends the message to a retry queue, which feeds it back after a delay. After too many failures or a permanent error, the message goes to a dead-letter queue for investigation.",
+     "caption": "Retry transient failures with back-off; park the rest in a dead-letter queue.",
+     "nodes": [
+      {
+       "id": "in",
+       "label": "Payment orders",
+       "kind": "queue",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "ex",
+       "label": "Payment executor",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ok",
+       "label": "Success",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "record state"
+      },
+      {
+       "id": "rq",
+       "label": "Retry queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 2,
+       "note": "exponential back-off"
+      },
+      {
+       "id": "dlq",
+       "label": "Dead-letter queue",
+       "kind": "queue",
+       "row": 2,
+       "col": 2,
+       "note": "inspect and replay"
+      }
+     ],
+     "edges": [
+      {
+       "from": "in",
+       "to": "ex"
+      },
+      {
+       "from": "ex",
+       "to": "ok"
+      },
+      {
+       "from": "ex",
+       "to": "rq",
+       "label": "transient error"
+      },
+      {
+       "from": "rq",
+       "to": "ex",
+       "style": "dashed"
+      },
+      {
+       "from": "ex",
+       "to": "dlq",
+       "label": "permanent or too many tries"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which failure should NOT be retried automatically?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "A timeout calling the PSP"
+       }
+      ],
+      [
+       {
+        "text": "A card declined for insufficient funds"
+       }
+      ],
+      [
+       {
+        "text": "A 503 Service Unavailable from the PSP"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Permanent business errors won't change on retry; tell the buyer instead."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failures-retries-idempotency-exactly-once.exactly-once-payment",
+   "title": "Exactly-once payment",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 401,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The goal: a payment order is "
+      },
+      {
+       "text": "executed exactly once",
+       "strong": true
+      },
+      {
+       "text": ". No distributed system can guarantee a message is delivered exactly once, but we can guarantee its "
+      },
+      {
+       "text": "effect",
+       "strong": true
+      },
+      {
+       "text": " happens once by combining:"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At-least-once",
+       "strong": true
+      },
+      {
+       "text": ": retries ensure the request eventually gets through."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At-most-once",
+       "strong": true
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "idempotency",
+       "strong": true
+      },
+      {
+       "text": " ensures repeated requests have no extra effect."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Together: "
+      },
+      {
+       "text": "exactly-once effect",
+       "strong": true
+      },
+      {
+       "text": " (the same idea as Lessons 5.3.5 and 5.4.8)."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Idempotency at the marketplace"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client sends an "
+         },
+         {
+          "text": "idempotency key",
+          "strong": true
+         },
+         {
+          "text": " (for example in an "
+         },
+         {
+          "text": "Idempotency-Key",
+          "code": true
+         },
+         {
+          "text": " header) with "
+         },
+         {
+          "text": "POST /v1/payments",
+          "code": true
+         },
+         {
+          "text": ": typically the checkout ID, generated when checkout started."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The payment service stores it with a "
+         },
+         {
+          "text": "unique constraint",
+          "strong": true
+         },
+         {
+          "text": ". A repeated request with the same key fails the insert, and the service returns the "
+         },
+         {
+          "text": "original",
+          "strong": true
+         },
+         {
+          "text": " response instead of processing again."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Concurrent duplicates are handled by the database: only one insert can win."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Idempotency at the PSP"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The payment executor calls the PSP with the "
+         },
+         {
+          "text": "payment order ID",
+          "strong": true
+         },
+         {
+          "text": " as the PSP's idempotency key (Lesson 6.7.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scenario: the PSP charges the card, but the response is lost on the network. The executor times out and "
+         },
+         {
+          "text": "retries",
+          "strong": true
+         },
+         {
+          "text": ". The PSP sees the same key and returns the "
+         },
+         {
+          "text": "same result",
+          "strong": true
+         },
+         {
+          "text": " instead of charging again."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Two classic scenarios"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Scenario"
+       }
+      ],
+      [
+       {
+        "text": "What prevents a double charge"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "The buyer double-clicks \"Pay\""
+        }
+       ],
+       [
+        {
+         "text": "Same idempotency key on both requests; the database rejects the second; the original response is returned"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "The PSP charged, but the response was lost"
+        }
+       ],
+       [
+        {
+         "text": "The executor retries with the same payment order ID; the PSP returns the original result"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Idempotency keys must be stable",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Generate the key once per payment intention (checkout or payment order) and reuse it for every retry. A new key per attempt defeats the purpose; reusing a key for a different payment rejects a legitimate charge."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain how the system guarantees that a buyer is charged exactly once even if the payment executor crashes after sending the charge to the PSP but before recording the result."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The order's state was durably set to EXECUTING before the PSP call. On restart, a recovery job finds orders stuck in EXECUTING and retries the PSP call with the same payment order ID as idempotency key (or queries the PSP's status for that key). Since the PSP already processed that key, it returns the original result rather than charging again. The executor then records SUCCESS (or FAILED) and continues with wallet and ledger updates, which are themselves idempotent. Retries give at-least-once delivery, idempotency gives at-most-once effect, so the charge happens exactly once."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failures-retries-idempotency-exactly-once.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Record payment state durably before acting, so crashed work can be detected and resumed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retry only transient errors, usually with exponential back-off and jitter; fail permanent errors fast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use retry queues for delayed retries and dead-letter queues for messages that keep failing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly-once effect = at-least-once delivery (retries) + at-most-once effect (idempotency)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use stable idempotency keys at the marketplace API (unique constraint) and when calling the PSP (payment order ID)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failures-retries-idempotency-exactly-once.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 11 · Handling failed payments; Tracking payment state; Retry queue and dead letter queue; Exactly-once delivery"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

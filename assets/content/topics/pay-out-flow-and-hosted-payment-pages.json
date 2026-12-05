@@ -4,13 +4,734 @@
  "track": "part-6",
  "module": "payment-system",
  "title": "Pay-out flow and hosted payment pages",
- "summary": "",
+ "summary": "To avoid handling card numbers, and the heavy compliance that comes with them, let the PSP collect card details on a hosted payment page or embedded widget. The payment service registers the payment with the PSP using the payment order ID as idempotency key, gets a token, and learns the result through a redirect and a webhook. Pay-out to sellers runs on a schedule through a provider that handles bank transfers and checks.",
  "core": false,
  "order": 242,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 847,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "ledger-and-wallet"
+ ],
+ "sections": [
+  {
+   "id": "pay-out-flow-and-hosted-payment-pages.overview",
+   "title": "Pay-out flow and hosted payment pages",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 6.7.1 deliberately left card details out of the payment API. This lesson explains why, how card payments actually reach the PSP, and how sellers get paid."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pay-out-flow-and-hosted-payment-pages.why-not-handle-card-numbers-ourselves",
+   "title": "Why not handle card numbers ourselves?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 163,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Any system that "
+      },
+      {
+       "text": "stores, processes or transmits",
+       "strong": true
+      },
+      {
+       "text": " card numbers must comply with the "
+      },
+      {
+       "text": "PCI DSS",
+       "strong": true
+      },
+      {
+       "text": " (Payment Card Industry Data Security Standard): strict network segmentation, encryption, access controls, audits and regular assessments. For a marketplace whose business is selling crafts, that's a huge, ongoing cost and a big security risk."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There are two ways to integrate with a PSP:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Direct API integration",
+          "strong": true
+         },
+         {
+          "text": ": the marketplace collects card details and sends them to the PSP's API. Full control over the checkout experience, but the marketplace is fully in PCI scope. Typically only very large companies do this."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hosted payment page",
+          "strong": true
+         },
+         {
+          "text": " (or embedded widget/SDK): the PSP provides the card form, either as a page the buyer is redirected to, or as a component embedded in the marketplace's page (for example in an iframe) but served by the PSP. Card numbers go "
+         },
+         {
+          "text": "straight from the buyer's browser or app to the PSP",
+          "strong": true
+         },
+         {
+          "text": " and never touch the marketplace's servers. PCI scope shrinks dramatically."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most companies choose option 2."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pay-out-flow-and-hosted-payment-pages.the-hosted-payment-page-flow",
+   "title": "The hosted payment page flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 228,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The buyer clicks "
+         },
+         {
+          "text": "Checkout",
+          "strong": true
+         },
+         {
+          "text": ". The payment service "
+         },
+         {
+          "text": "registers",
+          "strong": true
+         },
+         {
+          "text": " the payment with the PSP: amount, currency, return URL, and the "
+         },
+         {
+          "text": "payment order ID",
+          "strong": true
+         },
+         {
+          "text": " as the "
+         },
+         {
+          "text": "idempotency key",
+          "strong": true
+         },
+         {
+          "text": " (the PSP may call it a nonce or idempotency key)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The PSP stores it and returns a "
+         },
+         {
+          "text": "token",
+          "strong": true
+         },
+         {
+          "text": " that identifies this payment registration. Registering again with the same key returns the "
+         },
+         {
+          "text": "same",
+          "strong": true
+         },
+         {
+          "text": " token, so retries are safe."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The payment service stores the token alongside the payment order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client displays the "
+         },
+         {
+          "text": "PSP-hosted",
+          "strong": true
+         },
+         {
+          "text": " payment form, initialised with the token."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The buyer enters card details into the PSP's form. The PSP processes the payment, including any extra authentication the bank requires."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The PSP returns the result:"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "To the "
+            },
+            {
+             "text": "client",
+             "strong": true
+            },
+            {
+             "text": ", by redirecting to the marketplace's return URL with the status (\"success\" page)."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "To the "
+            },
+            {
+             "text": "payment service",
+             "strong": true
+            },
+            {
+             "text": ", through a "
+            },
+            {
+             "text": "webhook",
+             "strong": true
+            },
+            {
+             "text": ": an HTTPS call from the PSP to an endpoint the marketplace registered, carrying the final status."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The payment service updates the payment order status, then the wallet and the ledger."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "webhook",
+       "strong": true
+      },
+      {
+       "text": " is the authoritative signal: the client redirect can be lost (the buyer closes the tab) or forged. Webhooks must be "
+      },
+      {
+       "text": "verified",
+       "strong": true
+      },
+      {
+       "text": " (signature checks), handled "
+      },
+      {
+       "text": "idempotently",
+       "strong": true
+      },
+      {
+       "text": " (PSPs retry them) and processed even if they arrive before or after the redirect."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The payment service registers a payment with the PSP using the payment order ID as idempotency key and receives a token. The client shows the PSP-hosted form with that token; the buyer enters card details directly into the PSP. The PSP redirects the client to the marketplace's result page and calls the payment service's webhook with the final status.",
+     "caption": "Card details go straight to the PSP; the webhook carries the authoritative result.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Buyer's browser or app",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "ps",
+       "label": "Payment service",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "psp",
+       "label": "PSP",
+       "kind": "external",
+       "row": 1,
+       "col": 2,
+       "note": "hosted payment form"
+      },
+      {
+       "id": "wh",
+       "label": "Webhook endpoint",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "ps",
+       "to": "psp",
+       "label": "1. register (idempotency key)"
+      },
+      {
+       "from": "psp",
+       "to": "ps",
+       "label": "2. token",
+       "style": "dashed"
+      },
+      {
+       "from": "c",
+       "to": "psp",
+       "label": "card details"
+      },
+      {
+       "from": "psp",
+       "to": "c",
+       "label": "redirect with result",
+       "style": "dashed"
+      },
+      {
+       "from": "psp",
+       "to": "wh",
+       "label": "webhook: final status"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is the PSP's webhook, rather than the client redirect, treated as the authoritative payment result?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Webhooks are faster"
+       }
+      ],
+      [
+       {
+        "text": "The redirect can be lost if the buyer closes the page and could be forged, whereas a verified webhook comes directly from the PSP and is retried until acknowledged"
+       }
+      ],
+      [
+       {
+        "text": "Clients can't receive redirects"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Server-to-server, signed, retried notifications are reliable; browser redirects aren't."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pay-out-flow-and-hosted-payment-pages.pay-out",
+   "title": "Pay-out",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 320,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Money collected from buyers is held by the marketplace (or by the PSP on its behalf). Sellers are paid "
+      },
+      {
+       "text": "later",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On a "
+         },
+         {
+          "text": "schedule",
+          "strong": true
+         },
+         {
+          "text": ", for example daily or weekly, or when the seller requests a withdrawal."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "After a "
+         },
+         {
+          "text": "holding period",
+          "strong": true
+         },
+         {
+          "text": ", so refunds and "
+         },
+         {
+          "text": "chargebacks",
+          "strong": true
+         },
+         {
+          "text": " (a buyer disputing a card payment with their bank) can be covered before money leaves."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Through a "
+         },
+         {
+          "text": "pay-out provider",
+          "strong": true
+         },
+         {
+          "text": " (often the PSP itself, or a specialist) that handles bank transfers in many countries and currencies."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pay-out flow mirrors pay-in:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A pay-out job computes each seller's payable balance from the wallet (and checks it against the ledger)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "pay-out service",
+          "strong": true
+         },
+         {
+          "text": " creates pay-out orders, each with a unique ID used as an idempotency key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It calls the pay-out provider, which sends the bank transfer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On confirmation, the wallet decreases the seller's balance and the ledger records the movement."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Paying people adds obligations: "
+      },
+      {
+       "text": "know-your-customer (KYC)",
+       "strong": true
+      },
+      {
+       "text": " checks on sellers' identities, "
+      },
+      {
+       "text": "sanctions screening",
+       "strong": true
+      },
+      {
+       "text": ", tax reporting, and fraud controls (a new seller selling suspiciously and requesting fast payouts). Specialist providers handle much of this."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Webhook hygiene",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Verify each webhook's signature with the PSP's secret, reply quickly with a 2xx after durably recording it, process it asynchronously, and deduplicate by the PSP's event ID, since the same event may arrive more than once or out of order."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Describe how the marketplace pays a seller their weekly earnings safely."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A scheduled pay-out job reads each seller's payable balance from the wallet, verifies it against the ledger, and holds back amounts still within the refund or chargeback window. For each eligible seller, the pay-out service creates a pay-out order with a unique ID and calls the pay-out provider with that ID as idempotency key. The provider performs the bank transfer (after KYC and sanctions checks). When it confirms success (typically via webhook), the wallet decreases the seller's balance and the ledger appends balanced entries; failures are retried or flagged, and everything is reconciled with the provider's reports."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pay-out-flow-and-hosted-payment-pages.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Handling card numbers puts a system in full PCI DSS scope; most companies avoid it with a PSP-hosted payment page or embedded widget."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The payment service registers each payment with the PSP using the payment order ID as idempotency key and receives a token for the hosted form."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Card details go directly from the buyer to the PSP; results come back by client redirect and, authoritatively, by a verified, idempotently handled webhook."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pay-out runs on a schedule after a holding period, through a provider, with idempotent pay-out orders, wallet and ledger updates, and KYC and sanctions checks."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pay-out-flow-and-hosted-payment-pages.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 11 · PSP integration; Hosted payment page; Pay-out flow"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

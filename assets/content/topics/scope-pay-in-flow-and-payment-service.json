@@ -4,13 +4,899 @@
  "track": "part-6",
  "module": "payment-system",
  "title": "Scope; pay-in flow and payment service providers",
- "summary": "",
+ "summary": "A marketplace's payment backend collects money from buyers (pay-in) and later pays sellers (pay-out). Volume is modest, around twenty transactions a second, so the design focuses on correctness and reliability. A checkout becomes a payment event with one payment order per seller; the payment service runs risk checks and a payment executor charges the buyer through a payment service provider, which talks to card networks.",
  "core": true,
  "order": 240,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 884,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "end-to-end-correctness-and-exactly-once"
+ ],
+ "sections": [
+  {
+   "id": "scope-pay-in-flow-and-payment-service.overview",
+   "title": "Scope; pay-in flow and payment service providers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 51,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Payments are where system design meets money. A bug that drops a chat message is annoying; a bug that charges a customer twice, or pays a seller for goods never paid for, is a serious incident with legal and financial consequences. This module designs the payment backend of an online marketplace."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-pay-in-flow-and-payment-service.the-setting",
+   "title": "The setting",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Picture a marketplace for handmade goods. A buyer's basket may contain items from several sellers: a ceramic mug from one, a wool scarf from another. The buyer pays once at checkout. The marketplace:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Collects",
+          "strong": true
+         },
+         {
+          "text": " the money from the buyer ("
+         },
+         {
+          "text": "pay-in",
+          "strong": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Holds it while orders are fulfilled."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pays",
+          "strong": true
+         },
+         {
+          "text": " each seller their share, minus fees ("
+         },
+         {
+          "text": "pay-out",
+          "strong": true
+         },
+         {
+          "text": ")."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-pay-in-flow-and-payment-service.requirements",
+   "title": "Requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Functional",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pay-in: charge buyers' cards (and other methods) at checkout."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pay-out: send money to sellers' bank accounts on a schedule."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Track the state of every payment, and keep accurate books."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Non-functional",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability and fault tolerance",
+          "strong": true
+         },
+         {
+          "text": ": failed payments must be handled carefully; every payment ends in a known state."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Correctness",
+          "strong": true
+         },
+         {
+          "text": ": never charge twice, never lose a payment, never pay out money that wasn't collected."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reconciliation",
+          "strong": true
+         },
+         {
+          "text": ": the system's records must be checked regularly against the external providers' records (Lesson 6.7.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security and compliance",
+          "strong": true
+         },
+         {
+          "text": ": protect card data and follow payment-industry rules (Lesson 6.7.7)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-pay-in-flow-and-payment-service.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Suppose "
+      },
+      {
+       "text": "1.7 million",
+       "strong": true
+      },
+      {
+       "text": " orders a day: 1,700,000 ÷ 86,400 ≈ "
+      },
+      {
+       "text": "20 transactions a second",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's "
+      },
+      {
+       "text": "tiny",
+       "strong": true
+      },
+      {
+       "text": " for a modern database. Like hotel bookings (Module 6.4), the challenge isn't throughput but "
+      },
+      {
+       "text": "correctness",
+       "strong": true
+      },
+      {
+       "text": ": idempotency, failure handling and consistency across systems we don't control."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "At about 20 payments a second, what should the design focus on?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Horizontal sharding for throughput"
+       }
+      ],
+      [
+       {
+        "text": "{Correctness and reliability: idempotency, failure handling and reconciliation across internal and external systems}"
+       }
+      ],
+      [
+       {
+        "text": "Minimising image sizes"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The volume is modest; the stakes per transaction are high."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-pay-in-flow-and-payment-service.whos-involved",
+   "title": "Who's involved",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 104,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Payment service",
+          "strong": true
+         },
+         {
+          "text": ": receives payment requests from the order system, runs a "
+         },
+         {
+          "text": "risk check",
+          "strong": true
+         },
+         {
+          "text": " (fraud screening, anti-money-laundering rules), and orchestrates the payment."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Payment executor",
+          "strong": true
+         },
+         {
+          "text": ": executes individual "
+         },
+         {
+          "text": "payment orders",
+          "strong": true
+         },
+         {
+          "text": " by calling the payment service provider."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Payment service provider (PSP)",
+          "strong": true
+         },
+         {
+          "text": ": a company such as Stripe, Adyen or Braintree that moves money between accounts. It connects to card networks and banks, so the marketplace doesn't have to."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Card schemes",
+          "strong": true
+         },
+         {
+          "text": ": networks such as Visa and Mastercard that route card transactions between the merchant's bank and the cardholder's bank."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wallet",
+          "strong": true
+         },
+         {
+          "text": ": keeps each seller's balance (money owed to them)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ledger",
+          "strong": true
+         },
+         {
+          "text": ": the financial record of every money movement (Lesson 6.7.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-pay-in-flow-and-payment-service.the-pay-in-flow",
+   "title": "The pay-in flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 121,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The buyer clicks "
+         },
+         {
+          "text": "Place order",
+          "strong": true
+         },
+         {
+          "text": ". The order system creates a "
+         },
+         {
+          "text": "payment event",
+          "strong": true
+         },
+         {
+          "text": " for the checkout and sends it to the payment service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The payment service stores the event and runs the "
+         },
+         {
+          "text": "risk check",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A checkout can contain items from several sellers, so the event contains several "
+         },
+         {
+          "text": "payment orders",
+          "strong": true
+         },
+         {
+          "text": ", one per seller. The payment service sends each to the "
+         },
+         {
+          "text": "payment executor",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The executor stores the payment order and calls the "
+         },
+         {
+          "text": "PSP",
+          "strong": true
+         },
+         {
+          "text": " to process it. The PSP talks to the card scheme and the buyer's bank."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the PSP reports success, the payment service asks the "
+         },
+         {
+          "text": "wallet",
+          "strong": true
+         },
+         {
+          "text": " to increase the seller's balance and the "
+         },
+         {
+          "text": "ledger",
+          "strong": true
+         },
+         {
+          "text": " to record the money movement."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When every order in the event has succeeded, the event is marked done."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The order system sends a payment event to the payment service, which runs a risk check and sends payment orders to the payment executor. The executor calls the payment service provider, which works with card schemes. On success, the payment service updates the seller's wallet and the ledger.",
+     "caption": "Pay-in: payment event → payment orders → PSP → wallet and ledger.\n",
+     "nodes": [
+      {
+       "id": "os",
+       "label": "Order system",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "ps",
+       "label": "Payment service",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "risk check"
+      },
+      {
+       "id": "pe",
+       "label": "Payment executor",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "psp",
+       "label": "PSP",
+       "kind": "external",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "cs",
+       "label": "Card schemes and banks",
+       "kind": "external",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "w",
+       "label": "Wallet",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "l",
+       "label": "Ledger",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "os",
+       "to": "ps"
+      },
+      {
+       "from": "ps",
+       "to": "pe"
+      },
+      {
+       "from": "pe",
+       "to": "psp"
+      },
+      {
+       "from": "psp",
+       "to": "cs"
+      },
+      {
+       "from": "ps",
+       "to": "w"
+      },
+      {
+       "from": "ps",
+       "to": "l"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-pay-in-flow-and-payment-service.apis",
+   "title": "APIs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 261,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Create a payment",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "POST /v1/payments\n{\n  \"buyer_info\": { \"user_id\": \"b-30412\", \"email\": \"…\" },\n  \"checkout_id\": \"co-7d41a9\",          ← unique per checkout\n  \"payment_orders\": [\n    { \"seller_account\": \"s-1188\", \"amount\": \"38.00\", \"currency\": \"EUR\",\n      \"payment_order_id\": \"po-7d41a9-1\" },\n    { \"seller_account\": \"s-5021\", \"amount\": \"46.50\", \"currency\": \"EUR\",\n      \"payment_order_id\": \"po-7d41a9-2\" }\n  ]\n}"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Card details are "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " in this request: the buyer enters them on a page hosted by the PSP (Lesson 6.7.3), so the marketplace never handles raw card numbers."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Get a payment's status",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET /v1/payments/{payment_order_id}"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Notice two choices in the request:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "payment_order_id",
+          "strong": true,
+          "code": true
+         },
+         {
+          "text": " is globally unique",
+          "strong": true
+         },
+         {
+          "text": " and doubles as the "
+         },
+         {
+          "text": "idempotency key",
+          "strong": true
+         },
+         {
+          "text": " when calling the PSP (Lesson 6.7.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Amounts are strings",
+          "strong": true
+         },
+         {
+          "text": " (decimal text), not floating-point numbers. Floating point can't represent values like 0.1 exactly, and rounding errors in money are unacceptable. Use decimal types or integer minor units (cents) internally, and strings in APIs, so every system parses them exactly."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Never use floats for money",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In binary floating point, 0.1 + 0.2 is 0.30000000000000004. Summed over millions of transactions, such errors become real discrepancies. Store money as integers of the smallest unit (cents) or as exact decimals, and transmit it as strings."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A buyer pays for a basket with items from three sellers. Describe what the payment service creates and how money reaches each seller's balance."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The checkout becomes one payment event (keyed by checkout ID) containing three payment orders, one per seller, each with its own unique payment order ID, amount and currency. The payment service stores the event and runs a risk check, then the payment executor sends each order to the PSP, using the payment order ID as the idempotency key. As each order succeeds, the wallet service increases that seller's balance and the ledger records the money movement; when all three succeed, the event is marked complete. Sellers receive actual money later through pay-out."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-pay-in-flow-and-payment-service.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A marketplace payment system does pay-in (collect from buyers) and pay-out (pay sellers)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Around 20 transactions a second is small; the design is about correctness, reliability, reconciliation and security."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The payment service runs risk checks and orchestrates; the payment executor calls the PSP; the PSP talks to card schemes and banks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A checkout is a payment event containing one payment order per seller; success updates the wallet and the ledger."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use unique payment order IDs as idempotency keys and represent money as exact decimals or integer minor units, never floats."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-pay-in-flow-and-payment-service.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 43,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 11 · Step 1 – Understand the Problem and Establish Design Scope; Functional requirements; Non-functional requirements; Back-of-the-envelope estimation; Step 2 – Propose High-level Design and Get Buy-in; Pay-in flow; Payment Service Provider (PSP); APIs for payment service; POST /v1/payments; GET /v1/payments/{:id}"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
