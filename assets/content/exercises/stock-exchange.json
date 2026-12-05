@@ -1,0 +1,332 @@
+{
+ "id": "stock-exchange-exercise",
+ "kind": "design",
+ "title": "Design a stock exchange",
+ "order": 41,
+ "module": "stock-exchange",
+ "relatedTopics": [
+  "trading-101-brokers-orders-order-books-market",
+  "scope-and-trading-flow",
+  "data-models",
+  "matching-engine-and-sequencer",
+  "low-latency-design-one-box-mmap-event",
+  "high-availability-determinism-matching-algorithms",
+  "market-data-fairness-multicast-colocation-security"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design an electronic stock exchange for 250 symbols handling about 600 million orders a day over an 8-hour session. Clients place and cancel limit orders, see the order book and their executions in real time, and must be treated fairly. Latency must be low and predictable, availability very high, and no acknowledged order may ever be lost."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "stock-exchange-exercise.step-1",
+   "title": "Domain and scope",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Explain the trading concepts and agree the requirements."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Brokers vs institutions; "
+      },
+      {
+       "text": "limit",
+       "strong": true
+      },
+      {
+       "text": " vs "
+      },
+      {
+       "text": "market",
+       "strong": true
+      },
+      {
+       "text": " orders; "
+      },
+      {
+       "text": "order book",
+       "strong": true
+      },
+      {
+       "text": " (bids, asks, spread, executions); "
+      },
+      {
+       "text": "L1/L2/L3",
+       "strong": true
+      },
+      {
+       "text": "; candlesticks; FIX. Scope: limit orders, cancel, real-time matching and book, risk and funds checks; 99.99 %+, seconds to recover, low "
+      },
+      {
+       "text": "p99",
+       "strong": true
+      },
+      {
+       "text": ", security. ~"
+      },
+      {
+       "text": "21k/s",
+       "strong": true
+      },
+      {
+       "text": " average, ~"
+      },
+      {
+       "text": "100k/s",
+       "strong": true
+      },
+      {
+       "text": " peak."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stock-exchange-exercise.step-2",
+   "title": "Flows and components",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sketch the trading, market data and reporting flows."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Trading",
+       "strong": true
+      },
+      {
+       "text": ": gateway (auth, validation, rate limits, protocol normalisation) → order manager (risk, wallet reservation, order state) → "
+      },
+      {
+       "text": "sequencer",
+       "strong": true
+      },
+      {
+       "text": " → "
+      },
+      {
+       "text": "matching engine",
+       "strong": true
+      },
+      {
+       "text": " → outbound sequencer → back. "
+      },
+      {
+       "text": "Market data",
+       "strong": true
+      },
+      {
+       "text": ": publisher → data service. "
+      },
+      {
+       "text": "Reporting",
+       "strong": true
+      },
+      {
+       "text": ": reporter → DB, off the critical path."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stock-exchange-exercise.step-3",
+   "title": "Order book and data model",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Design the order book and the core records."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Product, order, execution as "
+      },
+      {
+       "text": "sequenced events",
+       "strong": true
+      },
+      {
+       "text": ". Order book per symbol: sorted "
+      },
+      {
+       "text": "price levels",
+       "strong": true
+      },
+      {
+       "text": ", each a "
+      },
+      {
+       "text": "FIFO doubly linked list",
+       "strong": true
+      },
+      {
+       "text": ", plus an "
+      },
+      {
+       "text": "order-ID index",
+       "strong": true
+      },
+      {
+       "text": ": O(1) add at level, match, cancel, best price. Candlesticks in "
+      },
+      {
+       "text": "ring buffers",
+       "strong": true
+      },
+      {
+       "text": ", persisted."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stock-exchange-exercise.step-4",
+   "title": "Sequencing and low latency",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you make matching fair, recoverable and fast?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Deterministic",
+       "strong": true
+      },
+      {
+       "text": " matching; sequencer's gap-free numbers give total order, fairness, gap detection, replay, exactly-once. "
+      },
+      {
+       "text": "One box",
+       "strong": true
+      },
+      {
+       "text": ": gateway, order manager, sequencer, engine as "
+      },
+      {
+       "text": "single-threaded loops pinned to cores",
+       "strong": true
+      },
+      {
+       "text": ", connected by a "
+      },
+      {
+       "text": "memory-mapped event store",
+       "strong": true
+      },
+      {
+       "text": "; no locks, no GC pauses; event-sourced state."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stock-exchange-exercise.step-5",
+   "title": "Availability, fairness and security",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you survive failures and keep the market fair and secure?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hot standby",
+       "strong": true
+      },
+      {
+       "text": " on the same events; "
+      },
+      {
+       "text": "Raft-replicated",
+       "strong": true
+      },
+      {
+       "text": " event store, acknowledge after majority. "
+      },
+      {
+       "text": "Price-time priority",
+       "strong": true
+      },
+      {
+       "text": " (or pro rata). Market data via "
+      },
+      {
+       "text": "UDP multicast",
+       "strong": true
+      },
+      {
+       "text": " with sequence numbers and retransmission; "
+      },
+      {
+       "text": "equal colocation",
+       "strong": true
+      },
+      {
+       "text": "; isolate public services, cache, harden, allowlists, rate limits."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Uses trading vocabulary correctly (orders, order book, market data levels)",
+  "Estimates load and emphasises tail latency",
+  "Separates the trading, market data and reporting flows",
+  "Designs an order book with O(1) add, match and cancel",
+  "Explains the sequencer and deterministic matching and their benefits",
+  "Achieves low latency with a single-server, shared-memory, pinned-thread design",
+  "Provides failover without losing acknowledged orders",
+  "Covers matching algorithms, fair market data distribution, colocation and security"
+ ]
+}

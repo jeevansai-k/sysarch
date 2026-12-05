@@ -3658,9 +3658,58 @@
    "title": "Stock exchange",
    "refs": "SDI-2 ch. 13, pp. 379–414",
    "order": 41,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Trading basics:",
+       "strong": true
+      },
+      {
+       "text": " brokers serve retail investors; institutions trade directly. Limit orders set a worst price and wait in the order book; market orders execute at once. Bids and asks by price level, the spread, executions (fills). Market data L1/L2/L3; candlesticks (open, high, low, close, volume); FIX."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope and flows:",
+       "strong": true
+      },
+      {
+       "text": " place and cancel limit orders, real-time matching and order book, risk and funds checks; 99.99 %+, recovery in seconds, low and predictable p99. ~21k orders/s average, ~100k peak. Trading flow: gateway → order manager (risk, wallet) → sequencer → matching engine → back; market data and reporting off the critical path."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Core:",
+       "strong": true
+      },
+      {
+       "text": " order book per symbol as price levels of FIFO doubly linked lists plus an order-ID index (O(1) add, match, cancel). Deterministic matching engine; sequencer stamps gap-free numbers for one total order, fairness, gap detection, replay and exactly-once. Low latency: one server, memory-mapped event store, single-threaded loops pinned to cores, no GC pauses or locks; event-sourced state."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Availability and fairness:",
+       "strong": true
+      },
+      {
+       "text": " hot standby on the same sequenced events, consensus-replicated event store so acknowledged orders survive failover; price-time priority or pro rata matching. Ring buffers for market data, UDP multicast with sequence numbers and retransmission, equal colocation, public services isolated from the core."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "trading-101-brokers-orders-order-books-market",
     "scope-and-trading-flow",

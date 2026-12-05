@@ -4,13 +4,735 @@
  "track": "part-6",
  "module": "stock-exchange",
  "title": "Matching engine and sequencer",
- "summary": "",
+ "summary": "The matching engine keeps an order book per symbol, matches incoming orders and emits executions, and it must be deterministic so the same input sequence always yields the same output. The sequencer stamps every incoming order and every outgoing execution with a consecutive sequence number, which gives a single agreed order, gap detection, fairness, and the ability to replay and recover. The order manager tracks each order's state from the sequenced events.",
  "core": true,
  "order": 257,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 774,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "data-models",
+  "total-order-broadcast"
+ ],
+ "sections": [
+  {
+   "id": "matching-engine-and-sequencer.overview",
+   "title": "Matching engine and sequencer",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two components sit at the heart of the trading flow: the "
+      },
+      {
+       "text": "matching engine",
+       "strong": true
+      },
+      {
+       "text": ", which decides trades, and the "
+      },
+      {
+       "text": "sequencer",
+       "strong": true
+      },
+      {
+       "text": ", which decides the order in which everything happens. Their design explains most of the exchange's guarantees."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "matching-engine-and-sequencer.the-matching-engine",
+   "title": "The matching engine",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 165,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Also called the "
+      },
+      {
+       "text": "cross engine",
+       "strong": true
+      },
+      {
+       "text": ", it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Maintains the "
+         },
+         {
+          "text": "order book",
+          "strong": true
+         },
+         {
+          "text": " for each symbol (Lesson 6.9.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Matches",
+          "strong": true
+         },
+         {
+          "text": " each incoming order: if a buy order's price is at or above the best ask (or a sell at or below the best bid), it trades against the waiting orders, best price first, oldest first within a price (Lesson 6.9.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Emits the resulting "
+         },
+         {
+          "text": "executions",
+          "strong": true
+         },
+         {
+          "text": ": usually two per match, one for the buyer and one for the seller."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adds any "
+         },
+         {
+          "text": "unfilled remainder",
+          "strong": true
+         },
+         {
+          "text": " of a limit order to the book."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Emits "
+         },
+         {
+          "text": "order book changes",
+          "strong": true
+         },
+         {
+          "text": " for market data."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The most important property is "
+      },
+      {
+       "text": "determinism",
+       "strong": true
+      },
+      {
+       "text": ": given the "
+      },
+      {
+       "text": "same sequence of input orders",
+       "strong": true
+      },
+      {
+       "text": ", the matching engine must produce "
+      },
+      {
+       "text": "exactly the same executions",
+       "strong": true
+      },
+      {
+       "text": " in exactly the same order, every time. No reading the clock, no randomness, no dependence on thread timing. Determinism is what makes replicas, replay and recovery possible (Lessons 6.9.5 and 6.9.6), the same principle as the wallet's state machine in Lesson 6.8.4."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "matching-engine-and-sequencer.the-sequencer",
+   "title": "The sequencer",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 213,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before an order reaches the matching engine, the "
+      },
+      {
+       "text": "inbound sequencer",
+       "strong": true
+      },
+      {
+       "text": " stamps it with a "
+      },
+      {
+       "text": "sequence number",
+       "strong": true
+      },
+      {
+       "text": ": 1, 2, 3, … with no gaps. After the matching engine produces executions, the "
+      },
+      {
+       "text": "outbound sequencer",
+       "strong": true
+      },
+      {
+       "text": " stamps them too."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why does this matter so much?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One agreed order.",
+          "strong": true
+         },
+         {
+          "text": " Many gateways receive orders in parallel. The sequencer turns them into a "
+         },
+         {
+          "text": "single total order",
+          "strong": true
+         },
+         {
+          "text": " that every component agrees on (the total order broadcast idea, Lesson 3.6.8). The matching engine processes them strictly in that order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fairness and timeliness.",
+          "strong": true
+         },
+         {
+          "text": " Orders are processed in the order they were sequenced. Nobody's order jumps the queue."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Gap detection.",
+          "strong": true
+         },
+         {
+          "text": " Consumers (order manager, market data, reporter) expect consecutive numbers. A missing number means a lost message, detected immediately and requested again."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replay and recovery.",
+          "strong": true
+         },
+         {
+          "text": " The sequenced stream is an "
+         },
+         {
+          "text": "event log",
+          "strong": true
+         },
+         {
+          "text": ". Replaying it through a deterministic matching engine rebuilds the exact order books and executions, for recovery or for a standby engine (Lesson 6.9.6)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Exactly-once processing.",
+          "strong": true
+         },
+         {
+          "text": " Each event has a unique number, so consumers can ignore duplicates."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The sequencer must itself be extremely fast (it touches every message) and, in effect, "
+      },
+      {
+       "text": "is",
+       "strong": true
+      },
+      {
+       "text": " the event store of the critical path."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which of these is NOT a benefit of sequencing every order and execution?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Detecting lost messages through gaps in sequence numbers"
+       }
+      ],
+      [
+       {
+        "text": "Replaying the stream through a deterministic engine to rebuild state"
+       }
+      ],
+      [
+       {
+        "text": "Making every order execute at a better price"
+       }
+      ]
+     ],
+     "answer": 2,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Sequencing gives order, fairness and recoverability, not better prices."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "matching-engine-and-sequencer.the-order-manager",
+   "title": "The order manager",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 270,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "order manager",
+       "strong": true
+      },
+      {
+       "text": " sits between gateways and the sequencer. It:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Receives new orders and cancels from gateways."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Runs "
+         },
+         {
+          "text": "risk checks",
+          "strong": true
+         },
+         {
+          "text": " (per-client limits, fat-finger checks such as \"price 50 % away from the market\")."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Asks the "
+         },
+         {
+          "text": "wallet",
+          "strong": true
+         },
+         {
+          "text": " to "
+         },
+         {
+          "text": "reserve",
+          "strong": true
+         },
+         {
+          "text": " funds for buys (or shares for sells), so a client can't commit the same money to two orders."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sends valid orders to the inbound sequencer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Receives "
+         },
+         {
+          "text": "executions",
+          "strong": true
+         },
+         {
+          "text": " from the outbound sequencer and updates each order's "
+         },
+         {
+          "text": "state",
+          "strong": true
+         },
+         {
+          "text": ": NEW → PARTIALLY_FILLED → FILLED, or CANCELLED, releasing or settling reservations."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sends execution reports back to clients through the gateway."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Because the order manager's state is derived from the sequenced stream of orders and executions, it too can be "
+      },
+      {
+       "text": "rebuilt by replay",
+       "strong": true
+      },
+      {
+       "text": ": an event-sourced component (Lesson 6.9.5)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Orders from several gateways reach the order manager, which runs risk and wallet checks and passes valid orders to the inbound sequencer. The sequencer stamps sequence numbers and feeds the deterministic matching engine. Executions go through the outbound sequencer, which stamps them and delivers them to the order manager, market data publisher and reporter.",
+     "caption": "Inbound sequencer → deterministic matching → outbound sequencer.",
+     "nodes": [
+      {
+       "id": "gw",
+       "label": "Gateways",
+       "kind": "lb",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "om",
+       "label": "Order manager",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "risk, wallet, order state"
+      },
+      {
+       "id": "isq",
+       "label": "Inbound sequencer",
+       "kind": "queue",
+       "row": 0,
+       "col": 2,
+       "note": "1, 2, 3, …"
+      },
+      {
+       "id": "me",
+       "label": "Matching engine",
+       "kind": "service",
+       "row": 0,
+       "col": 3,
+       "note": "deterministic"
+      },
+      {
+       "id": "osq",
+       "label": "Outbound sequencer",
+       "kind": "queue",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "md",
+       "label": "Market data and reporter",
+       "kind": "service",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "gw",
+       "to": "om"
+      },
+      {
+       "from": "om",
+       "to": "isq"
+      },
+      {
+       "from": "isq",
+       "to": "me"
+      },
+      {
+       "from": "me",
+       "to": "osq"
+      },
+      {
+       "from": "osq",
+       "to": "om"
+      },
+      {
+       "from": "osq",
+       "to": "md"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Hidden non-determinism",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Iterating over a hash map whose order depends on memory addresses, using the system clock to timestamp inside matching, or processing two symbols on threads that race can make replicas diverge. Every input that affects a decision must come from the sequenced stream."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain why a standby matching engine fed the same sequenced input stream as the primary ends up with identical order books, and why this matters."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The inbound sequencer gives every order a unique, gap-free sequence number, so both engines receive exactly the same orders in exactly the same order. The matching engine is deterministic (no clocks, randomness or thread-timing effects), so processing the same sequence produces the same matches, executions and remaining orders in both. This matters because the standby can take over instantly if the primary fails without losing or changing any trade, and because any engine can be rebuilt by replaying the sequenced log."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "matching-engine-and-sequencer.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The matching engine keeps order books, matches orders by price then time, emits executions and order book changes, and must be deterministic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The sequencer stamps every inbound order and outbound execution with gap-free sequence numbers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sequencing gives one total order, fairness, gap detection, replayability and exactly-once processing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The order manager runs risk checks and wallet reservations, forwards orders, and tracks order state from executions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Because state is derived from the sequenced stream, components can be rebuilt by replay."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "matching-engine-and-sequencer.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 13 · Step 2 – Propose High-level Design and Get Buy-in; High-level design"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

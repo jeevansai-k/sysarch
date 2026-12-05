@@ -4,13 +4,953 @@
  "track": "part-6",
  "module": "stock-exchange",
  "title": "Market data, fairness, multicast, colocation, security",
- "summary": "",
+ "summary": "The market data publisher builds order books and candlesticks from executions using pre-allocated ring buffers to avoid pauses. Fairness means every subscriber gets data at the same moment, which favours reliable multicast over one-by-one sending. Colocation offers equal, paid access inside the exchange's data centre. Public-facing services are isolated from the trading core and hardened against attacks.",
  "core": false,
  "order": 260,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 920,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "high-availability-determinism-matching-algorithms",
+  "where-a-rate-limiter-lives"
+ ],
+ "sections": [
+  {
+   "id": "market-data-fairness-multicast-colocation-security.overview",
+   "title": "Market data, fairness, multicast, colocation, security",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 34,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Matching is only half of an exchange's job. The other half is telling everyone what happened, "
+      },
+      {
+       "text": "fast and fairly",
+       "strong": true
+      },
+      {
+       "text": ", while staying secure. This final lesson of Part 6 covers market data, fairness and security."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "market-data-fairness-multicast-colocation-security.building-market-data-efficiently",
+   "title": "Building market data efficiently",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 135,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "market data publisher",
+       "strong": true
+      },
+      {
+       "text": " reads executions and order book changes from the event stream (Lesson 6.9.5) and maintains:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Order book views",
+          "strong": true
+         },
+         {
+          "text": " at L1, L2 and L3 detail (Lesson 6.9.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Candlesticks",
+          "strong": true
+         },
+         {
+          "text": " for several resolutions (Lesson 6.9.3)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It must keep up with every event without introducing pauses. A key technique is the "
+      },
+      {
+       "text": "ring buffer",
+       "strong": true
+      },
+      {
+       "text": ": a fixed-size, "
+      },
+      {
+       "text": "pre-allocated",
+       "strong": true
+      },
+      {
+       "text": " circular array. New items overwrite the oldest once the buffer is full."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No memory is allocated while running, so there are no garbage-collection pauses."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producer and consumer positions are just indexes; with one writer and one or more readers, it can be "
+         },
+         {
+          "text": "lock-free",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Contiguous memory is "
+         },
+         {
+          "text": "cache-friendly",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For example, each symbol's one-minute candlesticks for the current session fit in a ring buffer of 480 slots; recent L2 snapshots can be kept the same way."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "market-data-fairness-multicast-colocation-security.fairness-in-distribution",
+   "title": "Fairness in distribution",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Market data is valuable because it's "
+      },
+      {
+       "text": "timely",
+       "strong": true
+      },
+      {
+       "text": ". If one subscriber consistently receives updates a few microseconds before another, they can act first: an unfair advantage. Exchanges are obliged to treat subscribers equally."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sending data over "
+      },
+      {
+       "text": "TCP to each subscriber in turn",
+       "strong": true
+      },
+      {
+       "text": " is inherently unfair: whoever is first in the list always gets data first, and a slow connection can delay others behind it. Ideas that help:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Randomise",
+          "strong": true
+         },
+         {
+          "text": " the send order each time (fair on average, not per message)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Better: send to everyone "
+         },
+         {
+          "text": "at once",
+          "strong": true
+         },
+         {
+          "text": " with multicast."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "market-data-fairness-multicast-colocation-security.multicast",
+   "title": "Multicast",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 145,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Network transport options:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Mode"
+       }
+      ],
+      [
+       {
+        "text": "Behaviour"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Unicast",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "One sender, one receiver (TCP or UDP connections)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Broadcast",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "One sender, every host on the network segment"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Multicast",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "One sender, every host that "
+        },
+        {
+         "text": "joined a group",
+         "strong": true
+        },
+        {
+         "text": ", delivered by the network in one send"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With "
+      },
+      {
+       "text": "UDP multicast",
+       "strong": true
+      },
+      {
+       "text": ", the publisher sends each update "
+      },
+      {
+       "text": "once",
+       "strong": true
+      },
+      {
+       "text": ", and the network switches replicate it to every subscriber in the group at essentially the same time. That's fast and fair."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "UDP doesn't guarantee delivery or order, so exchanges add "
+      },
+      {
+       "text": "reliability on top",
+       "strong": true
+      },
+      {
+       "text": ": every message carries a "
+      },
+      {
+       "text": "sequence number",
+       "strong": true
+      },
+      {
+       "text": " (from the sequencer, Lesson 6.9.4); a subscriber that detects a gap requests the missing messages from a "
+      },
+      {
+       "text": "retransmission service",
+       "strong": true
+      },
+      {
+       "text": ", or recovers from periodic "
+      },
+      {
+       "text": "snapshots",
+       "strong": true
+      },
+      {
+       "text": " of the order book."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why do exchanges distribute market data with multicast rather than separate TCP connections?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "TCP can't carry prices"
+       }
+      ],
+      [
+       {
+        "text": "Multicast sends one copy that the network delivers to all subscribers at essentially the same time, which is faster and fairer than sending to each in turn"
+       }
+      ],
+      [
+       {
+        "text": "Multicast guarantees delivery"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Simultaneous delivery is the basis of fairness; reliability is added with sequence numbers and retransmission."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "market-data-fairness-multicast-colocation-security.colocation",
+   "title": "Colocation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Some clients, such as market makers and high-frequency traders, want the lowest possible latency. Exchanges offer "
+      },
+      {
+       "text": "colocation",
+       "strong": true
+      },
+      {
+       "text": ": clients rent space for their servers "
+      },
+      {
+       "text": "inside the exchange's data centre",
+       "strong": true
+      },
+      {
+       "text": ", next to the matching engine."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It's a "
+         },
+         {
+          "text": "paid service",
+          "strong": true
+         },
+         {
+          "text": ", available to anyone on the same terms, so it's considered fair."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "To keep it fair "
+         },
+         {
+          "text": "among",
+          "strong": true
+         },
+         {
+          "text": " colocated clients, exchanges often give every client the "
+         },
+         {
+          "text": "same cable length",
+          "strong": true
+         },
+         {
+          "text": " to the matching engine, so nobody gains nanoseconds by renting the nearest rack."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Colocated clients connect through dedicated high-speed gateways."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "market-data-fairness-multicast-colocation-security.network-security",
+   "title": "Network security",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 107,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An exchange is a prime target for "
+      },
+      {
+       "text": "DDoS",
+       "strong": true
+      },
+      {
+       "text": " attacks and intrusion. Defences:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Isolate",
+          "strong": true
+         },
+         {
+          "text": " public-facing services (websites, retail APIs, market data for the public) from the "
+         },
+         {
+          "text": "trading core",
+          "strong": true
+         },
+         {
+          "text": ". An attack on the public website must not touch the matching engine. Institutional and colocated access use separate, private networks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cache",
+          "strong": true
+         },
+         {
+          "text": " read-only public data (market summaries, historical charts) at the edge, so floods hit caches and CDNs, not the core."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Harden",
+          "strong": true
+         },
+         {
+          "text": " URLs and APIs: no expensive query patterns exposed to anonymous users; validate inputs strictly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Allowlists",
+          "strong": true
+         },
+         {
+          "text": " for institutional connections, and "
+         },
+         {
+          "text": "rate limiting",
+          "strong": true
+         },
+         {
+          "text": " at the gateways (Lesson 4.1.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Standard practices: authentication, encryption, monitoring, and separation of duties for operators."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The trading core with sequencer and matching engine sits in a private network. Colocated clients connect through dedicated gateways with equal cable lengths. The market data publisher sends sequenced updates once by multicast to all subscribers, with a retransmission service for gaps. Public web and retail traffic go through a CDN and rate-limited public gateways isolated from the core.",
+     "caption": "Fair multicast market data, equal colocation, and an isolated core.",
+     "nodes": [
+      {
+       "id": "core",
+       "label": "Trading core",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "sequencer, matching engine"
+      },
+      {
+       "id": "colo",
+       "label": "Colocated clients",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "equal cable lengths"
+      },
+      {
+       "id": "mdp",
+       "label": "Market data publisher",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "ring buffers"
+      },
+      {
+       "id": "mc",
+       "label": "Multicast group",
+       "kind": "queue",
+       "row": 0,
+       "col": 3,
+       "note": "sequenced UDP"
+      },
+      {
+       "id": "rt",
+       "label": "Retransmission service",
+       "kind": "service",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "pub",
+       "label": "Public gateways and CDN",
+       "kind": "cdn",
+       "row": 2,
+       "col": 0,
+       "note": "rate limited, isolated"
+      }
+     ],
+     "edges": [
+      {
+       "from": "colo",
+       "to": "core",
+       "dir": "both"
+      },
+      {
+       "from": "core",
+       "to": "mdp"
+      },
+      {
+       "from": "mdp",
+       "to": "mc"
+      },
+      {
+       "from": "mdp",
+       "to": "rt"
+      },
+      {
+       "from": "pub",
+       "to": "core",
+       "label": "filtered",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "market-data-fairness-multicast-colocation-security.wrapping-up-the-exchange-design",
+   "title": "Wrapping up the exchange design",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 225,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Domain",
+          "strong": true
+         },
+         {
+          "text": ": brokers and institutions, limit and market orders, order books, market data levels, candlesticks, FIX."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flows",
+          "strong": true
+         },
+         {
+          "text": ": a lightweight gateway, order manager with risk and wallet checks, sequencer, deterministic matching engine; market data and reporting off the critical path."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data",
+          "strong": true
+         },
+         {
+          "text": ": order books as price levels with FIFO lists and an ID index; orders and executions as sequenced events."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency",
+          "strong": true
+         },
+         {
+          "text": ": one box, shared-memory event store, pinned single-threaded loops, no GC pauses or locks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability",
+          "strong": true
+         },
+         {
+          "text": ": hot standby plus consensus-replicated event store; functional and latency determinism."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fairness and security",
+          "strong": true
+         },
+         {
+          "text": ": multicast market data with sequence numbers, equal colocation, isolated and hardened public services."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Tie everything to fairness and determinism",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Exchange interviews reward connecting design choices to two principles: every participant is treated equally (sequencing, price-time priority, multicast, equal colocation), and the system behaves identically every time (deterministic matching, replay, standbys, predictable latency)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain how an exchange can deliver market data to thousands of subscribers both fairly and reliably."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The market data publisher builds updates from the sequenced event stream and sends each update once via UDP multicast; network switches replicate it to all subscribers in the group at essentially the same time, so nobody is systematically first, unlike sending over individual TCP connections in turn. Because UDP can drop or reorder packets, every message carries a sequence number; subscribers detect gaps and fetch missing messages from a retransmission service, or resynchronise from periodic order book snapshots."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "market-data-fairness-multicast-colocation-security.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The market data publisher maintains order book views and candlesticks using pre-allocated, lock-free ring buffers to avoid pauses."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fairness means simultaneous delivery; sending to subscribers one by one over TCP systematically favours some."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "UDP multicast delivers one send to all group members at once; sequence numbers and retransmission add reliability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Colocation is equal, paid access inside the exchange's data centre, often with identical cable lengths."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Isolate public services from the trading core, cache public data, harden APIs, use allowlists and rate limiting against attacks."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "market-data-fairness-multicast-colocation-security.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 13 · Market data publisher optimizations; Distribution fairness of market data; Multicast; Colocation; Network security; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,836 @@
  "track": "part-6",
  "module": "stock-exchange",
  "title": "Low-latency design: one-box, mmap, event sourcing",
- "summary": "",
+ "summary": "Latency on the critical path is the sum of every hop, and network and disk hops dominate. Low-latency exchanges put the gateway, order manager, sequencer and matching engine on one server, connect them through an event store in shared memory instead of the network, and run each as a single thread pinned to a CPU core in a tight loop. The memory-mapped event store makes the design event-sourced, so state is rebuilt by replay.",
  "core": false,
  "order": 258,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 804,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "matching-engine-and-sequencer",
+  "high-performance-event-sourcing-files-snapshots",
+  "powers-of-two-and-latency-numbers"
+ ],
+ "sections": [
+  {
+   "id": "low-latency-design-one-box-mmap-event.overview",
+   "title": "Low-latency design: one-box, mmap, event sourcing",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The trading flow in Lesson 6.9.2 passes each order through several components, and the result back again. If each is a separate service on a separate machine, every hop pays a network round trip. This lesson shows how real low-latency exchanges remove almost all of them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "low-latency-design-one-box-mmap-event.where-latency-comes-from",
+   "title": "Where latency comes from",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 107,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Latency on the critical path is roughly:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "total ≈ Σ (time in each component) + Σ (time between components)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rough costs (Lesson 1.3.1 lists more):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Step"
+       }
+      ],
+      [
+       {
+        "text": "Typical time"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Function call or memory access in the same process"
+        }
+       ],
+       [
+        {
+         "text": "nanoseconds"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Message through shared memory on one machine"
+        }
+       ],
+       [
+        {
+         "text": "well under a microsecond"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Network round trip inside a data centre"
+        }
+       ],
+       [
+        {
+         "text": "hundreds of microseconds"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Writing to disk with a flush"
+        }
+       ],
+       [
+        {
+         "text": "tens to thousands of microseconds"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With eight network hops (gateway → order manager → sequencer → matching engine and back), the order spends milliseconds in transit while the actual matching takes microseconds. And network latency "
+      },
+      {
+       "text": "varies",
+       "strong": true
+      },
+      {
+       "text": ", which hurts tail latency (p99)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To get fast and "
+      },
+      {
+       "text": "predictable",
+       "strong": true
+      },
+      {
+       "text": " latency, remove network and disk from the critical path."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "low-latency-design-one-box-mmap-event.everything-on-one-box",
+   "title": "Everything on one box",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 132,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Put the "
+      },
+      {
+       "text": "critical path components",
+       "strong": true
+      },
+      {
+       "text": " on "
+      },
+      {
+       "text": "one server",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client gateway (for colocated clients), order manager, sequencer and matching engine run as separate "
+         },
+         {
+          "text": "processes or threads",
+          "strong": true
+         },
+         {
+          "text": " on the same machine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "They communicate through an "
+         },
+         {
+          "text": "event store in shared memory",
+          "strong": true
+         },
+         {
+          "text": " instead of over the network."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each component runs as a "
+         },
+         {
+          "text": "single-threaded application loop",
+          "strong": true
+         },
+         {
+          "text": ": poll for the next event, process it, write output events, repeat."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each loop is "
+         },
+         {
+          "text": "pinned to its own CPU core",
+          "strong": true
+         },
+         {
+          "text": ": no context switches, no locks between threads, warm CPU caches. Threads often "
+         },
+         {
+          "text": "busy-spin",
+          "strong": true
+         },
+         {
+          "text": " (keep polling instead of sleeping) so they react within nanoseconds, trading CPU usage for latency."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "One machine can easily handle hundreds of thousands of orders a second this way. Different "
+      },
+      {
+       "text": "symbols",
+       "strong": true
+      },
+      {
+       "text": " can be spread over several such servers if needed, since order books for different symbols are independent."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "low-latency-design-one-box-mmap-event.the-memory-mapped-event-store",
+   "title": "The memory-mapped event store",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The shared event store is a "
+      },
+      {
+       "text": "memory-mapped file",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 6.8.6), often placed in a memory-backed filesystem such as "
+      },
+      {
+       "text": "/dev/shm",
+       "code": true
+      },
+      {
+       "text": " for speed:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The sequencer "
+         },
+         {
+          "text": "appends",
+          "strong": true
+         },
+         {
+          "text": " each event (new order, cancel, execution) with its sequence number."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Other components "
+         },
+         {
+          "text": "read",
+          "strong": true
+         },
+         {
+          "text": " events in order, each tracking its own position, like consumers of a log (Module 5.4) but at memory speed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "There's "
+         },
+         {
+          "text": "no network",
+          "strong": true
+         },
+         {
+          "text": " and, on the critical path, "
+         },
+         {
+          "text": "no disk flush",
+          "strong": true
+         },
+         {
+          "text": "; durability comes from replication (Lesson 6.9.6) and from asynchronously copying events to persistent storage."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On a single server, the gateway, order manager, sequencer and matching engine each run as a single-threaded loop pinned to its own CPU core. They exchange events through a memory-mapped event store. The market data publisher and reporter read the same event store; events are copied asynchronously to durable storage and to a standby server.",
+     "caption": "One box, one shared-memory event log, one core per component.",
+     "nodes": [
+      {
+       "id": "gw",
+       "label": "Gateway",
+       "kind": "lb",
+       "row": 0,
+       "col": 0,
+       "note": "core 1"
+      },
+      {
+       "id": "om",
+       "label": "Order manager",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "core 2"
+      },
+      {
+       "id": "sq",
+       "label": "Sequencer",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "core 3"
+      },
+      {
+       "id": "me",
+       "label": "Matching engine",
+       "kind": "service",
+       "row": 0,
+       "col": 3,
+       "note": "core 4"
+      },
+      {
+       "id": "es",
+       "label": "Memory-mapped event store",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "/dev/shm"
+      },
+      {
+       "id": "mdp",
+       "label": "Market data",
+       "kind": "service",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "rep",
+       "label": "Async copy",
+       "kind": "db",
+       "row": 2,
+       "col": 3,
+       "note": "standby and durable storage"
+      }
+     ],
+     "edges": [
+      {
+       "from": "gw",
+       "to": "es",
+       "dir": "both"
+      },
+      {
+       "from": "om",
+       "to": "es",
+       "dir": "both"
+      },
+      {
+       "from": "sq",
+       "to": "es",
+       "dir": "both"
+      },
+      {
+       "from": "me",
+       "to": "es",
+       "dir": "both"
+      },
+      {
+       "from": "es",
+       "to": "mdp"
+      },
+      {
+       "from": "es",
+       "to": "rep",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does putting the critical-path components on one server reduce latency so much?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Single servers have faster CPUs"
+       }
+      ],
+      [
+       {
+        "text": "It replaces network round trips of hundreds of microseconds with shared-memory messages taking well under a microsecond, and makes latency more predictable"
+       }
+      ],
+      [
+       {
+        "text": "It removes the need for a matching engine"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Network hops dominate; shared memory is orders of magnitude faster."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "low-latency-design-one-box-mmap-event.event-sourcing-on-the-critical-path",
+   "title": "Event sourcing on the critical path",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The event store "
+      },
+      {
+       "text": "is",
+       "strong": true
+      },
+      {
+       "text": " the system's history: every order, cancel and execution, in sequence. The design is "
+      },
+      {
+       "text": "event-sourced",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 6.8.4):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "order manager",
+          "strong": true
+         },
+         {
+          "text": " doesn't keep its own database; it rebuilds order states by reading the event stream."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "matching engine's",
+          "strong": true
+         },
+         {
+          "text": " order books are a function of the sequenced orders."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Market data",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "reporting",
+          "strong": true
+         },
+         {
+          "text": " read the same events."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So after a crash or a restart, any component can rebuild its state by "
+      },
+      {
+       "text": "replaying",
+       "strong": true
+      },
+      {
+       "text": " events (from a snapshot, Lesson 6.8.6), and a standby server fed the same events has identical state (Lesson 6.9.6)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "low-latency-design-one-box-mmap-event.other-low-latency-habits",
+   "title": "Other low-latency habits",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 220,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoid garbage collection pauses",
+          "strong": true
+         },
+         {
+          "text": ": pre-allocate objects and reuse them (object pools, ring buffers) so the runtime never stops the world mid-trading."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoid locks",
+          "strong": true
+         },
+         {
+          "text": ": single-writer designs, where each piece of state has one owning thread, remove contention."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep data structures cache-friendly",
+          "strong": true
+         },
+         {
+          "text": ": arrays over pointer-heavy structures where possible."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Measure tail latency",
+          "strong": true
+         },
+         {
+          "text": " continuously, not just averages."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "One box vs distributed services",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A single-server critical path with shared memory and pinned threads gives microsecond, predictable latency, but concentrates risk on one machine and limits capacity to what it can handle per symbol group. Distributed services scale and isolate failures more easily, but every network hop adds latency and jitter."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A design review proposes running the order manager, sequencer and matching engine as separate microservices on different hosts, connected by a message broker. What would you say about latency, and what alternative would you propose?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Each hop through the broker and network adds hundreds of microseconds or more, plus variable jitter, so an order could spend milliseconds in transit and suffer poor p99 latency, while matching itself takes microseconds. Instead, run the critical-path components on one server as single-threaded loops pinned to separate CPU cores, exchanging events through a memory-mapped event store; avoid locks and garbage-collection pauses; and get durability and failover by replicating the event stream to a hot standby rather than by network hops on the critical path."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "low-latency-design-one-box-mmap-event.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Critical-path latency is the sum of all hops; network round trips and disk flushes dominate and add jitter."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low-latency exchanges place gateway, order manager, sequencer and matching engine on one server."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Components exchange events through a memory-mapped event store and run as single-threaded loops pinned to CPU cores, often busy-spinning."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The event store makes the design event-sourced: state is rebuilt by replay, and other consumers read the same log."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pre-allocate memory, avoid locks and GC pauses, and watch tail latency."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "low-latency-design-one-box-mmap-event.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 13 · Step 3 – Design Deep Dive; Event sourcing"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

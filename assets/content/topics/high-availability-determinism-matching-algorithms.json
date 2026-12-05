@@ -4,13 +4,717 @@
  "track": "part-6",
  "module": "stock-exchange",
  "title": "High availability, determinism, matching algorithms",
- "summary": "",
+ "summary": "Run a hot standby matching engine on another server that processes the same sequenced events, so it can take over within seconds; replicate the event store across servers with a consensus protocol so failover never loses an acknowledged order. Determinism covers both identical results and predictable latency. Most exchanges match by price-time priority, while some markets allocate pro rata by order size.",
  "core": false,
  "order": 259,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 873,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "low-latency-design-one-box-mmap-event",
+  "fault-tolerant-consensus-paxos-raft-zab-epochs"
+ ],
+ "sections": [
+  {
+   "id": "high-availability-determinism-matching-algorithms.overview",
+   "title": "High availability, determinism, matching algorithms",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 39,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The one-box design of Lesson 6.9.5 is fast, but a single server is a single point of failure. This lesson adds high availability without giving up speed, then looks at how matching decides who trades with whom."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-availability-determinism-matching-algorithms.hot-standby",
+   "title": "Hot standby",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 134,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Run a "
+      },
+      {
+       "text": "second",
+       "strong": true
+      },
+      {
+       "text": " instance of the critical-path stack on a "
+      },
+      {
+       "text": "different server",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "primary",
+          "strong": true
+         },
+         {
+          "text": " handles live orders."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "hot standby",
+          "strong": true
+         },
+         {
+          "text": " receives "
+         },
+         {
+          "text": "the same sequenced events",
+          "strong": true
+         },
+         {
+          "text": " and processes them through its own deterministic matching engine, but "
+         },
+         {
+          "text": "doesn't",
+          "strong": true
+         },
+         {
+          "text": " send results to clients."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Because both are deterministic and see the same sequence (Lesson 6.9.4), their order books are "
+         },
+         {
+          "text": "identical",
+          "strong": true
+         },
+         {
+          "text": " at every sequence number."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The standby monitors the primary with "
+         },
+         {
+          "text": "heartbeats",
+          "strong": true
+         },
+         {
+          "text": ". If the primary fails, the standby is "
+         },
+         {
+          "text": "promoted",
+          "strong": true
+         },
+         {
+          "text": " and starts publishing results. Since its state is already current, takeover takes seconds or less."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do events reach the standby? The primary's event store is replicated to the standby over a fast network link. The standby lags slightly, which is fine as long as nothing is acknowledged to clients before the standby has it (next section)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-availability-determinism-matching-algorithms.fault-tolerance-never-lose-an-acknowledged-order",
+   "title": "Fault tolerance: never lose an acknowledged order",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 204,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A hot standby fixes "
+      },
+      {
+       "text": "availability",
+       "strong": true
+      },
+      {
+       "text": ", but what if the primary acknowledged an order to a client and crashed "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " that event reached the standby? After failover, the order would be gone."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The answer is to replicate the event store with "
+      },
+      {
+       "text": "consensus",
+       "strong": true
+      },
+      {
+       "text": " (Raft, Lesson 3.6.11) across several servers (for example three or five, ideally in separate failure domains):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The sequencer appends an event; it's "
+         },
+         {
+          "text": "committed",
+          "strong": true
+         },
+         {
+          "text": " once a "
+         },
+         {
+          "text": "majority",
+          "strong": true
+         },
+         {
+          "text": " of servers store it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only committed events are processed for acknowledgement, so any acknowledged order survives the loss of a minority of servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the leader fails, Raft elects a new leader among servers holding all committed events; the matching engine on that server continues."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replication adds latency (a network round trip to a majority), so exchanges invest in very fast networks between these servers, kept physically close. Some accept that only the "
+      },
+      {
+       "text": "sequencing",
+       "strong": true
+      },
+      {
+       "text": " step pays it, while everything else stays local."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Plan for "
+      },
+      {
+       "text": "recovery time",
+       "strong": true
+      },
+      {
+       "text": ": an exchange should aim to resume trading within seconds of a failure. Regularly "
+      },
+      {
+       "text": "test failover",
+       "strong": true
+      },
+      {
+       "text": ", because a standby that has never taken over is a hope, not a plan."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why isn't a hot standby alone enough to guarantee no acknowledged order is lost?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Standbys use different matching rules"
+       }
+      ],
+      [
+       {
+        "text": "If the primary acknowledges an order and crashes before the event is replicated, the standby never sees it; consensus replication ensures events are on a majority before acknowledgement"
+       }
+      ],
+      [
+       {
+        "text": "Standbys can't receive events"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Acknowledgement must wait for durable replication."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-availability-determinism-matching-algorithms.determinism-twice-over",
+   "title": "Determinism, twice over",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two meanings matter for an exchange:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Functional determinism",
+          "strong": true
+         },
+         {
+          "text": ": the same input sequence always produces the same outputs. It makes standbys, replay and auditing possible. Achieve it by driving every decision from the sequenced stream: no wall-clock reads, no randomness, no unordered iteration."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency determinism",
+          "strong": true
+         },
+         {
+          "text": ": processing time is "
+         },
+         {
+          "text": "consistently",
+          "strong": true
+         },
+         {
+          "text": " low, so the p99 and p99.9 are close to the median. It's achieved by the low-latency habits of Lesson 6.9.5: pinned threads, no garbage-collection pauses, no locks, no unexpected I/O. Measure the latency distribution continuously; a growing tail signals trouble before an outage does."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-availability-determinism-matching-algorithms.matching-algorithms",
+   "title": "Matching algorithms",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 309,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When an incoming order can match several waiting orders at the same price, who trades first?"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Price-time priority (FIFO).",
+       "strong": true
+      },
+      {
+       "text": " The most common rule:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Better "
+         },
+         {
+          "text": "price",
+          "strong": true
+         },
+         {
+          "text": " first: the highest bid or lowest ask."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At the same price, "
+         },
+         {
+          "text": "earlier",
+          "strong": true
+         },
+         {
+          "text": " orders first."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sketch of matching a buy order against the sell side:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "while incoming.remaining > 0 and sell_side not empty:\n    level = sell_side.best()               # lowest ask\n    if level.price > incoming.limit: break # doesn't cross\n    resting = level.head()                 # oldest order at this price\n    qty = min(incoming.remaining, resting.remaining)\n    emit execution(incoming, resting, level.price, qty)\n    reduce both by qty; remove resting if filled; remove level if empty\nif incoming.remaining > 0: add incoming to buy_side at incoming.limit"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Trades happen at the "
+      },
+      {
+       "text": "resting",
+       "strong": true
+      },
+      {
+       "text": " order's price, rewarding whoever posted liquidity first."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pro rata.",
+       "strong": true
+      },
+      {
+       "text": " At the best price, the incoming quantity is "
+      },
+      {
+       "text": "shared",
+       "strong": true
+      },
+      {
+       "text": " among resting orders in "
+      },
+      {
+       "text": "proportion to their sizes",
+       "strong": true
+      },
+      {
+       "text": ", regardless of arrival time. Example: 600 shares arrive to buy; resting sells at the best price are 1,000, 500 and 500 shares. Pro rata gives 300, 150 and 150. Common in some futures markets; it rewards size rather than speed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hybrids",
+       "strong": true
+      },
+      {
+       "text": " exist too: for example, a share reserved for designated market makers, then FIFO or pro rata for the rest. The rules are part of the market's published design; the engine must implement them exactly and deterministically."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A sequenced event store is replicated by Raft across three servers. The primary runs the matching engine and serves clients; two standbys process the same committed events and hold identical order books. If the primary fails, a standby with all committed events becomes leader and continues.",
+     "caption": "Consensus-replicated events, deterministic engines, fast failover.",
+     "nodes": [
+      {
+       "id": "p",
+       "label": "Primary server",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "leader, serves clients"
+      },
+      {
+       "id": "s1",
+       "label": "Standby 1",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "same events, same book"
+      },
+      {
+       "id": "s2",
+       "label": "Standby 2",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "same events, same book"
+      },
+      {
+       "id": "hb",
+       "label": "Heartbeats and election",
+       "kind": "note",
+       "row": 1,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "p",
+       "to": "s1",
+       "label": "replicate events"
+      },
+      {
+       "from": "p",
+       "to": "s2",
+       "label": "replicate events"
+      },
+      {
+       "from": "hb",
+       "to": "p",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Speed vs durability on the critical path",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Acknowledging orders before replication gives the lowest latency but risks losing acknowledged orders on failure. Waiting for a majority to store each event guarantees durability at the cost of a fast network round trip. Exchanges choose durability and minimise the round trip with nearby servers and fast networks."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A buy order for 600 shares at 41.30 arrives. Resting sells: 41.25 × 200 (oldest), 41.30 × 300 (order X, earlier) and 41.30 × 400 (order Y, later). Show the executions under price-time priority."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "First the best price, 41.25: 200 shares execute at 41.25, leaving 400 to buy. Next level 41.30, oldest first: order X's 300 shares execute at 41.30, leaving 100. Then 100 shares of order Y execute at 41.30, leaving Y with 300 resting. The buyer receives 200 at 41.25 and 400 at 41.30 in three executions, and the order is fully filled."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-availability-determinism-matching-algorithms.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 82,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A hot standby processes the same sequenced events with a deterministic engine and takes over within seconds when heartbeats stop."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replicate the event store with consensus so events are on a majority before acknowledgement; failover then never loses an acknowledged order."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Functional determinism (same inputs, same outputs) enables standbys and replay; latency determinism keeps the tail close to the median."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Price-time priority matches best price first, then oldest order; pro rata shares fills by order size at the best price; hybrids exist."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "high-availability-determinism-matching-algorithms.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 9,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 13 · High availability; Fault tolerance; Matching algorithms"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

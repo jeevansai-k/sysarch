@@ -4,13 +4,1051 @@
  "track": "part-6",
  "module": "stock-exchange",
  "title": "Data models",
- "summary": "",
+ "summary": "The core records are products, orders and executions, kept in the sequenced event stream on the critical path and copied to databases for reporting. Each symbol's order book is a sorted map of price levels, each a first-in-first-out list of orders, plus a map from order ID to its list node, so adding, matching and cancelling are all constant time at a known level. Candlesticks are kept in memory for recent intervals and persisted for history.",
  "core": false,
  "order": 256,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 849,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-trading-flow"
+ ],
+ "sections": [
+  {
+   "id": "data-models.overview",
+   "title": "Data models",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An exchange's data model is small, but one part of it, the "
+      },
+      {
+       "text": "order book",
+       "strong": true
+      },
+      {
+       "text": ", must support millions of operations with almost no delay. This lesson covers the records, the APIs and the order book's data structure."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-models.products-orders-and-executions",
+   "title": "Products, orders and executions",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 127,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Product",
+       "strong": true
+      },
+      {
+       "text": " (static, changes rarely):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Field"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "symbol"
+        }
+       ],
+       [
+        {
+         "text": "TKRA"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "description"
+        }
+       ],
+       [
+        {
+         "text": "Tekra Holdings ordinary shares"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "lot_size"
+        }
+       ],
+       [
+        {
+         "text": "1 share (minimum quantity step)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "tick_size"
+        }
+       ],
+       [
+        {
+         "text": "€0.01 (minimum price step)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Order",
+       "strong": true
+      },
+      {
+       "text": " (one per order submitted):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Field"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "order_id"
+        }
+       ],
+       [
+        {
+         "text": "o-91F3A2"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "symbol, side"
+        }
+       ],
+       [
+        {
+         "text": "TKRA, BUY"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "price, quantity"
+        }
+       ],
+       [
+        {
+         "text": "41.20, 300"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "filled_quantity"
+        }
+       ],
+       [
+        {
+         "text": "0 → 300 as executions arrive"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "status"
+        }
+       ],
+       [
+        {
+         "text": "NEW, PARTIALLY_FILLED, FILLED, CANCELLED, REJECTED"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "client_id, entry_time"
+        }
+       ],
+       [
+        {
+         "text": "…"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Execution",
+       "strong": true
+      },
+      {
+       "text": " (one per match):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Field"
+       }
+      ],
+      [
+       {
+        "text": "Example"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "exec_id"
+        }
+       ],
+       [
+        {
+         "text": "e-0020931"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "order_id (and counterparty order)"
+        }
+       ],
+       [
+        {
+         "text": "o-91F3A2 / o-77C120"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "price, quantity"
+        }
+       ],
+       [
+        {
+         "text": "41.20, 300"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "side"
+        }
+       ],
+       [
+        {
+         "text": "BUY"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "exec_time"
+        }
+       ],
+       [
+        {
+         "text": "…"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "On the "
+      },
+      {
+       "text": "critical path",
+       "strong": true
+      },
+      {
+       "text": ", orders and executions aren't written to a database. They flow through the "
+      },
+      {
+       "text": "sequencer",
+       "strong": true
+      },
+      {
+       "text": " as events (Lessons 6.9.4 and 6.9.5). The "
+      },
+      {
+       "text": "reporter",
+       "strong": true
+      },
+      {
+       "text": " copies them into databases for settlement, compliance and statements."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-models.apis-for-clients",
+   "title": "APIs for clients",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "API"
+       }
+      ],
+      [
+       {
+        "text": "Purpose"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "POST /v1/order",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Place an order: symbol, side, price, quantity, client order ID"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "DELETE /v1/order/{id}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Cancel an order"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "GET /v1/execution?symbol&orderId&startTime&endTime",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Query executions"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "GET /v1/marketdata/orderBook/L2?symbol&depth",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Current order book levels"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "GET /v1/marketdata/candles?symbol&resolution&startTime&endTime",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Candlestick history"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Web-style APIs suit brokers' apps; institutions use FIX or binary protocols for the same operations."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-models.the-order-book-data-structure",
+   "title": "The order book data structure",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 279,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The matching engine performs these operations constantly, per symbol:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add",
+          "strong": true
+         },
+         {
+          "text": " a limit order to the right side and price level."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Match",
+          "strong": true
+         },
+         {
+          "text": " an incoming order against the best opposite price level, oldest order first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cancel",
+          "strong": true
+         },
+         {
+          "text": " a waiting order by ID."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read the "
+         },
+         {
+          "text": "best bid and ask",
+          "strong": true
+         },
+         {
+          "text": " and the top levels (for market data)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A design that makes them all fast:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For each side, a "
+         },
+         {
+          "text": "sorted map of price levels",
+          "strong": true
+         },
+         {
+          "text": " (for example a balanced tree or, since prices are discrete ticks, an array indexed by price), with direct access to the "
+         },
+         {
+          "text": "best",
+          "strong": true
+         },
+         {
+          "text": " level."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each "
+         },
+         {
+          "text": "price level",
+          "strong": true
+         },
+         {
+          "text": " holds a "
+         },
+         {
+          "text": "doubly linked list",
+          "strong": true
+         },
+         {
+          "text": " of orders in "
+         },
+         {
+          "text": "arrival order",
+          "strong": true
+         },
+         {
+          "text": " (FIFO), plus the level's total quantity."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "hash map from order ID to its list node",
+          "strong": true
+         },
+         {
+          "text": ", so a cancel can find and unlink an order directly."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "SELL side (best = lowest)\n  41.20 → [o-5 : 300]                          total 300\n  41.25 → [o-2 : 200] ⇄ [o-9 : 250]            total 450\n  41.30 → [o-1 : 400] ⇄ [o-4 : 300] ⇄ [o-8 : 200]   total 900\n\norder index: o-9 → node at 41.25, …"
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Operation"
+       }
+      ],
+      [
+       {
+        "text": "Cost"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Add at an existing price level"
+        }
+       ],
+       [
+        {
+         "text": "O(1): append to the tail of that level's list"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Add at a new price level"
+        }
+       ],
+       [
+        {
+         "text": "O(log L) for a tree of L levels (O(1) with a tick-indexed array)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Match against the best level"
+        }
+       ],
+       [
+        {
+         "text": "O(1) per order filled: take from the head of the best level's list"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Cancel by order ID"
+        }
+       ],
+       [
+        {
+         "text": "O(1): look up the node, unlink it, update the level total"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Best bid / ask"
+        }
+       ],
+       [
+        {
+         "text": "O(1)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A singly linked list or plain array would make cancels O(n), scanning a level that can hold thousands of orders. The doubly linked list plus index makes cancels instant, which matters because many orders, especially from market makers, are cancelled rather than filled."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the order book keep a map from order ID to its node in a doubly linked list?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To sort orders by size"
+       }
+      ],
+      [
+       {
+        "text": "So a cancel can find and remove an order in constant time without scanning its price level"
+       }
+      ],
+      [
+       {
+        "text": "To store executions"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Cancels are frequent and must be instant."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "An order book for one symbol has a buy side and a sell side, each a sorted set of price levels. Each price level is a doubly linked FIFO list of orders with a total quantity. A separate index maps each order ID to its node for constant-time cancels.",
+     "caption": "Price levels → FIFO lists of orders, plus an order-ID index.",
+     "nodes": [
+      {
+       "id": "book",
+       "label": "Order book (TKRA)",
+       "kind": "db",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "sell",
+       "label": "Sell levels",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "41.20, 41.25, 41.30…"
+      },
+      {
+       "id": "buy",
+       "label": "Buy levels",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "41.15, 41.10, 41.05…"
+      },
+      {
+       "id": "lvl",
+       "label": "Level 41.25",
+       "kind": "queue",
+       "row": 0,
+       "col": 2,
+       "note": "o-2 ⇄ o-9, total 450"
+      },
+      {
+       "id": "idx",
+       "label": "Order index",
+       "kind": "cache",
+       "row": 1,
+       "col": 2,
+       "note": "order ID → node"
+      }
+     ],
+     "edges": [
+      {
+       "from": "book",
+       "to": "sell"
+      },
+      {
+       "from": "book",
+       "to": "buy"
+      },
+      {
+       "from": "sell",
+       "to": "lvl"
+      },
+      {
+       "from": "idx",
+       "to": "lvl",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-models.candlesticks",
+   "title": "Candlesticks",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 230,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The market data publisher builds candlesticks from executions:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For each symbol and resolution (1 minute, 1 hour, 1 day), keep the "
+         },
+         {
+          "text": "current",
+          "strong": true
+         },
+         {
+          "text": " interval's open, high, low, close and volume, updating them on every execution."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep "
+         },
+         {
+          "text": "recent",
+          "strong": true
+         },
+         {
+          "text": " completed intervals in memory, in fixed-size "
+         },
+         {
+          "text": "ring buffers",
+          "strong": true
+         },
+         {
+          "text": " (pre-allocated circular arrays, Lesson 6.9.7), so recent charts are served instantly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Persist",
+          "strong": true
+         },
+         {
+          "text": " completed intervals to a database for long-term history."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Memory stays bounded: for example 250 symbols × a day of 1-minute candles (480 for an 8-hour session) is only 120,000 small records."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Choose structures by operation frequency",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "List the order book's operations and how often each happens (adds, matches, cancels, best-price reads), then choose structures that make the frequent ones O(1). It's a concrete way to show algorithmic thinking in a system design interview."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Using the order book above, a client cancels order o-9 (250 shares at 41.25). Describe the steps and their cost."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Look up o-9 in the order-ID index to get its node in the 41.25 level's doubly linked list (O(1)). Unlink the node by connecting its previous node (o-2) to its next node (none), which is O(1), and subtract 250 from the level's total quantity, leaving 200. Remove o-9 from the index. If the level became empty, remove the level from the sorted price structure. The order's status becomes CANCELLED and a cancel confirmation and market data update are emitted."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-models.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Core records: products (symbol, lot and tick size), orders (side, price, quantity, status) and executions (fills)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On the critical path, orders and executions travel as sequenced events; the reporter writes them to databases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Client APIs: place and cancel orders, query executions, read order book levels and candlesticks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The order book is a sorted set of price levels per side, each a FIFO doubly linked list, plus an order-ID index: add, match and cancel are O(1) at known levels."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Candlesticks are updated on each execution, kept in memory ring buffers for recent intervals and persisted for history."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data-models.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 13 · API Design; Historical prices (candlestick charts); Data models; Order book"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

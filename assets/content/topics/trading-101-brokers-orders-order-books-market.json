@@ -4,13 +4,841 @@
  "track": "part-6",
  "module": "stock-exchange",
  "title": "Trading 101: brokers, orders, order books, market data",
- "summary": "",
+ "summary": "An exchange matches buyers and sellers. Investors trade through brokers, while institutions trade large volumes directly. Limit orders name a price and wait in the order book; market orders take the best available price at once. Market data comes in levels from best prices to the full book, and candlestick charts summarise each interval's open, high, low, close and volume.",
  "core": false,
  "order": 254,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 814,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "clarify-the-problem-and-the-scope"
+ ],
+ "sections": [
+  {
+   "id": "trading-101-brokers-orders-order-books-market.overview",
+   "title": "Trading 101: brokers, orders, order books, market data",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The last design of Part 6 is the most latency-sensitive of all: a "
+      },
+      {
+       "text": "stock exchange",
+       "strong": true
+      },
+      {
+       "text": ". Before the system design, some business vocabulary. Interviewers don't expect finance expertise, but a design that confuses a limit order with a market order won't convince anyone."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trading-101-brokers-orders-order-books-market.who-trades",
+   "title": "Who trades",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 92,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retail investors",
+          "strong": true
+         },
+         {
+          "text": " trade through a "
+         },
+         {
+          "text": "broker",
+          "strong": true
+         },
+         {
+          "text": " (an app or a traditional brokerage). The broker gives them an interface, holds their accounts, and sends their orders to the exchange."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Institutional clients",
+          "strong": true
+         },
+         {
+          "text": " (pension funds, asset managers, hedge funds, market makers) trade very large volumes, often with automated systems. Some split large orders into many small ones to avoid moving the price; "
+         },
+         {
+          "text": "market makers",
+          "strong": true
+         },
+         {
+          "text": " continuously offer to buy and sell, providing liquidity; high-frequency traders compete on microseconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "exchange",
+          "strong": true
+         },
+         {
+          "text": " itself doesn't take sides. It "
+         },
+         {
+          "text": "matches",
+          "strong": true
+         },
+         {
+          "text": " buy orders with sell orders fairly and publishes what happened."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trading-101-brokers-orders-order-books-market.orders",
+   "title": "Orders",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 159,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An "
+      },
+      {
+       "text": "order",
+       "strong": true
+      },
+      {
+       "text": " says: buy or sell (the "
+      },
+      {
+       "text": "side",
+       "strong": true
+      },
+      {
+       "text": "), which "
+      },
+      {
+       "text": "symbol",
+       "strong": true
+      },
+      {
+       "text": " (for example a company's ticker), how many "
+      },
+      {
+       "text": "shares",
+       "strong": true
+      },
+      {
+       "text": ", and on what terms."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "limit order",
+          "strong": true
+         },
+         {
+          "text": " names a "
+         },
+         {
+          "text": "price limit",
+          "strong": true
+         },
+         {
+          "text": ": \"buy 300 shares of TKRA at no more than €41.20\". If no seller will match that price now, the order "
+         },
+         {
+          "text": "waits",
+          "strong": true
+         },
+         {
+          "text": " in the order book until someone does, or until it's cancelled."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "market order",
+          "strong": true
+         },
+         {
+          "text": " has "
+         },
+         {
+          "text": "no price",
+          "strong": true
+         },
+         {
+          "text": ": \"buy 300 shares now at whatever the best available price is\". It executes immediately against waiting orders. It's fast but risky in thin markets, because the price can be worse than expected."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many other order types exist (stop orders, iceberg orders, time-in-force variants), but limit orders are the core of the design. A matched trade is called an "
+      },
+      {
+       "text": "execution",
+       "strong": true
+      },
+      {
+       "text": " or a "
+      },
+      {
+       "text": "fill",
+       "strong": true
+      },
+      {
+       "text": "; an order can be filled in several pieces ("
+      },
+      {
+       "text": "partial fills",
+       "strong": true
+      },
+      {
+       "text": ")."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is the difference between a limit order and a market order?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Limit orders are for institutions; market orders are for retail investors"
+       }
+      ],
+      [
+       {
+        "text": "A limit order sets a worst acceptable price and may wait in the order book; a market order executes immediately at the best available price"
+       }
+      ],
+      [
+       {
+        "text": "Market orders can only be sold"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The price limit is the key difference."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trading-101-brokers-orders-order-books-market.the-order-book",
+   "title": "The order book",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 98,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For each symbol, the exchange keeps an "
+      },
+      {
+       "text": "order book",
+       "strong": true
+      },
+      {
+       "text": ": all waiting limit orders, organised by side and price."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "TKRA order book\n           SELL (asks)                    BUY (bids)\n  price    total qty   orders     price    total qty   orders\n  41.30      900       3          41.15      700       2\n  41.25      450       2          41.10    1,200       4\n  41.20      300       1          41.05      500       1\n                 ↑ best ask 41.20    ↑ best bid 41.15\n                 spread = 0.05"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bids",
+          "strong": true
+         },
+         {
+          "text": " are buy orders, best (highest) price first. "
+         },
+         {
+          "text": "Asks",
+          "strong": true
+         },
+         {
+          "text": " are sell orders, best (lowest) price first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The gap between the best bid and best ask is the "
+         },
+         {
+          "text": "spread",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A new buy limit order at €41.20 or higher "
+         },
+         {
+          "text": "crosses",
+          "strong": true
+         },
+         {
+          "text": " the spread and matches the waiting sell order at €41.20. A buy at €41.12 doesn't match; it joins the bid side."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Within one price level, orders are usually matched "
+         },
+         {
+          "text": "first come, first served",
+          "strong": true
+         },
+         {
+          "text": " (price-time priority, Lesson 6.9.6)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trading-101-brokers-orders-order-books-market.market-data",
+   "title": "Market data",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Exchanges publish "
+      },
+      {
+       "text": "market data",
+       "strong": true
+      },
+      {
+       "text": " so everyone can see the market. It comes in levels of detail:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Level"
+       }
+      ],
+      [
+       {
+        "text": "Contents"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "L1",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Best bid and best ask (price and quantity), plus the last trade"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "L2",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Several price levels on each side, with total quantity per level (like the table above)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "L3",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "Every individual order at each price level"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "More detail is more valuable to professional traders and more expensive to distribute."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trading-101-brokers-orders-order-books-market.candlestick-charts",
+   "title": "Candlestick charts",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To show price movement over time, data is summarised per "
+      },
+      {
+       "text": "interval",
+       "strong": true
+      },
+      {
+       "text": " (one minute, one hour, one day) as a "
+      },
+      {
+       "text": "candlestick",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Open",
+          "strong": true
+         },
+         {
+          "text": ": first trade price in the interval."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "High",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "low",
+          "strong": true
+         },
+         {
+          "text": ": highest and lowest trade prices."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Close",
+          "strong": true
+         },
+         {
+          "text": ": last trade price."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Volume",
+          "strong": true
+         },
+         {
+          "text": ": shares traded."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A chart is a row of candlesticks; the \"body\" spans open to close, coloured by whether the price rose or fell, and thin \"wicks\" reach the high and low."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trading-101-brokers-orders-order-books-market.fix",
+   "title": "FIX",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 175,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Brokers and institutions talk to exchanges using standard protocols, most commonly "
+      },
+      {
+       "text": "FIX",
+       "strong": true
+      },
+      {
+       "text": " (Financial Information eXchange): a message format for orders, cancellations, executions and market data, used across the industry since the 1990s. Exchanges also offer faster binary protocols for latency-sensitive clients."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Retail investors trade through brokers; institutional clients connect directly. Both send orders to the exchange, which keeps an order book per symbol, matches buy and sell orders, and publishes executions and market data back to brokers and institutions.",
+     "caption": "Brokers and institutions send orders; the exchange matches them and publishes market data.",
+     "nodes": [
+      {
+       "id": "r",
+       "label": "Retail investors",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "b",
+       "label": "Brokers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "i",
+       "label": "Institutional clients",
+       "kind": "client",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "ex",
+       "label": "Exchange",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "order books, matching"
+      },
+      {
+       "id": "md",
+       "label": "Market data",
+       "kind": "queue",
+       "row": 1,
+       "col": 3,
+       "note": "L1, L2, L3, candlesticks"
+      }
+     ],
+     "edges": [
+      {
+       "from": "r",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "ex",
+       "label": "orders (FIX)"
+      },
+      {
+       "from": "i",
+       "to": "ex",
+       "label": "orders"
+      },
+      {
+       "from": "ex",
+       "to": "md"
+      },
+      {
+       "from": "md",
+       "to": "b",
+       "style": "dashed"
+      },
+      {
+       "from": "md",
+       "to": "i",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Show you know the domain",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Opening with brokers, limit versus market orders, the order book and market data levels takes two minutes and makes the rest of the design discussion much clearer. Interviewers notice when candidates understand what they're designing."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The TKRA book above has best bid 41.15 and best ask 41.20. A new order arrives: buy 500 shares, limit 41.25. What happens?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The buy limit of 41.25 crosses the spread. It first matches the 300 shares offered at 41.20 (the best ask), then the remaining 200 shares match against the 450 offered at 41.25, leaving 250 shares at 41.25 on the sell side. The buyer gets 300 shares at 41.20 and 200 at 41.25, two executions, and the order is fully filled; nothing is added to the bid side."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trading-101-brokers-orders-order-books-market.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 97,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Retail investors trade through brokers; institutions trade large volumes directly; the exchange matches orders neutrally."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Limit orders name a worst price and can wait in the order book; market orders execute immediately at the best available prices."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The order book holds waiting bids and asks by price level; the gap between best bid and ask is the spread; matched trades are executions (fills)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Market data comes in L1 (best prices), L2 (price levels) and L3 (individual orders); candlesticks summarise open, high, low, close and volume per interval."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "FIX is the standard protocol between brokers, institutions and exchanges."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trading-101-brokers-orders-order-books-market.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 13 · Step 1 – Understand the Problem and Establish Design Scope"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

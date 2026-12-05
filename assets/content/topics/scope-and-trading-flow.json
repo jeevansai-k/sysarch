@@ -4,13 +4,1051 @@
  "track": "part-6",
  "module": "stock-exchange",
  "title": "Scope and trading flow",
- "summary": "",
+ "summary": "Scope an exchange to placing and cancelling limit orders, real-time matching and a live order book, with risk and funds checks, very high availability, fast recovery and millisecond-level latency judged at the tail. Tens of thousands of orders a second, with spikes at open and close. Separate the latency-critical trading flow from the market data flow and the reporting flow, behind a client gateway.",
  "core": true,
  "order": 255,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 815,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "trading-101-brokers-orders-order-books-market",
+  "describing-performance-percentiles-tail-latency"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-trading-flow.overview",
+   "title": "Scope and trading flow",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With the vocabulary from Lesson 6.9.1, we can scope the exchange and sketch its three main flows."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-trading-flow.functional-scope",
+   "title": "Functional scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients can place "
+         },
+         {
+          "text": "limit orders",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "cancel",
+          "strong": true
+         },
+         {
+          "text": " them. (Market orders and other types can come later.)"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Orders are "
+         },
+         {
+          "text": "matched in real time",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients can see the "
+         },
+         {
+          "text": "order book",
+          "strong": true
+         },
+         {
+          "text": " and their own "
+         },
+         {
+          "text": "executions",
+          "strong": true
+         },
+         {
+          "text": " in real time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Risk checks",
+          "strong": true
+         },
+         {
+          "text": " before orders enter the market, for example: one user may not trade more than 2 million shares of one symbol in a day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Funds checks",
+          "strong": true
+         },
+         {
+          "text": ": a buyer must have enough money (and a seller enough shares) for the order; the amount is reserved while the order waits."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-trading-flow.non-functional-requirements",
+   "title": "Non-functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 73,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability",
+          "strong": true
+         },
+         {
+          "text": ": at least 99.99 %. Outages during trading hours halt markets and make headlines."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fault tolerance and fast recovery",
+          "strong": true
+         },
+         {
+          "text": ": if a critical component fails, recover within "
+         },
+         {
+          "text": "seconds",
+          "strong": true
+         },
+         {
+          "text": ", not minutes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Latency",
+          "strong": true
+         },
+         {
+          "text": ": round-trip from order to acknowledgement in the "
+         },
+         {
+          "text": "millisecond",
+          "strong": true
+         },
+         {
+          "text": " range or below. Judge it by "
+         },
+         {
+          "text": "tail",
+          "strong": true
+         },
+         {
+          "text": " latency (p99, Lesson 1.1.5), because a slow p99 means some traders are consistently disadvantaged."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security",
+          "strong": true
+         },
+         {
+          "text": ": account security (KYC for clients), protection from DDoS attacks, and fairness."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-trading-flow.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 96,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "250",
+          "strong": true
+         },
+         {
+          "text": " listed symbols."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "600 million",
+          "strong": true
+         },
+         {
+          "text": " orders a day (including cancels)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trading hours of "
+         },
+         {
+          "text": "8 hours",
+          "strong": true
+         },
+         {
+          "text": " (28,800 seconds)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Average: 600,000,000 ÷ 28,800 ≈ "
+      },
+      {
+       "text": "21,000 orders a second",
+       "strong": true
+      },
+      {
+       "text": ". Trading isn't uniform: the minutes after the open and before the close are the busiest. Plan for peaks around "
+      },
+      {
+       "text": "5×",
+       "strong": true
+      },
+      {
+       "text": ": about "
+      },
+      {
+       "text": "100,000 orders a second",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "That's not huge by web standards. What makes an exchange hard is doing each order "
+      },
+      {
+       "text": "fast, in strict order, deterministically, without ever losing one",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is tail latency (p99) emphasised for an exchange?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Averages are hard to compute"
+       }
+      ],
+      [
+       {
+        "text": "Slow outliers consistently disadvantage some traders, so the exchange must keep even its slowest responses fast and predictable"
+       }
+      ],
+      [
+       {
+        "text": "p99 measures throughput"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Fairness depends on predictable latency for everyone."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-trading-flow.three-flows",
+   "title": "Three flows",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 192,
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "1. The trading flow (critical path)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every step here adds latency:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "client",
+          "strong": true
+         },
+         {
+          "text": " (broker or institution) sends an order to the "
+         },
+         {
+          "text": "client gateway",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The gateway performs basic checks and forwards it to the "
+         },
+         {
+          "text": "order manager",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The order manager runs "
+         },
+         {
+          "text": "risk checks",
+          "strong": true
+         },
+         {
+          "text": " and asks the "
+         },
+         {
+          "text": "wallet",
+          "strong": true
+         },
+         {
+          "text": " to reserve funds (or shares)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Valid orders go to the "
+         },
+         {
+          "text": "sequencer",
+          "strong": true
+         },
+         {
+          "text": ", which stamps each with a "
+         },
+         {
+          "text": "sequence number",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 6.9.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "matching engine",
+          "strong": true
+         },
+         {
+          "text": " matches the order against the order book, producing zero or more "
+         },
+         {
+          "text": "executions",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Executions are sequenced (outbound) and returned to the order manager, which updates order state and returns results through the gateway to the client."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "2. The market data flow"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The matching engine emits executions and order book changes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "market data publisher",
+          "strong": true
+         },
+         {
+          "text": " builds order books (L1, L2, L3) and "
+         },
+         {
+          "text": "candlesticks",
+          "strong": true
+         },
+         {
+          "text": " from them (Lesson 6.9.7)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It sends market data to the "
+         },
+         {
+          "text": "data service",
+          "strong": true
+         },
+         {
+          "text": ", which distributes it to brokers and subscribers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "3. The reporting flow"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "reporter",
+          "strong": true
+         },
+         {
+          "text": " collects orders and executions from the event stream."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It writes them to databases for "
+         },
+         {
+          "text": "settlement, compliance, tax, billing",
+          "strong": true
+         },
+         {
+          "text": " and client statements."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reporting needs "
+      },
+      {
+       "text": "accuracy and completeness",
+       "strong": true
+      },
+      {
+       "text": ", not microseconds, so it's "
+      },
+      {
+       "text": "off",
+       "strong": true
+      },
+      {
+       "text": " the critical path."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Clients send orders to the client gateway, then to the order manager with risk checks and wallet, then to the sequencer and matching engine. Executions flow back the same way. The matching engine also feeds the market data publisher and data service for brokers, and a reporter writes orders and executions to a database off the critical path.",
+     "caption": "Trading flow on the critical path; market data and reporting alongside.",
+     "nodes": [
+      {
+       "id": "c",
+       "label": "Brokers and institutions",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "gw",
+       "label": "Client gateway",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "om",
+       "label": "Order manager",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "risk check, wallet"
+      },
+      {
+       "id": "sq",
+       "label": "Sequencer",
+       "kind": "queue",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "me",
+       "label": "Matching engine",
+       "kind": "service",
+       "row": 1,
+       "col": 4,
+       "note": "order books"
+      },
+      {
+       "id": "mdp",
+       "label": "Market data publisher",
+       "kind": "service",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "ds",
+       "label": "Data service",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "rep",
+       "label": "Reporter",
+       "kind": "service",
+       "row": 2,
+       "col": 4,
+       "note": "off critical path"
+      },
+      {
+       "id": "db",
+       "label": "Reporting DB",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "c",
+       "to": "gw",
+       "dir": "both"
+      },
+      {
+       "from": "gw",
+       "to": "om",
+       "dir": "both"
+      },
+      {
+       "from": "om",
+       "to": "sq",
+       "dir": "both"
+      },
+      {
+       "from": "sq",
+       "to": "me",
+       "dir": "both"
+      },
+      {
+       "from": "me",
+       "to": "mdp"
+      },
+      {
+       "from": "mdp",
+       "to": "ds"
+      },
+      {
+       "from": "ds",
+       "to": "c",
+       "style": "dashed"
+      },
+      {
+       "from": "me",
+       "to": "rep"
+      },
+      {
+       "from": "rep",
+       "to": "db"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-trading-flow.the-client-gateway",
+   "title": "The client gateway",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 235,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The gateway is the exchange's front door. It:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Authenticates",
+          "strong": true
+         },
+         {
+          "text": " clients and checks their sessions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Validates",
+          "strong": true
+         },
+         {
+          "text": " orders (well-formed, known symbol, sensible quantities)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rate-limits",
+          "strong": true
+         },
+         {
+          "text": " each client (Module 4.1), protecting the core from floods."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Normalises",
+          "strong": true
+         },
+         {
+          "text": " protocols: FIX, binary protocols and web APIs are converted into one internal format."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It must be "
+      },
+      {
+       "text": "lightweight",
+       "strong": true
+      },
+      {
+       "text": ": anything slow or complicated belongs elsewhere, because every microsecond here is paid by every order. Exchanges often run "
+      },
+      {
+       "text": "several kinds",
+       "strong": true
+      },
+      {
+       "text": " of gateway: web and mobile gateways for retail brokers' traffic, and "
+      },
+      {
+       "text": "colocated",
+       "strong": true
+      },
+      {
+       "text": " high-speed gateways for institutions whose servers sit in the exchange's data centre (Lesson 6.9.7)."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Separate the flows explicitly",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Drawing the trading, market data and reporting flows separately shows that you know which parts must be ultra-fast (trading), which must be fair and broadcast (market data), and which must be complete but can be slower (reporting)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Estimate an exchange's average and peak order rate for 600 million orders a day over an 8-hour session with peaks at 5×, and explain where in the system the difficulty lies."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "600,000,000 ÷ 28,800 seconds ≈ 21,000 orders a second on average, and about 100,000 at a 5× peak around the open and close. The volume itself is manageable; the difficulty is processing every order on the critical path (gateway, order manager, sequencer, matching engine) with very low and predictable tail latency, in a strict deterministic order, without losing any order, and recovering from failures within seconds."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-trading-flow.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: place and cancel limit orders, real-time matching, live order book and executions, risk and funds checks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Non-functional: 99.99 %+ availability, recovery within seconds, millisecond-level latency judged at p99, security and fairness."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "About 21,000 orders a second on average, peaks near 100,000, concentrated at open and close."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Trading flow (critical path): gateway → order manager (risk, wallet) → sequencer → matching engine, and back."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Market data flow builds and distributes order books and candlesticks; the reporting flow records everything off the critical path."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client gateway authenticates, validates, rate-limits and normalises protocols, and must stay lightweight."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-trading-flow.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 21,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 13 · Non-functional requirements; Back-of-the-envelope estimation; Step 2 – Propose High-level Design and Get Buy-in; High-level design; Client gateway; Reporting flow"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

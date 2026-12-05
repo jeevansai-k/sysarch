@@ -1,0 +1,98 @@
+summary: |
+  **Trading basics:** brokers serve retail investors; institutions trade directly. Limit orders set a worst price and wait in the order book; market orders execute at once. Bids and asks by price level, the spread, executions (fills). Market data L1/L2/L3; candlesticks (open, high, low, close, volume); FIX.
+
+  **Scope and flows:** place and cancel limit orders, real-time matching and order book, risk and funds checks; 99.99 %+, recovery in seconds, low and predictable p99. ~21k orders/s average, ~100k peak. Trading flow: gateway → order manager (risk, wallet) → sequencer → matching engine → back; market data and reporting off the critical path.
+
+  **Core:** order book per symbol as price levels of FIFO doubly linked lists plus an order-ID index (O(1) add, match, cancel). Deterministic matching engine; sequencer stamps gap-free numbers for one total order, fairness, gap detection, replay and exactly-once. Low latency: one server, memory-mapped event store, single-threaded loops pinned to cores, no GC pauses or locks; event-sourced state.
+
+  **Availability and fairness:** hot standby on the same sequenced events, consensus-replicated event store so acknowledged orders survive failover; price-time priority or pro rata matching. Ring buffers for market data, UDP multicast with sequence numbers and retransmission, equal colocation, public services isolated from the core.
+quiz:
+  - q: What does a limit order specify that a market order doesn't?
+    options: [A symbol, A worst acceptable price, A quantity, A side]
+    answer: 1
+    why: Market orders take the best available price immediately.
+    lesson: 6.9.1
+  - q: What does L2 market data show?
+    options: [Only the last trade, Several price levels with total quantities on each side, Every individual order, Candlesticks only]
+    answer: 1
+    why: L1 is best prices only; L3 is every order.
+    lesson: 6.9.1
+  - q: Why is reporting kept off the critical path?
+    options: [It's unimportant, It needs completeness, not microsecond latency, It's illegal, It uses multicast]
+    answer: 1
+    why: Only matching-related steps must be ultra-fast.
+    lesson: 6.9.2
+  - q: How is an order cancelled in constant time?
+    options: [Scanning the price level, An index maps the order ID to its node in a doubly linked list, Rebuilding the book, Marking it in a database]
+    answer: 1
+    why: The node is unlinked directly.
+    lesson: 6.9.3
+  - q: What does the sequencer provide?
+    options: [Better prices, Gap-free sequence numbers giving one total order, fairness, gap detection and replay, Encryption, Market data levels]
+    answer: 1
+    why: Ordering underpins fairness and recovery.
+    lesson: 6.9.4
+  - q: Why must the matching engine be deterministic?
+    options: [For speed, So replicas and replays produce identical results, To save memory, For compliance only]
+    answer: 1
+    why: Standbys and recovery depend on it.
+    lesson: 6.9.4
+  - q: How do critical-path components communicate in a low-latency exchange?
+    options: [Over a message broker, Through a memory-mapped event store on one server, By email, Through a database]
+    answer: 1
+    why: Shared memory avoids network hops.
+    lesson: 6.9.5
+  - q: Why replicate the event store with consensus in addition to a hot standby?
+    options: [To speed matching, So acknowledged orders are on a majority and survive failover, To publish market data, To reduce storage]
+    answer: 1
+    why: A standby alone can miss events acknowledged just before a crash.
+    lesson: 6.9.6
+  - q: What is price-time priority?
+    options: [Largest orders first, Best price first, then earliest order, Random allocation, Newest orders first]
+    answer: 1
+    why: It rewards price and then arrival time.
+    lesson: 6.9.6
+  - q: Why is multicast fairer than TCP for market data?
+    options: [It's encrypted, One send reaches all subscribers at essentially the same time, It guarantees delivery, It's cheaper per byte]
+    answer: 1
+    why: Nobody is systematically first in a send order.
+    lesson: 6.9.7
+exercise:
+  title: Design a stock exchange
+  problem: |
+    Design an electronic stock exchange for 250 symbols handling about 600 million orders a day over an 8-hour session. Clients place and cancel limit orders, see the order book and their executions in real time, and must be treated fairly. Latency must be low and predictable, availability very high, and no acknowledged order may ever be lost.
+  steps:
+    - title: Domain and scope
+      prompt: |
+        Explain the trading concepts and agree the requirements.
+      model: |
+        Brokers vs institutions; **limit** vs **market** orders; **order book** (bids, asks, spread, executions); **L1/L2/L3**; candlesticks; FIX. Scope: limit orders, cancel, real-time matching and book, risk and funds checks; 99.99 %+, seconds to recover, low **p99**, security. ~**21k/s** average, ~**100k/s** peak.
+    - title: Flows and components
+      prompt: |
+        Sketch the trading, market data and reporting flows.
+      model: |
+        **Trading**: gateway (auth, validation, rate limits, protocol normalisation) → order manager (risk, wallet reservation, order state) → **sequencer** → **matching engine** → outbound sequencer → back. **Market data**: publisher → data service. **Reporting**: reporter → DB, off the critical path.
+    - title: Order book and data model
+      prompt: |
+        Design the order book and the core records.
+      model: |
+        Product, order, execution as **sequenced events**. Order book per symbol: sorted **price levels**, each a **FIFO doubly linked list**, plus an **order-ID index**: O(1) add at level, match, cancel, best price. Candlesticks in **ring buffers**, persisted.
+    - title: Sequencing and low latency
+      prompt: |
+        How do you make matching fair, recoverable and fast?
+      model: |
+        **Deterministic** matching; sequencer's gap-free numbers give total order, fairness, gap detection, replay, exactly-once. **One box**: gateway, order manager, sequencer, engine as **single-threaded loops pinned to cores**, connected by a **memory-mapped event store**; no locks, no GC pauses; event-sourced state.
+    - title: Availability, fairness and security
+      prompt: |
+        How do you survive failures and keep the market fair and secure?
+      model: |
+        **Hot standby** on the same events; **Raft-replicated** event store, acknowledge after majority. **Price-time priority** (or pro rata). Market data via **UDP multicast** with sequence numbers and retransmission; **equal colocation**; isolate public services, cache, harden, allowlists, rate limits.
+  rubric:
+    - Uses trading vocabulary correctly (orders, order book, market data levels)
+    - Estimates load and emphasises tail latency
+    - Separates the trading, market data and reporting flows
+    - Designs an order book with O(1) add, match and cancel
+    - Explains the sequencer and deterministic matching and their benefits
+    - Achieves low latency with a single-server, shared-memory, pinned-thread design
+    - Provides failover without losing acknowledged orders
+    - Covers matching algorithms, fair market data distribution, colocation and security
