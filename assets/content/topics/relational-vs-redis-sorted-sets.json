@@ -4,13 +4,879 @@
  "track": "part-6",
  "module": "real-time-leaderboard",
  "title": "Relational vs Redis sorted sets",
- "summary": "",
+ "summary": "A relational table handles the top 10 with an index but struggles with \"what is my rank?\", which needs counting everyone above you while scores change constantly. A Redis sorted set keeps members ordered by score using a hash table plus a skip list, so updates, rank lookups and range reads all take logarithmic time. Tens of millions of players fit in a few gigabytes; keep match history in a durable database for recovery.",
  "core": true,
  "order": 236,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 919,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-api-data-model-6-6",
+  "b-trees"
+ ],
+ "sections": [
+  {
+   "id": "relational-vs-redis-sorted-sets.overview",
+   "title": "Relational vs Redis sorted sets",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 28,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The leaderboard needs three things fast: "
+      },
+      {
+       "text": "add points",
+       "strong": true
+      },
+      {
+       "text": " to a player, "
+      },
+      {
+       "text": "list the top 10",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "find any player's rank",
+       "strong": true
+      },
+      {
+       "text": ". Let's see how two storage approaches handle them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-redis-sorted-sets.a-relational-table",
+   "title": "A relational table",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 159,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Store one row per player per season:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "CREATE TABLE season_scores (\n  season  TEXT,\n  user_id TEXT,\n  score   INT,\n  PRIMARY KEY (season, user_id)\n);\nCREATE INDEX by_score ON season_scores (season, score DESC);"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add points",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "UPDATE season_scores SET score = score + 40 WHERE …",
+          "code": true
+         },
+         {
+          "text": ". Fine, but each update also updates the "
+         },
+         {
+          "text": "by_score",
+          "code": true
+         },
+         {
+          "text": " index."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Top 10",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "SELECT … ORDER BY score DESC LIMIT 10",
+          "code": true
+         },
+         {
+          "text": " uses the index: fast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "My rank",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "SELECT COUNT(*) FROM season_scores WHERE season = '2027-W15' AND score > 12650",
+          "code": true
+         },
+         {
+          "text": ". With a B-tree index (Lesson 2.2.3), the database still has to "
+         },
+         {
+          "text": "count",
+          "strong": true
+         },
+         {
+          "text": " every entry above that score. For a mid-ranked player in a 30-million-player season, that's millions of index entries per request."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At a few hundred rank lookups a second, that's far too slow. Workarounds (caching ranks, recomputing them in batches) make ranks "
+      },
+      {
+       "text": "stale",
+       "strong": true
+      },
+      {
+       "text": ", which defeats a real-time leaderboard. Relational databases simply don't keep \"position in sorted order\" as something they can look up directly."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is \"what is my rank?\" slow in a relational database even with an index on score?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Indexes can't be sorted in descending order"
+       }
+      ],
+      [
+       {
+        "text": "Finding the rank means counting all entries with a higher score, which touches a huge part of the index for most players"
+       }
+      ],
+      [
+       {
+        "text": "SQL has no COUNT function"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "B-tree indexes find positions by key, not by count of preceding entries."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-redis-sorted-sets.redis-sorted-sets",
+   "title": "Redis sorted sets",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 209,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Redis",
+       "strong": true
+      },
+      {
+       "text": " is an in-memory data store with a data type made for this problem: the "
+      },
+      {
+       "text": "sorted set",
+       "strong": true
+      },
+      {
+       "text": ". A sorted set holds unique "
+      },
+      {
+       "text": "members",
+       "strong": true
+      },
+      {
+       "text": " (player IDs), each with a "
+      },
+      {
+       "text": "score",
+       "strong": true
+      },
+      {
+       "text": ", kept ordered by score."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Internally it combines two structures:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "hash table",
+          "strong": true
+         },
+         {
+          "text": " from member to score: \"what's p-88213's score?\" in constant time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "skip list",
+          "strong": true
+         },
+         {
+          "text": " ordered by score. A skip list is a sorted linked list with extra \"express lanes\": each node is randomly promoted to higher levels, so a search can skip over long runs of nodes, then drop down a level. Searching, inserting and removing take "
+         },
+         {
+          "text": "O(log n)",
+          "strong": true
+         },
+         {
+          "text": " on average. Each express-lane link also records how many nodes it skips, so the skip list can compute a member's "
+         },
+         {
+          "text": "rank",
+          "strong": true
+         },
+         {
+          "text": " in O(log n) as it walks down."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A skip list with a bottom level containing every member in score order, and higher levels containing fewer members. A search starts at the top level, moves right while the next score is smaller, then drops down a level, reaching the target in a logarithmic number of steps.",
+     "caption": "Skip list: express lanes over a sorted list give O(log n) search and rank.\n",
+     "nodes": [
+      {
+       "id": "l2",
+       "label": "Level 2",
+       "kind": "note",
+       "row": 0,
+       "col": 0,
+       "note": "few nodes"
+      },
+      {
+       "id": "l1",
+       "label": "Level 1",
+       "kind": "note",
+       "row": 1,
+       "col": 0,
+       "note": "more nodes"
+      },
+      {
+       "id": "l0",
+       "label": "Level 0",
+       "kind": "note",
+       "row": 2,
+       "col": 0,
+       "note": "every member, sorted by score"
+      },
+      {
+       "id": "s",
+       "label": "Search path",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "right, then down"
+      }
+     ],
+     "edges": [
+      {
+       "from": "l2",
+       "to": "s",
+       "style": "dashed"
+      },
+      {
+       "from": "s",
+       "to": "l1",
+       "style": "dashed"
+      },
+      {
+       "from": "l1",
+       "to": "l0",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Commands the leaderboard uses (with one sorted set per season):"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Operation"
+       }
+      ],
+      [
+       {
+        "text": "Command"
+       }
+      ],
+      [
+       {
+        "text": "Cost"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Add points"
+        }
+       ],
+       [
+        {
+         "text": "ZINCRBY lb:2027-W15 40 p-88213",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "O(log n)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Top 10"
+        }
+       ],
+       [
+        {
+         "text": "ZREVRANGE lb:2027-W15 0 9 WITHSCORES",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "O(log n + 10)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "My rank (0-based, highest first)"
+        }
+       ],
+       [
+        {
+         "text": "ZREVRANK lb:2027-W15 p-88213",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "O(log n)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "My score"
+        }
+       ],
+       [
+        {
+         "text": "ZSCORE lb:2027-W15 p-88213",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "O(1)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Neighbours"
+        }
+       ],
+       [
+        {
+         "text": "ZREVRANGE lb:2027-W15 r-4 r+4 WITHSCORES",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "O(log n + 9)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With 30 million members, log₂ n is about 25: every operation takes microseconds."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-redis-sorted-sets.the-workflow",
+   "title": "The workflow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 128,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A player wins a match. The game service validates it and calls the leaderboard service with "
+         },
+         {
+          "text": "(user_id, points, match_id)",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The leaderboard service checks the match ID hasn't been processed, then runs "
+         },
+         {
+          "text": "ZINCRBY",
+          "code": true
+         },
+         {
+          "text": " on the current season's key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It also writes the match result to a "
+         },
+         {
+          "text": "durable database",
+          "strong": true
+         },
+         {
+          "text": " (the source of truth, below)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A player opens the leaderboard: the service runs "
+         },
+         {
+          "text": "ZREVRANGE … 0 9",
+          "code": true
+         },
+         {
+          "text": " and looks up the 10 players' names and avatars in the profile store (or a cache of it)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A player checks their rank: "
+         },
+         {
+          "text": "ZREVRANK",
+          "code": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "ZREVRANGE",
+          "code": true
+         },
+         {
+          "text": " around that rank for neighbours."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At the start of a new season, the service simply writes to a new key ("
+      },
+      {
+       "text": "lb:2027-W16",
+       "code": true
+      },
+      {
+       "text": "). The old key is kept for a while for prize calculation, then archived and expired."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-redis-sorted-sets.how-much-memory",
+   "title": "How much memory?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each sorted-set entry needs the member ID, the score, a hash-table entry and skip-list nodes. A generous estimate is about "
+      },
+      {
+       "text": "100 bytes",
+       "strong": true
+      },
+      {
+       "text": " per player. For 30 million players: about "
+      },
+      {
+       "text": "3 GB",
+       "strong": true
+      },
+      {
+       "text": ". That fits comfortably in one Redis server's memory, with a "
+      },
+      {
+       "text": "replica",
+       "strong": true
+      },
+      {
+       "text": " for failover."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Write load (a few thousand "
+      },
+      {
+       "text": "ZINCRBY",
+       "code": true
+      },
+      {
+       "text": " a second at peak) is far below what one Redis server handles (tens of thousands or more operations a second)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-redis-sorted-sets.durability",
+   "title": "Durability",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 209,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Redis keeps data in memory. It can persist snapshots and an append-only log, and replicas take over if the primary fails, but a leaderboard tied to prizes deserves a "
+      },
+      {
+       "text": "separate source of truth",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Record each validated match result (user, points, match ID, time) in a durable database such as a relational database."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If Redis loses data, "
+         },
+         {
+          "text": "rebuild",
+          "strong": true
+         },
+         {
+          "text": " the season's sorted set by replaying those records (Lesson 6.6.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Relational vs sorted set",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A relational table is durable and familiar, and handles the top 10 well, but rank queries require counting many rows, so real-time ranks are slow or stale. An in-memory sorted set answers updates, ranks and ranges in logarithmic time, but lives in memory, so pair it with a durable record of match results."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Using Redis sorted sets, describe how to return a player's rank plus the four players above and below them."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Call ZREVRANK on the season's sorted set to get the player's 0-based rank r (highest score first) in O(log n). Then call ZREVRANGE with start max(0, r − 4) and stop r + 4, WITHSCORES, to get the nine entries around them in rank order. Finally, look up those players' names and avatars in the profile store or its cache, and return ranks as r + 1 for display."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-redis-sorted-sets.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 104,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "In a relational database, top 10 is easy with an index, but a player's rank needs counting all higher scores, which is slow and must be cached (stale)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A Redis sorted set keeps members ordered by score with a hash table and a skip list; updates, ranks and ranges are O(log n)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use ZINCRBY to add points, ZREVRANGE for top 10 and neighbours, ZREVRANK for rank; one key per season."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tens of millions of players fit in a few gigabytes; a single primary with a replica handles the load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep validated match results in a durable database to rebuild the leaderboard if needed."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "relational-vs-redis-sorted-sets.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 10 · Relational database solution; Workflow with sorted sets; Storage requirement"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

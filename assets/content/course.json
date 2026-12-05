@@ -3453,9 +3453,58 @@
    "title": "Real-time leaderboard",
    "refs": "SDI-2 ch. 10, pp. 289–314",
    "order": 38,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " weekly seasons; top 10, a player's rank and neighbours, real-time. 8M DAU × 6 matches ≈ 560 updates/s (peak ~2,800); the challenge is fast ranks over tens of millions. Only game servers write scores, with match IDs for idempotency; clients read."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Data structure:",
+       "strong": true
+      },
+      {
+       "text": " relational tables do top 10 well but rank needs counting everyone above. Redis sorted sets (hash table + skip list) make ZINCRBY, ZREVRANGE and ZREVRANK O(log n); 30M players ≈ 3 GB; keep match history durable."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scaling:",
+       "strong": true
+      },
+      {
+       "text": " score-range shards keep top 10 and rank to one or two shards (rank = local rank + sizes above) but need rebalancing and player moves; hash shards balance load but fan out every read. Size nodes for snapshot memory and writes; managed vs self-run. NoSQL alternative: write-sharded index per season, merged top N, percentile ranks."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Details:",
+       "strong": true
+      },
+      {
+       "text": " break ties by encoding time into a composite score within 2^53; cache profiles and top 10; recover via replicas or replay of match history; snapshot final ranks at season end."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-api-data-model-6-6",
     "relational-vs-redis-sorted-sets",

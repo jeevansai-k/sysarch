@@ -1,0 +1,249 @@
+{
+ "id": "real-time-leaderboard-exercise",
+ "kind": "design",
+ "title": "Design a real-time game leaderboard",
+ "order": 38,
+ "module": "real-time-leaderboard",
+ "relatedTopics": [
+  "scope-api-data-model-6-6",
+  "relational-vs-redis-sorted-sets",
+  "scaling-redis-sharding",
+  "a-nosql-alternative",
+  "ties-faster-retrieval-failure-recovery"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a leaderboard for a mobile game with weekly seasons. Show the top 10, each player's exact rank and the players around them, updated in real time. Assume 8 million daily players (30 million weekly) each playing about 6 matches a day, and plan for growth to hundreds of millions of players."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "real-time-leaderboard-exercise.step-1",
+   "title": "Scope, APIs and trust",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Define scope, estimates and APIs, and decide who may update scores."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Top 10, own rank, neighbours, weekly seasons, real time. ~560 updates/s (peak ~2,800); rank among 30M is the challenge. Internal "
+      },
+      {
+       "text": "POST /v1/scores",
+       "code": true
+      },
+      {
+       "text": " from the "
+      },
+      {
+       "text": "game service",
+       "strong": true
+      },
+      {
+       "text": " with match ID; client "
+      },
+      {
+       "text": "GET /v1/scores",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "GET /v1/scores/{user_id}",
+       "code": true
+      },
+      {
+       "text": ". Optional queue for other consumers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "real-time-leaderboard-exercise.step-2",
+   "title": "Choosing the data structure",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare a relational table with Redis sorted sets."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SQL: top 10 via index, but "
+      },
+      {
+       "text": "rank = COUNT of higher scores",
+       "strong": true
+      },
+      {
+       "text": " → slow or stale. "
+      },
+      {
+       "text": "Sorted set",
+       "strong": true
+      },
+      {
+       "text": " (hash + skip list): ZINCRBY, ZREVRANGE 0 9, ZREVRANK, neighbours by range, all O(log n). Key per season; ~3 GB for 30M; durable "
+      },
+      {
+       "text": "match history",
+       "strong": true
+      },
+      {
+       "text": " as source of truth."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "real-time-leaderboard-exercise.step-3",
+   "title": "Scaling out",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How would you scale to hundreds of millions of players?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Score-range shards",
+       "strong": true
+      },
+      {
+       "text": ": top 10 from highest shard, rank = local rank + cached sizes of higher shards, move players across boundaries, rebalance ranges. "
+      },
+      {
+       "text": "Hash shards",
+       "strong": true
+      },
+      {
+       "text": ": even load but scatter-gather for top 10 and rank (sum of ZCOUNT). Size for 2× memory during snapshots, peak writes, replicas; managed vs self-run."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "real-time-leaderboard-exercise.step-4",
+   "title": "NoSQL alternative",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How could a managed NoSQL database serve the leaderboard?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "GSI with partition key "
+      },
+      {
+       "text": "season#suffix",
+       "strong": true
+      },
+      {
+       "text": " (hash of user mod N) and sort key score; merge each partition's top 10; "
+      },
+      {
+       "text": "percentile ranks",
+       "strong": true
+      },
+      {
+       "text": " from a periodic distribution for most players; exact ranks only for the top."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "real-time-leaderboard-exercise.step-5",
+   "title": "Ties, speed and recovery",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you break ties, keep reads fast and recover from failures?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Composite score",
+       "strong": true
+      },
+      {
+       "text": " points × 2^20 + (2^20 − 1 − elapsed seconds), within 2^53. Profile cache, 1-second top-10 cache, CDN avatars. Replicas for failover; "
+      },
+      {
+       "text": "rebuild by replaying match history",
+       "strong": true
+      },
+      {
+       "text": "; "
+      },
+      {
+       "text": "snapshot final ranks",
+       "strong": true
+      },
+      {
+       "text": " at season end for prizes."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Keeps score writes on trusted game servers with idempotent match IDs",
+  "Explains why relational rank queries are slow",
+  "Uses sorted sets correctly for updates, top 10, rank and neighbours",
+  "Estimates memory and load and keeps a durable source of truth",
+  "Compares score-range and hash sharding for top 10 and rank",
+  "Describes a NoSQL alternative with write sharding and percentile ranks",
+  "Breaks ties correctly, respecting floating-point precision",
+  "Covers caching, failure recovery and season-end snapshots"
+ ]
+}

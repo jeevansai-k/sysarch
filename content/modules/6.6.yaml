@@ -1,0 +1,98 @@
+summary: |
+  **Scope:** weekly seasons; top 10, a player's rank and neighbours, real-time. 8M DAU × 6 matches ≈ 560 updates/s (peak ~2,800); the challenge is fast ranks over tens of millions. Only game servers write scores, with match IDs for idempotency; clients read.
+
+  **Data structure:** relational tables do top 10 well but rank needs counting everyone above. Redis sorted sets (hash table + skip list) make ZINCRBY, ZREVRANGE and ZREVRANK O(log n); 30M players ≈ 3 GB; keep match history durable.
+
+  **Scaling:** score-range shards keep top 10 and rank to one or two shards (rank = local rank + sizes above) but need rebalancing and player moves; hash shards balance load but fan out every read. Size nodes for snapshot memory and writes; managed vs self-run. NoSQL alternative: write-sharded index per season, merged top N, percentile ranks.
+
+  **Details:** break ties by encoding time into a composite score within 2^53; cache profiles and top 10; recover via replicas or replay of match history; snapshot final ranks at season end.
+quiz:
+  - q: Why must score updates come from game servers rather than clients?
+    options: [Clients are slow, Clients could send fake scores; the game server validates matches, Servers have more memory, Clients can't use HTTP]
+    answer: 1
+    why: Never trust the client with shared state.
+    lesson: 6.6.1
+  - q: What is the hard part of a real-time leaderboard?
+    options: [Write throughput, Fast exact ranks among millions of changing scores, Storing names, Rendering avatars]
+    answer: 1
+    why: Rank queries need the right data structure.
+    lesson: 6.6.1
+  - q: Why is rank slow in a relational database?
+    options: [No indexes exist, It requires counting all higher scores, SQL can't sort, Rows are too wide]
+    answer: 1
+    why: Indexes don't store positions.
+    lesson: 6.6.2
+  - q: Which structures implement a Redis sorted set?
+    options: [B-tree and heap, Hash table and skip list, Array and trie, Bloom filter and list]
+    answer: 1
+    why: The skip list gives O(log n) order and rank.
+    lesson: 6.6.2
+  - q: With score-range shards, where does the top 10 come from?
+    options: [Every shard, The highest-score shard, A random shard, The newest shard]
+    answer: 1
+    why: The best scores all live there.
+    lesson: 6.6.3
+  - q: What is the main read cost of hash sharding a leaderboard?
+    options: [None, Top 10 and rank must query every shard, Players move between shards, Shards need rebalancing]
+    answer: 1
+    why: High scores can be on any shard.
+    lesson: 6.6.3
+  - q: Why add a suffix to the season in a NoSQL leaderboard index?
+    options: [To sort by name, To spread writes across partitions and avoid a hot partition, To encrypt data, To store history]
+    answer: 1
+    why: Per-partition throughput is limited.
+    lesson: 6.6.4
+  - q: How can a NoSQL leaderboard show ranks cheaply?
+    options: [Exact counting per request, Approximate percentiles from a periodic score distribution, Random numbers, Client-side sorting]
+    answer: 1
+    why: Most players are satisfied with "top 7 %".
+    lesson: 6.6.4
+  - q: How can earlier achievers win ties within one sorted set?
+    options: [Sort by member ID, Encode time into a composite score, Use two leaderboards, Ignore ties]
+    answer: 1
+    why: One sort then handles points and time.
+    lesson: 6.6.5
+  - q: How is a lost Redis leaderboard rebuilt?
+    options: [From client caches, By replaying durable match history, From CDN logs, It can't be]
+    answer: 1
+    why: Match history is the source of truth.
+    lesson: 6.6.5
+exercise:
+  title: Design a real-time game leaderboard
+  problem: |
+    Design a leaderboard for a mobile game with weekly seasons. Show the top 10, each player's exact rank and the players around them, updated in real time. Assume 8 million daily players (30 million weekly) each playing about 6 matches a day, and plan for growth to hundreds of millions of players.
+  steps:
+    - title: Scope, APIs and trust
+      prompt: |
+        Define scope, estimates and APIs, and decide who may update scores.
+      model: |
+        Top 10, own rank, neighbours, weekly seasons, real time. ~560 updates/s (peak ~2,800); rank among 30M is the challenge. Internal `POST /v1/scores` from the **game service** with match ID; client `GET /v1/scores` and `GET /v1/scores/{user_id}`. Optional queue for other consumers.
+    - title: Choosing the data structure
+      prompt: |
+        Compare a relational table with Redis sorted sets.
+      model: |
+        SQL: top 10 via index, but **rank = COUNT of higher scores** → slow or stale. **Sorted set** (hash + skip list): ZINCRBY, ZREVRANGE 0 9, ZREVRANK, neighbours by range, all O(log n). Key per season; ~3 GB for 30M; durable **match history** as source of truth.
+    - title: Scaling out
+      prompt: |
+        How would you scale to hundreds of millions of players?
+      model: |
+        **Score-range shards**: top 10 from highest shard, rank = local rank + cached sizes of higher shards, move players across boundaries, rebalance ranges. **Hash shards**: even load but scatter-gather for top 10 and rank (sum of ZCOUNT). Size for 2× memory during snapshots, peak writes, replicas; managed vs self-run.
+    - title: NoSQL alternative
+      prompt: |
+        How could a managed NoSQL database serve the leaderboard?
+      model: |
+        GSI with partition key **season#suffix** (hash of user mod N) and sort key score; merge each partition's top 10; **percentile ranks** from a periodic distribution for most players; exact ranks only for the top.
+    - title: Ties, speed and recovery
+      prompt: |
+        How do you break ties, keep reads fast and recover from failures?
+      model: |
+        **Composite score** points × 2^20 + (2^20 − 1 − elapsed seconds), within 2^53. Profile cache, 1-second top-10 cache, CDN avatars. Replicas for failover; **rebuild by replaying match history**; **snapshot final ranks** at season end for prizes.
+  rubric:
+    - Keeps score writes on trusted game servers with idempotent match IDs
+    - Explains why relational rank queries are slow
+    - Uses sorted sets correctly for updates, top 10, rank and neighbours
+    - Estimates memory and load and keeps a durable source of truth
+    - Compares score-range and hash sharding for top 10 and rank
+    - Describes a NoSQL alternative with write sharding and percentile ranks
+    - Breaks ties correctly, respecting floating-point precision
+    - Covers caching, failure recovery and season-end snapshots

@@ -4,13 +4,832 @@
  "track": "part-6",
  "module": "real-time-leaderboard",
  "title": "Scope, API, data model",
- "summary": "",
+ "summary": "A game leaderboard ranks players by points within a season, showing the top 10, each player's own rank and the players around them, updated in real time. Score updates must come from trusted game servers, not clients. A few thousand updates a second at peak is modest, but computing ranks quickly over tens of millions of players needs the right data structure.",
  "core": true,
  "order": 235,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 746,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "clarify-the-problem-and-the-scope"
+ ],
+ "sections": [
+  {
+   "id": "scope-api-data-model-6-6.overview",
+   "title": "Scope, API, data model",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 35,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Leaderboards appear in games, fitness apps, coding contests and sales dashboards. The design question is always the same: "
+      },
+      {
+       "text": "how do you keep millions of players ranked, in real time, and answer \"what's my rank?\" instantly?",
+       "strong": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-api-data-model-6-6.scope",
+   "title": "Scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Design a leaderboard for a mobile puzzle game:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Players earn "
+         },
+         {
+          "text": "points",
+          "strong": true
+         },
+         {
+          "text": " for each match they win; points vary by match difficulty."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The leaderboard runs in "
+         },
+         {
+          "text": "weekly seasons",
+          "strong": true
+         },
+         {
+          "text": ": scores reset every Monday, and the previous week's final ranking is kept for prizes and history."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Show the "
+         },
+         {
+          "text": "top 10",
+          "strong": true
+         },
+         {
+          "text": " players."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Show a player's "
+         },
+         {
+          "text": "own rank",
+          "strong": true
+         },
+         {
+          "text": " and score."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nice to have: show the "
+         },
+         {
+          "text": "four players above and below",
+          "strong": true
+         },
+         {
+          "text": " the current player."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updates appear in "
+         },
+         {
+          "text": "real time",
+          "strong": true
+         },
+         {
+          "text": " (or within a second or so)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Out of scope: friends-only leaderboards (a variation), anti-cheat systems beyond trusting only game servers."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-api-data-model-6-6.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 121,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "8 million",
+          "strong": true
+         },
+         {
+          "text": " daily active players, about "
+         },
+         {
+          "text": "30 million",
+          "strong": true
+         },
+         {
+          "text": " who play at least once a week."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each plays about "
+         },
+         {
+          "text": "6",
+          "strong": true
+         },
+         {
+          "text": " matches a day."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Score updates: 8,000,000 × 6 ÷ 86,400 ≈ "
+      },
+      {
+       "text": "560 a second",
+       "strong": true
+      },
+      {
+       "text": " on average. Peaks (evenings, a new season starting) might be "
+      },
+      {
+       "text": "5×",
+       "strong": true
+      },
+      {
+       "text": ": about "
+      },
+      {
+       "text": "2,800 a second",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Leaderboard views: if each player opens the leaderboard about twice a day, about "
+      },
+      {
+       "text": "185 a second",
+       "strong": true
+      },
+      {
+       "text": ", plus rank lookups at the end of every match (another ~560 a second)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These are "
+      },
+      {
+       "text": "small numbers",
+       "strong": true
+      },
+      {
+       "text": " for writes and reads. The difficulty isn't throughput, it's computing "
+      },
+      {
+       "text": "ranks",
+       "strong": true
+      },
+      {
+       "text": " among 30 million players quickly, while scores change constantly."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What makes a real-time leaderboard hard at this scale?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Thousands of score updates a second overwhelm any database"
+       }
+      ],
+      [
+       {
+        "text": "Computing a player's exact rank among tens of millions of constantly changing scores quickly"
+       }
+      ],
+      [
+       {
+        "text": "Storing player names"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The query, not the write rate, is the challenge."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-api-data-model-6-6.apis",
+   "title": "APIs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "API"
+       }
+      ],
+      [
+       {
+        "text": "Caller"
+       }
+      ],
+      [
+       {
+        "text": "Purpose"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "POST /v1/scores",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Game servers only (internal)"
+        }
+       ],
+       [
+        {
+         "text": "Record points for a player after a match: "
+        },
+        {
+         "text": "{user_id, points, match_id}",
+         "code": true
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "GET /v1/scores",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Clients"
+        }
+       ],
+       [
+        {
+         "text": "Top 10 for the current season"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "GET /v1/scores/{user_id}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Clients"
+        }
+       ],
+       [
+        {
+         "text": "A player's score and rank (and optionally neighbours)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A rank response:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "GET /v1/scores/p-88213\n200 OK\n{ \"user_id\": \"p-88213\", \"score\": 12650, \"rank\": 48211,\n  \"neighbours\": [ {\"user_id\": \"…\", \"score\": 12655, \"rank\": 48207}, … ] }"
+    }
+   ]
+  },
+  {
+   "id": "scope-api-data-model-6-6.should-clients-update-scores-directly",
+   "title": "Should clients update scores directly?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 138,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "No. If the phone app could call "
+      },
+      {
+       "text": "POST /v1/scores",
+       "code": true
+      },
+      {
+       "text": ", a cheater could intercept the request and send \"+1,000,000 points\". Instead:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The phone plays a match against the "
+         },
+         {
+          "text": "game server",
+          "strong": true
+         },
+         {
+          "text": " (or reports the result to it)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "game service",
+          "strong": true
+         },
+         {
+          "text": " validates the result: was the match real, did the player win, how many points?"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The game service calls the "
+         },
+         {
+          "text": "leaderboard service",
+          "strong": true
+         },
+         {
+          "text": " with the points (and the "
+         },
+         {
+          "text": "match_id",
+          "code": true
+         },
+         {
+          "text": ", so a retried call isn't counted twice)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clients only "
+      },
+      {
+       "text": "read",
+       "strong": true
+      },
+      {
+       "text": " the leaderboard. This is the general principle: "
+      },
+      {
+       "text": "never trust the client",
+       "strong": true
+      },
+      {
+       "text": " with anything that affects other users."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If several systems care about wins (leaderboard, achievements, push notifications, analytics), the game service can publish a \"match won\" event to a "
+      },
+      {
+       "text": "message queue",
+       "strong": true
+      },
+      {
+       "text": ", and each system consumes it (Module 5.4). That decouples them, at the cost of a little latency."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Players' phones play matches with the game service, which validates results and sends points to the leaderboard service, optionally through a message queue also read by other services. Phones read the top 10 and their rank directly from the leaderboard service, which uses the leaderboard store and a player profile database.",
+     "caption": "Game servers write scores; clients only read the leaderboard.",
+     "nodes": [
+      {
+       "id": "ph",
+       "label": "Players' phones",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "gs",
+       "label": "Game service",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "validates matches"
+      },
+      {
+       "id": "q",
+       "label": "Match-won events",
+       "kind": "queue",
+       "row": 0,
+       "col": 2,
+       "note": "optional queue"
+      },
+      {
+       "id": "lb",
+       "label": "Leaderboard service",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "st",
+       "label": "Leaderboard store",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "pdb",
+       "label": "Player profiles",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "ph",
+       "to": "gs"
+      },
+      {
+       "from": "gs",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "lb"
+      },
+      {
+       "from": "ph",
+       "to": "lb",
+       "label": "read top 10 / rank"
+      },
+      {
+       "from": "lb",
+       "to": "st"
+      },
+      {
+       "from": "lb",
+       "to": "pdb"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-api-data-model-6-6.data-model-first-look",
+   "title": "Data model, first look",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 190,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What does the leaderboard need to store? For each season: "
+      },
+      {
+       "text": "(user_id, score)",
+       "strong": true
+      },
+      {
+       "text": " pairs, plus enough ordering information to return the top 10 and any player's rank fast. Player names and avatars live in a separate "
+      },
+      {
+       "text": "profile",
+       "strong": true
+      },
+      {
+       "text": " store, looked up for the players being displayed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The crucial choice is the data structure that holds the ranking. Lesson 6.6.2 compares a relational table with an in-memory "
+      },
+      {
+       "text": "sorted set",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Idempotent score updates",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Include a match ID with every score update and record processed IDs. If the game service retries after a timeout, the leaderboard won't add the same win twice (Lesson 5.3.5)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain why score updates should come from the game service rather than the player's app, and how to make them safe to retry."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If clients could post scores, cheaters could send fake points; the game service is trusted, validates that a match really happened and how many points it earned, and only then calls the leaderboard service. Each update carries the match ID, and the leaderboard records processed match IDs (or uses them as an idempotency key), so a retried call after a timeout doesn't add the points twice."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-api-data-model-6-6.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scope: weekly seasons, top 10, a player's rank and neighbours, real-time updates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Estimates: hundreds to a few thousand score updates a second; the challenge is ranking tens of millions of players fast."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "APIs: internal score updates from game servers; client reads for top 10 and a player's rank."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Never let clients write scores; the game service validates matches; use match IDs for idempotency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A message queue can fan match results out to the leaderboard and other services."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-api-data-model-6-6.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 10 · Step 1 – Understand the Problem and Establish Design Scope; Back-of-the-envelope estimation; Step 2 – Propose High-level Design and Get Buy-in; API design; GET /v1/scores/{:user_id}; High-level architecture; Should the client talk to the leaderboard service directly?; Data models"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

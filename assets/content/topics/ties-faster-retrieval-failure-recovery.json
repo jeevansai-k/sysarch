@@ -4,13 +4,833 @@
  "track": "part-6",
  "module": "real-time-leaderboard",
  "title": "Ties, faster retrieval, failure recovery",
- "summary": "",
+ "summary": "Break ties in favour of whoever reached the score first by folding a time component into the sorted-set score, staying within the 53 bits a double holds exactly. Speed up display with a profile cache and short-lived cached top lists. Recover from Redis failures with replicas and by replaying the durable match history, and close seasons by snapshotting final ranks.",
  "core": false,
  "order": 239,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 928,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "a-nosql-alternative"
+ ],
+ "sections": [
+  {
+   "id": "ties-faster-retrieval-failure-recovery.overview",
+   "title": "Ties, faster retrieval, failure recovery",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 25,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The core leaderboard works. This lesson covers three details that separate a good answer from a great one: ties, display speed and recovering from failures."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ties-faster-retrieval-failure-recovery.breaking-ties",
+   "title": "Breaking ties",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 270,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two players both have 12,650 points. Who ranks higher? A common rule: "
+      },
+      {
+       "text": "whoever reached the score first",
+       "strong": true
+      },
+      {
+       "text": ". Redis orders members with equal scores "
+      },
+      {
+       "text": "lexicographically by member ID",
+       "strong": true
+      },
+      {
+       "text": ", which is arbitrary. We need time in the ordering."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 1: store the time separately.",
+       "strong": true
+      },
+      {
+       "text": " Keep a hash of "
+      },
+      {
+       "text": "user_id → time of last score change",
+       "code": true
+      },
+      {
+       "text": ". When displaying, re-order equal-score players by that time. Simple, but ranks returned by "
+      },
+      {
+       "text": "ZREVRANK",
+       "code": true
+      },
+      {
+       "text": " still ignore time, so exact ranks for tied players need extra work."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Option 2: fold time into the score.",
+       "strong": true
+      },
+      {
+       "text": " Make the sorted-set score a "
+      },
+      {
+       "text": "composite",
+       "strong": true
+      },
+      {
+       "text": " of points and time, so a single sort does both:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "composite = points × 2^20 + (2^20 − 1 − seconds_since_season_start)"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Higher points always win, because points are in the high bits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Among equal points, the player who reached it "
+         },
+         {
+          "text": "earlier",
+          "strong": true
+         },
+         {
+          "text": " has fewer seconds elapsed, hence a "
+         },
+         {
+          "text": "larger",
+          "strong": true
+         },
+         {
+          "text": " second term, so they rank higher."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A weekly season lasts 604,800 seconds, which fits in 20 bits (2^20 = 1,048,576)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Watch the limits: Redis stores scores as 64-bit floating-point "
+      },
+      {
+       "text": "doubles",
+       "strong": true
+      },
+      {
+       "text": ", which represent integers exactly only up to 2^53. With 20 bits for time, points can go up to 2^33 (about 8.6 billion) before precision breaks, plenty for this game. Always check the arithmetic for your own ranges."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The display score is "
+      },
+      {
+       "text": "floor(composite ÷ 2^20)",
+       "code": true
+      },
+      {
+       "text": ". Updates read the current points ("
+      },
+      {
+       "text": "ZSCORE",
+       "code": true
+      },
+      {
+       "text": "), add new points, compute the new composite with the current time, and set it ("
+      },
+      {
+       "text": "ZADD",
+       "code": true
+      },
+      {
+       "text": "), ideally in a small script so the read-modify-write is atomic."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the composite score subtract elapsed seconds from 2^20 − 1 rather than adding them?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "To save memory"
+       }
+      ],
+      [
+       {
+        "text": "So that among players with equal points, the one who reached the score earlier gets a larger composite and ranks higher"
+       }
+      ],
+      [
+       {
+        "text": "Because Redis can't store large numbers"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Earlier means fewer elapsed seconds, which must translate into a bigger score."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ties-faster-retrieval-failure-recovery.faster-retrieval",
+   "title": "Faster retrieval",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each leaderboard view needs names and avatars for the players shown:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep a "
+         },
+         {
+          "text": "profile cache",
+          "strong": true
+         },
+         {
+          "text": " (a Redis hash per player, or a key-value cache) with display name and avatar URL. Fetch the 10 (or 9 neighbours) in one batch."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "top 10",
+          "strong": true
+         },
+         {
+          "text": " is identical for every viewer. Cache the rendered top-10 response for a "
+         },
+         {
+          "text": "second or two",
+          "strong": true
+         },
+         {
+          "text": ": thousands of viewers then cost one sorted-set query per second. A one-second delay is invisible to players."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Serve avatars through a "
+         },
+         {
+          "text": "CDN",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 1.2.7)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ties-faster-retrieval-failure-recovery.failure-recovery",
+   "title": "Failure recovery",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 141,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Replicas.",
+       "strong": true
+      },
+      {
+       "text": " Run each Redis primary with a replica; if the primary fails, promote the replica (automatically with a sentinel or cluster manager). A few of the most recent writes may be lost with asynchronous replication."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Rebuild from the source of truth.",
+       "strong": true
+      },
+      {
+       "text": " Every validated match result is also stored durably (Lesson 6.6.2): "
+      },
+      {
+       "text": "(match_id, user_id, points, won_at)",
+       "code": true
+      },
+      {
+       "text": ". If Redis data is lost or corrupted:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create a fresh sorted set."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Read the season's match results in time order and apply each one (recomputing composite scores), using the match ID to skip duplicates."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Switch the leaderboard service to the rebuilt key."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For 30 million players and a week of matches (about 336 million results at 560 a second), the replay takes minutes with batched pipelines. Meanwhile, the service can show a \"leaderboard updating\" message or the last cached top 10."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ties-faster-retrieval-failure-recovery.closing-a-season",
+   "title": "Closing a season",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 67,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At the end of a season:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stop writing to the old key; new matches go to the next season's key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wait briefly for in-flight updates, then "
+         },
+         {
+          "text": "snapshot",
+          "strong": true
+         },
+         {
+          "text": " the final ranking (the top N with exact ranks, and everyone's final score) into the durable database for prizes and history."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Award prizes from the snapshot, not from the live key."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Let the old key "
+         },
+         {
+          "text": "expire",
+          "strong": true
+         },
+         {
+          "text": " after a grace period."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Validated match results are written to a durable match history database and applied to the Redis sorted set. Leaderboard reads use the sorted set plus a profile cache and a one-second top-10 cache. If Redis fails, a replica takes over or the sorted set is rebuilt by replaying match history. At season end, final ranks are snapshotted to the database.",
+     "caption": "Redis for speed, match history for truth, snapshots for prizes.",
+     "nodes": [
+      {
+       "id": "gs",
+       "label": "Game service",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "hist",
+       "label": "Match history DB",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "source of truth"
+      },
+      {
+       "id": "r",
+       "label": "Redis sorted set",
+       "kind": "cache",
+       "row": 1,
+       "col": 1,
+       "note": "+ replica"
+      },
+      {
+       "id": "lb",
+       "label": "Leaderboard service",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "pc",
+       "label": "Profile cache",
+       "kind": "cache",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "snap",
+       "label": "Season snapshot",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "final ranks, prizes"
+      }
+     ],
+     "edges": [
+      {
+       "from": "gs",
+       "to": "hist"
+      },
+      {
+       "from": "gs",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "pc"
+      },
+      {
+       "from": "hist",
+       "to": "r",
+       "label": "rebuild",
+       "style": "dashed"
+      },
+      {
+       "from": "r",
+       "to": "snap",
+       "label": "season end",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ties-faster-retrieval-failure-recovery.wrapping-up",
+   "title": "Wrapping up",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 245,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Validate scores on the game server; update with idempotent match IDs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use a "
+         },
+         {
+          "text": "sorted set",
+          "strong": true
+         },
+         {
+          "text": " per season for O(log n) updates, ranks and ranges."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shard by "
+         },
+         {
+          "text": "score range",
+          "strong": true
+         },
+         {
+          "text": " at very large scale; consider NoSQL with percentile ranks for a managed alternative."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Break ties with a "
+         },
+         {
+          "text": "composite score",
+          "strong": true
+         },
+         {
+          "text": "; cache profiles and the top 10."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep "
+         },
+         {
+          "text": "match history",
+          "strong": true
+         },
+         {
+          "text": " as the source of truth and snapshot final ranks for prizes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Extensions to mention: "
+      },
+      {
+       "text": "friends leaderboards",
+       "strong": true
+      },
+      {
+       "text": " (a sorted set per player's friend group is too many; instead fetch friends' scores and sort, since friend lists are small), "
+      },
+      {
+       "text": "regional leaderboards",
+       "strong": true
+      },
+      {
+       "text": " (one key per region and season), and "
+      },
+      {
+       "text": "notifications",
+       "strong": true
+      },
+      {
+       "text": " when a friend overtakes you."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Mention the 53-bit limit",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If you propose encoding time into a floating-point score, say why it works: doubles hold integers exactly up to 2^53, so check that points and time fit. It's a small detail that shows careful thinking."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Redis loses the current season's leaderboard during a failover gone wrong. How do you restore it, and what do players see meanwhile?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Create a new sorted-set key and replay the season's validated match results from the durable match history database in time order, recomputing composite scores (points plus time) and skipping duplicate match IDs, using pipelined batches; then switch the leaderboard service to the rebuilt key. During the rebuild, players see the last cached top 10 or a \"leaderboard updating\" message, and new match results are recorded in the history so they're included in the replay or applied right after."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ties-faster-retrieval-failure-recovery.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Break ties by earlier achievement, either with a separate timestamp hash or by encoding time into a composite score."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A composite score in a double must stay below 2^53 to remain exact; budget bits for points and time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cache player profiles and the top 10 for a second or two; serve avatars from a CDN."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recover with replicas, or rebuild the sorted set by replaying durable match history."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At season end, snapshot final rankings to the database for prizes, then expire the old key."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ties-faster-retrieval-failure-recovery.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 10 · Faster retrieval and breaking tie; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

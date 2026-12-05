@@ -4,13 +4,918 @@
  "track": "part-6",
  "module": "real-time-leaderboard",
  "title": "Scaling Redis: sharding",
- "summary": "",
+ "summary": "For hundreds of millions of players, one sorted set no longer fits one server. Sharding by score range keeps the top 10 on one shard and makes rank a local rank plus the sizes of higher shards, but players move between shards and ranges need rebalancing. Hash sharding spreads load evenly but turns top 10 and rank into queries across every shard. Size nodes for memory, snapshots and write load; managed services trade control for less operations work.",
  "core": false,
  "order": 237,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 939,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "relational-vs-redis-sorted-sets",
+  "partitioning-with-replication-by-key-range",
+  "by-hash-of-key-skew-and-hot"
+ ],
+ "sections": [
+  {
+   "id": "scaling-redis-sharding.overview",
+   "title": "Scaling Redis: sharding",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A single Redis server comfortably handles 30 million players. Interviewers often ask: \"What if the game had "
+      },
+      {
+       "text": "500 million",
+       "strong": true
+      },
+      {
+       "text": " players a season?\" At about 100 bytes each, that's 50 GB in one sorted set, plus heavy write traffic. It's time to shard."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-redis-sharding.build-or-buy",
+   "title": "Build or buy?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 68,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "First, a practical question: run Redis yourself, or use a "
+      },
+      {
+       "text": "managed",
+       "strong": true
+      },
+      {
+       "text": " service from a cloud provider?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Managed",
+          "strong": true
+         },
+         {
+          "text": ": the provider handles replication, failover, patching and backups. Less operational work, faster to launch; less control, and costs grow with scale."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Self-managed",
+          "strong": true
+         },
+         {
+          "text": ": full control over versions, configuration and sharding strategy; requires an operations team."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Either way, the sharding logic below is yours to design, because it depends on the leaderboard's queries."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-redis-sharding.option-1-shard-by-score-range",
+   "title": "Option 1: shard by score range",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 218,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Split the score space into ranges and give each range its own shard:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Shard"
+       }
+      ],
+      [
+       {
+        "text": "Score range"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "text": "0 – 999"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "2"
+        }
+       ],
+       [
+        {
+         "text": "1,000 – 4,999"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "3"
+        }
+       ],
+       [
+        {
+         "text": "5,000 – 14,999"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "4"
+        }
+       ],
+       [
+        {
+         "text": "15,000 and above"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each shard holds a sorted set of the players whose score is in its range."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Top 10",
+          "strong": true
+         },
+         {
+          "text": ": read from the "
+         },
+         {
+          "text": "highest",
+          "strong": true
+         },
+         {
+          "text": " shard only (the one holding the best scores). If it has fewer than 10 players, continue into the next."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A player's rank",
+          "strong": true
+         },
+         {
+          "text": ": rank within their own shard, "
+         },
+         {
+          "text": "plus",
+          "strong": true
+         },
+         {
+          "text": " the number of players in all higher shards. Each shard's size is a single "
+         },
+         {
+          "text": "ZCARD",
+          "code": true
+         },
+         {
+          "text": "; these counts can be cached and refreshed every second or so."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updating a score",
+          "strong": true
+         },
+         {
+          "text": ": the service must know which shard a player is in now. Keep a small "
+         },
+         {
+          "text": "player → shard",
+          "strong": true
+         },
+         {
+          "text": " map (or look up the player's current score). When a score crosses a range boundary, "
+         },
+         {
+          "text": "move",
+          "strong": true
+         },
+         {
+          "text": " the player: remove from the old shard, add to the new one."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Problems:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Uneven ranges.",
+          "strong": true
+         },
+         {
+          "text": " Scores aren't uniformly distributed: early in a season everyone is in the low ranges; later, the middle swells. Ranges must be "
+         },
+         {
+          "text": "rebalanced",
+          "strong": true
+         },
+         {
+          "text": " as the distribution shifts, for example by recalculating boundaries from percentiles at the season's start and adjusting periodically."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Movement",
+          "strong": true
+         },
+         {
+          "text": " between shards adds work and needs care to avoid briefly counting a player twice or not at all."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-redis-sharding.option-2-shard-by-hash-of-player-id",
+   "title": "Option 2: shard by hash of player ID",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 136,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Use hash partitioning, as Redis Cluster does with its fixed hash slots: each player lives on the shard chosen by "
+      },
+      {
+       "text": "hash(user_id)",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updates",
+          "strong": true
+         },
+         {
+          "text": " are simple: always the same shard per player, no movement."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load is "
+         },
+         {
+          "text": "even",
+          "strong": true
+         },
+         {
+          "text": " across shards."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Top 10",
+          "strong": true
+         },
+         {
+          "text": ": every shard returns its own top 10; the service "
+         },
+         {
+          "text": "merges",
+          "strong": true
+         },
+         {
+          "text": " them. A scatter-gather to every shard on every request."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A player's rank",
+          "strong": true
+         },
+         {
+          "text": ": the player's score is s. Ask every shard "
+         },
+         {
+          "text": "ZCOUNT key (s +inf",
+          "code": true
+         },
+         {
+          "text": ", the number of members with a higher score (O(log n) each), and add them up. Again a query to every shard."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "As the number of shards grows, every read touches all of them, and the slowest shard sets the latency."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With hash sharding by player ID, how is a player's exact rank computed?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "From their own shard's ZREVRANK only"
+       }
+      ],
+      [
+       {
+        "text": "By asking every shard how many members have a higher score (ZCOUNT) and adding the results"
+       }
+      ],
+      [
+       {
+        "text": "It can't be computed"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Higher-scoring players may be on any shard."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-redis-sharding.which-to-choose",
+   "title": "Which to choose?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Score-range shards"
+       }
+      ],
+      [
+       {
+        "text": "Hash shards"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Top 10"
+        }
+       ],
+       [
+        {
+         "text": "One shard"
+        }
+       ],
+       [
+        {
+         "text": "All shards, merged"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Rank"
+        }
+       ],
+       [
+        {
+         "text": "Local rank + cached sizes of higher shards"
+        }
+       ],
+       [
+        {
+         "text": "Sum of counts from all shards"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Updates"
+        }
+       ],
+       [
+        {
+         "text": "May move players between shards"
+        }
+       ],
+       [
+        {
+         "text": "Always one shard"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Load balance"
+        }
+       ],
+       [
+        {
+         "text": "Needs range rebalancing"
+        }
+       ],
+       [
+        {
+         "text": "Even by design"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For a leaderboard, whose main reads are top 10 and rank, "
+      },
+      {
+       "text": "score-range sharding",
+       "strong": true
+      },
+      {
+       "text": " usually wins: reads touch one or two shards. Hash sharding is simpler for writes but makes every read a fan-out. A common refinement is to keep the "
+      },
+      {
+       "text": "top few thousand",
+       "strong": true
+      },
+      {
+       "text": " players in a dedicated \"elite\" sorted set, so the busiest query never needs more than one shard."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Score-range shards: four Redis shards each holding a score range. The top 10 comes from the highest shard. A player's rank is their rank within their shard plus the cached sizes of all higher shards. A small player-to-shard map routes updates.",
+     "caption": "Score-range shards: top 10 from one shard; rank = local rank + sizes above.\n",
+     "nodes": [
+      {
+       "id": "svc",
+       "label": "Leaderboard service",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "player → shard map, cached shard sizes"
+      },
+      {
+       "id": "s4",
+       "label": "Shard 4: 15,000+",
+       "kind": "db",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "s3",
+       "label": "Shard 3: 5,000–14,999",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "s2",
+       "label": "Shard 2: 1,000–4,999",
+       "kind": "db",
+       "row": 2,
+       "col": 1
+      },
+      {
+       "id": "s1",
+       "label": "Shard 1: 0–999",
+       "kind": "db",
+       "row": 3,
+       "col": 1
+      }
+     ],
+     "edges": [
+      {
+       "from": "svc",
+       "to": "s4",
+       "label": "top 10"
+      },
+      {
+       "from": "svc",
+       "to": "s3",
+       "style": "dashed"
+      },
+      {
+       "from": "svc",
+       "to": "s2",
+       "style": "dashed"
+      },
+      {
+       "from": "svc",
+       "to": "s1",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-redis-sharding.sizing-a-redis-node",
+   "title": "Sizing a Redis node",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 254,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When planning capacity per shard:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Memory",
+          "strong": true
+         },
+         {
+          "text": ": data size plus headroom. Snapshots (persistence) "
+         },
+         {
+          "text": "fork",
+          "strong": true
+         },
+         {
+          "text": " the Redis process; under heavy writes, copy-on-write can nearly "
+         },
+         {
+          "text": "double",
+          "strong": true
+         },
+         {
+          "text": " memory use during a snapshot. Plan for roughly 2× the data size if snapshots run under write load."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Write throughput",
+          "strong": true
+         },
+         {
+          "text": ": each shard must absorb its share of peak "
+         },
+         {
+          "text": "ZINCRBY",
+          "code": true
+         },
+         {
+          "text": " calls, with room for season-start spikes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replicas",
+          "strong": true
+         },
+         {
+          "text": " per shard for failover; reads such as top 10 can be served from replicas if slightly stale data is acceptable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Benchmarks",
+          "strong": true
+         },
+         {
+          "text": ": measure with realistic traffic using tools such as "
+         },
+         {
+          "text": "redis-benchmark",
+          "code": true
+         },
+         {
+          "text": " before trusting estimates."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Score-range vs hash sharding",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Score-range shards keep the leaderboard's key reads (top 10 and rank) on one or two shards but need rebalancing and player movement as scores grow. Hash shards spread load evenly with simple writes, but every top-10 and rank query becomes a scatter-gather across all shards."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a score-range sharded leaderboard, a player on shard 3 has local rank 4,100 (0-based), shard 4 holds 1,250 players, and no higher shards exist. What is their overall rank, and what must happen if their score rises past shard 3's upper bound?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Overall 0-based rank = local rank 4,100 + 1,250 players in shard 4 = 5,350, shown as rank 5,351. If their score crosses shard 3's upper bound, the service removes them from shard 3's sorted set and adds them with their new score to shard 4, updating the player-to-shard map, ideally atomically or with a careful order (add then remove) so they're never missing, and the cached shard sizes are refreshed."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-redis-sharding.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At hundreds of millions of players, one sorted set outgrows a server; shard it, and decide whether to manage Redis yourself or use a managed service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Score-range sharding: top 10 from the highest shard; rank = local rank + sizes of higher shards; players move between shards; ranges need rebalancing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hash sharding: even load and simple updates, but top 10 and rank require querying every shard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Leaderboards usually favour score-range shards, sometimes with a separate set for the elite."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Size nodes for memory including snapshot overhead, peak writes and replicas, and benchmark."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-redis-sharding.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 10 · Step 3 – Design Deep Dive; To use a cloud provider or not; Manage our own services; Scaling Redis; Data sharding; Fixed partition; Sizing a Redis node"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
