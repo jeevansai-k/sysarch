@@ -4,13 +4,758 @@
  "track": "part-7",
  "module": "continuous-integration-and-delivery",
  "title": "CI concepts: fast feedback, automation, continuous testing",
- "summary": "",
+ "summary": "Continuous integration means building, integrating and testing every change automatically, so problems surface quickly and close to their cause. Feedback comes in loops of increasing cost, from the editor through presubmit and post-submit testing to canaries and production. Continuous testing places fast, reliable tests before merge and larger tests after, so every stage catches what it can as early and cheaply as possible.",
  "core": true,
  "order": 324,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 716,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "the-lsc-process-authorize-create-shard-submit",
+  "test-size-vs-test-scope-the-test"
+ ],
+ "sections": [
+  {
+   "id": "ci-concepts-fast-feedback-automation-continuous-testing.overview",
+   "title": "CI concepts: fast feedback, automation, continuous testing",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Continuous integration (CI)",
+       "strong": true
+      },
+      {
+       "text": " is the practice of continuously building, integrating and testing every change against the rest of the codebase. It's the machinery that makes testing (Module 7.7), trunk-based development (Lesson 7.9.2) and large-scale changes (Module 7.12) work day to day. This module covers CI and its partner, "
+      },
+      {
+       "text": "continuous delivery (CD)",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A useful definition: CI is the "
+      },
+      {
+       "text": "continuous assembly and testing of the whole complex, rapidly changing system",
+       "strong": true
+      },
+      {
+       "text": ", to catch problems as early as possible. The key words are \"whole\" (not just your component) and \"early\" (Lesson 7.1.4)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-concepts-fast-feedback-automation-continuous-testing.fast-feedback-loops",
+   "title": "Fast feedback loops",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 180,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A change passes through stages, each giving feedback, each slower and more expensive than the last:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Stage"
+       }
+      ],
+      [
+       {
+        "text": "Feedback"
+       }
+      ],
+      [
+       {
+        "text": "Typical delay"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Editor"
+        }
+       ],
+       [
+        {
+         "text": "Compiler errors, linters, type checks"
+        }
+       ],
+       [
+        {
+         "text": "Seconds"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Local tests"
+        }
+       ],
+       [
+        {
+         "text": "Unit tests the engineer runs"
+        }
+       ],
+       [
+        {
+         "text": "Minutes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Presubmit"
+        }
+       ],
+       [
+        {
+         "text": "Automated build and tests before merge"
+        }
+       ],
+       [
+        {
+         "text": "Minutes"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Post-submit"
+        }
+       ],
+       [
+        {
+         "text": "Broader tests on the merged code"
+        }
+       ],
+       [
+        {
+         "text": "Tens of minutes to hours"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Release candidate"
+        }
+       ],
+       [
+        {
+         "text": "Integration and end-to-end tests on a release build"
+        }
+       ],
+       [
+        {
+         "text": "Hours"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Canary"
+        }
+       ],
+       [
+        {
+         "text": "A small share of real traffic"
+        }
+       ],
+       [
+        {
+         "text": "Hours"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Production"
+        }
+       ],
+       [
+        {
+         "text": "Users, monitoring, probers"
+        }
+       ],
+       [
+        {
+         "text": "Days, or never"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Problems found "
+      },
+      {
+       "text": "earlier",
+       "strong": true
+      },
+      {
+       "text": " are cheaper: the engineer still remembers the change, few others have built on it, and no users are affected. CI's goal is to push detection as far left as possible, while keeping each stage fast enough that engineers aren't slowed down."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Feedback must also be "
+      },
+      {
+       "text": "accessible and actionable",
+       "strong": true
+      },
+      {
+       "text": ": clear failure messages, links to logs, the culprit change identified. A red build that takes an hour to diagnose is slow feedback, however fast it ran."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does CI try to move problem detection to earlier stages?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Later stages are illegal"
+       }
+      ],
+      [
+       {
+        "text": "{Problems found earlier are cheaper: the author still has context, little has been built on the change, and users aren't affected}"
+       }
+      ],
+      [
+       {
+        "text": "Early stages use more machines"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The cost of a bug grows the further right it's found."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-concepts-fast-feedback-automation-continuous-testing.automation",
+   "title": "Automation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 66,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CI depends on automation at every step:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Continuous build",
+          "strong": true
+         },
+         {
+          "text": ": every change (or every batch of changes) is built automatically from trunk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automated tests",
+          "strong": true
+         },
+         {
+          "text": ": triggered by builds, at each stage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automated release",
+          "strong": true
+         },
+         {
+          "text": ": release candidates built and promoted through stages by machines, not by hand (continuous delivery, Lesson 7.13.4)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Manual steps are slow, inconsistent and skipped under pressure; automation makes the process the same every time."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-concepts-fast-feedback-automation-continuous-testing.continuous-testing",
+   "title": "Continuous testing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 294,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Which tests run where? A common split:"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Presubmit",
+       "strong": true
+      },
+      {
+       "text": " (before a change merges):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "reliable",
+          "strong": true
+         },
+         {
+          "text": " tests only: small and medium tests (Lesson 7.7.2), affected by the change (selected from the build graph, Module 7.10)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Static analysis and formatting checks (Module 7.11)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Goal: catch most problems while keeping merge latency to minutes. Flaky tests here are especially harmful: they block innocent changes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Post-submit",
+       "strong": true
+      },
+      {
+       "text": " (continuously, on trunk):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Larger, slower tests and broader suites that are too expensive to run on every change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run on batches of changes; when something breaks, find the culprit (Lesson 7.13.2) and fix or roll back quickly."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Release candidate testing",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The full suite, end-to-end tests, performance tests and configuration tests (Lesson 7.7.15) on the exact build that will ship."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Production testing",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Probers, canaries and monitoring (Lesson 7.7.15): the highest fidelity, the latest feedback."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each stage catches what it can affordably catch, and the overall system gives confidence that trunk is always healthy and releasable."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The CI pipeline as a series of feedback loops. Editor checks, then presubmit with fast affected tests and analysis, then post-submit with larger tests on trunk, then release candidate testing with end-to-end and performance tests, then canary and production monitoring. Each stage is slower and higher fidelity than the last; failures feed back to the author.",
+     "caption": "Fast checks first, broader tests later, production last.",
+     "nodes": [
+      {
+       "id": "ed",
+       "label": "Editor",
+       "kind": "client",
+       "row": 0,
+       "col": 0,
+       "note": "seconds"
+      },
+      {
+       "id": "pre",
+       "label": "Presubmit",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "fast affected tests, analysis"
+      },
+      {
+       "id": "post",
+       "label": "Post-submit",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "larger tests on trunk"
+      },
+      {
+       "id": "rc",
+       "label": "Release candidate",
+       "kind": "service",
+       "row": 0,
+       "col": 3,
+       "note": "end-to-end, performance"
+      },
+      {
+       "id": "prod",
+       "label": "Canary and production",
+       "kind": "db",
+       "row": 0,
+       "col": 4,
+       "note": "highest fidelity"
+      },
+      {
+       "id": "fb",
+       "label": "Feedback to author",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "ed",
+       "to": "pre"
+      },
+      {
+       "from": "pre",
+       "to": "post"
+      },
+      {
+       "from": "post",
+       "to": "rc"
+      },
+      {
+       "from": "rc",
+       "to": "prod"
+      },
+      {
+       "from": "pre",
+       "to": "fb",
+       "style": "dashed"
+      },
+      {
+       "from": "post",
+       "to": "fb",
+       "style": "dashed"
+      },
+      {
+       "from": "prod",
+       "to": "fb",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Keep presubmit fast and trustworthy",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If presubmit takes too long or fails randomly, engineers batch changes and stop trusting it. Run only affected, fast, reliable tests there, and move everything else to post-submit."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team runs every test, including 40-minute end-to-end suites, before each merge, so engineers merge only twice a day. How should they restructure their CI?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Split testing by stage: in presubmit, run only fast, reliable small and medium tests affected by the change (selected via the build graph) plus static analysis, aiming for a few minutes. Move the end-to-end suites and other slow tests to post-submit, running continuously on trunk in batches with automatic culprit finding and quick rollback, and run full suites on release candidates. Add canaries and probers in production. This shortens merge latency while keeping trunk healthy."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-concepts-fast-feedback-automation-continuous-testing.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 70,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CI continuously builds, integrates and tests the whole system on every change, to find problems early."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Feedback loops grow slower and costlier from editor to presubmit, post-submit, release candidate, canary and production; push detection left and make feedback actionable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automate builds, tests and releases so the process is consistent."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Continuous testing: fast, reliable affected tests in presubmit; larger tests post-submit; full suites on release candidates; probers and canaries in production."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-concepts-fast-feedback-automation-continuous-testing.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 23 · CI Concepts; Fast Feedback Loops; Automation; Continuous Testing"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

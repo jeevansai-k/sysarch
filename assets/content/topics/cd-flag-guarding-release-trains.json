@@ -4,13 +4,843 @@
  "track": "part-7",
  "module": "continuous-integration-and-delivery",
  "title": "CD: flag-guarding, release trains",
- "summary": "",
+ "summary": "Continuous delivery keeps software always releasable and ships it in small, frequent steps. Its pieces include CI, feature flags, canaries and monitoring. Flag-guarding separates deploying code from releasing features, so changes can be evaluated in isolation and turned off without redeploying. Release trains leave on schedule with whatever is ready, since no binary is perfect, and features that miss one train catch the next.",
  "core": true,
  "order": 327,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 839,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "ci-at-scale-a-case-study-ci"
+ ],
+ "sections": [
+  {
+   "id": "cd-flag-guarding-release-trains.overview",
+   "title": "CD: flag-guarding, release trains",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Continuous delivery (CD)",
+       "strong": true
+      },
+      {
+       "text": " extends CI to releases: software is kept in a releasable state and shipped to users in "
+      },
+      {
+       "text": "small, frequent",
+       "strong": true
+      },
+      {
+       "text": " increments. The underlying observation: large, infrequent releases bundle many changes, so they're riskier, harder to debug and slower to deliver value. Small, frequent releases do the opposite."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cd-flag-guarding-release-trains.the-pieces",
+   "title": "The pieces",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CD rests on several practices:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Continuous integration",
+          "strong": true
+         },
+         {
+          "text": " (Lessons 7.13.1 to 7.13.3): trunk is always tested and healthy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Feature flags",
+          "strong": true
+         },
+         {
+          "text": ": code can be deployed without exposing features (below)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Canarying",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 7.7.15): new versions go to a small share of traffic first, with automatic comparison and rollback."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitoring and alerting",
+          "strong": true
+         },
+         {
+          "text": " (Module 5.5): problems are detected quickly in production."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automated, repeatable releases",
+          "strong": true
+         },
+         {
+          "text": ": building, promoting and rolling back are scripted, not manual."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Data",
+          "strong": true
+         },
+         {
+          "text": ": decisions about features are based on measured results (Lesson 7.13.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cd-flag-guarding-release-trains.flag-guarding-features",
+   "title": "Flag-guarding features",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 210,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "feature flag",
+       "strong": true
+      },
+      {
+       "text": " is a configuration switch that turns a piece of functionality on or off at runtime, without deploying new code:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "python",
+     "code": "if flags.enabled(\"new_checkout_flow\", user=current_user):\n    return new_checkout(cart)\nreturn old_checkout(cart)",
+     "tokens": [
+      {
+       "text": "if",
+       "kind": "keyword"
+      },
+      {
+       "text": " flags.enabled("
+      },
+      {
+       "text": "\"new_checkout_flow\"",
+       "kind": "string"
+      },
+      {
+       "text": ", user=current_user):\n    "
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " new_checkout(cart)\n"
+      },
+      {
+       "text": "return",
+       "kind": "keyword"
+      },
+      {
+       "text": " old_checkout(cart)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Flags "
+      },
+      {
+       "text": "separate deployment from release",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deploy",
+          "strong": true
+         },
+         {
+          "text": " code to production whenever it's ready, even if the feature is unfinished, with the flag "
+         },
+         {
+          "text": "off",
+          "strong": true
+         },
+         {
+          "text": ". This fits trunk-based development (Lesson 7.9.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Release",
+          "strong": true
+         },
+         {
+          "text": " the feature by turning the flag on: for internal users first, then 1 % of users, then 10 %, then everyone, watching metrics at each step."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Roll back",
+          "strong": true
+         },
+         {
+          "text": " a feature instantly by turning the flag off, without a new deploy."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Flags also let each change be "
+      },
+      {
+       "text": "evaluated in isolation",
+       "strong": true
+      },
+      {
+       "text": ": when a release contains fifty changes, each feature can be enabled separately and its effect measured, rather than judging the whole release at once."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Costs and hygiene:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flags add "
+         },
+         {
+          "text": "complexity",
+          "strong": true
+         },
+         {
+          "text": ": code paths multiply, and combinations of flags can interact."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stale flags",
+          "strong": true
+         },
+         {
+          "text": " accumulate. Once a feature is fully launched, remove the flag and the old code path, ideally with an expiry date and tooling that reminds owners (Lesson 7.8.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flag configuration is itself a change that can break production, so it needs review, gradual rollout and monitoring like code (Lesson 7.14.3)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What is the main benefit of flag-guarding a feature?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It makes the code shorter"
+       }
+      ],
+      [
+       {
+        "text": "It separates deploying code from releasing the feature, allowing gradual rollout, isolated evaluation and instant rollback without redeploying"
+       }
+      ],
+      [
+       {
+        "text": "It removes the need for testing"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Flags decouple shipping code from exposing behaviour."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cd-flag-guarding-release-trains.release-trains",
+   "title": "Release trains",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 101,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "release train",
+       "strong": true
+      },
+      {
+       "text": " leaves on a fixed "
+      },
+      {
+       "text": "schedule",
+       "strong": true
+      },
+      {
+       "text": ", for example every week or every day, carrying whatever changes are ready and have passed testing:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At the scheduled time, a "
+         },
+         {
+          "text": "release candidate",
+          "strong": true
+         },
+         {
+          "text": " is cut from a known-good point on trunk."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It goes through release testing (Lesson 7.13.3), then canarying."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If healthy, it rolls out to everyone."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The train "
+      },
+      {
+       "text": "doesn't wait",
+       "strong": true
+      },
+      {
+       "text": " for late features. A feature that isn't ready simply catches the "
+      },
+      {
+       "text": "next",
+       "strong": true
+      },
+      {
+       "text": " train, typically a few days later. This removes the pressure of \"we must squeeze this in before the release\", which is how risky, half-tested changes usually get shipped."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cd-flag-guarding-release-trains.no-binary-is-perfect",
+   "title": "No binary is perfect",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 65,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Every release has "
+      },
+      {
+       "text": "some",
+       "strong": true
+      },
+      {
+       "text": " known issues; waiting for a perfect build means never shipping. The practical approach:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decide which problems are "
+         },
+         {
+          "text": "release-blocking",
+          "strong": true
+         },
+         {
+          "text": " (data loss, security issues, severe regressions) and which aren't (minor bugs, cosmetic issues), using agreed criteria."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ship with non-blocking known issues documented, and fix them in a later train."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use "
+         },
+         {
+          "text": "flags",
+          "strong": true
+         },
+         {
+          "text": " to disable a problematic feature rather than holding back the whole release."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cd-flag-guarding-release-trains.meet-your-release-deadline",
+   "title": "Meet your release deadline",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 214,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The train's schedule is the commitment. Teams that slip releases for \"just one more fix\" end up with larger, riskier releases and unhappy dependants. Keeping the schedule:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Makes releases "
+         },
+         {
+          "text": "routine",
+          "strong": true
+         },
+         {
+          "text": " and predictable for everyone."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keeps each release "
+         },
+         {
+          "text": "small",
+          "strong": true
+         },
+         {
+          "text": ", so problems are easier to diagnose and roll back."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Builds discipline: if a feature isn't ready, it isn't in this release, and that's fine."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A release train. Code merges to trunk continuously, with unfinished features behind flags that are off. On a fixed schedule, a release candidate is cut from a known-good trunk point, tested, canaried and rolled out. Features not ready wait for the next train. Flags are turned on gradually after deployment and removed when fully launched.",
+     "caption": "Deploy on schedule; release features with flags.",
+     "nodes": [
+      {
+       "id": "t",
+       "label": "Trunk",
+       "kind": "store",
+       "row": 1,
+       "col": 0,
+       "note": "continuous merges, flags off"
+      },
+      {
+       "id": "rc",
+       "label": "Release candidate",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "cut on schedule"
+      },
+      {
+       "id": "can",
+       "label": "Canary",
+       "kind": "service",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "all",
+       "label": "Full rollout",
+       "kind": "db",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "fl",
+       "label": "Flags turned on gradually",
+       "kind": "note",
+       "row": 0,
+       "col": 3,
+       "note": "1% → 10% → 100%"
+      },
+      {
+       "id": "late",
+       "label": "Late features",
+       "kind": "note",
+       "row": 2,
+       "col": 1,
+       "note": "next train"
+      }
+     ],
+     "edges": [
+      {
+       "from": "t",
+       "to": "rc"
+      },
+      {
+       "from": "rc",
+       "to": "can"
+      },
+      {
+       "from": "can",
+       "to": "all"
+      },
+      {
+       "from": "all",
+       "to": "fl",
+       "style": "dashed"
+      },
+      {
+       "from": "late",
+       "to": "rc",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Feature flags",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Flags make releases safer and more flexible, with gradual rollout, isolated evaluation and instant off switches, but they add code paths, interaction risks and configuration that can itself break production. Keep them short-lived and remove them once features are fully launched."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team releases every six weeks, often delaying for late features, and each release causes incidents that take days to diagnose. Propose a continuous delivery approach."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Move to trunk-based development with unfinished features behind flags (off by default), and set up a weekly (or more frequent) release train that cuts a candidate from a known-good trunk point on schedule, runs release tests, canaries it with automatic rollback, then rolls out. Late features catch the next train. Turn features on gradually with flags, watching metrics, and turn them off instantly if problems appear. Define release-blocking criteria so non-critical known issues don't hold the train, and remove flags once features are fully launched."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cd-flag-guarding-release-trains.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 80,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Continuous delivery keeps software releasable and ships small, frequent releases, which are less risky and easier to debug."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Its pieces: CI, feature flags, canaries, monitoring, automated releases and data-driven decisions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Feature flags separate deploying from releasing, enabling gradual rollout, isolated evaluation and instant rollback; remove them after launch."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Release trains leave on schedule with whatever is ready; late features take the next train."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No binary is perfect: define release-blocking criteria and use flags instead of holding releases; keep the schedule."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cd-flag-guarding-release-trains.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 24 · Idioms of Continuous Delivery at Google; Pieces; Evaluating Changes in Isolation: Flag-Guarding Features; Striving for Agility: Setting Up a Release Train; No Binary Is Perfect; Meet Your Release Deadline"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

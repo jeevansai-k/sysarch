@@ -4,13 +4,621 @@
  "track": "part-7",
  "module": "continuous-integration-and-delivery",
  "title": "CI at scale: a case study; CI on a budget",
- "summary": "",
+ "summary": "At large scale, CI combines presubmit testing of affected targets with a continuous post-submit system that tests batches of trunk changes, finds culprits and supports rollbacks. A case study shows a team moving from fragile manual release testing to layered automated CI. Teams that think they can't afford CI can start small, with hosted CI, a fast smoke suite, nightly larger runs and growth driven by what breaks.",
  "core": false,
  "order": 326,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 943,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "ci-challenges-hermetic-testing"
+ ],
+ "sections": [
+  {
+   "id": "ci-at-scale-a-case-study-ci.overview",
+   "title": "CI at scale: a case study; CI on a budget",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 41,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lessons 7.13.1 and 7.13.2 described CI's principles and problems. This lesson looks at how they come together at very large scale, follows one team's journey to good CI, and offers a path for teams with small budgets."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-at-scale-a-case-study-ci.ci-at-very-large-scale",
+   "title": "CI at very large scale",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 194,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At organisations with a single large repository (Lesson 7.9.3), a typical setup looks like this:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Presubmit",
+          "strong": true
+         },
+         {
+          "text": ": when an engineer sends a change for review, the build system determines which targets the change affects and runs their fast tests. Results appear in the review tool (Lesson 7.5.8). The change can merge only when they pass."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Continuous post-submit testing",
+          "strong": true
+         },
+         {
+          "text": ": a central system tracks trunk. As changes arrive, it runs "
+         },
+         {
+          "text": "all",
+          "strong": true
+         },
+         {
+          "text": " affected tests, including slower ones, on batches of recent changes, as often as capacity allows. When a test goes from passing to failing, it finds the culprit (Lesson 7.13.2), notifies the author and offers a rollback."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Global visibility",
+          "strong": true
+         },
+         {
+          "text": ": dashboards show the health of every project; teams see when their tests are broken and by whom."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Release",
+          "strong": true
+         },
+         {
+          "text": " pipelines build candidates from trunk at known-good points and run release-level tests (Lesson 7.13.4)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Google's version of the post-submit system is known as "
+      },
+      {
+       "text": "TAP",
+       "strong": true
+      },
+      {
+       "text": " (Test Automation Platform). Because the build is artifact-based and cached (Lesson 7.10.2), most tests for a given change are cache hits; only truly affected tests run, which is what makes testing a huge codebase continuously affordable."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-at-scale-a-case-study-ci.a-case-study-a-print-shop-export-service",
+   "title": "A case study: a print-shop export service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 339,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "(An illustrative composite, not a specific company.)",
+       "em": true
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A team runs a service that turns users' photo albums into print-ready files for a printing partner. It depends on several other teams' services: photo storage, user accounts, an image-processing library and the partner's ordering API."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Before",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unit tests existed, but integration was tested "
+         },
+         {
+          "text": "manually",
+          "strong": true
+         },
+         {
+          "text": " before each fortnightly release, against a shared staging environment."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Releases often failed: an image library update changed colour handling; the accounts team changed an API; staging was down on release day."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Problems were found days after the changes that caused them, and diagnosing which of many changes was responsible took hours."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Step 1: hermetic integration tests in presubmit.",
+       "strong": true
+      },
+      {
+       "text": " The team built a test setup that started its service with fakes of photo storage and accounts (provided by those teams, Lesson 7.7.11) and a recorded replay of the partner API. A small suite exercised core export flows on every change, in minutes. Breakages caused by the team's own changes were now caught before merge."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Step 2: post-submit tests against real dependencies.",
+       "strong": true
+      },
+      {
+       "text": " A larger suite ran continuously against the "
+      },
+      {
+       "text": "real",
+       "strong": true
+      },
+      {
+       "text": " latest versions of the other teams' services in an isolated environment. When a dependency's change broke exports, the failure appeared within an hour, pointing at the new dependency version, instead of on release day."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Step 3: configuration and release testing.",
+       "strong": true
+      },
+      {
+       "text": " Every release candidate was started with its real production configuration (Lesson 7.7.15) and run through end-to-end exports, catching flag and config mistakes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Step 4: probers in production.",
+       "strong": true
+      },
+      {
+       "text": " A prober created a small test album and exported it every few minutes, alerting if the partner integration failed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "After",
+       "strong": true
+      },
+      {
+       "text": ": releases moved from fortnightly to several times a week, failed releases became rare, and most breakages were attributed to a specific change within an hour. The key was not one tool, but "
+      },
+      {
+       "text": "layers",
+       "strong": true
+      },
+      {
+       "text": " of testing at the right stages, each hermetic where possible."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In the case study, what caught breakages caused by other teams' service changes within an hour?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Manual testing before release"
+       }
+      ],
+      [
+       {
+        "text": "Post-submit tests running continuously against the real latest versions of dependencies in an isolated environment"
+       }
+      ],
+      [
+       {
+        "text": "Unit tests only"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Continuous testing against real dependencies surfaces their changes quickly."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The case study's layered CI. Presubmit runs hermetic integration tests with fakes and recorded partner responses. Post-submit runs a larger suite continuously against real dependency versions in isolation. Release candidates are tested with production configuration end to end. In production, a prober exports a test album every few minutes.",
+     "caption": "Layered testing turned fortnightly, fragile releases into frequent, safe ones.",
+     "nodes": [
+      {
+       "id": "pre",
+       "label": "Presubmit",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "hermetic, fakes, replayed partner API"
+      },
+      {
+       "id": "post",
+       "label": "Post-submit",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "real dependency versions"
+      },
+      {
+       "id": "rc",
+       "label": "Release candidate",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "prod config, end-to-end"
+      },
+      {
+       "id": "prob",
+       "label": "Production prober",
+       "kind": "db",
+       "row": 0,
+       "col": 3,
+       "note": "every few minutes"
+      }
+     ],
+     "edges": [
+      {
+       "from": "pre",
+       "to": "post"
+      },
+      {
+       "from": "post",
+       "to": "rc"
+      },
+      {
+       "from": "rc",
+       "to": "prob"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-at-scale-a-case-study-ci.but-i-cant-afford-ci",
+   "title": "\"But I can't afford CI\"",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 281,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Small teams sometimes assume CI requires big infrastructure. It doesn't. A path for modest budgets:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use hosted CI",
+          "strong": true
+         },
+         {
+          "text": " (many code hosts include it) to build and run tests on every pull request. Little setup, little cost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Start with a fast smoke suite",
+          "strong": true
+         },
+         {
+          "text": ": the most important unit tests and a few integration tests, running in a few minutes, required before merge."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Run larger suites nightly",
+          "strong": true
+         },
+         {
+          "text": " or on merges to main, with notifications to the team."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cache",
+          "strong": true
+         },
+         {
+          "text": " dependencies and build outputs to cut time and cost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add tests where things break",
+          "strong": true
+         },
+         {
+          "text": ": every production bug becomes a test (Lesson 7.5.5), so the suite grows where it matters."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Measure",
+          "strong": true
+         },
+         {
+          "text": " what failures cost, and invest more as the evidence justifies it (Lesson 7.1.3)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost of "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " having CI (late bugs, broken releases, slow debugging) is usually far higher than the cost of a basic setup."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "CI grows with you",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Start with \"build and run unit tests on every pull request\". Add hermetic integration tests, post-submit suites, release testing and probers as the system and team grow, prioritising whatever has actually broken."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A five-person start-up has no CI and releases break about once a month. Propose a low-cost CI plan."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Enable the code host's hosted CI to build and run a fast smoke suite of key unit and integration tests on every pull request, required before merge, with dependency caching to keep it quick. Run a larger suite nightly or on each merge to main with team notifications. Turn every production bug into a regression test so coverage grows where it matters, and consider a simple prober for the most critical user flow. Track how many release problems remain and invest further only where breakages continue."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-at-scale-a-case-study-ci.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 71,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "At large scale: presubmit runs affected fast tests; a continuous post-submit system tests batches of trunk changes, finds culprits and supports rollbacks; artifact caching makes it affordable."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Layered CI, hermetic presubmit, post-submit against real dependencies, release-candidate configuration tests and production probers, turns fragile releases into frequent, safe ones."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Teams on small budgets can start with hosted CI, a fast smoke suite, nightly larger runs, caching, and tests added where things break."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-at-scale-a-case-study-ci.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 23 · CI at Google; CI Case Study: Google Takeout; But I Can’t Afford CI"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

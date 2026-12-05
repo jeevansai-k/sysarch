@@ -1,0 +1,57 @@
+summary: |
+  **CI:** continuously build, integrate and test the whole system on every change. Feedback loops run from editor to presubmit, post-submit, release candidate, canary and production, each slower and costlier; push detection left and make feedback actionable. Presubmit runs fast, reliable affected tests; post-submit runs larger suites on batches with culprit finding; release candidates get full suites; production gets probers and canaries.
+
+  **Challenges:** choose presubmit tests, bisect batched failures, budget machines, agree who fixes failures and roll back first, tame flakes. Hermetic tests bring up their own isolated world; record and replay covers external services. At scale, artifact caching makes continuous testing affordable; small teams start with hosted CI, a smoke suite and nightly runs, adding tests where things break.
+
+  **CD:** keep software releasable and ship small, frequent releases. Feature flags separate deploy from release, enable gradual rollout, isolated evaluation and instant rollback; remove stale flags. Release trains leave on schedule; no binary is perfect; late features take the next train. Ship only what gets used, decide with early data (dogfooding, staged rollouts, experiments), and build discipline into deployment.
+quiz:
+  - q: Why does CI push problem detection to earlier stages?
+    options: [Later stages are free, Earlier problems are cheaper to fix, Editors are faster than servers, To skip testing]
+    answer: 1
+    why: Cost grows the later a bug is found.
+    lesson: 7.13.1
+  - q: Which tests belong in presubmit?
+    options: [All end-to-end suites, Fast, reliable tests affected by the change, Manual tests, Load tests]
+    answer: 1
+    why: Presubmit must stay quick and trustworthy.
+    lesson: 7.13.1
+  - q: How is the culprit in a failing batch of changes usually found?
+    options: [Asking everyone, Bisection over the batch, Rerunning all tests on all changes, Guessing]
+    answer: 1
+    why: Halving the range finds it in a few steps.
+    lesson: 7.13.2
+  - q: What makes a test hermetic?
+    options: [It runs in production, It brings up everything it needs in isolation, It uses shared staging, It has no assertions]
+    answer: 1
+    why: Isolation gives reliability and reproducibility.
+    lesson: 7.13.2
+  - q: What should happen first when trunk breaks and the fix isn't trivial?
+    options: [Debug for hours, Roll back the culprit change, Freeze all merges for a week, Delete the test]
+    answer: 1
+    why: Restoring green unblocks everyone.
+    lesson: 7.13.2
+  - q: How can a small team start CI cheaply?
+    options: [Build a custom platform, Hosted CI with a fast smoke suite and nightly larger runs, Skip tests, Manual QA only]
+    answer: 1
+    why: Start small and grow where things break.
+    lesson: 7.13.3
+  - q: What do feature flags separate?
+    options: [Code from tests, Deploying code from releasing features, Frontend from backend, Teams from managers]
+    answer: 1
+    why: Features can be turned on gradually and off instantly.
+    lesson: 7.13.4
+  - q: What happens to a feature that misses a release train?
+    options: [The train waits, It catches the next train, It's deleted, It ships untested]
+    answer: 1
+    why: Schedules keep releases small and predictable.
+    lesson: 7.13.4
+  - q: Why remove features few people use?
+    options: [Users hate features, Each carries ongoing maintenance, complexity and size costs, Flags expire, Laws require it]
+    answer: 1
+    why: Unused code is pure cost.
+    lesson: 7.13.5
+  - q: Which practice shifts data-driven decisions left?
+    options: [Launching to everyone at once, Staged rollouts and experiments on small user groups, Annual surveys, Code review]
+    answer: 1
+    why: Evidence arrives before full investment.
+    lesson: 7.13.5

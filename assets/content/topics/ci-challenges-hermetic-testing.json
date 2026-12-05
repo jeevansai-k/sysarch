@@ -4,13 +4,763 @@
  "track": "part-7",
  "module": "continuous-integration-and-delivery",
  "title": "CI challenges; hermetic testing",
- "summary": "",
+ "summary": "CI at scale must choose which tests to run before merge, find the culprit when batched post-submit runs fail, live within machine budgets, make sure someone fixes or rolls back failures quickly, and tame flaky tests. Hermetic tests, which bring up everything they need in isolation, are far more reliable than tests against shared environments, and record and replay can stand in for external services.",
  "core": true,
  "order": 325,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 796,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "ci-concepts-fast-feedback-automation-continuous-testing",
+  "structure-of-a-large-test-sut-data"
+ ],
+ "sections": [
+  {
+   "id": "ci-challenges-hermetic-testing.overview",
+   "title": "CI challenges; hermetic testing",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.13.1 described the ideal: every change tested quickly and thoroughly. In practice, CI systems face hard problems, and how a team handles them decides whether CI is trusted or ignored."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-challenges-hermetic-testing.presubmit-optimisation",
+   "title": "Presubmit optimisation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Running "
+      },
+      {
+       "text": "every",
+       "strong": true
+      },
+      {
+       "text": " test on every change is too slow and expensive in a large codebase. Running too "
+      },
+      {
+       "text": "few",
+       "strong": true
+      },
+      {
+       "text": " lets breakages reach trunk. CI systems choose:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Affected tests only",
+          "strong": true
+         },
+         {
+          "text": ", using the build dependency graph (Module 7.10): a change to "
+         },
+         {
+          "text": "loans/",
+          "code": true
+         },
+         {
+          "text": " triggers tests that depend on "
+         },
+         {
+          "text": "loans/",
+          "code": true
+         },
+         {
+          "text": ", not the whole repository."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fast tests only",
+          "strong": true
+         },
+         {
+          "text": " in presubmit; larger ones after merge (Lesson 7.13.1)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Prioritisation",
+          "strong": true
+         },
+         {
+          "text": ": tests that historically catch more problems, or cover the most-changed code, run first."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The goal is the best trade-off between merge latency, machine cost and escaped breakages."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-challenges-hermetic-testing.culprit-finding-and-failure-isolation",
+   "title": "Culprit finding and failure isolation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 125,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Post-submit tests usually run on "
+      },
+      {
+       "text": "batches",
+       "strong": true
+      },
+      {
+       "text": " of changes (running every expensive test after every single commit costs too much). When a batch fails, which of its 30 changes caused it?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bisection",
+          "strong": true
+         },
+         {
+          "text": ": rerun the failing test at points within the batch, halving the range each time, until the culprit is found. With 30 changes, about five reruns."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Automatic attribution",
+          "strong": true
+         },
+         {
+          "text": ": tools identify the likely culprit and notify its author, ideally with a one-click rollback (Lesson 7.5.5)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Without good culprit finding, everyone in the batch gets a vague \"post-submit failed\" and nobody acts."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A post-submit run over a batch of 32 changes fails. Roughly how many reruns does bisection need to find a single culprit?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "32"
+       }
+      ],
+      [
+       {
+        "text": "About 5, because each rerun halves the range"
+       }
+      ],
+      [
+       {
+        "text": "1"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Binary search over 32 changes takes about log2(32) = 5 steps."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-challenges-hermetic-testing.resource-constraints",
+   "title": "Resource constraints",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 57,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tests consume machines. At scale, CI can be one of the largest computing costs in an engineering organisation. Approaches:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Result "
+         },
+         {
+          "text": "caching",
+          "strong": true
+         },
+         {
+          "text": ": don't rerun tests whose inputs haven't changed (Lesson 7.10.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Right-sizing",
+          "strong": true
+         },
+         {
+          "text": ": small tests cost little; restrict large ones to later stages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Budgets",
+          "strong": true
+         },
+         {
+          "text": " and visibility per team, so test costs aren't invisible (Lesson 7.1.3)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-challenges-hermetic-testing.failure-management",
+   "title": "Failure management",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 60,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A broken trunk blocks everyone. Healthy CI cultures agree:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Who",
+          "strong": true
+         },
+         {
+          "text": " fixes a failure: the author of the culprit change, with on-call or build-cop rotations for unclear cases."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "How fast",
+          "strong": true
+         },
+         {
+          "text": ": within minutes to hours, not days."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Roll back first",
+          "strong": true
+         },
+         {
+          "text": ": if the fix isn't trivial, revert the change to restore green, then fix calmly. Rollbacks should be easy and carry no stigma."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-challenges-hermetic-testing.flaky-tests",
+   "title": "Flaky tests",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 47,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Flaky tests (Lesson 7.7.3) poison CI: at scale, a small flake rate across thousands of tests means almost every run has a spurious failure, and engineers stop believing results. Detect flakes automatically, quarantine them so they don't block merges, and assign owners to fix them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-challenges-hermetic-testing.hermetic-testing",
+   "title": "Hermetic testing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 298,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Many flaky and confusing failures come from tests that depend on "
+      },
+      {
+       "text": "shared, mutable environments",
+       "strong": true
+      },
+      {
+       "text": ": a common staging database other teams also write to, a shared test server that's being redeployed, an external API with its own outages."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "hermetic",
+       "strong": true
+      },
+      {
+       "text": " test brings up "
+      },
+      {
+       "text": "everything it needs",
+       "strong": true
+      },
+      {
+       "text": ", isolated, for each run:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Its own instances of the services under test and their dependencies (on one machine or an isolated cluster, Lesson 7.7.14)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Its own data, seeded at the start."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No dependence on anything outside the test's control."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Benefits:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability",
+          "strong": true
+         },
+         {
+          "text": ": no failures caused by other people's changes or shared state."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reproducibility",
+          "strong": true
+         },
+         {
+          "text": ": the same inputs give the same result, so failures can be debugged."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Isolation",
+          "strong": true
+         },
+         {
+          "text": ": many test runs can proceed in parallel without interfering."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a dependency is external and can't be started locally (a third-party API), use "
+      },
+      {
+       "text": "record and replay",
+       "strong": true
+      },
+      {
+       "text": ": record real responses once, replay them in tests, and refresh recordings regularly, with a separate, less frequent non-hermetic test against the real service to catch changes."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Non-hermetic tests share a staging environment and external services, so other teams' changes and outages cause flaky failures. Hermetic tests start their own isolated instances of the system under test and its dependencies with seeded data, replaying recorded responses for external APIs, giving reliable and parallel runs.",
+     "caption": "Shared environments cause flakes; hermetic tests bring their own world.",
+     "nodes": [
+      {
+       "id": "nh",
+       "label": "Non-hermetic test",
+       "kind": "client",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "stg",
+       "label": "Shared staging",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "changed by others"
+      },
+      {
+       "id": "flake",
+       "label": "Flaky failures",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "h",
+       "label": "Hermetic test",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "own",
+       "label": "Own isolated instances",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "seeded data, replayed APIs"
+      },
+      {
+       "id": "ok",
+       "label": "Reliable",
+       "kind": "note",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "nh",
+       "to": "stg"
+      },
+      {
+       "from": "stg",
+       "to": "flake"
+      },
+      {
+       "from": "h",
+       "to": "own"
+      },
+      {
+       "from": "own",
+       "to": "ok"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tip",
+     "title": "Roll back first, debug later",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When trunk breaks, reverting the culprit restores everyone's ability to work in minutes. Debugging can then happen without pressure. Make rollbacks one click and culturally normal."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team's integration tests run against a shared staging environment and fail randomly about a quarter of the time. Explain the cause and propose a fix."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The tests are non-hermetic: they depend on a shared, mutable environment where other teams' deployments, data changes and outages cause failures unrelated to the change under test, so results are unreliable and hard to reproduce. Make them hermetic: start isolated instances of the services under test and their dependencies for each run with seeded data, use record and replay (or maintained fakes) for external services, and keep a small, separate, less frequent check against the real staging environment and real external APIs."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-challenges-hermetic-testing.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 77,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Presubmit runs affected, fast tests to balance merge latency, cost and escaped breakages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Batched post-submit failures need culprit finding, typically by bisection, with automatic notification and easy rollback."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "CI costs machines; use caching, right-sizing and visible budgets."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Agree who fixes failures and how fast; roll back first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Detect, quarantine and fix flaky tests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hermetic tests bring up their own isolated world and are far more reliable than tests against shared environments; record and replay covers external services."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ci-challenges-hermetic-testing.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 8,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 23 · CI Challenges; Hermetic Testing"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
