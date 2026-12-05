@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/providers.dart';
+import 'app/reminders.dart';
 import 'data/repositories/settings_repository.dart';
 import 'design/components/controls.dart';
 import 'design/theme/app_theme.dart';
@@ -19,6 +20,7 @@ class SysarchApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    ref.watch(reminderSyncProvider);
     final s = ref.watch(settingsProvider);
     final platform = defaultTargetPlatform;
     ThemeData theme(Brightness b, bool hc) => buildAppTheme(

@@ -119,6 +119,8 @@ class TodayScreen extends ConsumerWidget {
                 now: now,
               ),
               const SizedBox(height: AppSpace.md),
+              const _StreakCard(),
+              const SizedBox(height: AppSpace.md),
               _ProgressCard(course: o),
               const SizedBox(height: AppSpace.md),
               _UpNextCard(course: o, visit: visit, path: settings.studyPath),
@@ -435,7 +437,7 @@ class _GoalCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Eyebrow('Daily goal', icon: CupertinoIcons.flame),
+                const Eyebrow('Daily goal', icon: CupertinoIcons.timer),
                 const SizedBox(height: 6),
                 Text(
                   met
@@ -451,6 +453,81 @@ class _GoalCard extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/// Streak with the last seven study days as dots. Opens Insights.
+class _StreakCard extends ConsumerWidget {
+  const _StreakCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final t = context.text;
+    final s = ref.watch(streakProvider);
+    final headline = s.current == 0
+        ? 'No streak yet'
+        : '${plural(s.current, 'day')} in a row';
+    final detail = s.activeToday
+        ? 'Studied today. Best: ${plural(s.best, 'day')}.'
+        : s.current > 0
+        ? 'Study today to keep it going.'
+        : 'Read a section or review a card to start one.';
+    final activeDays = s.week.where((d) => d.active).length;
+    return TodayCard(
+      onTap: () => context.push('/insights'),
+      semanticLabel:
+          'Streak: $headline. $detail Active on $activeDays of the last '
+          '7 days. Opens insights.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Eyebrow('Streak', icon: CupertinoIcons.flame),
+          const SizedBox(height: 6),
+          Text(headline, style: t.headline),
+          Text(detail, style: t.subheadline.copyWith(color: c.secondaryLabel)),
+          const SizedBox(height: AppSpace.sm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final d in s.week)
+                Column(
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: d.active ? c.success : c.fill,
+                        border: d.isToday
+                            ? Border.all(color: c.tint, width: 2)
+                            : null,
+                      ),
+                      child: d.active
+                          ? Icon(
+                              CupertinoIcons.checkmark_alt,
+                              size: 14,
+                              color: c.onTint,
+                            )
+                          : null,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _dayLetters[d.day.weekday - 1],
+                      style: t.caption.copyWith(
+                        color: d.isToday ? c.label : c.secondaryLabel,
+                        fontWeight: d.isToday ? FontWeight.w700 : null,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
           ),
         ],
       ),

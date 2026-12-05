@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../core/clock.dart';
+import '../../domain/services/reading_rule.dart';
 import '../db/app_database.dart';
 
 /// The learner's state for one design exercise.
@@ -60,7 +61,20 @@ class PracticeRepository {
             answersJson: Value(jsonEncode(answers)),
           ),
         );
+    await _bumpActivity(quizAnswers: answers.length);
   }
+
+  /// Counts practice toward the day's activity (streaks and insights).
+  Future<void> _bumpActivity({
+    int quizAnswers = 0,
+    int exercisesCompleted = 0,
+  }) => db.customStatement(
+    'INSERT INTO daily_activity(day, quiz_answers, exercises_completed) '
+    'VALUES (?, ?, ?) ON CONFLICT(day) DO UPDATE SET '
+    'quiz_answers = quiz_answers + excluded.quiz_answers, '
+    'exercises_completed = exercises_completed + excluded.exercises_completed',
+    [studyDayKey(clock.now()), quizAnswers, exercisesCompleted],
+  );
 
   /// Best finished score per quiz/exam key.
   Stream<Map<String, double>> watchBestScores() => db
@@ -97,6 +111,9 @@ class PracticeRepository {
   Future<void> saveExercise(String id, ExerciseState s) async {
     final mask = s.rubric.fold(0, (m, i) => i < 31 ? m | (1 << i) : m);
     final now = clock.now();
+    final before = await (db.select(
+      db.exerciseProgress,
+    )..where((e) => e.exerciseId.equals(id))).getSingleOrNull();
     await db
         .into(db.exerciseProgress)
         .insertOnConflictUpdate(
@@ -110,6 +127,9 @@ class PracticeRepository {
             updatedAt: now,
           ),
         );
+    if (s.completed && before?.status != 'completed') {
+      await _bumpActivity(exercisesCompleted: 1);
+    }
   }
 
   /// Exercise ID → status.

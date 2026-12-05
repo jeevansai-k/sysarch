@@ -178,6 +178,7 @@ void main() {
       Theme.of(tester.element(find.text('Settings').first)).brightness,
       Brightness.dark,
     );
+    await tester.scrollUntilVisible(find.text('Reduce transparency'), 200);
     await centre(tester, find.text('Reduce transparency'));
     await tester.tap(find.text('Reduce transparency'));
     await settle(tester);
@@ -236,8 +237,12 @@ void main() {
     await start(tester, '/today');
     expect(find.text('NEXT LESSON'), findsOneWidget);
     expect(find.text(lesson1Title), findsOneWidget);
-    expect(find.text('What a system designer actually does'), findsOneWidget);
     expect(find.textContaining('min today'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('What a system designer actually does'),
+      200,
+    );
+    expect(find.text('What a system designer actually does'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -280,6 +285,7 @@ void main() {
       '/settings',
       '/search',
       '/saved',
+      '/insights',
       '/learn/topic/$lesson1',
     ]) {
       testWidgets(

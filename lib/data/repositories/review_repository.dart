@@ -271,6 +271,34 @@ class ReviewRepository {
   }
 
   /// Emits whenever card states change (for refreshing counts).
+  /// Due times of every scheduled card (past ones are due now). Used to
+  /// plan the study reminder.
+  Future<List<DateTime>> dueTimes() async {
+    final rows =
+        await (db.select(db.cardStates)..where(
+              (s) =>
+                  s.state.isNotValue('new') &
+                  s.suspended.equals(false) &
+                  s.dueAt.isNotNull(),
+            ))
+            .get();
+    return [for (final r in rows) r.dueAt!];
+  }
+
+  /// Reviews since [since]: how many, and how many were rated Good or Easy.
+  Future<({int total, int recalled})> retention(DateTime since) async {
+    final row = await db
+        .customSelect(
+          'SELECT COUNT(*) AS n, '
+          "COALESCE(SUM(CASE WHEN rating IN ('good','easy') THEN 1 ELSE 0 END), 0) AS ok "
+          'FROM review_log WHERE reviewed_at >= ?',
+          variables: [Variable.withDateTime(since)],
+          readsFrom: {db.reviewLog},
+        )
+        .getSingle();
+    return (total: row.read<int>('n'), recalled: row.read<int>('ok'));
+  }
+
   Stream<int> watchChanges() => db
       .customSelect(
         'SELECT COUNT(*) AS n FROM card_states',

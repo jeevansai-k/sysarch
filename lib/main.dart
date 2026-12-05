@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'app/providers.dart';
+import 'app/reminders.dart';
 import 'app/startup.dart';
 import 'data/repositories/settings_repository.dart';
 
@@ -24,6 +25,7 @@ Future<void> main() async {
         databaseProvider.overrideWithValue(db),
         initialSettingsProvider.overrideWithValue(settings),
         noteMediaDirProvider.overrideWithValue(noteMedia),
+        reminderSchedulerProvider.overrideWithValue(LocalReminderScheduler()),
       ],
       child: const SysarchApp(),
     ),

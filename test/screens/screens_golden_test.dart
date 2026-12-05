@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sysarch/core/clock.dart';
 import 'package:sysarch/data/db/app_database.dart';
 import 'package:sysarch/data/repositories/progress_repository.dart';
 import 'package:sysarch/data/repositories/settings_repository.dart';
@@ -17,7 +18,7 @@ void main() {
     // Pin lesson lengths so Today's finish estimate doesn't move every time
     // more course content is written.
     await db.customStatement('UPDATE topics SET est_minutes = 15');
-    final p = ProgressRepository(db);
+    final p = ProgressRepository(db, clock: FixedClock(testNow()));
     for (final id in [
       'performance-vs-scalability.overview',
       'latency-vs-throughput.overview',
@@ -26,6 +27,22 @@ void main() {
       await p.markRead(id, manual: true);
     }
     await p.recordVisit('cache', 'cache.cache-aside');
+    // A short streak and a month of study for Today and Insights.
+    for (final (day, mins) in [
+      ('2026-11-02', 25),
+      ('2026-11-03', 40),
+      ('2026-11-10', 15),
+      ('2026-11-18', 30),
+      ('2026-11-24', 20),
+      ('2026-11-25', 45),
+      ('2026-11-26', 35),
+    ]) {
+      await db.customStatement(
+        'INSERT INTO daily_activity(day, sections_read, study_seconds) '
+        'VALUES (?, 2, ?)',
+        [day, mins * 60],
+      );
+    }
   });
   tearDownAll(() => db.close());
 
@@ -108,6 +125,10 @@ void main() {
       'quiz_phone_light',
       location: '/learn/module/how-to-use-this-course/quiz',
     ),
+  );
+  testWidgets(
+    'insights · phone',
+    (t) => shot(t, 'insights_phone_light', location: '/insights'),
   );
   testWidgets(
     'settings · phone',

@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show showLicensePage;
 
 import '../../app/providers.dart';
+import '../../app/reminders.dart';
 import '../../core/app_info.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../design/components/controls.dart';
@@ -101,6 +103,27 @@ class SettingsScreen extends ConsumerWidget {
                           ctl.update((x) => x.copyWith(newCardsPerDay: v)),
                     ),
                   ),
+                ],
+              ),
+              InsetSection(
+                header: 'Reminders',
+                footer: _desktopTimer
+                    ? 'One reminder a day: cards due, or a nudge to study if '
+                          'you have not yet. It appears while Sysarch is open.'
+                    : 'One reminder a day: cards due, or a nudge to study if '
+                          'you have not yet.',
+                children: [
+                  SwitchRow(
+                    title: 'Daily reminder',
+                    value: s.remindersOn,
+                    onChanged: (v) => _setReminders(context, ref, v),
+                  ),
+                  if (s.remindersOn)
+                    ListRow(
+                      title: 'Time',
+                      subtitle: formatMinutes(context, s.reminderMinutes),
+                      onTap: () => _pickReminderTime(context, ref),
+                    ),
                 ],
               ),
               InsetSection(
@@ -209,6 +232,90 @@ class SettingsScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+bool get _desktopTimer =>
+    defaultTargetPlatform == TargetPlatform.linux ||
+    defaultTargetPlatform == TargetPlatform.windows;
+
+/// "19:00" or "7:00 PM", following the system's 24-hour setting.
+String formatMinutes(BuildContext context, int minutes) {
+  final h = minutes ~/ 60, m = (minutes % 60).toString().padLeft(2, '0');
+  if (MediaQuery.alwaysUse24HourFormatOf(context)) {
+    return '${h.toString().padLeft(2, '0')}:$m';
+  }
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  return '$h12:$m ${h < 12 ? 'AM' : 'PM'}';
+}
+
+Future<void> _setReminders(BuildContext context, WidgetRef ref, bool on) async {
+  if (on) {
+    final allowed = await ref
+        .read(reminderSchedulerProvider)
+        .requestPermission();
+    if (!allowed) {
+      if (context.mounted) {
+        showToast(
+          context,
+          'Notifications are off for Sysarch. Allow them in system settings.',
+          icon: CupertinoIcons.bell_slash,
+        );
+      }
+      return;
+    }
+  }
+  await ref
+      .read(settingsProvider.notifier)
+      .update((x) => x.copyWith(remindersOn: on));
+}
+
+void _pickReminderTime(BuildContext context, WidgetRef ref) {
+  final current = ref.read(settingsProvider).reminderMinutes;
+  var picked = current;
+  showPanel<void>(
+    context,
+    title: 'Reminder time',
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.md,
+        0,
+        AppSpace.md,
+        AppSpace.lg,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 200,
+            child: CupertinoDatePicker(
+              mode: CupertinoDatePickerMode.time,
+              use24hFormat: MediaQuery.alwaysUse24HourFormatOf(ctx),
+              minuteInterval: 5,
+              initialDateTime: DateTime(
+                2000,
+                1,
+                1,
+                current ~/ 60,
+                current % 60 - current % 5,
+              ),
+              onDateTimeChanged: (d) => picked = d.hour * 60 + d.minute,
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: 'Done',
+            onPressed: () {
+              ref
+                  .read(settingsProvider.notifier)
+                  .update((x) => x.copyWith(reminderMinutes: picked));
+              Navigator.of(ctx).pop();
+            },
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 void _pickPath(BuildContext context, WidgetRef ref) {

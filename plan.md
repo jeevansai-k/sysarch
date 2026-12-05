@@ -787,9 +787,9 @@ Size: S < M < L (relative effort). Each phase ends with `flutter analyze` and
 - **Exit**: search finds lessons, cards, captions, glossary terms and notes within 50 ms on the reference Android device; notes and bookmarks survive a content update.
 
 ### Phase 5: Habit (M) → Milestone 4
-- [ ] `ReminderPlanner` and `StreakCalculator` with tests (DST change, time-zone change, 04:00 rollover).
+- [x] `ReminderPlanner` and `StreakCalculator` with tests (DST change, time-zone change, 04:00 rollover).
 - [ ] Notification service per platform (results of Spike C), permission flow after the first session, Android permission status row.
-- [ ] Streak UI, Insights screen.
+- [x] Streak UI, Insights screen.
 - [ ] Consent UI, analytics queue and no-op sink, crash-report decision (D7).
 - **Exit**: reminders fire only when cards are due and never after the day's review is done (verified on Android and macOS; documented on Windows and Linux).
 

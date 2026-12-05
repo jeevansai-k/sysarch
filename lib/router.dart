@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' show MaterialPage;
 import 'design/components/controls.dart';
 import 'design/layout/app_page.dart';
 import 'design/tokens/app_metrics.dart';
+import 'features/insights/insights_screen.dart';
 import 'features/learn/learn_screen.dart';
 import 'features/notes/notes_screen.dart';
 import 'features/practice/coverage_screen.dart';
@@ -133,6 +134,11 @@ GoRouter buildRouter({String initialLocation = '/today'}) => GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, state) =>
           SearchScreen(initialQuery: state.uri.queryParameters['q'] ?? ''),
+    ),
+    GoRoute(
+      path: '/insights',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, _) => const InsightsScreen(),
     ),
     GoRoute(
       path: '/saved',

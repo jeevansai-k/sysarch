@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sysarch/app.dart';
 import 'package:sysarch/app/providers.dart';
+import 'package:sysarch/app/reminders.dart';
 import 'package:sysarch/core/clock.dart';
 import 'package:sysarch/data/content_import/content_importer.dart';
 import 'package:sysarch/data/db/app_database.dart';
@@ -21,6 +22,7 @@ Widget buildTestApp({
   AppSettings settings = const AppSettings(),
   Clock? clock,
   Directory? noteMedia,
+  ReminderScheduler? reminders,
 }) {
   return ProviderScope(
     overrides: [
@@ -29,6 +31,8 @@ Widget buildTestApp({
       initialSettingsProvider.overrideWithValue(settings),
       clockProvider.overrideWithValue(clock ?? FixedClock(testNow())),
       if (noteMedia != null) noteMediaDirProvider.overrideWithValue(noteMedia),
+      if (reminders != null)
+        reminderSchedulerProvider.overrideWithValue(reminders),
       routerProvider.overrideWith((ref) {
         final r = buildRouter(initialLocation: location);
         ref.onDispose(r.dispose);

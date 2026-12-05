@@ -17,6 +17,7 @@ import '../domain/models/content.dart';
 import '../domain/models/note.dart';
 import '../domain/services/course_progress.dart';
 import '../domain/services/progress_calculator.dart';
+import '../domain/services/streaks.dart';
 
 /// Opened database; overridden in main() and in tests.
 final databaseProvider = Provider<AppDatabase>(
@@ -283,3 +284,31 @@ final lessonSavedProvider = StreamProvider.family<bool, String>(
       .watch(bookmarksRepositoryProvider)
       .watchIsSaved(BookmarksRepository.lesson, topicId),
 );
+
+/// Current and best streak, and the last seven study days.
+final streakProvider = Provider<StreakSummary>((ref) {
+  final rows = ref.watch(activityProvider).value;
+  if (rows == null) return StreakSummary.empty;
+  return StreakCalculator.compute([
+    for (final r in rows)
+      if (StreakCalculator.isActive(
+        reviews: r.reviews,
+        sectionsRead: r.sectionsRead,
+        quizAnswers: r.quizAnswers,
+        exercisesCompleted: r.exercisesCompleted,
+      ))
+        r.day,
+  ], ref.watch(clockProvider).now());
+});
+
+/// Reviews in the last 30 days and how many were recalled (Good or Easy).
+final retentionProvider = FutureProvider<({int total, int recalled})>((
+  ref,
+) async {
+  await ref.watch(activityProvider.future);
+  final since = ref
+      .read(clockProvider)
+      .now()
+      .subtract(const Duration(days: 30));
+  return ref.read(reviewRepositoryProvider).retention(since);
+});
