@@ -4,13 +4,831 @@
  "track": "part-7",
  "module": "documentation",
  "title": "Kinds of documents: reference, design docs, tutorials, conceptual, landing pages",
- "summary": "",
+ "summary": "Each kind of document has one job. Reference documentation precisely describes code and APIs; design docs propose a system and its trade-offs before building it; tutorials walk a newcomer through getting something working; conceptual docs explain how and why a system works; landing pages orient visitors and point them to the rest. Mixing jobs in one document weakens all of them.",
  "core": false,
  "order": 288,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 816,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "docs-as-code-knowing-your-audience"
+ ],
+ "sections": [
+  {
+   "id": "kinds-of-documents-reference-design-docs-tutorials.overview",
+   "title": "Kinds of documents: reference, design docs, tutorials, conceptual, landing pages",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 36,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 7.6.1 argued that documents should be written for a specific audience. They should also have a "
+      },
+      {
+       "text": "single type",
+       "strong": true
+      },
+      {
+       "text": ": one job, done well. This lesson covers the main types and what makes each good."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kinds-of-documents-reference-design-docs-tutorials.reference-documentation",
+   "title": "Reference documentation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Reference documentation",
+       "strong": true
+      },
+      {
+       "text": " describes what code does: classes, functions, parameters, return values, errors, endpoints, configuration options. It's what "
+      },
+      {
+       "text": "seekers",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 7.6.1) use most."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Where it lives",
+          "strong": true
+         },
+         {
+          "text": ": as comments in the code (file, class and function comments), from which tools generate browsable reference pages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What it covers",
+          "strong": true
+         },
+         {
+          "text": ": purpose, parameters and their constraints, return values, errors and when they occur, side effects, thread-safety, examples."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "What it avoids",
+          "strong": true
+         },
+         {
+          "text": ": implementation details users don't need, which belong in inline comments for maintainers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "/// Reserves stock for an order line.\n///\n/// Returns a [Reservation] that holds [quantity] units for 15 minutes.\n/// Throws [InsufficientStock] if fewer than [quantity] units are free.\n/// Calling again with the same [requestId] returns the existing\n/// reservation instead of creating a new one (idempotent).\nReservation reserve(String sku, int quantity, {required String requestId});"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The comment tells a caller everything they need without reading the implementation."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kinds-of-documents-reference-design-docs-tutorials.design-docs",
+   "title": "Design docs",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 189,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "design doc",
+       "strong": true
+      },
+      {
+       "text": " describes a proposed system or significant change "
+      },
+      {
+       "text": "before",
+       "strong": true
+      },
+      {
+       "text": " it's built: the problem, goals and non-goals, the proposed design, alternatives considered, trade-offs, risks, security and privacy considerations, testing and rollout plans."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Written by the engineers proposing the work, "
+         },
+         {
+          "text": "reviewed",
+          "strong": true
+         },
+         {
+          "text": " by peers and experts (Lesson 7.5.5 noted that greenfield code review should follow design review)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The real value is the "
+         },
+         {
+          "text": "thinking and discussion",
+          "strong": true
+         },
+         {
+          "text": " it forces: it's far cheaper to change a design in a document than in code (Lesson 7.1.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "After launch, it becomes a historical record of "
+         },
+         {
+          "text": "why",
+          "strong": true
+         },
+         {
+          "text": " the system is the way it is. Mark it as such, rather than letting it pose as current documentation."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A common structure:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Section"
+       }
+      ],
+      [
+       {
+        "text": "Purpose"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Context and problem"
+        }
+       ],
+       [
+        {
+         "text": "Why this work is needed"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Goals and non-goals"
+        }
+       ],
+       [
+        {
+         "text": "What's in and explicitly out of scope"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Design"
+        }
+       ],
+       [
+        {
+         "text": "The proposed solution, with diagrams"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Alternatives considered"
+        }
+       ],
+       [
+        {
+         "text": "Other options and why they were rejected"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Trade-offs and risks"
+        }
+       ],
+       [
+        {
+         "text": "Costs, risks, open questions"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Security, privacy, reliability"
+        }
+       ],
+       [
+        {
+         "text": "Specific concerns and mitigations"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Testing and rollout"
+        }
+       ],
+       [
+        {
+         "text": "How it will be validated and deployed"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a design doc's \"alternatives considered\" section valuable?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It makes the document longer"
+       }
+      ],
+      [
+       {
+        "text": "It shows reviewers and future readers what other options were evaluated and why they were rejected, preventing repeated debates"
+       }
+      ],
+      [
+       {
+        "text": "It's required by law"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Recording rejected options preserves reasoning."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kinds-of-documents-reference-design-docs-tutorials.tutorials",
+   "title": "Tutorials",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 110,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "tutorial",
+       "strong": true
+      },
+      {
+       "text": " takes a newcomer from nothing to a working result: \"Deploy your first service\", \"Make your first API call\". Good tutorials:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Start from a "
+         },
+         {
+          "text": "clean state",
+          "strong": true
+         },
+         {
+          "text": ", listing prerequisites."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Give "
+         },
+         {
+          "text": "every step",
+          "strong": true
+         },
+         {
+          "text": ", numbered, with exact commands and expected output."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Avoid assuming knowledge the reader doesn't have; when in doubt, show it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "End with something "
+         },
+         {
+          "text": "working",
+          "strong": true
+         },
+         {
+          "text": " and links to what to learn next."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Are "
+         },
+         {
+          "text": "tested",
+          "strong": true
+         },
+         {
+          "text": ": someone (or an automated check) regularly follows them from scratch, because tutorials break silently as systems change."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A good way to write one: follow the process yourself on a fresh machine and write down every step "
+      },
+      {
+       "text": "as you do it",
+       "strong": true
+      },
+      {
+       "text": ", including the ones that seem obvious."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kinds-of-documents-reference-design-docs-tutorials.conceptual-documentation",
+   "title": "Conceptual documentation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Conceptual docs",
+       "strong": true
+      },
+      {
+       "text": " explain how a system works and "
+      },
+      {
+       "text": "why",
+       "strong": true
+      },
+      {
+       "text": ": its architecture, key ideas, data flow, guarantees and limitations. They're for people who need to reason about the system, not just call it: \"How our event pipeline guarantees ordering\", \"Concepts: tenants, projects and quotas\"."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "They're often the most neglected type, because reference and tutorials feel more urgent. But without them, engineers learn the system piece by piece and form wrong mental models. Conceptual docs prioritise "
+      },
+      {
+       "text": "clarity over completeness",
+       "strong": true
+      },
+      {
+       "text": ": explain the important ideas well and link to reference for details."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kinds-of-documents-reference-design-docs-tutorials.landing-pages",
+   "title": "Landing pages",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 212,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "landing page",
+       "strong": true
+      },
+      {
+       "text": " is the front door for a team, product or system: what it is, who it's for, and where to go next."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A one-paragraph "
+         },
+         {
+          "text": "description",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Links",
+          "strong": true
+         },
+         {
+          "text": " by audience and need: \"Using the API\" (tutorial, reference), \"How it works\" (conceptual), \"Operating it\" (runbooks), \"Contributing\" (design docs, code)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Contacts",
+          "strong": true
+         },
+         {
+          "text": ": owning team, support channel, on-call."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Landing pages should be "
+      },
+      {
+       "text": "short",
+       "strong": true
+      },
+      {
+       "text": " and act as a map, not hold content themselves. Keeping them small also makes them easy to keep current."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A landing page links to four kinds of documentation: tutorials for newcomers getting started, reference for seekers needing precise answers, conceptual docs for people who need to understand how the system works, and design docs recording why it was built this way.",
+     "caption": "One landing page, four kinds of documents, each with one job.",
+     "nodes": [
+      {
+       "id": "lp",
+       "label": "Landing page",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "what, who, where next"
+      },
+      {
+       "id": "tut",
+       "label": "Tutorials",
+       "kind": "store",
+       "row": 0,
+       "col": 1,
+       "note": "get something working"
+      },
+      {
+       "id": "ref",
+       "label": "Reference",
+       "kind": "store",
+       "row": 1,
+       "col": 1,
+       "note": "precise API answers"
+      },
+      {
+       "id": "con",
+       "label": "Conceptual docs",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "how and why it works"
+      },
+      {
+       "id": "des",
+       "label": "Design docs",
+       "kind": "store",
+       "row": 1,
+       "col": 2,
+       "note": "proposal and history"
+      }
+     ],
+     "edges": [
+      {
+       "from": "lp",
+       "to": "tut"
+      },
+      {
+       "from": "lp",
+       "to": "ref"
+      },
+      {
+       "from": "lp",
+       "to": "con"
+      },
+      {
+       "from": "con",
+       "to": "des",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Don't let one document do every job",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A \"guide\" that's part tutorial, part reference and part design rationale is hard to follow, hard to search and hard to keep current. Split it into documents with one type each and link them."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "You're launching an internal feature-flag service. Which documents would you write, and what goes in each?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A landing page describing the service, its audience and links by need, with contacts. A tutorial taking a new user from nothing to their first flag evaluated in code, tested on a clean setup. Reference documentation generated from code comments for the client library and API (parameters, defaults, errors, examples). A conceptual doc explaining how flags are evaluated, cached and rolled out, and the guarantees and limitations. And the design doc that proposed the service, marked as a historical record, plus runbooks for operators."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kinds-of-documents-reference-design-docs-tutorials.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 76,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each document should have one type and one job."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reference docs live in code comments and precisely describe APIs for seekers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Design docs propose a system with goals, alternatives, trade-offs and plans; their value is the review and discussion, and they become historical records."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tutorials take newcomers step by step to a working result and must be tested regularly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Conceptual docs explain how and why a system works; landing pages are short maps to everything else."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kinds-of-documents-reference-design-docs-tutorials.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 15,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 10 · Documentation Types; Reference Documentation; Design Docs; Tutorials; Conceptual Documentation; Landing Pages"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
