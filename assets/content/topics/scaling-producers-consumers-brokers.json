@@ -4,13 +4,820 @@
  "track": "part-5",
  "module": "distributed-message-queue",
  "title": "Scaling producers, consumers, brokers",
- "summary": "",
+ "summary": "Producers scale by adding instances; consumers scale through consumer groups up to the partition count. Broker failures are handled by the controller rebuilding the replica plan, and new brokers are added by temporarily over-replicating. Adding partitions changes which partition a key maps to; removing one needs a drain period equal to the retention.",
  "core": false,
  "order": 186,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1034,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "metadata-coordination-replication-and-in-sync-replicas"
+ ],
+ "sections": [
+  {
+   "id": "scaling-producers-consumers-brokers.overview",
+   "title": "Scaling producers, consumers, brokers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A distributed queue has four things that can be scaled: "
+      },
+      {
+       "text": "producers",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "consumers",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "brokers",
+       "strong": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "partitions",
+       "strong": true
+      },
+      {
+       "text": ". Each is easy to grow on paper; the interesting parts are the edge cases."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-producers-consumers-brokers.producers",
+   "title": "Producers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 42,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Producers are the easiest. They don't coordinate with each other: each one fetches metadata, partitions its messages and sends batches to leaders (Lesson 5.4.4). To produce more, "
+      },
+      {
+       "text": "add producer instances",
+       "strong": true
+      },
+      {
+       "text": ". The only limit is how much the brokers can absorb."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-producers-consumers-brokers.consumers",
+   "title": "Consumers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 128,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consumers scale through "
+      },
+      {
+       "text": "consumer groups",
+       "strong": true
+      },
+      {
+       "text": " (Lessons 5.4.2 and 5.4.5):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Groups are "
+         },
+         {
+          "text": "isolated",
+          "strong": true
+         },
+         {
+          "text": " from each other. Adding a new group (a new downstream system) doesn't slow existing ones beyond the extra read load on brokers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Within a group, add consumers and a "
+         },
+         {
+          "text": "rebalance",
+          "strong": true
+         },
+         {
+          "text": " spreads partitions across them. Remove consumers and their partitions move to the survivors."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The "
+         },
+         {
+          "text": "partition count is the ceiling",
+          "strong": true
+         },
+         {
+          "text": ": a group can't have more busy consumers than partitions."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So consumer scaling is really a question of "
+      },
+      {
+       "text": "how many partitions",
+       "strong": true
+      },
+      {
+       "text": " a topic has. A quick way to size it: if one consumer can process about 12 MB/s and the topic carries 600 MB/s at peak, you need at least "
+      },
+      {
+       "text": "50",
+       "strong": true
+      },
+      {
+       "text": " partitions, plus headroom, so consumers can be added later without repartitioning."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-producers-consumers-brokers.brokers-failure-recovery",
+   "title": "Brokers: failure recovery",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 214,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a broker dies, every partition replica on it is gone. The recovery is driven by the "
+      },
+      {
+       "text": "controller",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 5.4.6):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The coordination service notices the broker's registration has expired."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For each partition the dead broker "
+         },
+         {
+          "text": "led",
+          "strong": true
+         },
+         {
+          "text": ", the controller promotes an in-sync follower to leader. Producers and consumers learn the new leader on their next metadata refresh."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For each partition that has lost a replica, the controller picks a "
+         },
+         {
+          "text": "new broker",
+          "strong": true
+         },
+         {
+          "text": " to host a replacement replica, which copies data from the leader until it joins the ISR."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To make this safe:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Never put two replicas of the same partition on the same broker.",
+          "strong": true
+         },
+         {
+          "text": " If that broker fails, both copies go at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Spread replicas across racks or zones",
+          "strong": true
+         },
+         {
+          "text": ", so a power or network failure doesn't take out every copy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep a minimum ISR",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 5.4.6) so writes are refused rather than accepted with too little protection."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Treat "
+         },
+         {
+          "text": "cross-region",
+          "strong": true
+         },
+         {
+          "text": " replication separately. Replicating each partition synchronously to another region makes every write pay inter-region latency. It's more common to run a cluster per region and "
+         },
+         {
+          "text": "mirror",
+          "strong": true
+         },
+         {
+          "text": " topics asynchronously between them, accepting that a regional disaster can lose the last few seconds."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why should two replicas of the same partition never live on the same broker?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It doubles network traffic"
+       }
+      ],
+      [
+       {
+        "text": "A single broker failure would destroy both copies at once, defeating replication"
+       }
+      ],
+      [
+       {
+        "text": "Brokers can only open one file per partition"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Replicas only protect against failures they don't share."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-producers-consumers-brokers.brokers-adding-capacity",
+   "title": "Brokers: adding capacity",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 126,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Adding a broker is the reverse problem. Existing partitions don't move by themselves; the new broker sits empty until the controller "
+      },
+      {
+       "text": "reassigns",
+       "strong": true
+      },
+      {
+       "text": " some replicas to it. Moving a replica naively (delete the old one, create the new one) would leave the partition briefly under-replicated. The safe approach is to "
+      },
+      {
+       "text": "over-replicate temporarily",
+       "strong": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add a replica of partition 2 on the new broker, so the partition briefly has four replicas instead of three."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The new replica copies data from the leader until it's in the ISR."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Only then remove the replica from the broker that's giving it up."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At no point does the partition have fewer than three in-sync copies. Moving many partitions copies a lot of data, so operators "
+      },
+      {
+       "text": "throttle",
+       "strong": true
+      },
+      {
+       "text": " the transfer to avoid starving normal traffic."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Adding broker 4. Partition 2 has replicas on brokers 1, 2 and 3. A fourth replica is added on broker 4 and catches up; then the replica on broker 1 is removed, leaving replicas on 2, 3 and 4.",
+     "caption": "Add the new copy first, catch up, then remove the old one.",
+     "nodes": [
+      {
+       "id": "b1",
+       "label": "Broker 1",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "replica removed last"
+      },
+      {
+       "id": "b2",
+       "label": "Broker 2",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "leader"
+      },
+      {
+       "id": "b3",
+       "label": "Broker 3",
+       "kind": "service",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "b4",
+       "label": "Broker 4 (new)",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "replica added first"
+      }
+     ],
+     "edges": [
+      {
+       "from": "b2",
+       "to": "b4",
+       "label": "copy until in ISR"
+      },
+      {
+       "from": "b1",
+       "to": "b2",
+       "style": "dashed",
+       "dir": "none"
+      },
+      {
+       "from": "b2",
+       "to": "b3",
+       "style": "dashed",
+       "dir": "none"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-producers-consumers-brokers.partitions-adding",
+   "title": "Partitions: adding",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Topics grow, and eventually need more partitions. Adding partitions is cheap mechanically: new, empty partitions are created and producers start using them after a metadata refresh. Two consequences:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Existing data stays where it is.",
+          "strong": true
+         },
+         {
+          "text": " Nothing is rewritten; old messages stay in old partitions until they expire."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The key-to-partition mapping changes.",
+          "strong": true
+         },
+         {
+          "text": " With "
+         },
+         {
+          "text": "hash(key) mod N",
+          "code": true
+         },
+         {
+          "text": ", changing N sends many keys to a different partition. New messages for rider 8812 may now land in partition 9 while older ones sit in partition 3, so a consumer might process them out of order around the change. If strict per-key ordering matters, pause producers for those keys, let consumers drain, or design with enough partitions up front. (Consistent hashing, Lesson 3.3.1, reduces how many keys move but doesn't remove the problem.)"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Consumer groups rebalance to pick up the new partitions."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-producers-consumers-brokers.partitions-removing",
+   "title": "Partitions: removing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 250,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Removing a partition is trickier, because it may still hold unread messages that consumers need."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Decommission",
+          "strong": true
+         },
+         {
+          "text": " it: stop routing new messages to it. Producers send to the remaining partitions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Keep it readable",
+          "strong": true
+         },
+         {
+          "text": " for at least the "
+         },
+         {
+          "text": "retention period",
+          "strong": true
+         },
+         {
+          "text": ", so every consumer group can finish reading what's already there."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "After that, "
+         },
+         {
+          "text": "delete",
+          "strong": true
+         },
+         {
+          "text": " its segments and free the storage. Consumer groups rebalance."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In practice, many systems don't support shrinking at all; the workaround is to create a new topic with fewer partitions and migrate. Either way, it's worth choosing partition counts with some care."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "How many partitions?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "More partitions allow more consumer parallelism and spread load across brokers, but each one costs open files, memory, replication traffic and longer leader elections after failures. Too few cap throughput and force a disruptive increase later. Size for expected peak per-consumer throughput with headroom, not for the largest number you can imagine."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A topic keyed by customer ID has 12 partitions, and you raise it to 24. What changes for producers and consumers, and what risk does it introduce?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "New partitions are created empty; existing messages stay in their old partitions until they expire. Producers refresh metadata and start using hash(key) mod 24, so many customers' new messages go to a different partition from their older ones. Consumer groups rebalance to cover 24 partitions. The risk is per-key ordering: a customer's new messages may be processed before older ones still waiting in the old partition, so if ordering matters you must drain or pause around the change."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-producers-consumers-brokers.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 93,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Producers scale freely by adding instances."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consumers scale through groups up to the partition count; size partitions for peak throughput with headroom."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "On broker failure the controller promotes ISR followers and rebuilds lost replicas elsewhere; keep replicas on separate brokers and racks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Add brokers by temporarily over-replicating, then removing the old replica, so partitions never lose protection."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Adding partitions leaves old data in place but changes key mapping, which can break per-key ordering around the change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Removing a partition requires stopping writes and keeping it readable for the retention period before deleting it."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-producers-consumers-brokers.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 13,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 4 · Scalability; Producer; Consumer; Broker; Partition; Decrease the number of partitions"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

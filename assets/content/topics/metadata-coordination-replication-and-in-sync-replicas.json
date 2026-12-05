@@ -4,13 +4,947 @@
  "track": "part-5",
  "module": "distributed-message-queue",
  "title": "Metadata, coordination, replication and in-sync replicas",
- "summary": "",
+ "summary": "Consumer offsets and topic metadata are small but must be consistent, so they go in a coordination store or a compacted internal topic. Each partition is replicated to several brokers with one leader; the in-sync replica set decides when a message is committed, and the producer's acknowledgement setting trades durability against latency.",
  "core": true,
  "order": 185,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1046,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "consumer-flow-push-vs-pull-rebalancing",
+  "leaders-and-followers-sync-vs-async",
+  "membership-and-coordination-services"
+ ],
+ "sections": [
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.overview",
+   "title": "Metadata, coordination, replication and in-sync replicas",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 5.4.2 listed three kinds of storage in the broker tier. Lesson 5.4.3 handled the big one, message data. This lesson handles the two small ones, and then the question every durable system must answer: what happens to a partition when its broker dies?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.state-storage-where-each-group-has-got-to",
+   "title": "State storage: where each group has got to",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 150,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "For every consumer group, the queue must remember:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "which consumer owns which partitions (the current assignment), and"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "the last "
+         },
+         {
+          "text": "committed offset",
+          "strong": true
+         },
+         {
+          "text": " in each partition."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Its access pattern is very different from message data:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Small",
+          "strong": true
+         },
+         {
+          "text": " in volume: a few numbers per group per partition."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Frequent",
+          "strong": true
+         },
+         {
+          "text": " reads and writes: consumers commit offsets every few seconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Random",
+          "strong": true
+         },
+         {
+          "text": " access: any group may update any partition's offset at any time."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistency matters",
+          "strong": true
+         },
+         {
+          "text": ": if a new owner reads a stale offset, it reprocesses or skips messages."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two common homes for it:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "key-value store",
+          "strong": true
+         },
+         {
+          "text": " with strong consistency, such as the coordination service itself."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An "
+         },
+         {
+          "text": "internal, compacted topic",
+          "strong": true
+         },
+         {
+          "text": " inside the queue. Each commit is a message keyed by (group, topic, partition); log compaction (Lesson 5.2.3) keeps only the latest offset per key. This reuses the queue's own replication and scales better than writing frequently to a coordination store, which is why newer systems prefer it."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.metadata-storage-how-topics-are-configured",
+   "title": "Metadata storage: how topics are configured",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Topic "
+      },
+      {
+       "text": "metadata",
+       "strong": true
+      },
+      {
+       "text": " includes the number of partitions, the retention period, and where each partition's replicas live. It's tiny, changes rarely, and must be "
+      },
+      {
+       "text": "highly consistent",
+       "strong": true
+      },
+      {
+       "text": ": every broker and client must agree which broker leads partition 5. A strongly consistent coordination store is a natural fit."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.the-coordination-service",
+   "title": "The coordination service",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 146,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Systems such as "
+      },
+      {
+       "text": "ZooKeeper",
+       "strong": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "etcd",
+       "strong": true
+      },
+      {
+       "text": " offer a small, replicated, strongly consistent key-value store with watches and leases (Lesson 3.6.12). A queue can lean on one for:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata",
+          "strong": true
+         },
+         {
+          "text": " and, optionally, "
+         },
+         {
+          "text": "state",
+          "strong": true
+         },
+         {
+          "text": " storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Broker membership",
+          "strong": true
+         },
+         {
+          "text": ": each broker registers itself; if it stops responding, its registration expires."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Controller election",
+          "strong": true
+         },
+         {
+          "text": ": one broker becomes the "
+         },
+         {
+          "text": "controller",
+          "strong": true
+         },
+         {
+          "text": ", which assigns partitions to brokers, chooses partition leaders and reacts to failures."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Moving all of this out of the brokers keeps brokers focused on storing and serving messages. The downside is running and tuning a second distributed system. Recent designs remove the external dependency by running a consensus protocol (such as Raft) among a set of controller brokers instead."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Which store best fits consumer offset commits, which are small, frequent and must be consistent?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "The same segment files as the messages, appended per consumer"
+       }
+      ],
+      [
+       {
+        "text": "A strongly consistent key-value store or a compacted internal topic keyed by group, topic and partition"
+       }
+      ],
+      [
+       {
+        "text": "Each consumer's local disk"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Offsets need consistency and frequent random updates, which these stores handle; local disks are lost when consumers move."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.replication",
+   "title": "Replication",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 114,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A partition on a single broker is lost if that broker's disk fails. So each partition is "
+      },
+      {
+       "text": "replicated",
+       "strong": true
+      },
+      {
+       "text": " to several brokers, typically three. This is leader-based replication (Lesson 3.1.1) applied per partition:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "One replica is the "
+         },
+         {
+          "text": "leader",
+          "strong": true
+         },
+         {
+          "text": ". Producers write to it and, in the simplest design, consumers read from it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The others are "
+         },
+         {
+          "text": "followers",
+          "strong": true
+         },
+         {
+          "text": ". They continuously "
+         },
+         {
+          "text": "pull",
+          "strong": true
+         },
+         {
+          "text": " new messages from the leader and append them to their own copy of the log."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The controller produces a "
+         },
+         {
+          "text": "replica placement plan",
+          "strong": true
+         },
+         {
+          "text": ": for each partition, which brokers hold replicas and which one leads. Replicas of one partition are placed on "
+         },
+         {
+          "text": "different brokers",
+          "strong": true
+         },
+         {
+          "text": ", ideally in different racks, and leadership is spread so no broker leads everything."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "topic trip-ended, replication factor 3\n\npartition 0: leader broker-1, followers broker-2, broker-3\npartition 1: leader broker-2, followers broker-3, broker-4\npartition 2: leader broker-3, followers broker-4, broker-1\npartition 3: leader broker-4, followers broker-1, broker-2"
+    }
+   ]
+  },
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.in-sync-replicas",
+   "title": "In-sync replicas",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 200,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Followers can fall behind: a slow disk, a long garbage-collection pause, a congested network. The leader tracks the "
+      },
+      {
+       "text": "in-sync replica set (ISR)",
+       "strong": true
+      },
+      {
+       "text": ": the replicas, itself included, that are caught up to within a configured lag (for example, have fetched everything within the last 10 seconds)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A message is "
+      },
+      {
+       "text": "committed",
+       "strong": true
+      },
+      {
+       "text": " once "
+      },
+      {
+       "text": "every replica in the ISR",
+       "strong": true
+      },
+      {
+       "text": " has it. The leader tracks the highest committed offset, often called the "
+      },
+      {
+       "text": "high watermark",
+       "strong": true
+      },
+      {
+       "text": ", and consumers are only given messages up to it. That guarantees a consumer never reads a message that could disappear if the leader died a moment later."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Example: the leader of partition 0 has offsets up to 14. Follower broker-2 has up to 14; follower broker-3 is stuck at 6 and hasn't fetched for 30 seconds."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "broker-3 is dropped from the ISR, which becomes {broker-1, broker-2}."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Messages up to 14 are on both ISR members, so they're committed; consumers can read them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When broker-3 catches up, it rejoins the ISR."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If the leader fails, the controller promotes a replica "
+      },
+      {
+       "text": "from the ISR",
+       "strong": true
+      },
+      {
+       "text": ", so no committed message is lost. Promoting an out-of-sync replica would bring the partition back faster but lose data, so it's usually disabled or a deliberate choice (\"unclean\" election)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.acknowledgement-settings",
+   "title": "Acknowledgement settings",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 219,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The producer chooses how much replication to wait for before a write is considered successful:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Setting"
+       }
+      ],
+      [
+       {
+        "text": "Leader replies when…"
+       }
+      ],
+      [
+       {
+        "text": "Durability"
+       }
+      ],
+      [
+       {
+        "text": "Latency"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "acks = all",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "every ISR member has the message"
+        }
+       ],
+       [
+        {
+         "text": "Highest: survives leader loss"
+        }
+       ],
+       [
+        {
+         "text": "Highest"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "acks = 1",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "the leader has written it"
+        }
+       ],
+       [
+        {
+         "text": "Lost if the leader dies before followers copy it"
+        }
+       ],
+       [
+        {
+         "text": "Medium"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "acks = 0",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "immediately, no reply waited for"
+        }
+       ],
+       [
+        {
+         "text": "May be lost silently"
+        }
+       ],
+       [
+        {
+         "text": "Lowest"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pair "
+      },
+      {
+       "text": "acks = all",
+       "code": true
+      },
+      {
+       "text": " with a "
+      },
+      {
+       "text": "minimum ISR size",
+       "strong": true
+      },
+      {
+       "text": " (say 2): if too few replicas are in sync, the leader rejects writes instead of accepting them with less protection than promised."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The producer writes to the partition leader. Two followers pull from the leader; one is in sync and one has fallen behind and is outside the ISR. A message is committed when all ISR members have it, and consumers read up to the committed offset.",
+     "caption": "Commit = present on every in-sync replica; consumers read only committed data.",
+     "nodes": [
+      {
+       "id": "p",
+       "label": "Producer",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "acks = all"
+      },
+      {
+       "id": "l",
+       "label": "Leader (broker-1)",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "offsets 0–14"
+      },
+      {
+       "id": "f1",
+       "label": "Follower broker-2",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "in ISR, 0–14"
+      },
+      {
+       "id": "f2",
+       "label": "Follower broker-3",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "out of ISR, 0–6"
+      },
+      {
+       "id": "c",
+       "label": "Consumers",
+       "kind": "client",
+       "row": 1,
+       "col": 3,
+       "note": "read ≤ committed"
+      }
+     ],
+     "edges": [
+      {
+       "from": "p",
+       "to": "l"
+      },
+      {
+       "from": "f1",
+       "to": "l",
+       "label": "fetch",
+       "style": "dashed"
+      },
+      {
+       "from": "f2",
+       "to": "l",
+       "label": "lagging",
+       "style": "dashed"
+      },
+      {
+       "from": "l",
+       "to": "c"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Why read from the leader?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Serving reads only from the leader keeps the design simple and makes every consumer see the same committed data. Some systems let consumers fetch from a nearby follower to save cross-zone traffic, accepting a little extra lag."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A payments topic must not lose acknowledged messages even if a broker dies. Which replication and acknowledgement settings would you choose, and what do they cost?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Replicate each partition three times on different brokers and racks, have producers use acks = all, and require a minimum ISR of 2 so writes are refused rather than accepted with only one copy. Only elect new leaders from the ISR. The cost is higher write latency (waiting for followers), lower availability when too few replicas are in sync, and three times the disk."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 113,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "State storage (assignments and committed offsets) is small, frequent and must be consistent: use a coordination store or a compacted internal topic."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata (partitions, retention, replica placement) is tiny, rarely changes and must be consistent: a coordination service fits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A coordination service also handles broker membership and controller election; newer designs embed consensus in the brokers instead."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each partition has a leader and followers that pull from it; replicas sit on different brokers and racks."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A message is committed when all in-sync replicas have it; consumers read only committed messages; new leaders come from the ISR."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "acks = all, 1 or 0 trades durability against latency; combine acks = all with a minimum ISR size."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-coordination-replication-and-in-sync-replicas.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 11,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 4 · State storage; Metadata storage; ZooKeeper; Replication; In-sync replicas"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

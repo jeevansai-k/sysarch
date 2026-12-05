@@ -4,13 +4,826 @@
  "track": "part-5",
  "module": "distributed-message-queue",
  "title": "Consumer flow: push vs pull, rebalancing",
- "summary": "",
+ "summary": "Consumers can be pushed messages by the broker or pull them at their own pace. Pull suits a log-based queue because consumers control their rate and fetch in batches; long polling stops idle polling from wasting work. A coordinator broker tracks each group's members by heartbeat and reassigns partitions whenever consumers join, leave or crash.",
  "core": true,
  "order": 184,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 947,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "message-format-batching-producer-flow"
+ ],
+ "sections": [
+  {
+   "id": "consumer-flow-push-vs-pull-rebalancing.overview",
+   "title": "Consumer flow: push vs pull, rebalancing",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A consumer's job is simple to state: start at some offset in each partition it owns, read forward, process messages, and record how far it got. Two design questions make it interesting. "
+      },
+      {
+       "text": "Who initiates delivery",
+       "strong": true
+      },
+      {
+       "text": ", the broker or the consumer? And "
+      },
+      {
+       "text": "who owns which partition",
+       "strong": true
+      },
+      {
+       "text": " when consumers come and go?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consumer-flow-push-vs-pull-rebalancing.push-or-pull",
+   "title": "Push or pull?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 292,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Push",
+       "strong": true
+      },
+      {
+       "text": ": the broker sends messages to consumers as soon as they arrive."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Good: very low latency; a message can reach a consumer immediately."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bad: the broker decides the rate. If a consumer is slower than producers (a cold cache, a slow database, a burst of traffic), it gets overwhelmed and must either drop messages or push back with some flow-control protocol."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bad: consumers differ in power. The broker has to track each one's capacity to avoid overloading the weak ones."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pull",
+       "strong": true
+      },
+      {
+       "text": ": consumers ask the broker for messages starting from an offset."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Good: each consumer controls its "
+         },
+         {
+          "text": "own rate",
+          "strong": true
+         },
+         {
+          "text": ". A slow consumer simply falls behind and catches up later; the messages wait safely in the log."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Good: a consumer that has fallen behind can fetch a "
+         },
+         {
+          "text": "large batch",
+          "strong": true
+         },
+         {
+          "text": " to catch up efficiently, which fits the batching design of Lesson 5.4.4."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Good: scaling out is easy: add consumers and they pull their share."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bad: if there's nothing new, a consumer that keeps asking wastes work and network. The fix is "
+         },
+         {
+          "text": "long polling",
+          "strong": true
+         },
+         {
+          "text": ": the broker holds the request open until data arrives or a timeout expires, so an idle consumer sends a request every few seconds rather than hundreds a second."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Most log-based queues choose "
+      },
+      {
+       "text": "pull",
+       "strong": true
+      },
+      {
+       "text": ", because the log already stores messages durably and a consumer's position is just a number it can move."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Push vs pull",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Push gives the lowest latency and simple consumers, but risks overwhelming slow consumers and makes the broker manage flow control. Pull lets consumers set their own pace and batch catch-up reads, at the cost of empty polls, which long polling largely removes."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does a pull model suit a log-based message queue?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Pull always has lower latency than push"
+       }
+      ],
+      [
+       {
+        "text": "Consumers control their own rate and can fetch large batches to catch up, while unread messages wait safely in the log"
+       }
+      ],
+      [
+       {
+        "text": "Pull removes the need to store offsets"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The durable log makes it safe for consumers to lag and catch up at their own pace."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consumer-flow-push-vs-pull-rebalancing.consuming-as-part-of-a-group",
+   "title": "Consuming as part of a group",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 190,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Recall from Lesson 5.4.2 that within a consumer group each partition is read by exactly "
+      },
+      {
+       "text": "one",
+       "strong": true
+      },
+      {
+       "text": " consumer. Someone has to decide that mapping and change it when membership changes. That's the job of a "
+      },
+      {
+       "text": "coordinator",
+       "strong": true
+      },
+      {
+       "text": ": one of the brokers, chosen per group (commonly by hashing the group's name to pick a broker)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A new consumer's journey:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It finds the "
+         },
+         {
+          "text": "coordinator",
+          "strong": true
+         },
+         {
+          "text": " for its group and asks to "
+         },
+         {
+          "text": "join",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The coordinator collects the group's members. One consumer is made "
+         },
+         {
+          "text": "group leader",
+          "strong": true
+         },
+         {
+          "text": " for this round (often the first to join)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The group leader computes a "
+         },
+         {
+          "text": "partition assignment",
+          "strong": true
+         },
+         {
+          "text": ": which member owns which partitions. Strategies include ranges (contiguous partitions per consumer) or round-robin."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The leader sends the plan to the coordinator, which tells "
+         },
+         {
+          "text": "every member",
+          "strong": true
+         },
+         {
+          "text": " its partitions."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each consumer looks up the group's "
+         },
+         {
+          "text": "committed offset",
+          "strong": true
+         },
+         {
+          "text": " for each partition it now owns (Lesson 5.4.6) and starts pulling from there."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "As it processes messages, it periodically "
+         },
+         {
+          "text": "commits",
+          "strong": true
+         },
+         {
+          "text": " its new offsets."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why let a consumer compute the plan instead of the broker? It keeps the broker simple and lets applications plug in their own assignment strategy (for example, \"keep the same partitions where possible\")."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consumer-flow-push-vs-pull-rebalancing.rebalancing",
+   "title": "Rebalancing",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 322,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "rebalance",
+       "strong": true
+      },
+      {
+       "text": " recomputes the assignment. It happens when:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a consumer "
+         },
+         {
+          "text": "joins",
+          "strong": true
+         },
+         {
+          "text": " the group,"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a consumer "
+         },
+         {
+          "text": "leaves",
+          "strong": true
+         },
+         {
+          "text": " cleanly (shuts down and says so),"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "a consumer "
+         },
+         {
+          "text": "crashes",
+          "strong": true
+         },
+         {
+          "text": " or hangs, or"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "the topic's "
+         },
+         {
+          "text": "partitions change",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clean joins and leaves are easy: the consumer tells the coordinator. Crashes are detected by "
+      },
+      {
+       "text": "heartbeats",
+       "strong": true
+      },
+      {
+       "text": ". Every consumer sends a heartbeat to the coordinator regularly; if none arrives within a session timeout, the coordinator declares the consumer dead and triggers a rebalance. (The usual caveats about timeouts from Lesson 3.5.2 apply: a long garbage-collection pause can look like a crash.)"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A worked example. Group "
+      },
+      {
+       "text": "receipts",
+       "code": true
+      },
+      {
+       "text": " reads a topic with four partitions, P0–P3."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Event"
+       }
+      ],
+      [
+       {
+        "text": "Assignment after rebalance"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Consumers A and B are running"
+        }
+       ],
+       [
+        {
+         "text": "A: P0, P1 · B: P2, P3"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Consumer C joins"
+        }
+       ],
+       [
+        {
+         "text": "A: P0, P1 · B: P2 · C: P3"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "B stops sending heartbeats"
+        }
+       ],
+       [
+        {
+         "text": "A: P0, P1 · C: P2, P3"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When C takes over P2, it resumes from the group's last "
+      },
+      {
+       "text": "committed",
+       "strong": true
+      },
+      {
+       "text": " offset for P2. Anything B processed but hadn't committed will be processed "
+      },
+      {
+       "text": "again",
+       "strong": true
+      },
+      {
+       "text": " by C. That's why \"commit after processing\" gives at-least-once delivery (Lesson 5.4.8)."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Consumers in a group send join requests and heartbeats to a coordinator broker. The coordinator picks one consumer as group leader, which returns a partition plan; the coordinator distributes the plan to every member.",
+     "caption": "Join, plan, distribute; heartbeats detect crashes and trigger a rebalance.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Consumer A",
+       "kind": "service",
+       "row": 0,
+       "col": 0,
+       "note": "group leader"
+      },
+      {
+       "id": "b",
+       "label": "Consumer B",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "c",
+       "label": "Consumer C",
+       "kind": "service",
+       "row": 2,
+       "col": 0,
+       "note": "new member"
+      },
+      {
+       "id": "co",
+       "label": "Coordinator broker",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "st",
+       "label": "Committed offsets",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "co",
+       "label": "plan",
+       "dir": "both"
+      },
+      {
+       "from": "b",
+       "to": "co",
+       "label": "heartbeat",
+       "style": "dashed"
+      },
+      {
+       "from": "c",
+       "to": "co",
+       "label": "join"
+      },
+      {
+       "from": "co",
+       "to": "st"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Rebalance storms",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In simple protocols, every member stops consuming during a rebalance. If consumers flap (restarting, missing heartbeats during long processing), the group can spend more time rebalancing than working. Keep processing per poll short, tune session timeouts, and prefer incremental or \"sticky\" assignment strategies that move as few partitions as possible."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Consumer B in a group crashes after processing messages up to offset 920 in partition 2 but had last committed offset 900. Describe what happens next."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "B stops sending heartbeats, so after the session timeout the coordinator declares it dead and starts a rebalance. The group leader computes a new plan that gives partition 2 to another consumer, the coordinator distributes it, and that consumer starts reading partition 2 from the committed offset 900. Messages 900 to 920 are processed a second time, so consumers must tolerate duplicates (at-least-once delivery)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consumer-flow-push-vs-pull-rebalancing.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Push gives low latency but lets the broker overwhelm slow consumers; pull lets consumers set their own pace and batch catch-up reads."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Log-based queues usually pull, with long polling to avoid wasted empty requests."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A coordinator broker per group manages membership; a consumer acting as group leader computes the partition plan, which the coordinator distributes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Rebalances happen when consumers join, leave or crash, or partitions change; heartbeats detect crashes."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A new owner resumes from the last committed offset, so uncommitted work is repeated."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "consumer-flow-push-vs-pull-rebalancing.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 5,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 4 · Consumer flow; Push vs pull; Consumer rebalancing"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

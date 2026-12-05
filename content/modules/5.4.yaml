@@ -1,0 +1,103 @@
+summary: |
+  **Scope:** a queue decouples services, scales them independently and absorbs outages. Classic queues delete on acknowledgement; event streaming platforms keep an ordered, replayable log. Design goals: repeated consumption, time-based retention, small messages, per-partition order, configurable delivery semantics, tunable throughput or latency, durable replicated storage.
+
+  **Model and architecture:** point-to-point vs publish-subscribe; topics split into partitions on brokers, keys pick partitions; consumer groups (every group sees everything, one consumer per partition per group). Brokers hold data, state and metadata storage; a coordination service handles discovery and controller election.
+
+  **Storage and flows:** append-only segmented logs, retention by deleting whole segments, sequential I/O and page cache. One message format everywhere (key, value, topic, partition, offset, timestamp, size, CRC); batching; routing in the producer library. Consumers pull with long polling; a coordinator manages membership, heartbeats and rebalancing.
+
+  **Reliability and scale:** offsets in a consistent store or compacted topic; leader and follower replicas, ISR, commit when all ISR members have a message, acks = all/1/0 with minimum ISR. Scale producers freely, consumers up to partitions; over-replicate to move replicas; partition changes affect key mapping and need draining. At-most, at-least and exactly once; tag filtering, delayed messages, retry and dead-letter topics.
+quiz:
+  - q: What mainly distinguishes an event streaming platform from a classic message queue?
+    options: [It uses more memory, It keeps messages in an ordered log for a retention period so they can be read again, It only supports one consumer, It can't persist data]
+    answer: 1
+    why: Classic queues delete messages once acknowledged.
+    lesson: 5.4.1
+  - q: Within one consumer group, how many consumers read a given partition?
+    options: [All of them, Exactly one, Two for redundancy, None]
+    answer: 1
+    why: One reader per partition per group preserves order and avoids double processing.
+    lesson: 5.4.2
+  - q: What decides which partition a keyed message goes to?
+    options: [The broker's free disk space, A hash of the key modulo the number of partitions, The consumer group, The message size]
+    answer: 1
+    why: The same key always maps to the same partition while the count is fixed.
+    lesson: 5.4.2
+  - q: How does retention remove old messages efficiently?
+    options: [By deleting rows one at a time, By deleting whole closed segment files, By rewriting the active segment, By compressing old messages]
+    answer: 1
+    why: Deleting a file is cheap compared with deleting billions of records.
+    lesson: 5.4.3
+  - q: What does batching trade?
+    options: [Durability for speed, A little latency for much higher throughput, Ordering for durability, Storage for CPU]
+    answer: 1
+    why: Messages wait briefly to fill a batch, but each request carries many.
+    lesson: 5.4.4
+  - q: Why do log-based queues usually let consumers pull?
+    options: [Pull has the lowest latency, Consumers control their own rate and can batch catch-up reads, Push is impossible over TCP, Pull needs no offsets]
+    answer: 1
+    why: The durable log lets slow consumers fall behind safely.
+    lesson: 5.4.5
+  - q: How does the group coordinator detect a crashed consumer?
+    options: [It reads the consumer's logs, Heartbeats stop arriving within the session timeout, The producer reports it, The partition is deleted]
+    answer: 1
+    why: Missing heartbeats trigger a rebalance.
+    lesson: 5.4.5
+  - q: When is a message committed in a replicated partition?
+    options: [When the producer sends it, When every replica in the in-sync replica set has it, When any follower has it, When a consumer reads it]
+    answer: 1
+    why: Committed data survives the loss of the leader.
+    lesson: 5.4.6
+  - q: What is the safe way to move a partition replica to a new broker?
+    options: [Delete the old replica then create the new one, Add the new replica, wait until it's in sync, then remove the old one, Pause the whole cluster, Move only the leader]
+    answer: 1
+    why: Over-replicating briefly means protection never drops.
+    lesson: 5.4.7
+  - q: A consumer processes a message and then commits its offset. Which semantics does that give?
+    options: [At most once, At least once, Exactly once, None]
+    answer: 1
+    why: A crash before the commit causes reprocessing, not loss.
+    lesson: 5.4.8
+exercise:
+  title: Design a distributed message queue
+  problem: |
+    Design a log-based distributed message queue for a company whose services exchange up to 400,000 messages a second at peak, each about 1 KB. Messages must be kept for seven days, consumed by several independent teams, delivered in order per key, and never lost once acknowledged. Different teams want different delivery guarantees.
+  steps:
+    - title: Scope and estimates
+      prompt: |
+        Clarify the requirements and estimate throughput and storage.
+      model: |
+        Produce and consume, repeated consumption, **7-day retention**, small messages, **ordering per partition**, configurable **at-most / at-least / exactly once**; tunable for throughput or latency, scalable, durable. 400k × 1 KB ≈ **410 MB/s**; 7 days ≈ **248 TB**, ×3 replicas ≈ **743 TB**, so partition, replicate and keep I/O sequential.
+    - title: Model and high-level design
+      prompt: |
+        How do topics, partitions and consumer groups work, and what are the main components?
+      model: |
+        Topics split into **partitions** across **brokers**; key → `hash(key) mod N` keeps a key's messages ordered. **Consumer groups**: each group gets every message; one consumer per partition within a group. Components: producers, consumers, brokers with **data**, **state** (offsets) and **metadata** storage, and a **coordination service** for discovery and controller election.
+    - title: Storage and message format
+      prompt: |
+        How does a broker store messages, and what does a message look like?
+      model: |
+        Per-partition **append-only log** split into **segments** named by base offset, with an offset index; only the active segment is written; retention deletes whole segments. Sequential I/O and page cache keep it fast. One format on wire, memory and disk (zero-copy): key, value, topic, partition, offset, timestamp, size, CRC.
+    - title: Producer and consumer flows
+      prompt: |
+        How do messages reach the right broker, and how do consumers read and share partitions?
+      model: |
+        Producer library caches partition → leader metadata, partitions messages, **batches** per partition (batch size, linger) and sends straight to leaders. Consumers **pull** with long polling. A **coordinator** broker per group tracks members by heartbeat; a group leader computes the assignment; **rebalance** on join, leave, crash or partition change; resume from committed offset.
+    - title: Replication and scaling
+      prompt: |
+        How do you avoid losing data, and how does the system grow?
+      model: |
+        Replication factor 3 on separate brokers and racks; followers pull from the leader; **ISR**; committed when all ISR members have it; consumers read up to the high watermark; **acks = all** with **min ISR 2** for critical topics; new leaders only from the ISR. Offsets in a compacted internal topic. Scale producers freely, consumers up to partitions; replace failed replicas; add brokers by **over-replicating then removing**; adding partitions changes key mapping, removing one needs a retention-long drain.
+    - title: Delivery semantics and extras
+      prompt: |
+        How do teams get the guarantees they need, and what extra features would you add?
+      model: |
+        **At most once**: no retry, commit before processing. **At least once**: ack + retry, commit after processing, idempotent consumers. **Exactly once**: idempotent producer (producer ID + sequence numbers), transactions over outputs and offsets, read-committed consumers, idempotency keys for external effects. Extras: **tag filtering** in the broker, **delayed messages** via delay-level topics or a timing wheel, **retry and dead-letter topics**, tiered storage, quotas and access control.
+  rubric:
+    - Distinguishes classic queues from log-based streaming and scopes retention, ordering and semantics
+    - Estimates throughput and storage and concludes partitioning and replication are needed
+    - Explains topics, partitions, keys and consumer groups correctly
+    - Chooses segmented append-only logs and justifies sequential I/O
+    - Defines a message format and uses batching and client-side routing
+    - Uses pull-based consumers with coordinator-managed rebalancing and committed offsets
+    - Replicates with leaders, followers and ISR, and explains acks settings
+    - Covers scaling brokers and partitions safely and all three delivery semantics
