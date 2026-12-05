@@ -1,0 +1,306 @@
+{
+ "id": "distributed-email-service-exercise",
+ "kind": "design",
+ "title": "Design a large-scale email service",
+ "order": 37,
+ "module": "distributed-email-service",
+ "relatedTopics": [
+  "email-101-smtp-pop-imap-dns-attachments",
+  "traditional-mail-servers-and-their-limits",
+  "distributed-architecture-and-flows",
+  "metadata-store-and-data-model",
+  "deliverability-and-search",
+  "scalability-and-availability"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design an email service for 600 million users, like a major webmail provider. Users send about 8 and receive about 30 emails a day, read mail on several devices, search their mail, and must never lose a message. The service must interoperate with every other email provider."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "distributed-email-service-exercise.step-1",
+   "title": "Email fundamentals",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Explain the protocols and DNS records the design must support."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SMTP",
+       "strong": true
+      },
+      {
+       "text": " between servers and for client submission; "
+      },
+      {
+       "text": "IMAP",
+       "strong": true
+      },
+      {
+       "text": " (server-side folders, multi-device) and "
+      },
+      {
+       "text": "POP",
+       "strong": true
+      },
+      {
+       "text": "; provider apps use "
+      },
+      {
+       "text": "HTTPS",
+       "strong": true
+      },
+      {
+       "text": " APIs. "
+      },
+      {
+       "text": "MX records",
+       "strong": true
+      },
+      {
+       "text": " with priorities locate a domain's mail servers. Attachments as "
+      },
+      {
+       "text": "MIME/base64",
+       "strong": true
+      },
+      {
+       "text": " (+33 %), size caps."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-email-service-exercise.step-2",
+   "title": "Why not a traditional server",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What breaks with a single Maildir-based server at this scale?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A file per message → "
+      },
+      {
+       "text": "trillions of files",
+       "strong": true
+      },
+      {
+       "text": ", random I/O, no built-in replication, mailbox tied to one machine, hard to move users, "
+      },
+      {
+       "text": "no fast search",
+       "strong": true
+      },
+      {
+       "text": ", poor fit for labels and threads."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-email-service-exercise.step-3",
+   "title": "Architecture and flows",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Estimate the load and design sending and receiving."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "~"
+      },
+      {
+       "text": "56k sends/s",
+       "strong": true
+      },
+      {
+       "text": "; ~200 PB/yr metadata, ~790 PB/yr attachments. Web servers (REST: send, folders, messages), real-time servers (push), metadata DB, object storage, cache, search. Send: validate → same-domain shortcut or "
+      },
+      {
+       "text": "outgoing queue",
+       "strong": true
+      },
+      {
+       "text": " → SMTP workers (spam/virus, MX, retry with back-off, bounces, error queue). Receive: SMTP servers (acceptance policy) → "
+      },
+      {
+       "text": "incoming queue",
+       "strong": true
+      },
+      {
+       "text": " (ack when durable) → processing workers → storage, index, real-time push."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-email-service-exercise.step-4",
+   "title": "Metadata store",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Choose and design the metadata database."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Wide-column store partitioned by user ID",
+       "strong": true
+      },
+      {
+       "text": "; tables per query: folders_by_user, emails_by_folder (time-ordered IDs, newest first), emails_by_user; "
+      },
+      {
+       "text": "separate read and unread tables",
+       "strong": true
+      },
+      {
+       "text": "; one primary per mailbox, consistency over availability."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-email-service-exercise.step-5",
+   "title": "Deliverability and search",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you keep outgoing mail out of spam folders, and how does search work?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Dedicated, "
+      },
+      {
+       "text": "warmed-up IPs",
+       "strong": true
+      },
+      {
+       "text": "; separate transactional and bulk; stop abusers; bounces and feedback loops; "
+      },
+      {
+       "text": "SPF, DKIM, DMARC",
+       "strong": true
+      },
+      {
+       "text": ". Search is per-user and write-heavy: "
+      },
+      {
+       "text": "search cluster",
+       "strong": true
+      },
+      {
+       "text": " routed by user, fed by a queue, or "
+      },
+      {
+       "text": "embedded log-structured per-user indexes",
+       "strong": true
+      },
+      {
+       "text": " at very large scale."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-email-service-exercise.step-6",
+   "title": "Scale, availability and security",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does the system scale and survive failures?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Partition users",
+       "strong": true
+      },
+      {
+       "text": " across clusters with a directory; stateless web and SMTP tiers; deduplicated attachments in object storage. "
+      },
+      {
+       "text": "Multi-data-centre replication",
+       "strong": true
+      },
+      {
+       "text": ", home primary, failover; queues keep mail flowing. TLS, encryption at rest, phishing and malware scanning, 2FA, compliance."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Explains SMTP, IMAP, POP, MX records and MIME attachments correctly",
+  "Identifies why single-server designs fail at scale",
+  "Estimates sending rate and storage, recognising attachments dominate",
+  "Designs sending and receiving flows with queues, retries, bounces and durable acknowledgement",
+  "Chooses a user-partitioned wide-column store with query-specific tables including read and unread",
+  "States the consistency choice for mailboxes",
+  "Covers deliverability practices and authentication",
+  "Designs per-user search and multi-data-centre availability"
+ ]
+}

@@ -4,13 +4,873 @@
  "track": "part-6",
  "module": "distributed-email-service",
  "title": "Deliverability and search",
- "summary": "",
+ "summary": "Getting mail into inboxes rather than spam folders depends on sender reputation. Use dedicated, gradually warmed-up IP addresses, separate transactional from bulk mail, ban abusers quickly, process bounces and complaints, and authenticate with SPF, DKIM and DMARC. Search needs a per-user full-text index; a general search cluster is quick to adopt, while a custom index embedded in the storage layer scales better for write-heavy mail.",
  "core": false,
  "order": 233,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 904,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "metadata-store-and-data-model",
+  "fuzzy-indexes-and-in-memory-databases"
+ ],
+ "sections": [
+  {
+   "id": "deliverability-and-search.overview",
+   "title": "Deliverability and search",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 29,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Two problems are specific to email at scale: making sure the mail we send is "
+      },
+      {
+       "text": "delivered",
+       "strong": true
+      },
+      {
+       "text": " (and not treated as spam), and letting users "
+      },
+      {
+       "text": "search",
+       "strong": true
+      },
+      {
+       "text": " years of mail instantly."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deliverability-and-search.deliverability",
+   "title": "Deliverability",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 282,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Sending email is easy; getting it into recipients' inboxes is hard. Receiving providers score every incoming message, largely on the "
+      },
+      {
+       "text": "reputation",
+       "strong": true
+      },
+      {
+       "text": " of the sending IP address and domain. A provider whose servers send spam quickly finds its mail rejected or filed as junk everywhere."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Practices that protect reputation:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Dedicated IP addresses",
+          "strong": true
+         },
+         {
+          "text": " for sending, so reputation isn't shared with unknown parties."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Warm up",
+          "strong": true
+         },
+         {
+          "text": " new IP addresses: send small volumes at first and increase gradually over weeks. A brand-new IP that suddenly sends millions of messages looks like a spammer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate traffic types",
+          "strong": true
+         },
+         {
+          "text": ": transactional mail (password resets, receipts) from different IPs than bulk or marketing mail, so a marketing campaign that annoys people doesn't hurt critical mail."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stop abuse fast",
+          "strong": true
+         },
+         {
+          "text": ": rate-limit new accounts, detect compromised accounts sending spam, and suspend them quickly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Handle feedback",
+          "strong": true
+         },
+         {
+          "text": ":"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Bounces",
+             "strong": true
+            },
+            {
+             "text": ": a "
+            },
+            {
+             "text": "hard bounce",
+             "strong": true
+            },
+            {
+             "text": " (no such user) means stop sending to that address; a "
+            },
+            {
+             "text": "soft bounce",
+             "strong": true
+            },
+            {
+             "text": " (mailbox full, server busy) means retry later."
+            }
+           ]
+          }
+         ],
+         [
+          {
+           "type": "paragraph",
+           "spans": [
+            {
+             "text": "Complaints",
+             "strong": true
+            },
+            {
+             "text": ": many large receivers offer "
+            },
+            {
+             "text": "feedback loops",
+             "strong": true
+            },
+            {
+             "text": " that report when their users mark your mail as spam. Act on them."
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Authenticate",
+          "strong": true
+         },
+         {
+          "text": " your mail so receivers can trust it came from you:"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Standard"
+       }
+      ],
+      [
+       {
+        "text": "What it does"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "SPF",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A DNS record listing which servers may send mail for your domain"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "DKIM",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A cryptographic signature on each message, verifiable with a public key published in DNS, proving it wasn't altered and came from your domain"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "DMARC",
+         "strong": true
+        }
+       ],
+       [
+        {
+         "text": "A DNS policy telling receivers what to do when SPF or DKIM fail (monitor, quarantine, reject), and where to send reports"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "These also protect your users from "
+      },
+      {
+       "text": "spoofing",
+       "strong": true
+      },
+      {
+       "text": ": mail pretending to come from your domain."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why should a new sending IP address be \"warmed up\"?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Mail servers need to cool down after each message"
+       }
+      ],
+      [
+       {
+        "text": "Receivers distrust new IPs that suddenly send high volumes, so volume should grow gradually to build a good reputation"
+       }
+      ],
+      [
+       {
+        "text": "Warming up encrypts the IP"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Reputation is earned through consistent, legitimate sending over time."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deliverability-and-search.search",
+   "title": "Search",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 500,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Users search their own mail: \"from:Maya train\", \"invoice March\". Characteristics:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search is "
+         },
+         {
+          "text": "per user",
+          "strong": true
+         },
+         {
+          "text": ": only one mailbox is searched."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It covers "
+         },
+         {
+          "text": "sender, subject and body",
+          "strong": true
+         },
+         {
+          "text": " (and attachment names)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It must support "
+         },
+         {
+          "text": "sorting",
+          "strong": true
+         },
+         {
+          "text": " (relevance or date) and "
+         },
+         {
+          "text": "filters",
+          "strong": true
+         },
+         {
+          "text": " (has attachment, unread, folder)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The workload is "
+         },
+         {
+          "text": "write-heavy",
+          "strong": true
+         },
+         {
+          "text": ": every incoming email must be indexed, but any given mailbox is searched only occasionally."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Compare with web search: there, a huge index is built once and queried constantly. Email search is the reverse: billions of small per-user indexes, updated constantly, queried rarely."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 1: a general search cluster (such as Elasticsearch)"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Index each email as a document, with "
+         },
+         {
+          "text": "user_id",
+          "code": true
+         },
+         {
+          "text": " as a routing key so a user's documents live together and queries hit one shard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Feed the index "
+         },
+         {
+          "text": "asynchronously",
+          "strong": true
+         },
+         {
+          "text": " from the mail processing pipeline through a queue (Module 5.4), so indexing delays never slow mail delivery."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search requests go to the search cluster with the user's ID."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pros: quick to build, rich query features. Cons: a "
+      },
+      {
+       "text": "second large system",
+       "strong": true
+      },
+      {
+       "text": " to operate and keep in sync with the primary store (updates, deletes, flag changes must all flow through), and at hundreds of petabytes it becomes very expensive. Fine for a mid-sized provider."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "spans": [
+      {
+       "text": "Option 2: a custom search engine in the storage layer"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The largest providers embed search into their own storage:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each user's mailbox has its own "
+         },
+         {
+          "text": "inverted index",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 2.2.6 explains the idea): terms → message IDs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Because writes dominate, the index is stored in a "
+         },
+         {
+          "text": "log-structured",
+          "strong": true
+         },
+         {
+          "text": " way (Lesson 2.2.2): new entries are appended and periodically merged, like an LSM tree, so indexing a new email is cheap."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Indexes live next to the mailbox data and scale with it; deleting a message updates both together."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pros: scales with the mail store, no separate system to sync, tuned for write-heavy workloads. Cons: a large engineering investment."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "General search cluster"
+       }
+      ],
+      [
+       {
+        "text": "Custom embedded index"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Build effort"
+        }
+       ],
+       [
+        {
+         "text": "Low"
+        }
+       ],
+       [
+        {
+         "text": "Very high"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Operating cost at huge scale"
+        }
+       ],
+       [
+        {
+         "text": "High"
+        }
+       ],
+       [
+        {
+         "text": "Lower"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Keeping in sync with mail data"
+        }
+       ],
+       [
+        {
+         "text": "Separate pipeline"
+        }
+       ],
+       [
+        {
+         "text": "Built in"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Fit for write-heavy, per-user search"
+        }
+       ],
+       [
+        {
+         "text": "Acceptable"
+        }
+       ],
+       [
+        {
+         "text": "Designed for it"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Mail processing workers publish indexing events to a queue. Option 1 consumes them into a separate search cluster routed by user ID. Option 2 stores a per-user log-structured inverted index next to the mailbox data in the storage layer.",
+     "caption": "Index asynchronously; per-user indexes either in a search cluster or embedded in storage.",
+     "nodes": [
+      {
+       "id": "mp",
+       "label": "Mail processing workers",
+       "kind": "service",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "q",
+       "label": "Indexing queue",
+       "kind": "queue",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "es",
+       "label": "Option 1: search cluster",
+       "kind": "db",
+       "row": 0,
+       "col": 2,
+       "note": "routed by user_id"
+      },
+      {
+       "id": "emb",
+       "label": "Option 2: embedded per-user index",
+       "kind": "db",
+       "row": 2,
+       "col": 2,
+       "note": "log-structured"
+      }
+     ],
+     "edges": [
+      {
+       "from": "mp",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "es"
+      },
+      {
+       "from": "q",
+       "to": "emb"
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Search: adopt or build?",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A general search cluster gets rich search working quickly but adds a second large system to operate and sync. A custom per-user index in the storage layer fits email's write-heavy, per-user pattern and scales with the mail store, but takes major engineering effort. Choose by scale and team capacity."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A newly launched email provider with 2 million users must add search. Which approach would you choose and how would you keep the index up to date?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "At 2 million users, adopt a general search cluster such as Elasticsearch: it's fast to build, offers full-text queries, filters and sorting, and the scale is manageable. Route documents by user_id so each search hits one shard. Feed it asynchronously from the mail processing pipeline through a queue, including updates for flag changes, moves and deletions, so delivery is never slowed and the index catches up after outages. Revisit a custom embedded index only if scale makes the cluster too costly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deliverability-and-search.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Deliverability depends on reputation: dedicated and warmed-up IPs, separate transactional and bulk traffic, fast abuse handling, bounce and complaint processing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SPF, DKIM and DMARC authenticate mail and protect users from spoofing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Email search is per user and write-heavy: every message is indexed, each mailbox is searched rarely."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A general search cluster, fed asynchronously and routed by user ID, is quick to adopt but costly to run and sync at huge scale."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The largest providers embed log-structured per-user inverted indexes in their storage layer."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deliverability-and-search.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 4,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 8 · Email deliverability; Option 2: Custom search solution"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,816 @@
  "track": "part-6",
  "module": "distributed-email-service",
  "title": "Scalability and availability",
- "summary": "",
+ "summary": "Because every operation is per user, an email service scales by partitioning users across clusters, with stateless web, real-time and SMTP tiers in front. Replicate data across data centres with a home region per mailbox, fail over when needed, and lean on queues so sending and receiving keep working during storage problems. Add security, compliance and abuse controls.",
  "core": false,
  "order": 234,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 778,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "deliverability-and-search",
+  "multiple-data-centers"
+ ],
+ "sections": [
+  {
+   "id": "scalability-and-availability.overview",
+   "title": "Scalability and availability",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 32,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pieces of the email design are in place. This lesson checks that the whole system scales and survives failures, and lists the topics worth raising at the end of an interview."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scalability-and-availability.scaling-everything-is-per-user",
+   "title": "Scaling: everything is per user",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 164,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Almost every operation touches "
+      },
+      {
+       "text": "one user's",
+       "strong": true
+      },
+      {
+       "text": " data: their folders, their messages, their search index. That makes scaling straightforward:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Partition by user ID",
+          "strong": true
+         },
+         {
+          "text": " across many storage clusters. Each cluster holds a set of complete mailboxes (metadata, index, references to attachments)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A small, highly available "
+         },
+         {
+          "text": "directory",
+          "strong": true
+         },
+         {
+          "text": " maps each user to their cluster; it's cached everywhere."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "To grow, add clusters and move some users, one mailbox at a time, with dual-writing or a brief read-only period during the move."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The "
+      },
+      {
+       "text": "front-end tiers",
+       "strong": true
+      },
+      {
+       "text": " are stateless or nearly so:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web servers",
+          "strong": true
+         },
+         {
+          "text": ": stateless; scale horizontally behind load balancers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Real-time servers",
+          "strong": true
+         },
+         {
+          "text": ": hold connections (stateful), but a client can reconnect to any server; drain gracefully on deploys (as in Lesson 6.2.3)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SMTP servers",
+          "strong": true
+         },
+         {
+          "text": ": stateless; MX records with several hosts spread incoming connections across them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Queue workers",
+          "strong": true
+         },
+         {
+          "text": " (outgoing delivery, incoming processing): scale with queue depth."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Attachments",
+       "strong": true
+      },
+      {
+       "text": " sit in object storage (Module 5.7), which scales independently and deduplicates identical attachments (the same PDF sent to 200 colleagues stored once, with references)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scalability-and-availability.availability-multiple-data-centres",
+   "title": "Availability: multiple data centres",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 151,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Users expect email to work everywhere, all the time."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each mailbox has a "
+         },
+         {
+          "text": "home data centre",
+          "strong": true
+         },
+         {
+          "text": " with its primary replica (Lesson 6.5.4), plus "
+         },
+         {
+          "text": "replicas in other data centres",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If a data centre fails, mailboxes "
+         },
+         {
+          "text": "fail over",
+          "strong": true
+         },
+         {
+          "text": " to replicas elsewhere. Some may be briefly unavailable during failover, but no accepted mail is lost if replication completed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Users are served from the "
+         },
+         {
+          "text": "nearest",
+          "strong": true
+         },
+         {
+          "text": " data centre for reads where possible, with writes routed to the mailbox's home (Lesson 1.2.9 introduced multi-data-centre setups)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Queues keep mail flowing.",
+       "strong": true
+      },
+      {
+       "text": " If a storage cluster is unhealthy, incoming SMTP servers keep accepting mail into durable, replicated queues; processing workers deliver it once storage recovers. Senders see no errors, and nothing is lost. Likewise, outgoing mail waits in its queue if external delivery is slow."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "How does the design keep receiving email while a mailbox storage cluster is down?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It rejects all incoming mail until the cluster recovers"
+       }
+      ],
+      [
+       {
+        "text": "SMTP servers keep accepting mail into durable, replicated incoming queues, and processing workers deliver it to storage once the cluster recovers"
+       }
+      ],
+      [
+       {
+        "text": "It stores mail in clients' browsers"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Queues decouple accepting mail from storing it."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Two data centres each run web, real-time and SMTP tiers, queues and storage clusters. Each mailbox's primary lives in its home data centre with replicas in the other. If one data centre fails, mailboxes fail over to the other, and queues buffer mail during storage outages.",
+     "caption": "Users partitioned into clusters; mailboxes replicated across data centres.",
+     "nodes": [
+      {
+       "id": "dir",
+       "label": "User directory",
+       "kind": "cache",
+       "row": 0,
+       "col": 1,
+       "note": "user → cluster, home DC"
+      },
+      {
+       "id": "dc1",
+       "label": "Data centre A",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "front ends, queues, clusters"
+      },
+      {
+       "id": "dc2",
+       "label": "Data centre B",
+       "kind": "service",
+       "row": 1,
+       "col": 2,
+       "note": "front ends, queues, clusters"
+      },
+      {
+       "id": "os",
+       "label": "Object storage",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "attachments, deduplicated"
+      }
+     ],
+     "edges": [
+      {
+       "from": "dc1",
+       "to": "dc2",
+       "label": "replicate mailboxes",
+       "dir": "both"
+      },
+      {
+       "from": "dir",
+       "to": "dc1",
+       "style": "dashed"
+      },
+      {
+       "from": "dir",
+       "to": "dc2",
+       "style": "dashed"
+      },
+      {
+       "from": "dc1",
+       "to": "os"
+      },
+      {
+       "from": "dc2",
+       "to": "os"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scalability-and-availability.security-and-compliance",
+   "title": "Security and compliance",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Email is a favourite attack vector and holds sensitive data:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Encryption in transit",
+          "strong": true
+         },
+         {
+          "text": ": TLS for HTTPS, IMAP and SMTP between servers (opportunistic or enforced)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Encryption at rest",
+          "strong": true
+         },
+         {
+          "text": " for metadata, bodies and attachments."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Phishing and malware protection",
+          "strong": true
+         },
+         {
+          "text": ": scan links and attachments, warn on suspicious senders, check SPF, DKIM and DMARC on incoming mail (Lesson 6.5.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Account security",
+          "strong": true
+         },
+         {
+          "text": ": two-factor authentication, detection of suspicious logins, protection for the password-reset flow."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Compliance",
+          "strong": true
+         },
+         {
+          "text": ": data retention rules, legal holds, data export and deletion on request, regional data residency."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scalability-and-availability.wrapping-up-an-interview",
+   "title": "Wrapping up an interview",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 253,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A strong summary of the email design:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Speak "
+         },
+         {
+          "text": "SMTP",
+          "strong": true
+         },
+         {
+          "text": " at the edges and offer "
+         },
+         {
+          "text": "IMAP",
+          "strong": true
+         },
+         {
+          "text": ", but use a modern "
+         },
+         {
+          "text": "HTTPS API",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "real-time push",
+          "strong": true
+         },
+         {
+          "text": " for the provider's apps."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Separate "
+         },
+         {
+          "text": "metadata",
+          "strong": true
+         },
+         {
+          "text": " (wide-column, partitioned by user, tables per query), "
+         },
+         {
+          "text": "attachments",
+          "strong": true
+         },
+         {
+          "text": " (object storage) and "
+         },
+         {
+          "text": "search",
+          "strong": true
+         },
+         {
+          "text": " (per-user index)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Use "
+         },
+         {
+          "text": "queues",
+          "strong": true
+         },
+         {
+          "text": " for sending and receiving: retries, back-off, spike absorption, durability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Protect "
+         },
+         {
+          "text": "deliverability",
+          "strong": true
+         },
+         {
+          "text": " with reputation management and authentication."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scale by "
+         },
+         {
+          "text": "partitioning users",
+          "strong": true
+         },
+         {
+          "text": "; replicate across "
+         },
+         {
+          "text": "data centres",
+          "strong": true
+         },
+         {
+          "text": " with consistency per mailbox."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Good extra topics if time remains: "
+      },
+      {
+       "text": "threading",
+       "strong": true
+      },
+      {
+       "text": " (grouping replies by headers such as In-Reply-To), "
+      },
+      {
+       "text": "labels",
+       "strong": true
+      },
+      {
+       "text": " versus folders, "
+      },
+      {
+       "text": "smart features",
+       "strong": true
+      },
+      {
+       "text": " (categorising mail, suggested replies), "
+      },
+      {
+       "text": "quota management",
+       "strong": true
+      },
+      {
+       "text": ", and "
+      },
+      {
+       "text": "spam filtering",
+       "strong": true
+      },
+      {
+       "text": " with machine learning."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Lead with the per-user insight",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Pointing out that nearly every operation is scoped to one mailbox justifies partitioning by user, per-user search indexes and per-mailbox consistency. It's the single idea that makes the whole design scale."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Summarise how the email service stays available when a whole data centre fails, and what users may notice."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Mailboxes have primaries in a home data centre and replicas in others. When a data centre fails, the user directory and failover logic promote replicas elsewhere as new primaries, and front-end traffic is routed to surviving data centres, whose stateless web and SMTP tiers and real-time servers take over (clients reconnect). Incoming mail is accepted by SMTP servers in other data centres via the remaining MX hosts and queued durably until storage is ready. Users may notice a brief period when their inbox can't load or is read-only during failover, and real-time connections reconnecting, but accepted mail isn't lost."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scalability-and-availability.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 84,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nearly every operation is per user, so partition users across storage clusters with a directory mapping users to clusters."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Web and SMTP tiers are stateless; real-time servers reconnect freely; queue workers scale with queue depth; attachments live in deduplicated object storage."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Replicate mailboxes across data centres with a home primary and fail over when needed, accepting brief unavailability for consistency."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Durable queues let sending and receiving continue through storage problems."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Cover security (TLS, encryption at rest, phishing and malware protection, account security) and compliance."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scalability-and-availability.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 8 · Scalability and availability; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

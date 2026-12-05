@@ -4,13 +4,1151 @@
  "track": "part-6",
  "module": "distributed-email-service",
  "title": "Distributed architecture and flows",
- "summary": "",
+ "summary": "A large email service must never lose mail, stay available and scale to hundreds of millions of users. Web servers serve a REST API for the provider's apps, real-time servers push new mail, metadata goes to a distributed database, attachments to object storage, and queues decouple SMTP sending and receiving from processing such as spam and virus checks.",
  "core": false,
  "order": 231,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1041,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "traditional-mail-servers-and-their-limits",
+  "queues-vs-event-streams-scope"
+ ],
+ "sections": [
+  {
+   "id": "distributed-architecture-and-flows.overview",
+   "title": "Distributed architecture and flows",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 18,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 6.5.2 showed why a single mail server can't scale. This lesson designs the distributed replacement."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.scope",
+   "title": "Scope",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 48,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Send",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "receive",
+          "strong": true
+         },
+         {
+          "text": " email."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fetch",
+          "strong": true
+         },
+         {
+          "text": " folders and messages, and "
+         },
+         {
+          "text": "mark",
+          "strong": true
+         },
+         {
+          "text": " messages read or unread."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search",
+          "strong": true
+         },
+         {
+          "text": " by sender, subject and body (Lesson 6.5.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Spam and virus",
+          "strong": true
+         },
+         {
+          "text": " protection."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Webmail and mobile apps over HTTPS; third-party clients over IMAP and SMTP."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Out of scope: calendars, chat, rich document collaboration."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.non-functional-requirements",
+   "title": "Non-functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 52,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability",
+          "strong": true
+         },
+         {
+          "text": ": never lose an accepted email."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Availability",
+          "strong": true
+         },
+         {
+          "text": ": people expect email to always work; replicate across machines and data centres."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Scalability",
+          "strong": true
+         },
+         {
+          "text": ": hundreds of millions of users, growing."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Flexibility",
+          "strong": true
+         },
+         {
+          "text": ": add features (labels, threads, smart replies) without being boxed in by legacy protocols, which is why the provider's own clients use a modern HTTP API."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 81,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume "
+      },
+      {
+       "text": "600 million",
+       "strong": true
+      },
+      {
+       "text": " users. Each sends about "
+      },
+      {
+       "text": "8",
+       "strong": true
+      },
+      {
+       "text": " and receives about "
+      },
+      {
+       "text": "30",
+       "strong": true
+      },
+      {
+       "text": " emails a day."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sending: 600,000,000 × 8 ÷ 86,400 ≈ "
+         },
+         {
+          "text": "56,000 emails a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Received messages' "
+         },
+         {
+          "text": "metadata and bodies",
+          "strong": true
+         },
+         {
+          "text": " (excluding attachments) at about "
+         },
+         {
+          "text": "30 KB",
+          "strong": true
+         },
+         {
+          "text": " average: 600M × 30 × 365 × 30 KB ≈ "
+         },
+         {
+          "text": "200 PB a year",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "About "
+         },
+         {
+          "text": "15 %",
+          "strong": true
+         },
+         {
+          "text": " of received emails carry attachments averaging "
+         },
+         {
+          "text": "800 KB",
+          "strong": true
+         },
+         {
+          "text": ": 600M × 30 × 0.15 × 800 KB × 365 ≈ "
+         },
+         {
+          "text": "790 PB a year",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hundreds of petabytes a year: distributed storage is mandatory, and attachments dominate."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.apis-for-the-providers-apps",
+   "title": "APIs for the provider's apps",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 59,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Endpoint"
+       }
+      ],
+      [
+       {
+        "text": "Purpose"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "POST /v1/messages",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Send a message (to, cc, bcc, subject, body, attachment references)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "GET /v1/folders",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "List the user's folders (inbox, sent, drafts, custom)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "GET /v1/folders/{folder_id}/messages",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "List messages in a folder, newest first, paginated"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "GET /v1/messages/{message_id}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "Get one message: headers, body, attachment links, read flag"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A message returned to clients:"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "{ \"id\": \"m-01J9…\", \"from\": {\"name\": \"Maya\", \"email\": \"maya@example.org\"},\n  \"to\": [ … ], \"subject\": \"Train times\", \"body\": \"…\",\n  \"is_read\": false, \"attachments\": [ {\"name\": \"map.pdf\", \"url\": \"…\"} ] }"
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.the-architecture",
+   "title": "The architecture",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 102,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Webmail and app clients",
+          "strong": true
+         },
+         {
+          "text": " call "
+         },
+         {
+          "text": "web servers",
+          "strong": true
+         },
+         {
+          "text": " over HTTPS for the REST API: login, listing folders, reading and sending messages."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Real-time servers",
+          "strong": true
+         },
+         {
+          "text": " keep persistent connections (WebSocket, with long polling as fallback) to push "
+         },
+         {
+          "text": "new-mail notifications",
+          "strong": true
+         },
+         {
+          "text": " to online clients (Lesson 4.6.2)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Metadata database",
+          "strong": true
+         },
+         {
+          "text": ": headers, folder membership, flags (Lesson 6.5.4)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Attachment store",
+          "strong": true
+         },
+         {
+          "text": ": object storage (Module 5.7), with large bodies possibly stored there too."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Distributed cache",
+          "strong": true
+         },
+         {
+          "text": ": recent messages, since people mostly read their latest mail."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Search store",
+          "strong": true
+         },
+         {
+          "text": ": a full-text index per user (Lesson 6.5.5)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SMTP servers",
+          "strong": true
+         },
+         {
+          "text": " handle mail to and from other providers; "
+         },
+         {
+          "text": "queues",
+          "strong": true
+         },
+         {
+          "text": " decouple them from processing."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Clients call web servers over HTTPS and hold connections to real-time servers. Web servers use the metadata database, attachment object storage, cache and search store. Outgoing mail goes from web servers through an outgoing queue to SMTP outgoing workers and out to the internet. Incoming mail arrives at SMTP servers, goes through an incoming queue to mail processing workers, then to storage and real-time servers.",
+     "caption": "HTTP for the provider's apps, SMTP at the edges, queues in between.",
+     "nodes": [
+      {
+       "id": "cl",
+       "label": "Webmail and apps",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "web",
+       "label": "Web servers",
+       "kind": "service",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "rt",
+       "label": "Real-time servers",
+       "kind": "service",
+       "row": 2,
+       "col": 1,
+       "note": "WebSocket"
+      },
+      {
+       "id": "oq",
+       "label": "Outgoing queue",
+       "kind": "queue",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "ow",
+       "label": "SMTP outgoing workers",
+       "kind": "service",
+       "row": 0,
+       "col": 3
+      },
+      {
+       "id": "st",
+       "label": "Metadata DB, attachments, cache, search",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "iq",
+       "label": "Incoming queue",
+       "kind": "queue",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "smtp",
+       "label": "SMTP servers",
+       "kind": "service",
+       "row": 2,
+       "col": 4
+      },
+      {
+       "id": "net",
+       "label": "Other providers",
+       "kind": "external",
+       "row": 1,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "cl",
+       "to": "web"
+      },
+      {
+       "from": "rt",
+       "to": "cl",
+       "style": "dashed"
+      },
+      {
+       "from": "web",
+       "to": "oq"
+      },
+      {
+       "from": "oq",
+       "to": "ow"
+      },
+      {
+       "from": "ow",
+       "to": "net"
+      },
+      {
+       "from": "web",
+       "to": "st"
+      },
+      {
+       "from": "net",
+       "to": "smtp"
+      },
+      {
+       "from": "smtp",
+       "to": "iq"
+      },
+      {
+       "from": "iq",
+       "to": "st",
+       "label": "processing workers"
+      },
+      {
+       "from": "iq",
+       "to": "rt",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.the-sending-flow",
+   "title": "The sending flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 221,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The user writes an email; the client calls "
+         },
+         {
+          "text": "POST /v1/messages",
+          "code": true
+         },
+         {
+          "text": " on a web server."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The web server "
+         },
+         {
+          "text": "validates",
+          "strong": true
+         },
+         {
+          "text": " it: size limits, recipient count, rate limits per user (to stop spammers using the service)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the recipient is on the "
+         },
+         {
+          "text": "same provider",
+          "strong": true
+         },
+         {
+          "text": ", the message can skip external SMTP: after spam and virus checks, it's stored directly in the recipient's mailbox (and the sender's Sent folder)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Otherwise, the message is stored in the sender's "
+         },
+         {
+          "text": "Sent",
+          "strong": true
+         },
+         {
+          "text": " folder and placed on the "
+         },
+         {
+          "text": "outgoing queue",
+          "strong": true
+         },
+         {
+          "text": ". Large attachments go to object storage first; the queue message references them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SMTP outgoing workers",
+          "strong": true
+         },
+         {
+          "text": " take messages from the queue, run "
+         },
+         {
+          "text": "spam and virus checks",
+          "strong": true
+         },
+         {
+          "text": " on outgoing mail, look up the recipient domain's MX records, and deliver over SMTP."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Delivery can fail temporarily (the receiving server is busy). Workers "
+         },
+         {
+          "text": "retry with exponential back-off",
+          "strong": true
+         },
+         {
+          "text": " for hours or days; permanent failures (no such user) produce a "
+         },
+         {
+          "text": "bounce",
+          "strong": true
+         },
+         {
+          "text": " message to the sender. Messages that keep failing move to an "
+         },
+         {
+          "text": "error queue",
+          "strong": true
+         },
+         {
+          "text": " for analysis."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The queue lets the web tier respond immediately, smooths spikes, and lets outgoing workers scale independently. Its depth is a key health metric: a growing outgoing queue means delivery problems."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does the web server put outgoing mail on a queue instead of sending it over SMTP directly?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "SMTP is only available to queues"
+       }
+      ],
+      [
+       {
+        "text": "The queue decouples the user's request from slow, failure-prone external delivery, lets workers retry with back-off, absorbs spikes and scales independently"
+       }
+      ],
+      [
+       {
+        "text": "Queues encrypt messages"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "External SMTP delivery is slow and unreliable compared with the user's request."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.the-receiving-flow",
+   "title": "The receiving flow",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 319,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Another provider looks up our MX records and connects to one of our "
+         },
+         {
+          "text": "SMTP servers",
+          "strong": true
+         },
+         {
+          "text": " behind a load balancer."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The SMTP server applies an "
+         },
+         {
+          "text": "acceptance policy",
+          "strong": true
+         },
+         {
+          "text": ": reject mail to non-existent users, oversized messages, and connections from known bad senders, before accepting the data."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Accepted messages are put on the "
+         },
+         {
+          "text": "incoming queue",
+          "strong": true
+         },
+         {
+          "text": "; large attachments are stored in object storage first."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mail processing workers",
+          "strong": true
+         },
+         {
+          "text": " consume the queue: spam and virus filtering, applying user filters and labels, then writing metadata to the metadata database, bodies and attachments to storage, and updating the search index."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the recipient is "
+         },
+         {
+          "text": "online",
+          "strong": true
+         },
+         {
+          "text": ", the message is passed to the "
+         },
+         {
+          "text": "real-time server",
+          "strong": true
+         },
+         {
+          "text": " holding their connection, which pushes it to the client."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If they're "
+         },
+         {
+          "text": "offline",
+          "strong": true
+         },
+         {
+          "text": ", nothing more is needed: the next time they open the app, the web servers return the new mail."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Acknowledge receipt to the sending server only once the message is "
+      },
+      {
+       "text": "durably stored",
+       "strong": true
+      },
+      {
+       "text": " (in the queue at least), so an accepted email is never lost."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Never ack before it's durable",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If an SMTP server tells the sender \"250 OK\" before the message is safely written, a crash loses mail that the sender believes was delivered. Write to a replicated queue or store first, then acknowledge."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Walk through what happens when an email arrives from another provider for a user who is currently online in the web app."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The sender looks up our MX records and connects to one of our SMTP servers through a load balancer. The SMTP server checks its acceptance policy (valid recipient, size, sender reputation), stores large attachments in object storage, writes the message durably to the incoming queue and then acknowledges to the sender. Mail processing workers run spam and virus filters and user rules, write metadata to the metadata database, the body and attachments to storage, and update the search index. Because the user is online, the message is handed to the real-time server holding their WebSocket connection, which pushes it to the web app."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 8,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requirements: never lose mail, high availability, scale to hundreds of millions, flexibility for new features."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Estimates: tens of thousands of sends a second and hundreds of petabytes a year, mostly attachments."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Provider apps use a REST API over HTTPS; real-time servers push new mail; SMTP handles external mail."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Storage splits into a metadata database, object storage for attachments, a cache for recent mail and a search index."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Outgoing and incoming queues decouple SMTP from processing, enable retries and absorb spikes; acknowledge incoming mail only once it's durable."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "distributed-architecture-and-flows.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 9,
+   "words": 54,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 8 · Step 1 – Understand the Problem and Establish Design Scope; Non-functional requirements; Back-of-the-envelope estimation; Step 2 – Propose High-level Design and Get Buy-in; Distributed mail servers; Endpoint: POST /v1/messages; Endpoint: GET /v1/folders; Endpoint: GET /v1/folders/{:folder_id}/messages; Endpoint: GET /v1/messages/{:message_id}; Email sending flow; Email receiving flow"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

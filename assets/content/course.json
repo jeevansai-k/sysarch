@@ -3385,9 +3385,58 @@
    "title": "Distributed email service",
    "refs": "SDI-2 ch. 8, pp. 225–252",
    "order": 37,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Email basics:",
+       "strong": true
+      },
+      {
+       "text": " SMTP sends between clients and servers; POP downloads, IMAP keeps mail and folders on the server; webmail uses HTTPS. MX records (with priorities) say where a domain's mail goes. Attachments are MIME parts in base64 (+33 %)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Why distribute:",
+       "strong": true
+      },
+      {
+       "text": " single servers with Maildir (a file per message) break at scale: trillions of files, random I/O, no replication, single points of failure, slow search. 600M users × 8 sends ≈ 56k sends/s; ~200 PB/yr metadata and bodies, ~790 PB/yr attachments."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Architecture:",
+       "strong": true
+      },
+      {
+       "text": " web servers (REST), real-time servers (push), metadata DB, object storage for attachments, cache, search; outgoing and incoming queues around SMTP with spam and virus checks, retries, bounces; ack incoming mail only when durable. Metadata in a wide-column store partitioned by user, one table per query, separate read and unread tables; one primary per mailbox (consistency over availability)."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Deliverability, search and scale:",
+       "strong": true
+      },
+      {
+       "text": " dedicated, warmed-up IPs, separate transactional and bulk, bounce and complaint handling, SPF/DKIM/DMARC. Per-user, write-heavy search: a general cluster fed by a queue, or embedded log-structured indexes. Partition users across clusters; replicate across data centres; queues keep mail flowing; security and compliance."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "email-101-smtp-pop-imap-dns-attachments",
     "traditional-mail-servers-and-their-limits",

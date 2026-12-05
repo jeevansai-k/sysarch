@@ -4,13 +4,791 @@
  "track": "part-6",
  "module": "distributed-email-service",
  "title": "Email 101: SMTP, POP, IMAP, DNS, attachments",
- "summary": "",
+ "summary": "Email moves between servers with SMTP; clients read it with POP, which downloads and usually deletes, or IMAP, which keeps mail and folders on the server, while webmail uses HTTPS. DNS MX records tell a sending server where to deliver a domain's mail. Attachments are MIME parts encoded in base64, which inflates them by about a third.",
  "core": false,
  "order": 229,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 769,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "a-single-server-setup-and-how-requests"
+ ],
+ "sections": [
+  {
+   "id": "email-101-smtp-pop-imap-dns-attachments.overview",
+   "title": "Email 101: SMTP, POP, IMAP, DNS, attachments",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 45,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 6.5 designs a large email service in the style of Gmail or Outlook.com. Email is older than the web and built on open protocols that every provider must speak, so the design has to fit around them. This lesson covers the essentials."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "email-101-smtp-pop-imap-dns-attachments.how-an-email-travels",
+   "title": "How an email travels",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 63,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When Maya at "
+      },
+      {
+       "text": "example.org",
+       "code": true
+      },
+      {
+       "text": " emails Tomás at "
+      },
+      {
+       "text": "mailhost.net",
+       "code": true
+      },
+      {
+       "text": ":"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Maya's client hands the message to "
+         },
+         {
+          "text": "her provider's outgoing server",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "That server asks "
+         },
+         {
+          "text": "DNS",
+          "strong": true
+         },
+         {
+          "text": " which servers accept mail for "
+         },
+         {
+          "text": "mailhost.net",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It connects to one of them and transfers the message using "
+         },
+         {
+          "text": "SMTP",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tomás's provider stores the message in his "
+         },
+         {
+          "text": "mailbox",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Tomás's client fetches it, using "
+         },
+         {
+          "text": "IMAP",
+          "strong": true
+         },
+         {
+          "text": ", "
+         },
+         {
+          "text": "POP",
+          "strong": true
+         },
+         {
+          "text": " or the provider's web API."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Maya's client sends to her provider's outgoing server. It looks up the recipient domain's MX record in DNS, then delivers to the recipient provider's SMTP server with SMTP. The message is stored in Tomás's mailbox, and his client fetches it with IMAP or over HTTPS.",
+     "caption": "SMTP between servers; MX records say where; IMAP, POP or HTTPS to read.",
+     "nodes": [
+      {
+       "id": "mc",
+       "label": "Maya's client",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "out",
+       "label": "Outgoing server",
+       "kind": "service",
+       "row": 1,
+       "col": 1,
+       "note": "example.org"
+      },
+      {
+       "id": "dns",
+       "label": "DNS",
+       "kind": "external",
+       "row": 0,
+       "col": 2,
+       "note": "MX for mailhost.net"
+      },
+      {
+       "id": "in",
+       "label": "Receiving SMTP server",
+       "kind": "service",
+       "row": 1,
+       "col": 3,
+       "note": "mailhost.net"
+      },
+      {
+       "id": "mb",
+       "label": "Tomás's mailbox",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "tc",
+       "label": "Tomás's client",
+       "kind": "client",
+       "row": 2,
+       "col": 4
+      }
+     ],
+     "edges": [
+      {
+       "from": "mc",
+       "to": "out"
+      },
+      {
+       "from": "out",
+       "to": "dns",
+       "label": "lookup",
+       "style": "dashed"
+      },
+      {
+       "from": "out",
+       "to": "in",
+       "label": "SMTP"
+      },
+      {
+       "from": "in",
+       "to": "mb"
+      },
+      {
+       "from": "tc",
+       "to": "mb",
+       "label": "IMAP / HTTPS"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "email-101-smtp-pop-imap-dns-attachments.sending-smtp",
+   "title": "Sending: SMTP",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 61,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SMTP",
+       "strong": true
+      },
+      {
+       "text": " (Simple Mail Transfer Protocol) is the standard for "
+      },
+      {
+       "text": "sending",
+       "strong": true
+      },
+      {
+       "text": " mail from clients to servers and "
+      },
+      {
+       "text": "between",
+       "strong": true
+      },
+      {
+       "text": " servers. It's a text-based conversation: the sender introduces itself, names the envelope sender and recipients, then sends the message data. Modern SMTP runs over "
+      },
+      {
+       "text": "TLS",
+       "strong": true
+      },
+      {
+       "text": " to encrypt the connection between servers."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SMTP only moves messages. It says nothing about how a recipient reads them."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "email-101-smtp-pop-imap-dns-attachments.reading-pop-and-imap",
+   "title": "Reading: POP and IMAP",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 173,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "POP",
+       "strong": true
+      },
+      {
+       "text": " (Post Office Protocol, version 3):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The client "
+         },
+         {
+          "text": "downloads",
+          "strong": true
+         },
+         {
+          "text": " messages, and by default the server "
+         },
+         {
+          "text": "deletes",
+          "strong": true
+         },
+         {
+          "text": " them."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Designed for one device and intermittent connections."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "No server-side folders; reading the same mailbox on a phone and a laptop doesn't stay in sync."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "IMAP",
+       "strong": true
+      },
+      {
+       "text": " (Internet Message Access Protocol):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mail "
+         },
+         {
+          "text": "stays on the server",
+          "strong": true
+         },
+         {
+          "text": ", organised in "
+         },
+         {
+          "text": "folders",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients download headers first and bodies on demand, and can mark messages read, move them and delete them, with changes visible on every device."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The natural fit for people with several devices."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "HTTPS / web APIs",
+       "strong": true
+      },
+      {
+       "text": ": webmail and the providers' own mobile apps usually talk to the provider over "
+      },
+      {
+       "text": "HTTPS",
+       "strong": true
+      },
+      {
+       "text": " with a provider-specific API (or a newer standard such as JMAP). This lets the provider design efficient, modern endpoints: our design uses a REST API (Lesson 6.5.3) while still speaking SMTP to the rest of the world and offering IMAP for third-party clients."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is IMAP better suited than POP for someone reading mail on a phone and a laptop?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "IMAP sends mail faster"
+       }
+      ],
+      [
+       {
+        "text": "IMAP keeps mail and folders on the server, so reads, moves and deletions sync across devices, whereas POP typically downloads and deletes"
+       }
+      ],
+      [
+       {
+        "text": "POP cannot handle attachments"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Server-side state is what makes multi-device use consistent."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "email-101-smtp-pop-imap-dns-attachments.dns-and-mx-records",
+   "title": "DNS and MX records",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How does Maya's server know where to deliver mail for "
+      },
+      {
+       "text": "mailhost.net",
+       "code": true
+      },
+      {
+       "text": "? It looks up the domain's "
+      },
+      {
+       "text": "MX (mail exchanger) records",
+       "strong": true
+      },
+      {
+       "text": " in DNS (Lesson 1.2.1):"
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "text",
+     "code": "mailhost.net.   MX  10  mx1.mailhost.net.\nmailhost.net.   MX  10  mx2.mailhost.net.\nmailhost.net.   MX  20  backup-mx.mailhost.net."
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each record names a mail server and a "
+         },
+         {
+          "text": "priority",
+          "strong": true
+         },
+         {
+          "text": " (lower number = preferred)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The sender tries the preferred servers first (spreading load across equal priorities) and falls back to higher numbers if they're unreachable."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This gives providers a simple, standard way to spread incoming mail across many servers and to survive failures."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "email-101-smtp-pop-imap-dns-attachments.attachments",
+   "title": "Attachments",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 254,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Email was designed for plain text. Attachments (photos, PDFs) are carried using "
+      },
+      {
+       "text": "MIME",
+       "strong": true
+      },
+      {
+       "text": " (Multipurpose Internet Mail Extensions):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A message is split into "
+         },
+         {
+          "text": "parts",
+          "strong": true
+         },
+         {
+          "text": ", each with its own content type (text, HTML, image/jpeg, application/pdf)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Binary parts are encoded as text with "
+         },
+         {
+          "text": "base64",
+          "strong": true
+         },
+         {
+          "text": ", which turns every 3 bytes into 4 characters: about "
+         },
+         {
+          "text": "33 % larger",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So a 15 MB photo becomes about 20 MB on the wire. Providers cap message size (commonly around 20–25 MB) and steer users towards links for larger files. For storage, a provider can decode attachments back to binary and keep them separately from the message text (Lesson 6.5.3)."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Envelope vs headers",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "SMTP carries an envelope (who the message is really being delivered to, which is how BCC works) separately from the message headers (From, To, Subject) that users see. Spam and spoofing often exploit the gap between them, which is why authentication standards (Lesson 6.5.5) exist."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Explain how a sending server finds where to deliver an email to "
+        },
+        {
+         "text": "someone@mailhost.net",
+         "code": true
+        },
+        {
+         "text": ", and what happens if the preferred server is down."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The sending server queries DNS for the MX records of mailhost.net. Each record names a mail server and a priority. It tries the servers with the lowest priority number first (choosing among equal priorities to spread load), connects, and transfers the message with SMTP over TLS. If those servers are unreachable, it falls back to servers with higher priority numbers; if none accept, it queues the message and retries later before eventually bouncing it to the sender."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "email-101-smtp-pop-imap-dns-attachments.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 85,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SMTP sends mail from clients to servers and between servers; it doesn't define reading."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "POP downloads (and usually deletes) mail for one device; IMAP keeps mail and folders on the server and syncs across devices; webmail uses HTTPS APIs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "MX records in DNS name a domain's mail servers with priorities, giving load spreading and failover."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Attachments are MIME parts encoded in base64, adding about 33 % to their size; providers cap message size."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A provider must speak these standards externally while designing its own internal architecture."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "email-101-smtp-pop-imap-dns-attachments.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 10,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 8 · Email knowledge 101; Domain name service (DNS)"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

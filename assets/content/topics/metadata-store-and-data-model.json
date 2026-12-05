@@ -4,13 +4,892 @@
  "track": "part-6",
  "module": "distributed-email-service",
  "title": "Metadata store and data model",
- "summary": "",
+ "summary": "Email metadata is small, read mostly for recent messages, always accessed per user, and must not be lost. A wide-column store partitioned by user ID fits, with tables designed per query, including denormalised read and unread tables because such stores can't filter efficiently on non-key columns. Each mailbox has one primary replica, favouring consistency over availability.",
  "core": false,
  "order": 232,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 994,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "distributed-architecture-and-flows",
+  "one-to-many-many-to-one-many",
+  "partitioning-with-replication-by-key-range"
+ ],
+ "sections": [
+  {
+   "id": "metadata-store-and-data-model.overview",
+   "title": "Metadata store and data model",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 22,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The metadata database answers every \"show me my inbox\" request. Getting its design right is the core of the email deep dive."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-store-and-data-model.what-email-metadata-looks-like",
+   "title": "What email metadata looks like",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 81,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Headers are small and hot",
+          "strong": true
+         },
+         {
+          "text": ": from, to, subject, date, flags. They're read every time a folder is listed."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bodies vary",
+          "strong": true
+         },
+         {
+          "text": ": from a few hundred bytes to megabytes, read when a message is opened, usually once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Access is always per user",
+          "strong": true
+         },
+         {
+          "text": ": nobody queries across users' mailboxes (except search within one mailbox and spam systems, which use separate pipelines)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Recency dominates",
+          "strong": true
+         },
+         {
+          "text": ": most reads concern mail from the last few days. Old mail is rarely opened."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability is non-negotiable",
+          "strong": true
+         },
+         {
+          "text": ": losing someone's email is unacceptable."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-store-and-data-model.choosing-a-database",
+   "title": "Choosing a database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 161,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Relational database.",
+       "strong": true
+      },
+      {
+       "text": " Familiar and flexible, with good indexes. But storing large bodies as BLOBs makes rows uneven and hurts performance; at hundreds of petabytes, sharding a relational database across thousands of nodes is a big operational effort. Possible for metadata only, with careful sharding."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Object storage.",
+       "strong": true
+      },
+      {
+       "text": " Great for attachments and large bodies, but it can't efficiently mark messages read, list a folder sorted by date, or filter: it's a key-value blob store."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Wide-column NoSQL store",
+       "strong": true
+      },
+      {
+       "text": " (Bigtable, Cassandra, HBase style). Partitioned by a key, rows within a partition sorted by a clustering key, built for huge write volumes and horizontal scale. A natural fit, because every query is \"within one user's partition, sorted by time\". Large providers use stores like this, often custom-built."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So: metadata in a "
+      },
+      {
+       "text": "wide-column store partitioned by user ID",
+       "strong": true
+      },
+      {
+       "text": ", attachments and large bodies in "
+      },
+      {
+       "text": "object storage",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does a wide-column store partitioned by user ID suit email metadata?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "It supports cross-user joins efficiently"
+       }
+      ],
+      [
+       {
+        "text": "Every query is within one user's mailbox and usually sorted by time, which maps to a partition key with a time-ordered clustering key, and it scales writes horizontally"
+       }
+      ],
+      [
+       {
+        "text": "It stores attachments best"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Query shape and scale both match the partitioned, sorted design."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-store-and-data-model.designing-tables-per-query",
+   "title": "Designing tables per query",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 175,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Wide-column stores reward designing a table for each query, partitioned by "
+      },
+      {
+       "text": "user_id",
+       "code": true
+      },
+      {
+       "text": " so all of a user's data for that query sits together."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Query 1: list a user's folders.",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "folders_by_user"
+       }
+      ],
+      []
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "user_id (partition key)"
+        }
+       ],
+       [
+        {
+         "text": "u-4417"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "folder_id"
+        }
+       ],
+       [
+        {
+         "text": "inbox, sent, f-ac91"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "folder_name"
+        }
+       ],
+       [
+        {
+         "text": "Inbox, Sent, Travel"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Query 2: list messages in a folder, newest first.",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "emails_by_folder"
+       }
+      ],
+      []
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "user_id, folder_id (partition key)"
+        }
+       ],
+       [
+        {
+         "text": "(u-4417, inbox)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "email_id (clustering key, time-ordered, descending)"
+        }
+       ],
+       [
+        {
+         "text": "a TIMEUUID: unique and sortable by time"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "from, subject, preview, has_attachment, is_read"
+        }
+       ],
+       [
+        {
+         "text": "…"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A "
+      },
+      {
+       "text": "time-ordered ID",
+       "strong": true
+      },
+      {
+       "text": " (Lesson 3.8.2) gives uniqueness and newest-first sorting in one column. Listing a folder is a single partition scan from the start, perfect for pagination."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Query 3: get, create or delete a single email.",
+       "strong": true
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "emails_by_user"
+       }
+      ],
+      []
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "user_id (partition key)"
+        }
+       ],
+       [
+        {
+         "text": "u-4417"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "email_id (clustering key)"
+        }
+       ],
+       [
+        {
+         "text": "…"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "headers, body or body_ref, attachment refs"
+        }
+       ],
+       [
+        {
+         "text": "…"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Creating an email writes to both "
+      },
+      {
+       "text": "emails_by_user",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "emails_by_folder",
+       "code": true
+      },
+      {
+       "text": " (denormalised, Lesson 2.1.2). Attachments' details live in a related table keyed by (email_id, filename)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-store-and-data-model.query-4-read-or-unread-mail",
+   "title": "Query 4: read or unread mail",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 144,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "\"Show only unread messages in the inbox\" seems trivial. In a relational database: "
+      },
+      {
+       "text": "WHERE is_read = false",
+       "code": true
+      },
+      {
+       "text": ". In a wide-column store, filtering on a column that isn't part of the key means "
+      },
+      {
+       "text": "scanning the whole partition",
+       "strong": true
+      },
+      {
+       "text": ", which is slow for large mailboxes."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The solution is to "
+      },
+      {
+       "text": "denormalise",
+       "strong": true
+      },
+      {
+       "text": " further: keep "
+      },
+      {
+       "text": "two",
+       "strong": true
+      },
+      {
+       "text": " tables, "
+      },
+      {
+       "text": "read_emails",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "unread_emails",
+       "code": true
+      },
+      {
+       "text": ", both partitioned by (user_id, folder_id) and clustered by email_id."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "New mail goes into "
+         },
+         {
+          "text": "unread_emails",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Marking a message read",
+          "strong": true
+         },
+         {
+          "text": " = delete it from "
+         },
+         {
+          "text": "unread_emails",
+          "code": true
+         },
+         {
+          "text": " and insert it into "
+         },
+         {
+          "text": "read_emails",
+          "code": true
+         },
+         {
+          "text": " (and update the flag in the other tables)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "\"Unread in inbox\" is now a simple partition scan of "
+         },
+         {
+          "text": "unread_emails",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The cost: more writes per state change and the risk of tables disagreeing if a write half-fails, so the updates must be idempotent and repaired by background checks. That's the usual price of query-specific tables."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A user's metadata is partitioned by user ID. Separate tables serve each query: folders by user, emails by folder sorted newest first, emails by user for single-message operations, and separate read and unread tables per folder. Marking an email read moves it from the unread table to the read table.",
+     "caption": "One table per query, all partitioned by user.",
+     "nodes": [
+      {
+       "id": "q1",
+       "label": "folders_by_user",
+       "kind": "db",
+       "row": 0,
+       "col": 0
+      },
+      {
+       "id": "q2",
+       "label": "emails_by_folder",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "newest first"
+      },
+      {
+       "id": "q3",
+       "label": "emails_by_user",
+       "kind": "db",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "un",
+       "label": "unread_emails",
+       "kind": "db",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "rd",
+       "label": "read_emails",
+       "kind": "db",
+       "row": 1,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "un",
+       "to": "rd",
+       "label": "mark as read"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-store-and-data-model.consistency-trade-off",
+   "title": "Consistency trade-off",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 271,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Email is replicated across machines and data centres for durability. What happens during failures?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients must see a "
+         },
+         {
+          "text": "consistent",
+          "strong": true
+         },
+         {
+          "text": " mailbox: a message they just moved shouldn't reappear in the inbox; a deleted message shouldn't come back; flags shouldn't flicker."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "So each mailbox has "
+         },
+         {
+          "text": "one primary replica",
+          "strong": true
+         },
+         {
+          "text": " that handles its writes (and reads that need to be current). If the primary fails, the system "
+         },
+         {
+          "text": "fails over",
+          "strong": true
+         },
+         {
+          "text": " to another replica, and the mailbox may be "
+         },
+         {
+          "text": "unavailable for a short time",
+          "strong": true
+         },
+         {
+          "text": " during failover."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Email providers therefore choose "
+      },
+      {
+       "text": "consistency over availability",
+       "strong": true
+      },
+      {
+       "text": " for a given mailbox (Lesson 3.6.5): a few seconds of \"can't load inbox\" is better than a corrupted or confusing mailbox. Sending and receiving keep working regardless, because they go through queues."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Denormalised tables per query",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Query-specific tables make every common query a fast partition scan, which is what wide-column stores do best. The price is more writes per change (several tables per new message or flag change) and the need to keep copies in sync with idempotent writes and background repair."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "In a wide-column store, how would you support \"show unread messages in this folder\", and what does marking a message as read involve?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Because filtering on is_read would scan the whole partition, keep separate unread_emails and read_emails tables partitioned by (user_id, folder_id) and clustered by a time-ordered email_id. \"Unread in this folder\" is then a direct scan of the unread table's partition. Marking a message read deletes its row from unread_emails, inserts it into read_emails, and updates the is_read flag in the other tables, using idempotent writes so retries and background repair keep them consistent."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-store-and-data-model.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 88,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Email metadata is small, recency-heavy, always per user, and must not be lost."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Relational databases strain at this scale with large bodies; object storage can't handle flags and listings; a wide-column store partitioned by user fits."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Design a table per query: folders by user, emails by folder (newest first via time-ordered IDs), emails by user."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Filtering on non-key columns is slow in wide-column stores, so denormalise read and unread into separate tables."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each mailbox has a single primary replica; during failover it may be briefly unavailable, favouring consistency."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "metadata-store-and-data-model.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 52,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 8 · Step 3 – Design Deep Dive; Metadata database; Characteristics of email metadata; Choosing the right database; Query 1: get all folders for a user; Query 2: display all emails for a specific folder; Query 3: create/delete/get an email; Query 4: fetch all read or unread emails; Consistency trade-off"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
