@@ -4,13 +4,904 @@
  "track": "part-6",
  "module": "nearby-friends",
  "title": "Scope and estimates",
- "summary": "",
+ "summary": "Nearby friends shows opted-in friends within a few kilometres, with distance and freshness, updated every few seconds. Unlike a proximity service, every location keeps changing, so the problem is a constant stream of writes fanned out to friends. Size it by concurrent users and update interval.",
  "core": false,
  "order": 212,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 800,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-estimates-6-1",
+  "scope"
+ ],
+ "sections": [
+  {
+   "id": "scope-and-estimates-6-2.overview",
+   "title": "Scope and estimates",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 44,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Module 6.1 searched for businesses, which hardly ever move. This module flips that around: a social app's "
+      },
+      {
+       "text": "nearby friends",
+       "strong": true
+      },
+      {
+       "text": " feature shows which of your friends are close by "
+      },
+      {
+       "text": "right now",
+       "strong": true
+      },
+      {
+       "text": ". Every user's location changes constantly, and every change matters to that user's friends."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-2.why-its-a-different-problem",
+   "title": "Why it's a different problem",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 83,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [],
+      [
+       {
+        "text": "Proximity service (6.1)"
+       }
+      ],
+      [
+       {
+        "text": "Nearby friends (6.2)"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "What moves"
+        }
+       ],
+       [
+        {
+         "text": "Nothing (businesses are fixed)"
+        }
+       ],
+       [
+        {
+         "text": "Everyone"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Write rate"
+        }
+       ],
+       [
+        {
+         "text": "Tiny (owner edits)"
+        }
+       ],
+       [
+        {
+         "text": "Huge (every user, every few seconds)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Freshness"
+        }
+       ],
+       [
+        {
+         "text": "Next day is fine"
+        }
+       ],
+       [
+        {
+         "text": "Seconds"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Who sees the data"
+        }
+       ],
+       [
+        {
+         "text": "Anyone searching"
+        }
+       ],
+       [
+        {
+         "text": "Only the user's friends"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Main challenge"
+        }
+       ],
+       [
+        {
+         "text": "Spatial index"
+        }
+       ],
+       [
+        {
+         "text": "Real-time fan-out of updates"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So the geospatial index matters much less here. The heart of the design is "
+      },
+      {
+       "text": "pushing location updates to the right people quickly",
+       "strong": true
+      },
+      {
+       "text": ", the same kind of problem as chat delivery (Module 4.6)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-2.functional-requirements",
+   "title": "Functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Users who "
+         },
+         {
+          "text": "opt in",
+          "strong": true
+         },
+         {
+          "text": " see a list (or map) of friends who are "
+         },
+         {
+          "text": "nearby",
+          "strong": true
+         },
+         {
+          "text": ", within a radius such as "
+         },
+         {
+          "text": "8 km",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each entry shows the "
+         },
+         {
+          "text": "distance",
+          "strong": true
+         },
+         {
+          "text": " and "
+         },
+         {
+          "text": "when that location was last updated",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The list "
+         },
+         {
+          "text": "refreshes every few seconds",
+          "strong": true
+         },
+         {
+          "text": " as people move."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Friends who haven't updated for a while (say "
+         },
+         {
+          "text": "10 minutes",
+          "strong": true
+         },
+         {
+          "text": ") are considered inactive and drop off the list."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store "
+         },
+         {
+          "text": "location history",
+          "strong": true
+         },
+         {
+          "text": " for later use (for example, machine learning features), subject to privacy rules."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Out of scope: showing strangers (Lesson 6.2.5 sketches an extension), and advanced map features."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-2.non-functional-requirements",
+   "title": "Non-functional requirements",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 104,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Low latency",
+          "strong": true
+         },
+         {
+          "text": ": a friend's movement should reach you within seconds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Reliability",
+          "strong": true
+         },
+         {
+          "text": ": the system should be up, but "
+         },
+         {
+          "text": "occasional lost updates are acceptable",
+          "strong": true
+         },
+         {
+          "text": ". A missed location ping is replaced by the next one 20 seconds later."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Eventual consistency",
+          "strong": true
+         },
+         {
+          "text": ": the location store doesn't need strong consistency; a few seconds of delay between replicas is fine."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Privacy",
+          "strong": true
+         },
+         {
+          "text": ": location sharing is opt-in, visible only to friends, and stops when the user turns it off. Lesson 5.3.8 discussed why continuous location tracking deserves care."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why can the nearby-friends system tolerate occasionally losing a location update?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Users never look at the feature"
+       }
+      ],
+      [
+       {
+        "text": "Each location is replaced by a fresh one within seconds, so a single lost update causes only a brief staleness"
+       }
+      ],
+      [
+       {
+        "text": "Locations are stored on paper"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Frequent updates make any single update low-value; durability isn't needed per update."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-2.estimates",
+   "title": "Estimates",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 188,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Assume:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "50 million",
+          "strong": true
+         },
+         {
+          "text": " daily users of the feature."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "About "
+         },
+         {
+          "text": "8 %",
+          "strong": true
+         },
+         {
+          "text": " of them are using it at the same time at peak: "
+         },
+         {
+          "text": "4 million",
+          "strong": true
+         },
+         {
+          "text": " concurrent users."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each active user's app reports its location every "
+         },
+         {
+          "text": "20 seconds",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each user has about "
+         },
+         {
+          "text": "150 friends",
+          "strong": true
+         },
+         {
+          "text": ", of whom roughly "
+         },
+         {
+          "text": "12",
+          "strong": true
+         },
+         {
+          "text": " are online with the feature on at any moment."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Then:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location updates",
+          "strong": true
+         },
+         {
+          "text": ": 4,000,000 ÷ 20 ≈ "
+         },
+         {
+          "text": "200,000 updates a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fan-out",
+          "strong": true
+         },
+         {
+          "text": ": each update must reach the user's online friends: 200,000 × 12 ≈ "
+         },
+         {
+          "text": "2.4 million pushes a second",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Those numbers set the tone. 200,000 writes a second rules out naive per-update writes to a relational database, and 2.4 million pushes a second needs a carefully scaled delivery layer."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Quantity"
+       }
+      ],
+      [
+       {
+        "text": "Value"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "Concurrent users"
+        }
+       ],
+       [
+        {
+         "text": "~4 million"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Location updates"
+        }
+       ],
+       [
+        {
+         "text": "~200,000 a second"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Pushes to friends"
+        }
+       ],
+       [
+        {
+         "text": "~2.4 million a second"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Radius"
+        }
+       ],
+       [
+        {
+         "text": "8 km"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "Inactive after"
+        }
+       ],
+       [
+        {
+         "text": "10 minutes"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "interview",
+     "title": "Name the real challenge",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Say early that this isn't a search problem but a fan-out problem: hundreds of thousands of location updates a second, each delivered to a handful of friends within seconds. It explains why the design centres on persistent connections and pub/sub, not a spatial index."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-2.why-not-peer-to-peer",
+   "title": "Why not peer to peer?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 198,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "In theory, each phone could open connections to its nearby friends' phones and exchange locations directly. In practice, mobile connections drop constantly, phones sit behind carrier networks that block incoming connections, and keeping many connections open drains the battery. A "
+      },
+      {
+       "text": "shared backend",
+       "strong": true
+      },
+      {
+       "text": " that every phone talks to is far more practical."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The simplest backend would receive each user's update and "
+      },
+      {
+       "text": "forward it to every friend",
+       "strong": true
+      },
+      {
+       "text": ", letting the friend's app compute distances. At our scale, though, that's wasteful (most friends are far away or offline) and the forwarding logic needs to know which friends are online and where they're connected. The next lesson builds a design that does this efficiently."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A user's phone sends its location every 20 seconds to the backend. The backend forwards it to the user's online friends' phones, which show distance and last update time.",
+     "caption": "Every few seconds, each user's location fans out to their online friends.",
+     "nodes": [
+      {
+       "id": "a",
+       "label": "User A's phone",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "sends location / 20 s"
+      },
+      {
+       "id": "be",
+       "label": "Backend",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "b",
+       "label": "Friend B",
+       "kind": "client",
+       "row": 0,
+       "col": 2,
+       "note": "2.1 km, 5 s ago"
+      },
+      {
+       "id": "c",
+       "label": "Friend C",
+       "kind": "client",
+       "row": 2,
+       "col": 2,
+       "note": "6.7 km, 12 s ago"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "be"
+      },
+      {
+       "from": "be",
+       "to": "b"
+      },
+      {
+       "from": "be",
+       "to": "c"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With 4 million concurrent users reporting every 20 seconds and 12 online friends each, estimate the update and push rates, and say what they imply."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "4,000,000 ÷ 20 = 200,000 location updates a second, and each fans out to about 12 friends, so about 2.4 million pushes a second. Writing every update to a traditional database and having clients poll would not keep up; the design needs persistent connections to push updates, an in-memory store for latest locations, and a scalable fan-out mechanism such as pub/sub."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-2.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nearby friends shows opted-in friends within a radius, with distance and freshness, refreshed every few seconds; inactive friends drop off."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Unlike a proximity service, everything moves: the challenge is fan-out of frequent updates, not spatial search."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Non-functional: low latency, reliability with tolerance for occasional lost updates, eventual consistency, privacy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Estimates: concurrent users ÷ update interval gives update rate; multiply by online friends for push rate."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A shared backend beats peer-to-peer on mobile networks."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scope-and-estimates-6-2.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 20,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 2 · Nearby Friends; Step 1 – Understand the Problem and Establish Design Scope; Functional requirements; Non-functional requirements; Back-of-the-envelope estimation"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

@@ -4,13 +4,688 @@
  "track": "part-6",
  "module": "nearby-friends",
  "title": "Friend changes, users with many friends, nearby strangers",
- "summary": "",
+ "summary": "When friendships change, the friend service notifies the user's WebSocket handler, which subscribes to or unsubscribes from the friend's channel. Users with very many friends are bounded by friend limits and spread across the pub/sub cluster. To show nearby strangers, add a channel per geohash cell that users publish to and subscribe to, including neighbouring cells.",
  "core": false,
  "order": 216,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 796,
+ "estMinutes": 5,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scaling-pub-sub-alternatives",
+  "geohash"
+ ],
+ "sections": [
+  {
+   "id": "friend-changes-users-with-many-friends-nearby.overview",
+   "title": "Friend changes, users with many friends, nearby strangers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The core design now handles steady state. This lesson covers three follow-up questions interviewers like to ask."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "friend-changes-users-with-many-friends-nearby.adding-and-removing-friends",
+   "title": "Adding and removing friends",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 167,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Friendships change while users are online. If Ana accepts Bruno's friend request, Ana's WebSocket handler must start receiving Bruno's updates (and Bruno's handler Ana's) without waiting for either to reconnect."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The friend service (or API server) records the new friendship."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "notifies",
+          "strong": true
+         },
+         {
+          "text": " the WebSocket handlers of Ana and Bruno, if they're connected. A common mechanism: the friend service publishes a \"friend added\" event, or calls back to the WebSocket server holding each user's connection (found through a session registry)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ana's handler "
+         },
+         {
+          "text": "subscribes",
+          "strong": true
+         },
+         {
+          "text": " to Bruno's channel; Bruno's handler subscribes to Ana's."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If they're already nearby, each sees the other on the next update."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Removing a friend is the mirror image: "
+      },
+      {
+       "text": "unsubscribe",
+       "strong": true
+      },
+      {
+       "text": " from each other's channels and tell the phones to drop the entry. Blocking or turning off location sharing works the same way: unsubscribe immediately, because privacy changes must take effect at once."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ana unfriends Bruno while both are online. What must happen so Bruno stops seeing Ana's location?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nothing; Bruno will stop seeing her after the next app restart"
+       }
+      ],
+      [
+       {
+        "text": "Bruno's WebSocket handler must be told to unsubscribe from Ana's channel immediately (and vice versa), and Bruno's phone told to remove her"
+       }
+      ],
+      [
+       {
+        "text": "Ana must delete her account"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Privacy-related changes must take effect immediately, not on reconnect."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "friend-changes-users-with-many-friends-nearby.users-with-many-friends",
+   "title": "Users with many friends",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 139,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What about someone with thousands of friends?"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Bound it.",
+          "strong": true
+         },
+         {
+          "text": " Most social products limit friends (for example to 5,000). Followers without a mutual friendship don't get location sharing at all."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Fan-out spreads naturally.",
+          "strong": true
+         },
+         {
+          "text": " A user with 5,000 friends has one channel, but up to 5,000 subscribing handlers spread across many WebSocket servers. Publishing one update costs that pub/sub server 5,000 deliveries, which is noticeable but fine, because channels are spread across the cluster and such users are rare."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Initialisation is heavier.",
+          "strong": true
+         },
+         {
+          "text": " Subscribing to 5,000 channels and batch-reading 5,000 cached locations on connect is expensive. Paging the friend list and reading only active friends' locations helps."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hot spots.",
+          "strong": true
+         },
+         {
+          "text": " If one celebrity's channel overloads its pub/sub server, that server can be given more capacity, or the celebrity's subscribers can be split across replicated channels."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "friend-changes-users-with-many-friends-nearby.nearby-strangers",
+   "title": "Nearby strangers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 202,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A product team asks: \"Can we show people nearby who are "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " friends and have opted in, for meetups?\" Friend channels can't help, since strangers don't share a channel. Use "
+      },
+      {
+       "text": "location",
+       "strong": true
+      },
+      {
+       "text": " as the channel instead."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Divide the map into "
+         },
+         {
+          "text": "geohash cells",
+          "strong": true
+         },
+         {
+          "text": " (Lesson 6.1.3), with a length matching the radius (length 5, about 5 km, for an 8 km radius)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Create a pub/sub "
+         },
+         {
+          "text": "channel per geohash cell",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An opted-in user's handler "
+         },
+         {
+          "text": "publishes",
+          "strong": true
+         },
+         {
+          "text": " their updates to the channel of their current cell."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "subscribes",
+          "strong": true
+         },
+         {
+          "text": " to the channel of their cell "
+         },
+         {
+          "text": "and its eight neighbours",
+          "strong": true
+         },
+         {
+          "text": ", so people just across a cell border are seen."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Handlers receiving updates compute distances and push strangers within the radius."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When a user moves to a new cell, the handler moves its subscriptions accordingly."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "The map is divided into geohash cells, each with a pub/sub channel. A user publishes to their own cell's channel and subscribes to their cell and its eight neighbours, receiving updates from opted-in strangers nearby.",
+     "caption": "Location channels: publish to your cell, subscribe to your cell and neighbours.\n",
+     "nodes": [
+      {
+       "id": "u",
+       "label": "User",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "in cell eycs2"
+      },
+      {
+       "id": "own",
+       "label": "Channel eycs2",
+       "kind": "queue",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "nb",
+       "label": "8 neighbour channels",
+       "kind": "queue",
+       "row": 0,
+       "col": 1
+      },
+      {
+       "id": "s",
+       "label": "Opted-in strangers",
+       "kind": "client",
+       "row": 1,
+       "col": 2,
+       "note": "publish to their cells"
+      }
+     ],
+     "edges": [
+      {
+       "from": "u",
+       "to": "own",
+       "label": "publish + subscribe"
+      },
+      {
+       "from": "u",
+       "to": "nb",
+       "label": "subscribe",
+       "style": "dashed"
+      },
+      {
+       "from": "s",
+       "to": "own",
+       "style": "dashed"
+      },
+      {
+       "from": "s",
+       "to": "nb",
+       "style": "dashed"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Busy cells (a city centre at night) can have huge channels; use a longer geohash there, or sample. And the privacy bar is higher than for friends: opt-in, coarse locations, no history, and strong abuse controls."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Privacy for strangers",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Showing strangers' locations creates real risks of stalking and harassment. Make it explicitly opt-in, show approximate distance rather than exact position, never store or expose history, let users block and report, and turn it off by default."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "friend-changes-users-with-many-friends-nearby.wrapping-up",
+   "title": "Wrapping up",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 182,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The full design for nearby friends:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Phones keep "
+         },
+         {
+          "text": "WebSocket",
+          "strong": true
+         },
+         {
+          "text": " connections to stateful servers; REST APIs handle everything else."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Updates go to a "
+         },
+         {
+          "text": "location cache",
+          "strong": true
+         },
+         {
+          "text": " with TTLs, a "
+         },
+         {
+          "text": "history database",
+          "strong": true
+         },
+         {
+          "text": ", and the user's "
+         },
+         {
+          "text": "pub/sub channel",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Friends' handlers receive updates, "
+         },
+         {
+          "text": "filter by distance",
+          "strong": true
+         },
+         {
+          "text": ", and push to phones."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WebSocket servers scale with draining and gradual deploys; pub/sub scales as a "
+         },
+         {
+          "text": "consistent-hashed cluster",
+          "strong": true
+         },
+         {
+          "text": " that's resized with care."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Friendship changes subscribe and unsubscribe immediately; geohash channels extend the idea to nearby strangers."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Design how to extend nearby friends to show nearby opted-in strangers within 8 km, and name two risks to address."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Create a pub/sub channel per geohash cell (length 5, roughly 5 km). Each opted-in user's handler publishes location updates to their current cell's channel and subscribes to that cell plus its eight neighbours, changing subscriptions when the user moves to a new cell. Receiving handlers compute distances and push strangers within 8 km. Risks: privacy and safety (stalking, harassment), addressed with explicit opt-in, approximate distances, no history, blocking and reporting; and hot cells in dense areas, addressed with longer geohashes or sampling."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "friend-changes-users-with-many-friends-nearby.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Friendship changes trigger immediate subscribe or unsubscribe in the affected users' WebSocket handlers; privacy changes must apply at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Users with many friends are bounded by friend limits; their fan-out spreads across the cluster, though initialisation is heavier."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Nearby strangers use a pub/sub channel per geohash cell: publish to your cell, subscribe to your cell and its neighbours."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stranger discovery needs stricter privacy: opt-in, approximate distances, no history, blocking and reporting."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "friend-changes-users-with-many-friends-nearby.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 6,
+   "words": 17,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 2 · Adding/removing friends; Users with many friends; Nearby random person; Step 4 – Wrap Up"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

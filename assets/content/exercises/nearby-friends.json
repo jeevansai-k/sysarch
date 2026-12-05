@@ -1,0 +1,245 @@
+{
+ "id": "nearby-friends-exercise",
+ "kind": "design",
+ "title": "Design a nearby friends feature",
+ "order": 34,
+ "module": "nearby-friends",
+ "relatedTopics": [
+  "scope-and-estimates-6-2",
+  "design-websockets-location-cache-pub-sub",
+  "scaling-websocket-servers",
+  "scaling-pub-sub-alternatives",
+  "friend-changes-users-with-many-friends-nearby"
+ ],
+ "sourceUrl": "",
+ "problem": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Design a feature for a social app that shows each opted-in user which friends are within 8 km, with distance and last-update time, refreshed every few seconds. Assume 50 million daily users of the feature, about 4 million online at peak, location reports every 20 seconds, and about 150 friends per user."
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "nearby-friends-exercise.step-1",
+   "title": "Scope and estimates",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clarify requirements and estimate the load."
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nearby list with distance and freshness, inactive after 10 min, history kept; low latency, loss tolerated, eventual consistency, privacy. 4M ÷ 20 s = "
+      },
+      {
+       "text": "200k updates/s",
+       "strong": true
+      },
+      {
+       "text": "; ~12 online friends → "
+      },
+      {
+       "text": "2.4M pushes/s",
+       "strong": true
+      },
+      {
+       "text": ". It's a fan-out problem."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nearby-friends-exercise.step-2",
+   "title": "High-level design",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "What components handle live locations, and how does an update flow?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "WebSocket servers",
+       "strong": true
+      },
+      {
+       "text": " (stateful) for live traffic; "
+      },
+      {
+       "text": "API servers",
+       "strong": true
+      },
+      {
+       "text": " (stateless) for profiles and friends. Update → "
+      },
+      {
+       "text": "history DB",
+       "strong": true
+      },
+      {
+       "text": " (wide-column), "
+      },
+      {
+       "text": "location cache",
+       "strong": true
+      },
+      {
+       "text": " (latest, TTL), "
+      },
+      {
+       "text": "publish to user's channel",
+       "strong": true
+      },
+      {
+       "text": "; subscribers (friends' handlers) compute distance and push if within 8 km."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nearby-friends-exercise.step-3",
+   "title": "WebSocket servers and initialisation",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do WebSocket servers scale, and what happens when a phone connects?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Autoscale, but "
+      },
+      {
+       "text": "drain",
+       "strong": true
+      },
+      {
+       "text": " before removal and deploy gradually; clients reconnect with jitter. Init: store location, load friends, batch-read cached locations, send nearby friends, "
+      },
+      {
+       "text": "subscribe to all friends' channels",
+       "strong": true
+      },
+      {
+       "text": ". Shard user DB and location cache by user ID."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nearby-friends-exercise.step-4",
+   "title": "Pub/sub at scale",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How big is the pub/sub layer and how is it distributed?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Memory ~12 GB of subscriptions; "
+      },
+      {
+       "text": "CPU-bound",
+       "strong": true
+      },
+      {
+       "text": " at ~2.4M deliveries/s → ~24+ servers. "
+      },
+      {
+       "text": "Consistent hashing",
+       "strong": true
+      },
+      {
+       "text": " of channels; ring in a coordination service watched by WebSocket servers. Stateful: over-provision, resize at quiet times, replace failed nodes and resubscribe. Alternative: actor runtimes such as Erlang/Elixir."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nearby-friends-exercise.step-5",
+   "title": "Follow-ups",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How do you handle friendship changes, users with many friends, and nearby strangers?"
+      }
+     ]
+    }
+   ],
+   "model": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Friend service notifies handlers → "
+      },
+      {
+       "text": "subscribe/unsubscribe immediately",
+       "strong": true
+      },
+      {
+       "text": ". Friend limits; fan-out spreads across the cluster; lighter init. Strangers: "
+      },
+      {
+       "text": "channel per geohash cell",
+       "strong": true
+      },
+      {
+       "text": ", publish to own cell, subscribe to own and 8 neighbours; strict opt-in privacy."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rubric": [
+  "Recognises the problem as high-rate fan-out and estimates update and push rates",
+  "Uses persistent WebSocket connections and a pub/sub channel per user",
+  "Filters by distance on the receiving side",
+  "Stores latest locations in a TTL cache and history in a write-optimised store",
+  "Scales stateful WebSocket servers safely with draining and initialisation",
+  "Sizes pub/sub by CPU and distributes it with consistent hashing",
+  "Handles friendship changes immediately and bounds heavy users",
+  "Extends to nearby strangers with geohash channels and privacy safeguards"
+ ]
+}

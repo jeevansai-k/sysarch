@@ -3182,9 +3182,58 @@
    "title": "Nearby friends",
    "refs": "SDI-2 ch. 2, pp. 35–58",
    "order": 34,
-   "exercise": false,
-   "quizSize": 0,
-   "summary": [],
+   "exercise": true,
+   "quizSize": 10,
+   "summary": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scope:",
+       "strong": true
+      },
+      {
+       "text": " opted-in users see friends within 8 km with distance and freshness, refreshed every few seconds; inactive friends drop off; history stored. Low latency, occasional loss acceptable, eventual consistency, privacy. 4M concurrent users every 20 s ≈ 200k updates/s; ×12 online friends ≈ 2.4M pushes/s. A fan-out problem, not a search problem."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Design:",
+       "strong": true
+      },
+      {
+       "text": " stateful WebSocket servers for live traffic, stateless API servers for the rest. Each update → history DB (wide-column), location cache (latest, TTL 10 min, no durability needed) and the user's pub/sub channel; friends' handlers filter by distance and push."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Scaling:",
+       "strong": true
+      },
+      {
+       "text": " drain WebSocket servers and deploy gradually; initialisation stores location, loads friends, reads their cached locations, sends nearby ones, subscribes to all friends' channels. Pub/sub is CPU-bound: a consistent-hashed cluster with the ring in a coordination service, resized rarely. Actor runtimes are an alternative."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Extensions:",
+       "strong": true
+      },
+      {
+       "text": " subscribe or unsubscribe immediately on friendship changes; friend limits for heavy users; geohash channels for nearby strangers, with strict privacy."
+      }
+     ]
+    }
+   ],
    "lessons": [
     "scope-and-estimates-6-2",
     "design-websockets-location-cache-pub-sub",

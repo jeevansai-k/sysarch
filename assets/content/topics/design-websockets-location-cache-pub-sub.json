@@ -4,13 +4,917 @@
  "track": "part-6",
  "module": "nearby-friends",
  "title": "Design: WebSockets, location cache, pub/sub",
- "summary": "",
+ "summary": "Phones hold WebSocket connections to stateful servers; stateless API servers handle everything else. Each update goes to a location cache with a time-to-live, a history database and the user's pub/sub channel, from which friends' WebSocket handlers receive it, compute the distance and push it if the friend is within range.",
  "core": true,
  "order": 213,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 982,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scope-and-estimates-6-2",
+  "polling-long-polling-websockets"
+ ],
+ "sections": [
+  {
+   "id": "design-websockets-location-cache-pub-sub.overview",
+   "title": "Design: WebSockets, location cache, pub/sub",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 31,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Lesson 6.2.1 set the challenge: about 200,000 location updates a second, each fanned out to a handful of online friends within seconds. This lesson builds the high-level design."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-websockets-location-cache-pub-sub.the-components",
+   "title": "The components",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 118,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Load balancer",
+          "strong": true
+         },
+         {
+          "text": ": spreads traffic over API servers and WebSocket servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "RESTful API servers",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "stateless",
+          "strong": true
+         },
+         {
+          "text": " servers for ordinary request/response work: user profiles, friend lists, settings, authentication. Scaled by adding servers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WebSocket servers",
+          "strong": true
+         },
+         {
+          "text": ": "
+         },
+         {
+          "text": "stateful",
+          "strong": true
+         },
+         {
+          "text": " servers that hold a persistent, two-way connection to each active phone (Lesson 4.6.2). Phones send location updates over it, and the server pushes friends' updates back down it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location cache",
+          "strong": true
+         },
+         {
+          "text": ": an in-memory key-value store (such as Redis) holding each active user's "
+         },
+         {
+          "text": "latest",
+          "strong": true
+         },
+         {
+          "text": " location."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location history database",
+          "strong": true
+         },
+         {
+          "text": ": stores every update for later analysis."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "User database",
+          "strong": true
+         },
+         {
+          "text": ": users, profiles and friendships."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pub/sub servers",
+          "strong": true
+         },
+         {
+          "text": ": a message bus where each user has a "
+         },
+         {
+          "text": "channel",
+          "strong": true
+         },
+         {
+          "text": ". Publishing to a channel delivers the message to every "
+         },
+         {
+          "text": "subscriber",
+          "strong": true
+         },
+         {
+          "text": " of that channel."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "Phones connect through a load balancer to stateful WebSocket servers for location traffic and to stateless API servers for profile and friend requests. WebSocket servers write locations to a location cache and a history database, and publish to and subscribe from pub/sub channels. API servers use the user database.",
+     "caption": "WebSockets for live locations; REST for everything else.",
+     "nodes": [
+      {
+       "id": "ph",
+       "label": "Phones",
+       "kind": "client",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "lb",
+       "label": "Load balancer",
+       "kind": "lb",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "ws",
+       "label": "WebSocket servers",
+       "kind": "service",
+       "row": 0,
+       "col": 2,
+       "note": "stateful"
+      },
+      {
+       "id": "api",
+       "label": "API servers",
+       "kind": "service",
+       "row": 2,
+       "col": 2,
+       "note": "stateless"
+      },
+      {
+       "id": "lc",
+       "label": "Location cache",
+       "kind": "cache",
+       "row": 0,
+       "col": 3,
+       "note": "latest, with TTL"
+      },
+      {
+       "id": "hist",
+       "label": "Location history DB",
+       "kind": "db",
+       "row": 0,
+       "col": 4
+      },
+      {
+       "id": "ps",
+       "label": "Pub/sub servers",
+       "kind": "queue",
+       "row": 1,
+       "col": 3,
+       "note": "channel per user"
+      },
+      {
+       "id": "udb",
+       "label": "User DB",
+       "kind": "db",
+       "row": 2,
+       "col": 3
+      }
+     ],
+     "edges": [
+      {
+       "from": "ph",
+       "to": "lb"
+      },
+      {
+       "from": "lb",
+       "to": "ws"
+      },
+      {
+       "from": "lb",
+       "to": "api"
+      },
+      {
+       "from": "ws",
+       "to": "lc"
+      },
+      {
+       "from": "ws",
+       "to": "hist"
+      },
+      {
+       "from": "ws",
+       "to": "ps",
+       "dir": "both"
+      },
+      {
+       "from": "api",
+       "to": "udb"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-websockets-location-cache-pub-sub.pubsub-as-the-fan-out-engine",
+   "title": "Pub/sub as the fan-out engine",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 91,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A pub/sub server keeps, for each channel, a list of subscribers. Channels are "
+      },
+      {
+       "text": "cheap",
+       "strong": true
+      },
+      {
+       "text": ": creating one for every user costs a little memory, and channels with no subscribers cost almost nothing. When a WebSocket server handles a user's connection, it "
+      },
+      {
+       "text": "subscribes to the channel of each of that user's friends",
+       "strong": true
+      },
+      {
+       "text": ". When a friend's location is published, the subscriber's handler receives it."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "This decouples senders from receivers: the WebSocket server that receives Ana's update doesn't need to know which servers her friends are connected to. It just publishes to Ana's channel."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-websockets-location-cache-pub-sub.a-periodic-location-update-step-by-step",
+   "title": "A periodic location update, step by step",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 202,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ana's phone sends a location update; Bruno and Chen are her online friends; Dev is a friend who is online but 30 km away."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ana's phone sends "
+         },
+         {
+          "text": "{lat, lng, timestamp}",
+          "code": true
+         },
+         {
+          "text": " over its WebSocket connection."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The WebSocket server writes it to the "
+         },
+         {
+          "text": "location history database",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It updates Ana's entry in the "
+         },
+         {
+          "text": "location cache",
+          "strong": true
+         },
+         {
+          "text": " (resetting its expiry), and keeps it in memory for distance calculations on Ana's connection."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "publishes",
+          "strong": true
+         },
+         {
+          "text": " the update to "
+         },
+         {
+          "text": "Ana's channel",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The pub/sub server delivers it to every subscriber of Ana's channel: the connection handlers for Bruno, Chen and Dev, wherever they're connected."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each handler computes the "
+         },
+         {
+          "text": "distance",
+          "strong": true
+         },
+         {
+          "text": " between Ana's new location and its own user's latest location."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "If the distance is within the radius (8 km), the handler pushes "
+         },
+         {
+          "text": "{friend: Ana, lat, lng, timestamp}",
+          "code": true
+         },
+         {
+          "text": " down its user's WebSocket. Bruno and Chen get the update; "
+         },
+         {
+          "text": "Dev's handler drops it",
+          "strong": true
+         },
+         {
+          "text": ", because Ana is 30 km away."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Doing the distance check on the "
+      },
+      {
+       "text": "receiving",
+       "strong": true
+      },
+      {
+       "text": " side means each user only gets updates that matter to them, and phones aren't flooded with far-away friends' movements."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Where is the \"is this friend within 8 km?\" check done, and why?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "On Ana's phone, before sending"
+       }
+      ],
+      [
+       {
+        "text": "In each subscriber's connection handler on the WebSocket server, using its own user's latest location, so only relevant updates are pushed to phones"
+       }
+      ],
+      [
+       {
+        "text": "In the location history database"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "The receiving side knows its own user's location; filtering there saves phone bandwidth and battery."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-websockets-location-cache-pub-sub.websocket-messages",
+   "title": "WebSocket messages",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 75,
+   "blocks": [
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Direction"
+       }
+      ],
+      [
+       {
+        "text": "Message"
+       }
+      ],
+      [
+       {
+        "text": "Purpose"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "phone → server"
+        }
+       ],
+       [
+        {
+         "text": "location_update {lat, lng, ts}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "report position every 20 s"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "server → phone"
+        }
+       ],
+       [
+        {
+         "text": "friend_location {friend_id, lat, lng, ts}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "a nearby friend moved"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "phone → server"
+        }
+       ],
+       [
+        {
+         "text": "init {lat, lng}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "on connect: set up subscriptions (Lesson 6.2.3)"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "server → phone"
+        }
+       ],
+       [
+        {
+         "text": "friend_list {…}",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "initial nearby friends after init"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "server internal"
+        }
+       ],
+       [
+        {
+         "text": "subscribe(friend_id)",
+         "code": true
+        },
+        {
+         "text": " / "
+        },
+        {
+         "text": "unsubscribe(friend_id)",
+         "code": true
+        }
+       ],
+       [
+        {
+         "text": "when friendships change (Lesson 6.2.5)"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Profile and friend management stay on the REST API."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-websockets-location-cache-pub-sub.data-model",
+   "title": "Data model",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 105,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Location cache",
+       "strong": true
+      },
+      {
+       "text": ": key "
+      },
+      {
+       "text": "user_id",
+       "code": true
+      },
+      {
+       "text": ", value "
+      },
+      {
+       "text": "{latitude, longitude, timestamp}",
+       "code": true
+      },
+      {
+       "text": ", with a "
+      },
+      {
+       "text": "time-to-live",
+       "strong": true
+      },
+      {
+       "text": " (TTL) of 10 minutes. Each update resets the TTL; if a user stops updating, their entry expires and they vanish from friends' lists, which neatly implements the \"inactive\" rule. With 4 million active users at about 50 bytes each, it's around "
+      },
+      {
+       "text": "200 MB",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Location history",
+       "strong": true
+      },
+      {
+       "text": ": rows of "
+      },
+      {
+       "text": "(user_id, timestamp, latitude, longitude)",
+       "code": true
+      },
+      {
+       "text": ". The workload is "
+      },
+      {
+       "text": "heavy writes",
+       "strong": true
+      },
+      {
+       "text": " (200,000 a second), rarely read, append-only: a wide-column store such as Cassandra, partitioned by "
+      },
+      {
+       "text": "user_id",
+       "code": true
+      },
+      {
+       "text": ", fits well (Module 3.2). Apply retention and privacy rules: delete after a set period and on account deletion."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-websockets-location-cache-pub-sub.why-not-keep-current-locations-in-a-database",
+   "title": "Why not keep current locations in a database?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 224,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The current-location store only ever needs the "
+      },
+      {
+       "text": "latest",
+       "strong": true
+      },
+      {
+       "text": " value per user; history lives elsewhere. It needs very high write throughput, millisecond reads, and expiry. It does "
+      },
+      {
+       "text": "not",
+       "strong": true
+      },
+      {
+       "text": " need durability: if the cache restarts empty, every active phone sends a fresh location within 20 seconds and the cache refills itself. An in-memory cache with TTLs is the right tool; a durable database would pay for guarantees nobody needs."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Cache vs database for current locations",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "An in-memory cache gives very high write rates, fast reads and built-in expiry, and losing it only causes a brief gap until phones report again. A database adds durability that isn't needed and costs far more per write. Keep durable storage for the history, where it matters."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Walk through what happens when Ana's phone sends a location update and her friends Bruno (2 km away) and Dev (30 km away) are online."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Ana's WebSocket server writes the update to the location history database, refreshes her entry and TTL in the location cache, and publishes it to Ana's pub/sub channel. The pub/sub server delivers it to subscribers of that channel, including the connection handlers for Bruno and Dev. Each handler computes the distance between Ana's new location and its own user's latest location: Bruno's handler finds 2 km (within 8 km) and pushes the update to Bruno's phone; Dev's handler finds 30 km and drops it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-websockets-location-cache-pub-sub.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 90,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Stateful WebSocket servers carry live location traffic; stateless API servers handle profiles and friendships."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each user has a pub/sub channel; a user's connection handler subscribes to all their friends' channels."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "An update goes to the history DB, the location cache and the user's channel; subscribers compute distance and push only nearby friends."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The location cache holds only the latest location with a TTL, which also removes inactive users; it needs no durability."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location history is a write-heavy, append-only workload suited to a wide-column store, with retention and privacy rules."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "design-websockets-location-cache-pub-sub.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 46,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 2 · Step 2 – Propose High-level Design and Get Buy-in; High-level design; Proposed design; Load balancer; RESTful API servers; Redis Pub/Sub server; Periodic location update; API design; Data model; Location cache; Location history database; Why don't we use a database to store location data?"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

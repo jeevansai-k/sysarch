@@ -4,13 +4,686 @@
  "track": "part-6",
  "module": "nearby-friends",
  "title": "Scaling WebSocket servers",
- "summary": "",
+ "summary": "WebSocket servers hold live connections, so they scale by adding servers but must drain connections gracefully before removal. When a phone connects, its handler records the location, loads the friend list, reads friends' latest locations from the cache, sends the nearby ones and subscribes to every friend's channel. The user database is sharded by user ID.",
  "core": false,
  "order": 214,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 803,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "design-websockets-location-cache-pub-sub"
+ ],
+ "sections": [
+  {
+   "id": "scaling-websocket-servers.overview",
+   "title": "Scaling WebSocket servers",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 26,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The design in Lesson 6.2.2 works on one machine of each kind. Now we scale it, starting with the components that face the phones."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-websocket-servers.api-servers",
+   "title": "API servers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 21,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Stateless, so scaling is easy: add servers behind the load balancer, and autoscale on CPU or request rate. Nothing new here."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-websocket-servers.websocket-servers",
+   "title": "WebSocket servers",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 231,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "WebSocket servers are "
+      },
+      {
+       "text": "stateful",
+       "strong": true
+      },
+      {
+       "text": ": each holds thousands of open connections and per-connection state (the user's latest location, the friends it subscribed to). They can still scale horizontally, and "
+      },
+      {
+       "text": "autoscaling",
+       "strong": true
+      },
+      {
+       "text": " on connection count or CPU works well, but "
+      },
+      {
+       "text": "removing",
+       "strong": true
+      },
+      {
+       "text": " a server needs care:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Mark the server as "
+         },
+         {
+          "text": "draining",
+          "strong": true
+         },
+         {
+          "text": " at the load balancer, so it receives no new connections."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Wait while existing connections end naturally (users close the app), or ask clients to reconnect gradually."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Once its connections are gone (or after a deadline), shut it down."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Clients reconnect to other servers, which set up the user again through the "
+      },
+      {
+       "text": "initialisation",
+       "strong": true
+      },
+      {
+       "text": " flow below. Draining also matters during "
+      },
+      {
+       "text": "deployments",
+       "strong": true
+      },
+      {
+       "text": ": a release must not drop every connection at once, or millions of phones reconnect together and overload the fleet (a "
+      },
+      {
+       "text": "thundering herd",
+       "strong": true
+      },
+      {
+       "text": "). Roll out gradually, and have clients reconnect with randomised back-off."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "How many WebSocket servers? It depends on hardware and how much work each update triggers, but a modern server can hold on the order of "
+      },
+      {
+       "text": "100,000",
+       "strong": true
+      },
+      {
+       "text": " idle connections. With 4 million concurrent users, that's at least "
+      },
+      {
+       "text": "40",
+       "strong": true
+      },
+      {
+       "text": " servers just for connections, plus headroom for the work of handling 200,000 updates and 2.4 million pushes a second. The real number comes from load testing."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "What should happen before a WebSocket server is removed from the fleet?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Nothing; just shut it down"
+       }
+      ],
+      [
+       {
+        "text": "It should stop accepting new connections and drain existing ones gradually, so clients reconnect elsewhere without a sudden reconnect storm"
+       }
+      ],
+      [
+       {
+        "text": "It should forward its connections to a database"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Abrupt removal drops many connections at once and can cause a thundering herd of reconnections."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-websocket-servers.client-initialisation",
+   "title": "Client initialisation",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 178,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a phone opens the app and connects (or reconnects after a server change), its WebSocket handler sets everything up:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The phone sends "
+         },
+         {
+          "text": "init",
+          "code": true
+         },
+         {
+          "text": " with its current location."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The handler "
+         },
+         {
+          "text": "stores",
+          "strong": true
+         },
+         {
+          "text": " the location in its own memory (for distance checks) and in the "
+         },
+         {
+          "text": "location cache",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It loads the user's "
+         },
+         {
+          "text": "friend list",
+          "strong": true
+         },
+         {
+          "text": " from the user database (through the API servers or a friendship service)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It reads "
+         },
+         {
+          "text": "all those friends' latest locations",
+          "strong": true
+         },
+         {
+          "text": " from the location cache in a batch. Friends without an entry are inactive (their TTL expired), so they're skipped."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "For each active friend, it computes the "
+         },
+         {
+          "text": "distance",
+          "strong": true
+         },
+         {
+          "text": " and sends the phone the list of friends within the radius."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "It "
+         },
+         {
+          "text": "subscribes",
+          "strong": true
+         },
+         {
+          "text": " to every friend's pub/sub channel, "
+         },
+         {
+          "text": "active or not",
+          "strong": true
+         },
+         {
+          "text": ". Inactive friends' channels are silent until those friends come online, at which point updates start flowing without any further setup."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "From then on, it handles periodic updates as in Lesson 6.2.2."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Subscribing to inactive friends' channels costs a little pub/sub memory, but it makes friends coming online seamless and avoids complex \"who just came online?\" signalling."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "On connect, the phone sends init with its location. The WebSocket handler stores it in the location cache, loads the friend list from the user database, batch-reads friends' latest locations from the cache, sends the nearby ones to the phone, and subscribes to every friend's pub/sub channel.",
+     "caption": "Initialisation: store, load friends, fetch their locations, send nearby, subscribe.\n",
+     "nodes": [
+      {
+       "id": "ph",
+       "label": "Phone",
+       "kind": "client",
+       "row": 1,
+       "col": 0,
+       "note": "init {lat, lng}"
+      },
+      {
+       "id": "ws",
+       "label": "WebSocket handler",
+       "kind": "service",
+       "row": 1,
+       "col": 1
+      },
+      {
+       "id": "lc",
+       "label": "Location cache",
+       "kind": "cache",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "udb",
+       "label": "User DB",
+       "kind": "db",
+       "row": 1,
+       "col": 2,
+       "note": "friend list"
+      },
+      {
+       "id": "ps",
+       "label": "Pub/sub",
+       "kind": "queue",
+       "row": 2,
+       "col": 2,
+       "note": "subscribe to each friend"
+      }
+     ],
+     "edges": [
+      {
+       "from": "ph",
+       "to": "ws"
+      },
+      {
+       "from": "ws",
+       "to": "lc",
+       "label": "write own, read friends'",
+       "dir": "both"
+      },
+      {
+       "from": "ws",
+       "to": "udb",
+       "label": "load friends"
+      },
+      {
+       "from": "ws",
+       "to": "ps"
+      },
+      {
+       "from": "ws",
+       "to": "ph",
+       "label": "nearby friends",
+       "style": "dashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-websocket-servers.scaling-the-user-database",
+   "title": "Scaling the user database",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 86,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The user database holds profiles and friendships: billions of rows, read on every initialisation. Two common choices:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A relational database "
+         },
+         {
+          "text": "sharded by user ID",
+          "strong": true
+         },
+         {
+          "text": " (Module 3.2), so a user's profile and friend list live on one shard."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A "
+         },
+         {
+          "text": "graph database",
+          "strong": true
+         },
+         {
+          "text": " if the product needs complex relationship queries; for \"list my friends\", a sharded key-value or relational store is enough."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "At very large companies, friendships are usually owned by a dedicated "
+      },
+      {
+       "text": "friend service",
+       "strong": true
+      },
+      {
+       "text": " with its own API and storage, and the nearby-friends system just calls it."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-websocket-servers.scaling-the-location-cache",
+   "title": "Scaling the location cache",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 177,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "200,000 writes a second is a lot for one Redis server, though the data is only about 200 MB. The cache can be "
+      },
+      {
+       "text": "sharded by user ID",
+       "strong": true
+      },
+      {
+       "text": " across several nodes; each user's entry is independent, so this is straightforward. Replicate each shard for availability; since the data refreshes every 20 seconds, losing a shard costs only a brief gap."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "pitfall",
+     "title": "Reconnect storms",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "If a WebSocket server crashes, all its users reconnect at once and each runs initialisation, reading a friend list and up to hundreds of cached locations. Add jittered back-off in clients, rate-limit initialisation per server, and size the location cache and user DB for bursts, not just steady state."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why does a WebSocket handler subscribe to the channels of friends who are currently inactive?"
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "When an inactive friend comes back online, their phone starts publishing location updates to their channel. Because the handler is already subscribed, those updates reach it immediately with no extra signalling about who just came online. Subscriptions to silent channels cost little memory, so this keeps the design simple at a small cost."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-websocket-servers.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 72,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "API servers are stateless and scale freely; WebSocket servers are stateful and scale horizontally, but must drain connections before removal and deploy gradually."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Clients should reconnect with randomised back-off to avoid thundering herds."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Initialisation: store the location, load friends, batch-read their cached locations, send nearby friends, subscribe to all friends' channels."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Subscribing to inactive friends' channels makes friends coming online seamless."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Shard the user database and the location cache by user ID."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-websocket-servers.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 12,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 2 · Step 3 – Design Deep Dive; Client initialization; User database"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

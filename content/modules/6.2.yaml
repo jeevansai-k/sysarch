@@ -1,0 +1,98 @@
+summary: |
+  **Scope:** opted-in users see friends within 8 km with distance and freshness, refreshed every few seconds; inactive friends drop off; history stored. Low latency, occasional loss acceptable, eventual consistency, privacy. 4M concurrent users every 20 s ≈ 200k updates/s; ×12 online friends ≈ 2.4M pushes/s. A fan-out problem, not a search problem.
+
+  **Design:** stateful WebSocket servers for live traffic, stateless API servers for the rest. Each update → history DB (wide-column), location cache (latest, TTL 10 min, no durability needed) and the user's pub/sub channel; friends' handlers filter by distance and push.
+
+  **Scaling:** drain WebSocket servers and deploy gradually; initialisation stores location, loads friends, reads their cached locations, sends nearby ones, subscribes to all friends' channels. Pub/sub is CPU-bound: a consistent-hashed cluster with the ring in a coordination service, resized rarely. Actor runtimes are an alternative.
+
+  **Extensions:** subscribe or unsubscribe immediately on friendship changes; friend limits for heavy users; geohash channels for nearby strangers, with strict privacy.
+quiz:
+  - q: What makes nearby friends harder than a proximity service?
+    options: [More businesses, Every user's location changes constantly and must reach friends within seconds, It needs a quadtree, It has no users]
+    answer: 1
+    why: It's a high-rate fan-out problem.
+    lesson: 6.2.1
+  - q: Why can a lost location update be tolerated?
+    options: [Nobody uses the data, A newer update arrives within seconds, The database retries it, Phones store it]
+    answer: 1
+    why: Each update is quickly superseded.
+    lesson: 6.2.1
+  - q: Where is the within-radius check applied?
+    options: [On the sender's phone, In each receiving friend's connection handler, In the history database, In the load balancer]
+    answer: 1
+    why: The receiver knows its own user's location and avoids pushing irrelevant updates.
+    lesson: 6.2.2
+  - q: Why does the location cache use a time-to-live?
+    options: [To save CPU, So users who stop updating expire and disappear from friends' lists, To encrypt data, To store history]
+    answer: 1
+    why: Expiry implements the inactivity rule.
+    lesson: 6.2.2
+  - q: What should happen before removing a WebSocket server?
+    options: [Shut it down at once, Drain its connections gradually, Copy it to the database, Restart all clients]
+    answer: 1
+    why: Abrupt removal causes reconnect storms.
+    lesson: 6.2.3
+  - q: Why subscribe to inactive friends' channels during initialisation?
+    options: [It's required by WebSockets, Their updates arrive automatically when they come online, To delete them, It saves memory]
+    answer: 1
+    why: No extra signalling is needed.
+    lesson: 6.2.3
+  - q: Which resource determines the pub/sub cluster size?
+    options: [Memory, CPU for message delivery, Disk, Network latency only]
+    answer: 1
+    why: Millions of deliveries a second need many servers.
+    lesson: 6.2.4
+  - q: Why should the pub/sub cluster be resized rarely?
+    options: [It's stateless, Moving channels forces subscribers to resubscribe in bursts, Hashing is slow, Servers are cheap]
+    answer: 1
+    why: The cluster holds subscriber state.
+    lesson: 6.2.4
+  - q: How can nearby strangers be shown?
+    options: [Friend channels, A pub/sub channel per geohash cell, Polling the history database, A global channel]
+    answer: 1
+    why: Location, not friendship, groups the users.
+    lesson: 6.2.5
+  - q: What must happen when a friendship is removed?
+    options: [Wait for reconnect, Unsubscribe both users from each other's channels immediately, Delete both accounts, Nothing]
+    answer: 1
+    why: Privacy changes must apply at once.
+    lesson: 6.2.5
+exercise:
+  title: Design a nearby friends feature
+  problem: |
+    Design a feature for a social app that shows each opted-in user which friends are within 8 km, with distance and last-update time, refreshed every few seconds. Assume 50 million daily users of the feature, about 4 million online at peak, location reports every 20 seconds, and about 150 friends per user.
+  steps:
+    - title: Scope and estimates
+      prompt: |
+        Clarify requirements and estimate the load.
+      model: |
+        Nearby list with distance and freshness, inactive after 10 min, history kept; low latency, loss tolerated, eventual consistency, privacy. 4M ÷ 20 s = **200k updates/s**; ~12 online friends → **2.4M pushes/s**. It's a fan-out problem.
+    - title: High-level design
+      prompt: |
+        What components handle live locations, and how does an update flow?
+      model: |
+        **WebSocket servers** (stateful) for live traffic; **API servers** (stateless) for profiles and friends. Update → **history DB** (wide-column), **location cache** (latest, TTL), **publish to user's channel**; subscribers (friends' handlers) compute distance and push if within 8 km.
+    - title: WebSocket servers and initialisation
+      prompt: |
+        How do WebSocket servers scale, and what happens when a phone connects?
+      model: |
+        Autoscale, but **drain** before removal and deploy gradually; clients reconnect with jitter. Init: store location, load friends, batch-read cached locations, send nearby friends, **subscribe to all friends' channels**. Shard user DB and location cache by user ID.
+    - title: Pub/sub at scale
+      prompt: |
+        How big is the pub/sub layer and how is it distributed?
+      model: |
+        Memory ~12 GB of subscriptions; **CPU-bound** at ~2.4M deliveries/s → ~24+ servers. **Consistent hashing** of channels; ring in a coordination service watched by WebSocket servers. Stateful: over-provision, resize at quiet times, replace failed nodes and resubscribe. Alternative: actor runtimes such as Erlang/Elixir.
+    - title: Follow-ups
+      prompt: |
+        How do you handle friendship changes, users with many friends, and nearby strangers?
+      model: |
+        Friend service notifies handlers → **subscribe/unsubscribe immediately**. Friend limits; fan-out spreads across the cluster; lighter init. Strangers: **channel per geohash cell**, publish to own cell, subscribe to own and 8 neighbours; strict opt-in privacy.
+  rubric:
+    - Recognises the problem as high-rate fan-out and estimates update and push rates
+    - Uses persistent WebSocket connections and a pub/sub channel per user
+    - Filters by distance on the receiving side
+    - Stores latest locations in a TTL cache and history in a write-optimised store
+    - Scales stateful WebSocket servers safely with draining and initialisation
+    - Sizes pub/sub by CPU and distributes it with consistent hashing
+    - Handles friendship changes immediately and bounds heavy users
+    - Extends to nearby strangers with geohash channels and privacy safeguards

@@ -4,13 +4,800 @@
  "track": "part-6",
  "module": "nearby-friends",
  "title": "Scaling pub/sub; alternatives",
- "summary": "",
+ "summary": "Pub/sub memory is modest, but pushing millions of messages a second needs a cluster. Distribute channels over pub/sub servers with consistent hashing, keep the ring in a coordination service, and treat the cluster as stateful, so resize rarely, over-provision, and replace failed nodes. Actor-based runtimes such as Erlang's are a viable alternative.",
  "core": false,
  "order": 215,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 888,
+ "estMinutes": 6,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "scaling-websocket-servers",
+  "the-rehashing-problem-and-the-hash-ring"
+ ],
+ "sections": [
+  {
+   "id": "scaling-pub-sub-alternatives.overview",
+   "title": "Scaling pub/sub; alternatives",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 33,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "The pub/sub layer carries every location update to every interested friend. It's the busiest component in the design. How many servers does it need, and how should channels be spread across them?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-pub-sub-alternatives.memory",
+   "title": "Memory",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 78,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each subscription is a small entry (a pointer to the subscriber, in a list per channel). Estimate generously at "
+      },
+      {
+       "text": "20 bytes",
+       "strong": true
+      },
+      {
+       "text": " per subscription."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "With 4 million users online, each subscribed to about 150 friends' channels (active or not, Lesson 6.2.3): 4,000,000 × 150 = "
+      },
+      {
+       "text": "600 million subscriptions",
+       "strong": true
+      },
+      {
+       "text": " × 20 B ≈ "
+      },
+      {
+       "text": "12 GB",
+       "strong": true
+      },
+      {
+       "text": ". Add the channels themselves and overhead, and it's a few tens of gigabytes: "
+      },
+      {
+       "text": "one or two",
+       "strong": true
+      },
+      {
+       "text": " large servers' worth of memory."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Memory isn't the bottleneck."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-pub-sub-alternatives.cpu",
+   "title": "CPU",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 94,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Each update published to a channel must be delivered to all its subscribers. From Lesson 6.2.1: about "
+      },
+      {
+       "text": "2.4 million pushes a second",
+       "strong": true
+      },
+      {
+       "text": ". Suppose load tests show one pub/sub server can deliver about "
+      },
+      {
+       "text": "100,000",
+       "strong": true
+      },
+      {
+       "text": " messages a second. Then we need about "
+      },
+      {
+       "text": "24",
+       "strong": true
+      },
+      {
+       "text": " servers for the steady peak, more with headroom."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "CPU (message delivery) is the bottleneck",
+       "strong": true
+      },
+      {
+       "text": ", so pub/sub must be a "
+      },
+      {
+       "text": "distributed cluster",
+       "strong": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "For the pub/sub layer, which resource determines the number of servers?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "Memory for subscriptions"
+       }
+      ],
+      [
+       {
+        "text": "CPU for delivering millions of messages a second to subscribers"
+       }
+      ],
+      [
+       {
+        "text": "Disk space for message history"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Subscriptions fit in a few tens of gigabytes, but delivery work needs many servers."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-pub-sub-alternatives.distributing-channels",
+   "title": "Distributing channels",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 114,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Channels are independent: Ana's channel has nothing to do with Bruno's. So they can be spread across servers by "
+      },
+      {
+       "text": "channel ID",
+       "strong": true
+      },
+      {
+       "text": " (the user ID). The tool for that is "
+      },
+      {
+       "text": "consistent hashing",
+       "strong": true
+      },
+      {
+       "text": " (Module 3.3):"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Put pub/sub servers on a "
+         },
+         {
+          "text": "hash ring",
+          "strong": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A channel lives on the first server clockwise from "
+         },
+         {
+          "text": "hash(user_id)",
+          "code": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Store the ring (the list of active servers) in a "
+         },
+         {
+          "text": "coordination service",
+          "strong": true
+         },
+         {
+          "text": " such as etcd or ZooKeeper (Lesson 3.6.12)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each WebSocket server "
+         },
+         {
+          "text": "caches",
+          "strong": true
+         },
+         {
+          "text": " the ring and "
+         },
+         {
+          "text": "watches",
+          "strong": true
+         },
+         {
+          "text": " for changes."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "To publish Ana's update, a WebSocket server hashes Ana's ID, finds her channel's server on the ring, and publishes there. To subscribe to Ana's channel, it does the same."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "WebSocket servers cache a hash ring of pub/sub servers from a coordination service. To publish or subscribe for a user, they hash the user ID onto the ring and contact the owning pub/sub server.",
+     "caption": "Channels spread over pub/sub servers by consistent hashing.",
+     "nodes": [
+      {
+       "id": "ws",
+       "label": "WebSocket servers",
+       "kind": "service",
+       "row": 1,
+       "col": 0,
+       "note": "cached ring"
+      },
+      {
+       "id": "sd",
+       "label": "Coordination service",
+       "kind": "db",
+       "row": 0,
+       "col": 1,
+       "note": "hash ring"
+      },
+      {
+       "id": "p1",
+       "label": "Pub/sub 1",
+       "kind": "queue",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "p2",
+       "label": "Pub/sub 2",
+       "kind": "queue",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "p3",
+       "label": "Pub/sub N",
+       "kind": "queue",
+       "row": 2,
+       "col": 2
+      }
+     ],
+     "edges": [
+      {
+       "from": "sd",
+       "to": "ws",
+       "label": "watch",
+       "style": "dashed"
+      },
+      {
+       "from": "ws",
+       "to": "p1",
+       "dir": "both"
+      },
+      {
+       "from": "ws",
+       "to": "p2",
+       "dir": "both"
+      },
+      {
+       "from": "ws",
+       "to": "p3",
+       "dir": "both"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-pub-sub-alternatives.a-stateful-cluster",
+   "title": "A stateful cluster",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 120,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "It's tempting to treat pub/sub servers like stateless servers and autoscale them freely. They aren't stateless:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Each server holds "
+         },
+         {
+          "text": "subscriber lists",
+          "strong": true
+         },
+         {
+          "text": " for its channels."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "When the ring changes, some channels "
+         },
+         {
+          "text": "move",
+          "strong": true
+         },
+         {
+          "text": " to different servers. Every subscriber of a moved channel must "
+         },
+         {
+          "text": "resubscribe",
+          "strong": true
+         },
+         {
+          "text": " at the new server, and in-flight messages may be lost during the move."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Resizing a large cluster can move many channels and trigger a flood of resubscriptions from WebSocket servers. Since a few lost location updates are acceptable (Lesson 6.2.1), correctness survives, but the burst of resubscription traffic can hurt."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "So:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Over-provision",
+          "strong": true
+         },
+         {
+          "text": ", and resize rarely."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Resize during "
+         },
+         {
+          "text": "low-traffic",
+          "strong": true
+         },
+         {
+          "text": " hours."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Consistent hashing keeps movement small: adding one server to 24 moves about one twenty-fifth of channels."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-pub-sub-alternatives.operations-replacing-a-failed-server",
+   "title": "Operations: replacing a failed server",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 111,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "When a pub/sub server dies:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Monitoring detects it, and an operator or automation "
+         },
+         {
+          "text": "replaces",
+          "strong": true
+         },
+         {
+          "text": " it with a new server, updating the ring in the coordination service."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "WebSocket servers see the ring change. For channels that were on the failed server, they "
+         },
+         {
+          "text": "resubscribe",
+          "strong": true
+         },
+         {
+          "text": " to the replacement."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Location updates published meanwhile were lost, but phones send new ones every 20 seconds."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Only channels on the failed server are affected; the rest of the cluster carries on."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "tradeoff",
+     "title": "Pub/sub as a shared cluster",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A dedicated pub/sub cluster with consistent hashing scales delivery horizontally and isolates failures to a slice of channels, but it's stateful: resizing moves channels and forces resubscription bursts, so it needs over-provisioning and careful operations."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-pub-sub-alternatives.alternatives",
+   "title": "Alternatives",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 212,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Redis-style pub/sub isn't the only option."
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Actor-based runtimes",
+          "strong": true
+         },
+         {
+          "text": " such as "
+         },
+         {
+          "text": "Erlang/Elixir",
+          "strong": true
+         },
+         {
+          "text": " on the BEAM virtual machine can model "
+         },
+         {
+          "text": "each user as a lightweight process",
+          "strong": true
+         },
+         {
+          "text": " (an actor) that holds the user's location and a list of friends' processes. Processes are tiny (a few kilobytes), millions can run on a machine, and the runtime distributes them across a cluster and supervises failures. Location updates become messages between processes. It's elegant and very scalable, but needs engineers comfortable with the ecosystem."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A message queue such as Kafka",
+          "strong": true
+         },
+         {
+          "text": " isn't a great fit: it's built for durable, ordered logs, not millions of tiny ephemeral channels with low-latency fan-out."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A custom in-house fan-out service",
+          "strong": true
+         },
+         {
+          "text": ": possible at very large scale, but much more work."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A pub/sub server holding about one twenty-fourth of all user channels crashes. Describe the impact and recovery."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Location updates published to channels on that server are lost while it's down, so friends of those users stop seeing their movements briefly; other channels are unaffected. Monitoring detects the failure, a replacement server is added to the hash ring in the coordination service, and WebSocket servers, watching the ring, resubscribe to the affected channels at the replacement. Since phones send new locations every 20 seconds, updates resume quickly and no lasting data loss matters."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-pub-sub-alternatives.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 7,
+   "words": 87,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Pub/sub memory is modest (tens of gigabytes), but delivery of millions of messages a second makes CPU the bottleneck."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Distribute channels across pub/sub servers with consistent hashing; keep the ring in a coordination service that WebSocket servers watch."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The cluster is stateful: ring changes move channels and force resubscriptions, so over-provision and resize rarely, at quiet times."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A failed server affects only its channels; replace it and let subscribers resubscribe."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Actor runtimes such as Erlang/Elixir are a strong alternative; durable log queues fit poorly."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scaling-pub-sub-alternatives.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 8,
+   "words": 39,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SDI-2 ch. 2 · How many Redis Pub/Sub servers do we need?; CPU usage; Distributed Redis Pub/Sub server cluster; Scaling considerations for Redis Pub/Sub servers; Operational considerations for Redis Pub/Sub servers; Alternative to Redis Pub/Sub"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
