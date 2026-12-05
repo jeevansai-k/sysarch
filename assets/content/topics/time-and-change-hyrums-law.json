@@ -4,13 +4,850 @@
  "track": "part-7",
  "module": "software-engineering-vs-programming",
  "title": "Time and change; Hyrum's Law",
- "summary": "",
+ "summary": "Software engineering differs from programming mainly in time. Code that lives for years must survive changes in dependencies, hardware, security and requirements, so it has to stay changeable. Hyrum's Law warns that with enough users every observable behaviour becomes a dependency, which makes the first upgrade the hardest. Refusing to change is not a safe option.",
  "core": true,
  "order": 261,
- "available": false,
- "words": 0,
- "estMinutes": 15,
+ "available": true,
+ "words": 1085,
+ "estMinutes": 7,
  "sourceUrl": "",
- "prereq": [],
- "sections": []
+ "prereq": [
+  "coping-with-load-and-maintainability"
+ ],
+ "sections": [
+  {
+   "id": "time-and-change-hyrums-law.overview",
+   "title": "Time and change; Hyrum's Law",
+   "level": 0,
+   "kind": "lesson",
+   "order": 0,
+   "words": 50,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Part 7 changes focus. Parts 1 to 6 asked how to design systems; Part 7 asks how organisations "
+      },
+      {
+       "text": "build and keep building",
+       "strong": true
+      },
+      {
+       "text": " software for years, with hundreds or thousands of engineers. It draws on "
+      },
+      {
+       "text": "Software Engineering at Google",
+       "em": true
+      },
+      {
+       "text": ", but the ideas apply to any team whose code has to last."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-and-change-hyrums-law.programming-over-time",
+   "title": "Programming over time",
+   "level": 1,
+   "kind": "lesson",
+   "order": 1,
+   "words": 173,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Writing a script that renames some files on your laptop is "
+      },
+      {
+       "text": "programming",
+       "strong": true
+      },
+      {
+       "text": ". Building a service that a company will run, extend and depend on for ten years is "
+      },
+      {
+       "text": "software engineering",
+       "strong": true
+      },
+      {
+       "text": ". The difference isn't the language or the cleverness of the code. It's mostly "
+      },
+      {
+       "text": "time",
+       "strong": true
+      },
+      {
+       "text": ": how long the code has to keep working, and how much will change around it while it does."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Think about expected lifespans:"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "align": [
+      "left",
+      "left",
+      "left"
+     ],
+     "header": [
+      [
+       {
+        "text": "Code"
+       }
+      ],
+      [
+       {
+        "text": "Expected life"
+       }
+      ],
+      [
+       {
+        "text": "What changes around it"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "text": "A one-off data fix"
+        }
+       ],
+       [
+        {
+         "text": "Minutes"
+        }
+       ],
+       [
+        {
+         "text": "Nothing"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "A hackathon demo"
+        }
+       ],
+       [
+        {
+         "text": "Days"
+        }
+       ],
+       [
+        {
+         "text": "Little"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "A start-up's first product"
+        }
+       ],
+       [
+        {
+         "text": "A few years"
+        }
+       ],
+       [
+        {
+         "text": "Libraries, frameworks, team"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "text": "A bank's payment platform"
+        }
+       ],
+       [
+        {
+         "text": "Decades"
+        }
+       ],
+       [
+        {
+         "text": "Everything: languages, hardware, laws, people"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Short-lived code can ignore the future. Long-lived code can't: during its life, its dependencies will release new versions, operating systems will be patched, security holes will be found, hardware will be replaced, and requirements will shift. A useful definition of healthy long-lived code is that it is "
+      },
+      {
+       "text": "sustainable",
+       "strong": true
+      },
+      {
+       "text": ": over its expected lifetime, the team can make any change that's "
+      },
+      {
+       "text": "valuable",
+       "strong": true
+      },
+      {
+       "text": " (for business or technical reasons), when they choose to."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-and-change-hyrums-law.the-first-upgrade-is-the-hardest",
+   "title": "The first upgrade is the hardest",
+   "level": 1,
+   "kind": "lesson",
+   "order": 2,
+   "words": 131,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A project that has run for a few years without ever upgrading a major dependency is often in for a nasty surprise when it finally must. The first upgrade discovers every "
+      },
+      {
+       "text": "hidden assumption",
+       "strong": true
+      },
+      {
+       "text": " that had built up silently: build scripts that hard-coded a version, tests that depended on a particular output format, a configuration file nobody remembered, an expert who has since left."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Teams that upgrade "
+      },
+      {
+       "text": "regularly",
+       "strong": true
+      },
+      {
+       "text": " pay a small cost each time and keep their assumptions visible. Teams that never upgrade pay nothing for years, then a large, risky bill all at once, often under pressure, such as when a security fix forces the change."
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "choice",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Why is a project's first major dependency upgrade after several years usually painful?"
+        }
+       ]
+      }
+     ],
+     "options": [
+      [
+       {
+        "text": "New versions are always worse"
+       }
+      ],
+      [
+       {
+        "text": "It exposes hidden assumptions and dependencies that accumulated unnoticed, with no practised process or recent expertise to handle them"
+       }
+      ],
+      [
+       {
+        "text": "Upgrades are illegal for old code"
+       }
+      ]
+     ],
+     "answer": 1,
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Regular upgrades keep assumptions visible; rare ones uncover them all at once."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-and-change-hyrums-law.hyrums-law",
+   "title": "Hyrum's Law",
+   "level": 1,
+   "kind": "lesson",
+   "order": 3,
+   "words": 220,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Engineers at Google gave a name to a pattern that every API owner eventually meets. "
+      },
+      {
+       "text": "Hyrum's Law",
+       "strong": true
+      },
+      {
+       "text": " says, in plain terms: once an interface has "
+      },
+      {
+       "text": "enough users",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "every behaviour they can observe",
+       "strong": true
+      },
+      {
+       "text": " will be relied on by somebody, whatever the documentation promises."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "An example. An internal mapping service offers "
+      },
+      {
+       "text": "findNearby(location)",
+       "code": true
+      },
+      {
+       "text": ", documented as \"returns places near the given location\". By accident of implementation, it has always returned places "
+      },
+      {
+       "text": "sorted by distance",
+       "strong": true
+      },
+      {
+       "text": ". Nobody promised that. But over three years:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A food-delivery team shows the first result as \"closest restaurant\", without sorting."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A reporting job takes the first three results as \"the three nearest\"."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "A test in another team compares the output to a saved list, in order."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Then the mapping team switches to a faster index that returns results in a different order, still \"near the location\" as documented. Three teams break. Who's at fault? Contractually, the consumers. Practically, it doesn't matter: the change can't ship until they're fixed."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hyrum's Law covers more than ordering: "
+      },
+      {
+       "text": "timing",
+       "strong": true
+      },
+      {
+       "text": " (a call that used to take 5 ms now takes 50), "
+      },
+      {
+       "text": "error message text",
+       "strong": true
+      },
+      {
+       "text": " parsed by callers, "
+      },
+      {
+       "text": "memory layout",
+       "strong": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "default values",
+       "strong": true
+      },
+      {
+       "text": ", even "
+      },
+      {
+       "text": "bugs",
+       "strong": true
+      },
+      {
+       "text": " that someone has worked around."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "definition",
+     "title": "Hyrum's Law",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With a sufficient number of users of an interface, all observable behaviours of the system will be depended on by somebody, regardless of what the contract promises."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-and-change-hyrums-law.living-with-hyrums-law",
+   "title": "Living with Hyrum's Law",
+   "level": 1,
+   "kind": "lesson",
+   "order": 4,
+   "words": 173,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Hyrum's Law can't be avoided, but its effects can be managed:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Don't expose what you don't promise.",
+          "strong": true
+         },
+         {
+          "text": " Return results in a deliberately "
+         },
+         {
+          "text": "unspecified or randomised",
+          "strong": true
+         },
+         {
+          "text": " order where order isn't part of the contract, so nobody can start relying on it by accident. Some language runtimes do this on purpose for hash map iteration."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Know your callers.",
+          "strong": true
+         },
+         {
+          "text": " With a shared codebase and code search (Module 7.9), you can find who depends on what before you change it."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Test the contract, not the accident.",
+          "strong": true
+         },
+         {
+          "text": " Encourage consumers to write tests that capture what they actually need, so the owner sees breakage before shipping."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Expect to fix callers.",
+          "strong": true
+         },
+         {
+          "text": " In large organisations, the team making a change often fixes affected callers itself (Lesson 7.1.2)."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "There's a related distinction worth naming: code that is "
+      },
+      {
+       "text": "clever",
+       "strong": true
+      },
+      {
+       "text": " relies on accidental, observed behaviour (\"this works because the list happens to be sorted\"); code that is "
+      },
+      {
+       "text": "clean",
+       "strong": true
+      },
+      {
+       "text": " relies only on what is guaranteed. Clever code is fine for a script you'll delete tomorrow; in long-lived code it's a future outage."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-and-change-hyrums-law.why-not-just-freeze-everything",
+   "title": "Why not just freeze everything?",
+   "level": 1,
+   "kind": "lesson",
+   "order": 5,
+   "words": 224,
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "If change is costly, why not stop changing things? Because standing still isn't actually free:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Security",
+          "strong": true
+         },
+         {
+          "text": ": vulnerabilities are found in libraries, operating systems and even CPUs. Patching them requires change, often urgently."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Efficiency",
+          "strong": true
+         },
+         {
+          "text": ": new compilers, runtimes and hardware make code faster and cheaper to run. Staying behind means paying more for less."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Ecosystem",
+          "strong": true
+         },
+         {
+          "text": ": old versions stop receiving fixes; hiring and tooling move on; integrations with partners require newer protocols."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Requirements",
+          "strong": true
+         },
+         {
+          "text": ": laws, markets and products change."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Freezing just defers the cost and lets it grow. The sustainable strategy is to make change "
+      },
+      {
+       "text": "routine and cheap",
+       "strong": true
+      },
+      {
+       "text": ", which much of Part 7 is about."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "alt": "A timeline of a long-lived codebase. Without regular upgrades, hidden assumptions accumulate until a forced upgrade becomes a large, risky event. With regular upgrades, each step is small and assumptions stay visible.",
+     "caption": "Small regular upgrades versus one big forced upgrade.",
+     "nodes": [
+      {
+       "id": "start",
+       "label": "Code written",
+       "kind": "note",
+       "row": 1,
+       "col": 0
+      },
+      {
+       "id": "reg",
+       "label": "Regular upgrades",
+       "kind": "service",
+       "row": 0,
+       "col": 1,
+       "note": "small, routine"
+      },
+      {
+       "id": "frz",
+       "label": "Frozen for years",
+       "kind": "store",
+       "row": 2,
+       "col": 1,
+       "note": "assumptions pile up"
+      },
+      {
+       "id": "ok",
+       "label": "Change stays cheap",
+       "kind": "note",
+       "row": 0,
+       "col": 2
+      },
+      {
+       "id": "bad",
+       "label": "Forced big upgrade",
+       "kind": "note",
+       "row": 2,
+       "col": 2,
+       "note": "risky, under pressure"
+      }
+     ],
+     "edges": [
+      {
+       "from": "start",
+       "to": "reg"
+      },
+      {
+       "from": "start",
+       "to": "frz"
+      },
+      {
+       "from": "reg",
+       "to": "ok"
+      },
+      {
+       "from": "frz",
+       "to": "bad"
+      }
+     ]
+    },
+    {
+     "type": "check",
+     "style": "recall",
+     "prompt": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A team owns a widely used internal library whose functions return lists in insertion order, though the documentation says the order is unspecified. They want to change the internal data structure. Using Hyrum's Law, describe the risk and two ways to reduce it."
+        }
+       ]
+      }
+     ],
+     "explanation": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "With many users, some callers almost certainly depend on the insertion order even though it isn't promised, so the change will break them. To reduce the risk: search the codebase for callers and run their tests (or fix the callers) before changing; and, going forward, deliberately randomise or vary the order in development and test builds so nobody can come to depend on it. Communicating the change and offering an explicitly ordered API for callers who need order also helps."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-and-change-hyrums-law.key-takeaways",
+   "title": "Key takeaways",
+   "level": 1,
+   "kind": "lesson",
+   "order": 6,
+   "words": 95,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Software engineering is programming over time: the longer code lives, the more it must cope with change."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Sustainable code lets the team make any valuable change during its expected lifetime."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "The first upgrade after a long gap is the hardest because it exposes hidden assumptions; upgrade regularly."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Hyrum's Law: with enough users, every observable behaviour becomes a dependency, including order, timing, error text and bugs."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Manage it by not exposing unpromised behaviour, knowing your callers, testing contracts, and expecting to fix callers."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "Freezing software isn't safe: security, efficiency, ecosystem and requirements all force change eventually."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "time-and-change-hyrums-law.go-deeper",
+   "title": "Go deeper: in the books",
+   "level": 1,
+   "kind": "furtherReading",
+   "order": 7,
+   "words": 19,
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "spans": [
+         {
+          "text": "SWE@G ch. 1 · Time and Change; Hyrum’s Law; Example: Hash Ordering; Why Not Just Aim for “Nothing Changes”?"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }
