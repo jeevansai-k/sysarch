@@ -571,8 +571,10 @@ List<String> splitOptionProblems(String text, String where) {
         .replaceAll(RegExp(r'"[^"]*"'), '')
         .replaceAll(RegExp(r"(?<=[\[,]\s*)'[^']*'"), '');
     if (RegExp(r'\d,\d').hasMatch(unquoted)) {
-      out.add('$where:${i + 1}: quote options that contain "1,000"-style '
-          'numbers; YAML splits them on the comma');
+      out.add(
+        '$where:${i + 1}: quote options that contain "1,000"-style '
+        'numbers; YAML splits them on the comma',
+      );
     }
   }
   return out;

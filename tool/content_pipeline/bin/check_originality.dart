@@ -52,10 +52,7 @@ void main(List<String> args) {
       final end = raw.indexOf('\n---\n', 4);
       if (end > 0) raw = raw.substring(end + 5);
     }
-    final text = raw.replaceAll(
-      RegExp(r'^\s*[a-z]+:\s', multiLine: true),
-      ' ',
-    );
+    final text = raw.replaceAll(RegExp(r'^\s*[a-z]+:\s', multiLine: true), ' ');
     final w = words(text);
     final found = <String>{};
     for (var i = 0; i + n <= w.length; i++) {

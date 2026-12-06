@@ -66,7 +66,9 @@ void main() {
   test('reports broken content', () {
     final tmp = Directory.systemTemp.createTempSync('course_bad');
     addTearDown(() => tmp.deleteSync(recursive: true));
-    for (final f in Directory(dir).listSync(recursive: true).whereType<File>()) {
+    for (final f in Directory(
+      dir,
+    ).listSync(recursive: true).whereType<File>()) {
       final rel = p.relative(f.path, from: dir);
       File(p.join(tmp.path, rel))
         ..createSync(recursive: true)
@@ -88,7 +90,10 @@ void main() {
     );
     final r = buildCourse(tmp.path);
     expect(r.problems.join('\n'), contains('edge to unknown node "zz"'));
-    expect(r.problems.join('\n'), contains('coverage ddia: unknown lesson 7.7.7'));
+    expect(
+      r.problems.join('\n'),
+      contains('coverage ddia: unknown lesson 7.7.7'),
+    );
   });
 
   test('flags unquoted thousands separators in option lists', () {
