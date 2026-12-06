@@ -116,7 +116,12 @@ void main() {
     );
 
     step('reader');
-    await tester.tap(find.textContaining('How to study system design').first);
+    // Centre the card first: on a phone its top edge sits under the
+    // translucent top bar right after scrolling back up.
+    final lesson = find.textContaining('How to study system design').first;
+    await Scrollable.ensureVisible(tester.element(lesson), alignment: 0.5);
+    await pumpFor(tester, const Duration(milliseconds: 400));
+    await tester.tap(lesson.hitTestable());
     await waitFor(tester, find.textContaining('sections read'));
     final markRead = find.text('Mark as read').first;
     await Scrollable.ensureVisible(tester.element(markRead), alignment: 0.5);
