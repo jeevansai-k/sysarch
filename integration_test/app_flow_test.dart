@@ -93,7 +93,27 @@ void main() {
 
     step('today');
     await waitFor(tester, find.text('NEXT LESSON'));
-    await waitFor(tester, find.textContaining('of 337 lessons'));
+    // On a phone the progress card is below the fold: scroll to it.
+    await tester.scrollUntilVisible(
+      find.textContaining('of 337 lessons'),
+      300,
+      scrollable: find
+          .ancestor(
+            of: find.text('NEXT LESSON'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.scrollUntilVisible(
+      find.text('NEXT LESSON'),
+      -300,
+      scrollable: find
+          .ancestor(
+            of: find.textContaining('of 337 lessons'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
 
     step('reader');
     await tester.tap(find.textContaining('How to study system design').first);
