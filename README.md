@@ -178,7 +178,7 @@ dart run bin/build_course.dart      # rebuild course content from content/
 dart run bin/build_course.dart --check
 ```
 
-> Android is tested on a physical phone or the CI emulator, never a local emulator ([ADR-005](docs/adr)).
+> Android is tested by hand on a physical phone, never on an emulator ([ADR-005](docs/adr)).
 
 ```text
 lib/

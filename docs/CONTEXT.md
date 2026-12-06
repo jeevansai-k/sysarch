@@ -22,8 +22,8 @@ Notion project page "Sysarch — Project Context".
    approval**, then Conventional Commit and push to `main` (never force-push),
    then update the Notion page changelog.
 2. No Claude co-author lines in commits.
-3. **Never run an Android emulator locally.** Use a physical phone, the CI
-   emulator job, host tests or the Linux desktop build.
+3. **No Android emulators.** Jeevan tests Android on a physical phone. Use
+   host tests and the Linux desktop build otherwise.
 4. Ask before adding any dependency not already approved (see §3).
 5. Deploying, publishing and force-pushing need an explicit yes in chat.
 
@@ -124,8 +124,9 @@ Flutter UI (lib/features/*)  →  Riverpod providers (lib/app/providers.dart)
 - **Riverpod 3:** never use `ref` in `dispose`/`onDispose`.
 - **Android:** compileSdk 37 + desugaring; JDK 21. Release signing reads
   `android/key.properties` or `SYSARCH_KEYSTORE_*` env vars, else the debug key.
-- **CI:** `ci.yml` passes; `build.yml` e2e times out on macOS and the Android
-  emulator (non-blocking). Goldens are local only.
+- **CI:** `ci.yml` (format, analyze, tests, content check) and `build.yml`
+  (all four platform builds plus desktop integration tests). The Android
+  emulator job was removed on 2026-12-06. Goldens are local only.
 - Scratch folders can be wiped; re-download appimagetool when needed.
 
 ## 9. Quality
