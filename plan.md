@@ -757,49 +757,49 @@ Size: S < M < L (relative effort). Each phase ends with `flutter analyze` and
 - **Exit**: two runs produce identical output; 0 validation errors; you have reviewed `content_report.md`.
 
 ### Phase 2: Foundation, design system, reading (L) → Milestone 1 "Readable offline app"
-- [ ] Design tokens, theme (light, dark, high contrast), typography with the tracking function, `AppMotion` springs, `GlassMaterial`, core components (§9.8), debug gallery.
-- [ ] Adaptive shell: floating tab bar, rail, sidebar. Router. Keyboard shortcuts. macOS menu bar and transparent title bar.
-- [ ] Drift DB (content and user tables), `ContentImporter` in an isolate, `id_aliases` handling.
-- [ ] Learn list and lesson reader with every block renderer, figure, image viewer, tables and code.
-- [ ] Section-read tracking, basic `ProgressCalculator` (lessons only), Today v1.
-- [ ] Settings: appearance, text size, reduce motion and transparency. About and attribution.
+- [x] Design tokens, theme (light, dark, high contrast), typography with the tracking function, `AppMotion` springs, `GlassMaterial`, core components (§9.8), debug gallery.
+- [x] Adaptive shell: floating tab bar, rail, sidebar. Router. Keyboard shortcuts. macOS menu bar and transparent title bar.
+- [x] Drift DB (content and user tables), `ContentImporter` in an isolate, `id_aliases` handling.
+- [x] Learn list and lesson reader with every block renderer, figure, image viewer, tables and code.
+- [x] Section-read tracking, basic `ProgressCalculator` (lessons only), Today v1.
+- [x] Settings: appearance, text size, reduce motion and transparency. About and attribution.
 - **Exit**: every topic readable offline on all four platforms; opening a topic doesn't move progress; goldens pass for light, dark, HC and 2× text.
 
 ### Phase 2b–2c and C1–C8: Notes, course engine and course content (docs/CURRICULUM.md §7)
 - [x] 2b Notes: schema v2 (notes.kind, topic/section, anchors, color, image), `NotesRepository` (images copied to app-support `note_media/`), highlight rendering via `SelectionListener` per text block, selection menu (Highlight / Add Note), editor side sheet, Notes tab, recall mode, figure save. Tests: 11 unit + 8 widget.
-- [ ] 2c Course engine: Course tab (parts → modules → lessons), check-yourself blocks, module quizzes and summaries, design-exercise screen, part exams, book-coverage screen, pacing and finish date on Today; pipeline v3 (`content/parts/…`, `coverage.yaml` must cover every book section); Part 0.
-- [ ] C1–C8 content phases, one per course part (24, 25, 56, 45, 53, 55, 72 and 4 lessons), each with a factual review, the no-copy check and the coverage check. The primer is removed when C1 ships.
+- [x] 2c Course engine: Course tab (parts → modules → lessons), check-yourself blocks, module quizzes and summaries, design-exercise screen, part exams, book-coverage screen, pacing and finish date on Today; pipeline v3 (`content/parts/…`, `coverage.yaml` must cover every book section); Part 0.
+- [x] C1–C8 content phases, one per course part (24, 25, 56, 45, 53, 55, 72 and 4 lessons), each with a factual review, the no-copy check and the coverage check. The primer is removed when C1 ships.
 
 ### Phase 3: Active learning (L) → Milestone 2
-- [ ] `Sm2Scheduler` and tests (table-driven, edge cases: EF floor, lapses, caps, day rollover, undo).
-- [ ] Card repositories, daily queue (limits), review session UI (reveal, rating bar, interval previews, swipe accelerators, keyboard, undo, summary).
-- [ ] Review hub with forecast. Topic-scoped sessions.
-- [ ] Quizzes (D1) and the Practice tab: guided exercises with scratch notes, reveal, self-assessment.
-- [ ] Full `ProgressCalculator` (weights, renormalization, completion rule) and topic status everywhere.
+- [x] `Sm2Scheduler` and tests (table-driven, edge cases: EF floor, lapses, caps, day rollover, undo).
+- [x] Card repositories, daily queue (limits), review session UI (reveal, rating bar, interval previews, swipe accelerators, keyboard, undo, summary).
+- [x] Review hub with forecast. Topic-scoped sessions.
+- [x] Quizzes (D1) and the Practice tab: guided exercises with scratch notes, reveal, self-assessment.
+- [x] Full `ProgressCalculator` (weights, renormalization, completion rule) and topic status everywhere.
 - **Exit**: a user can review cards, take quizzes and do exercises, and progress updates correctly (unit-tested formulas plus an integration test).
 
 ### Phase 4: Personal workspace (M) → Milestone 3
-- [ ] FTS index build and triggers, `SearchQueryBuilder` (sanitized, prefix, scopes), result snippets.
-- [ ] Search screen and Cmd/Ctrl+K palette. Recent searches.
-- [ ] Bookmarks (toolbar toggle with a `spring.quick` "pop" and a haptic), Saved tab.
+- [x] FTS index build and triggers, `SearchQueryBuilder` (sanitized, prefix, scopes), result snippets.
+- [x] Search screen and Cmd/Ctrl+K palette. Recent searches.
+- [x] Bookmarks (toolbar toggle with a `spring.quick` "pop" and a haptic), Saved tab.
 - [x] Notes (done early, Phase 2b): highlights from a selection (5 colors), notes on a highlight or lesson, figures saved from the image viewer or attached in the editor, autosave, Notes tab with search, filters and recall mode.
-- [ ] Notes leftovers: Markdown export, swipe-delete with undo, notes in the Cmd/Ctrl+K palette.
+- [x] Notes leftovers: Markdown export, swipe-delete with undo, notes in the Cmd/Ctrl+K palette.
 - **Exit**: search finds lessons, cards, captions, glossary terms and notes within 50 ms on the reference Android device; notes and bookmarks survive a content update.
 
 ### Phase 5: Habit (M) → Milestone 4
 - [x] `ReminderPlanner` and `StreakCalculator` with tests (DST change, time-zone change, 04:00 rollover).
-- [ ] Notification service per platform (results of Spike C), permission flow after the first session, Android permission status row.
+- [~] Notification service per platform (results of Spike C), permission flow after the first session, Android permission status row. (built and unit/widget-tested; Linux in-app reminder checked in the release app; delivery on a real Android phone and macOS still to verify)
 - [x] Streak UI, Insights screen.
-- [ ] Consent UI, analytics queue and no-op sink, crash-report decision (D7).
+- [x] Consent UI, analytics queue and no-op sink, crash-report decision (D7).
 - **Exit**: reminders fire only when cards are due and never after the day's review is done (verified on Android and macOS; documented on Windows and Linux).
 
 ### Phase 6: Polish, accessibility, release (L) → Milestone 5
-- [ ] Accessibility audit with all four screen readers. Fix the issues found.
-- [ ] Performance pass: startup, scroll jank (DevTools), APK size, image memory (`cacheWidth`).
-- [ ] App icon (squircle, platform variants) and native splash.
+- [~] Accessibility audit with all four screen readers. Fix the issues found. (automated tap-target, label and contrast checks on every screen pass; real screen-reader passes need people and devices)
+- [~] Performance pass: startup, scroll jank (DevTools), APK size, image memory (`cacheWidth`). (images decode at display size; release APK 24–27 MB per ABI; device profiling pending)
+- [x] App icon (squircle, platform variants) and native splash.
 - [ ] Optional native window materials (D9).
-- [ ] Packaging: Android AAB and APK (signed), Windows MSIX or installer, macOS DMG (signed and notarized, D8), Linux AppImage and/or Flatpak.
-- [ ] `build.yml` (matrix artifacts) and `release.yml` (on tag, signing from secrets). Store listings and release docs.
+- [~] Packaging: Android AAB and APK (signed), Windows MSIX or installer, macOS DMG (signed and notarized, D8), Linux AppImage and/or Flatpak. (configured: AAB/APK signing from secrets, MSIX, DMG script with notarization, deb and AppImage; signed builds wait on D8 accounts)
+- [x] `build.yml` (matrix artifacts) and `release.yml` (on tag, signing from secrets). Store listings and release docs.
 - **Exit**: signed artifacts for all four platforms from CI; Definition of Done (§21) met for every feature.
 
 ---

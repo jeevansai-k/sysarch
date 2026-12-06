@@ -105,24 +105,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ? _finish
                         : () => setState(() => _step++),
                   ),
+                  // One fixed slot, so Continue never moves between steps.
                   SizedBox(
-                    height: 44,
+                    height: 56,
                     child: _step == 0
-                        ? null
-                        : AppButton(
-                            label: 'Back',
-                            style: AppButtonStyle.plain,
-                            expand: true,
-                            onPressed: () => setState(() => _step--),
+                        ? Center(
+                            child: Text(
+                              'Takes under a minute. You can change everything '
+                              'later in Settings.',
+                              textAlign: TextAlign.center,
+                              style: t.footnote.copyWith(
+                                color: c.secondaryLabel,
+                              ),
+                            ),
+                          )
+                        : Align(
+                            alignment: Alignment.topCenter,
+                            child: AppButton(
+                              label: 'Back',
+                              style: AppButtonStyle.plain,
+                              expand: true,
+                              onPressed: () => setState(() => _step--),
+                            ),
                           ),
                   ),
-                  if (_step == 0)
-                    Text(
-                      'Takes under a minute. You can change everything later '
-                      'in Settings.',
-                      textAlign: TextAlign.center,
-                      style: t.footnote.copyWith(color: c.secondaryLabel),
-                    ),
                 ],
               ),
             ),
