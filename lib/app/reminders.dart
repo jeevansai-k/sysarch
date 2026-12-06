@@ -14,7 +14,8 @@ import '../domain/services/streaks.dart';
 import '../router.dart';
 import 'providers.dart';
 
-/// Shows the study reminder. Exactly one reminder is ever pending.
+/// Shows study reminders: the next week of daily reminders is kept
+/// scheduled, so they keep coming even if the app is not opened.
 abstract class ReminderScheduler {
   /// Asks the OS for permission to notify; true when allowed.
   Future<bool> requestPermission();
@@ -22,17 +23,24 @@ abstract class ReminderScheduler {
   /// Whether notifications are allowed, where the OS can say without
   /// prompting (Android); null elsewhere.
   Future<bool?> permissionStatus();
-  Future<void> schedule(PlannedReminder reminder);
+
+  /// Replaces every pending reminder with [reminders] (soonest first).
+  Future<void> schedule(List<PlannedReminder> reminders);
   Future<void> cancel();
 
   /// Called with a route when the learner taps a reminder.
   set onOpen(void Function(String route)? handler);
+
+  /// Called after a reminder is shown by the app itself (desktop), so the
+  /// next ones can be planned.
+  set onFired(VoidCallback? handler);
 }
 
 /// Does nothing; used in tests and where notifications are unsupported.
 /// Records the last call so tests can inspect it.
 class NoopReminderScheduler implements ReminderScheduler {
-  PlannedReminder? scheduled;
+  List<PlannedReminder> all = const [];
+  PlannedReminder? get scheduled => all.isEmpty ? null : all.first;
   bool permission = true;
   bool? status;
   int cancels = 0;
@@ -44,31 +52,50 @@ class NoopReminderScheduler implements ReminderScheduler {
   set onOpen(void Function(String route)? handler) {}
 
   @override
+  set onFired(VoidCallback? handler) {}
+
+  @override
   Future<bool> requestPermission() async => permission;
 
   @override
-  Future<void> schedule(PlannedReminder reminder) async => scheduled = reminder;
+  Future<void> schedule(List<PlannedReminder> reminders) async =>
+      all = List.unmodifiable(reminders);
 
   @override
   Future<void> cancel() async {
-    scheduled = null;
+    all = const [];
     cancels++;
   }
 }
 
 /// flutter_local_notifications. Android, iOS and macOS schedule with the
 /// OS (inexact on Android, so no exact-alarm permission is needed). Linux
-/// and Windows have no OS scheduling for unpackaged apps, so the reminder
-/// is shown by an in-app timer while Sysarch is running (plan.md §13).
+/// and Windows have no OS scheduling for unpackaged apps, so reminders are
+/// shown by the app while Sysarch is running (plan.md §13). That check reads
+/// the wall clock every 30 s, so sleep, clock and time-zone changes cannot
+/// make it drift.
 class LocalReminderScheduler implements ReminderScheduler {
-  LocalReminderScheduler();
+  LocalReminderScheduler({DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
-  static const _id = 1;
+  /// Notification IDs 1–[maxPending]; one per scheduled day.
+  static const maxPending = 7;
+
+  /// A desktop reminder missed by more than this (the computer was asleep or
+  /// the app closed) is skipped rather than shown late.
+  static const lateLimit = Duration(hours: 2);
+
+  final DateTime Function() _now;
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _ready;
-  Timer? _timer;
+  Timer? _ticker;
+  List<PlannedReminder> _pending = const [];
   void Function(String route)? _onOpen;
+  VoidCallback? _onFired;
   String? _launchRoute;
+
+  @override
+  set onFired(VoidCallback? handler) => _onFired = handler;
 
   bool get _osScheduling =>
       defaultTargetPlatform == TargetPlatform.android ||
@@ -93,14 +120,15 @@ class LocalReminderScheduler implements ReminderScheduler {
           requestSoundPermission: false,
         );
         await _plugin.initialize(
-          settings: const InitializationSettings(
-            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          settings: InitializationSettings(
+            android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
             iOS: darwin,
             macOS: darwin,
             linux: LinuxInitializationSettings(
               defaultActionName: 'Open Sysarch',
+              defaultIcon: AssetsLinuxIcon('assets/branding/sysarch-icon.png'),
             ),
-            windows: WindowsInitializationSettings(
+            windows: const WindowsInitializationSettings(
               appName: 'Sysarch',
               appUserModelId: 'Dev.Sysarch.App',
               guid: '4ff88e80-acab-4921-8543-0612dc533a7c',
@@ -194,41 +222,70 @@ class LocalReminderScheduler implements ReminderScheduler {
   }
 
   @override
-  Future<void> schedule(PlannedReminder r) async {
+  Future<void> schedule(List<PlannedReminder> reminders) async {
     await cancel();
+    final list = reminders.take(maxPending).toList();
     if (_osScheduling) {
       await _syncTimeZone();
-      await _plugin.zonedSchedule(
-        id: _id,
-        title: r.title,
-        body: r.body,
-        payload: r.route,
-        scheduledDate: tz.TZDateTime.from(r.at, tz.local),
-        notificationDetails: _details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      );
-    } else {
-      final wait = r.at.difference(DateTime.now());
-      _timer = Timer(wait.isNegative ? Duration.zero : wait, () {
-        unawaited(
-          _plugin.show(
-            id: _id,
-            title: r.title,
-            body: r.body,
-            payload: r.route,
-            notificationDetails: _details,
-          ),
+      for (var i = 0; i < list.length; i++) {
+        final r = list[i];
+        await _plugin.zonedSchedule(
+          id: i + 1,
+          title: r.title,
+          body: r.body,
+          payload: r.route,
+          scheduledDate: tz.TZDateTime.from(r.at, tz.local),
+          notificationDetails: _details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
-      });
+      }
+    } else {
+      _pending = list;
+      _ticker = Timer.periodic(const Duration(seconds: 30), (_) => _tick());
+      _tick();
     }
+  }
+
+  /// Desktop: shows the reminder whose time has come.
+  void _tick() {
+    final now = _now();
+    final due = takeDue(_pending, now);
+    if (due == null) return;
+    _pending = _pending.where((r) => r.at.isAfter(now)).toList();
+    unawaited(
+      _plugin.show(
+        id: 1,
+        title: due.title,
+        body: due.body,
+        payload: due.route,
+        notificationDetails: _details,
+      ),
+    );
+    _onFired?.call();
+  }
+
+  /// The reminder to show at [now]: the latest one whose time has passed,
+  /// unless it is more than [lateLimit] old. Exposed for tests.
+  static PlannedReminder? takeDue(List<PlannedReminder> pending, DateTime now) {
+    PlannedReminder? due;
+    for (final r in pending) {
+      if (!r.at.isAfter(now)) due = r;
+    }
+    if (due == null || now.difference(due.at) > lateLimit) return null;
+    return due;
   }
 
   @override
   Future<void> cancel() async {
-    _timer?.cancel();
-    _timer = null;
+    _ticker?.cancel();
+    _ticker = null;
+    _pending = const [];
     await _init();
-    if (_osScheduling) await _plugin.cancel(id: _id);
+    if (_osScheduling) {
+      for (var id = 1; id <= maxPending; id++) {
+        await _plugin.cancel(id: id);
+      }
+    }
   }
 }
 
@@ -236,9 +293,10 @@ final reminderSchedulerProvider = Provider<ReminderScheduler>(
   (ref) => NoopReminderScheduler(),
 );
 
-/// Keeps the one pending reminder in step with settings, due cards and
+/// Keeps the week of pending reminders in step with settings, due cards and
 /// today's activity. Re-plans on start, on resume (the time zone may have
-/// changed), after reviews and when settings change.
+/// changed), after reviews, when settings change and after a desktop
+/// reminder fires.
 class ReminderSync {
   ReminderSync(this._ref);
   final Ref _ref;
@@ -246,7 +304,7 @@ class ReminderSync {
   bool _again = false;
   bool _force = false;
   bool _disposed = false;
-  PlannedReminder? _last;
+  List<PlannedReminder>? _last;
   bool? _wasOn;
 
   void request({bool force = false}) {
@@ -293,7 +351,7 @@ class ReminderSync {
     )..where((d) => d.day.equals(studyDayKey(now)))).getSingleOrNull();
     final due = await _ref.read(reviewRepositoryProvider).dueTimes();
     if (_disposed) return;
-    final plan = ReminderPlanner.plan(
+    final plan = ReminderPlanner.planAhead(
       now: now,
       reminderMinutes: settings.reminderMinutes,
       dueTimes: due,
@@ -306,7 +364,7 @@ class ReminderSync {
             exercisesCompleted: today.exercisesCompleted,
           ),
     );
-    if (!force && plan == _last) return;
+    if (!force && listEquals(plan, _last)) return;
     await scheduler.schedule(plan);
     _last = plan;
   }
@@ -319,6 +377,7 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
   final scheduler = ref.read(reminderSchedulerProvider);
   final router = ref.read(routerProvider);
   scheduler.onOpen = router.go;
+  scheduler.onFired = () => sync.request(force: true);
   ref.listen(
     settingsProvider.select((s) => (s.remindersOn, s.reminderMinutes)),
     (_, _) => sync.request(),
@@ -332,6 +391,7 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
     lifecycle.dispose();
     sync.dispose();
     scheduler.onOpen = null;
+    scheduler.onFired = null;
   });
   sync.request(force: true);
   return sync;

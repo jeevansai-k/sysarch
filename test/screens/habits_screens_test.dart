@@ -38,6 +38,9 @@ void main() {
     // Fixed now is 10:00; nothing studied or due → a study nudge at 19:00.
     expect(planned!.at, DateTime(2026, 11, 27, 19));
     expect(planned.kind, ReminderKind.study);
+    // A week is scheduled so reminders continue if the app is not opened.
+    expect(reminders.all, hasLength(7));
+    expect(reminders.all.last.at, DateTime(2026, 12, 3, 19));
 
     await tester.tap(find.text('Daily reminder'));
     await settle(tester);

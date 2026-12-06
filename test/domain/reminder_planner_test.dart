@@ -97,4 +97,46 @@ void main() {
     final r = plan(DateTime(2026, 11, 27, 10), due: [DateTime(2026, 11, 27)]);
     expect(r.body, '1 card due, about 1 minute');
   });
+
+  group('planAhead', () {
+    test('one reminder a day for a week, starting with plan()', () {
+      final now = DateTime(2026, 11, 27, 10);
+      final due = [DateTime(2026, 11, 27, 8), DateTime(2026, 11, 29, 9)];
+      final week = ReminderPlanner.planAhead(
+        now: now,
+        reminderMinutes: seven,
+        dueTimes: due,
+        studiedToday: false,
+      );
+      expect(week, hasLength(7));
+      expect(week.first, plan(now, due: due));
+      expect([for (final r in week) r.at.day], [27, 28, 29, 30, 1, 2, 3]);
+      expect(week.every((r) => r.at.hour == 19 && r.at.minute == 0), isTrue);
+      // Cards accumulate: 1 due by the 27th and 28th, 2 from the 29th.
+      expect([for (final r in week) r.dueCards], [1, 1, 2, 2, 2, 2, 2]);
+      expect(week.every((r) => r.kind == ReminderKind.review), isTrue);
+    });
+
+    test('days with nothing due get a study reminder', () {
+      final week = ReminderPlanner.planAhead(
+        now: DateTime(2026, 11, 27, 10),
+        reminderMinutes: seven,
+        dueTimes: const [],
+        studiedToday: true,
+        days: 3,
+      );
+      expect([for (final r in week) r.at.day], [28, 29, 30]);
+      expect(week.every((r) => r.kind == ReminderKind.study), isTrue);
+    });
+
+    test('holds the wall-clock time across DST', () {
+      final week = ReminderPlanner.planAhead(
+        now: DateTime(2026, 3, 25, 20),
+        reminderMinutes: 9 * 60 + 30,
+        dueTimes: const [],
+        studiedToday: false,
+      );
+      expect(week.every((r) => r.at.hour == 9 && r.at.minute == 30), isTrue);
+    });
+  });
 }

@@ -49,7 +49,7 @@ class PlannedReminder {
   String toString() => 'PlannedReminder($at, $kind, $dueCards)';
 }
 
-/// Picks the next reminder (plan.md §8.4). Exactly one is ever pending.
+/// Picks the next reminder (plan.md §8.4).
 ///
 /// The first reminder slot (the daily time on each calendar day) that is
 /// still in the future gets a review reminder when cards are due by then.
@@ -79,5 +79,45 @@ abstract final class ReminderPlanner {
       if (studiedToday && studyDay(at) == studyDay(now)) continue;
       return PlannedReminder(at: at, kind: ReminderKind.study, dueCards: 0);
     }
+  }
+
+  /// The next [days] reminders, one per day, starting with [plan]. Later
+  /// days are scheduled too, so reminders keep coming even if the app is
+  /// not opened (it re-plans whenever it runs). Each counts the cards due by
+  /// its own time; days with none get a study reminder.
+  static List<PlannedReminder> planAhead({
+    required DateTime now,
+    required int reminderMinutes,
+    required List<DateTime> dueTimes,
+    required bool studiedToday,
+    int days = 7,
+  }) {
+    final first = plan(
+      now: now,
+      reminderMinutes: reminderMinutes,
+      dueTimes: dueTimes,
+      studiedToday: studiedToday,
+    );
+    // From the setting, not first.at: a DST gap may have shifted that one.
+    final minutes = reminderMinutes.clamp(0, 24 * 60 - 1);
+    final out = [first];
+    for (var i = 1; i < days; i++) {
+      final at = DateTime(
+        first.at.year,
+        first.at.month,
+        first.at.day + i,
+        minutes ~/ 60,
+        minutes % 60,
+      );
+      final due = dueTimes.where((t) => !t.isAfter(at)).length;
+      out.add(
+        PlannedReminder(
+          at: at,
+          kind: due > 0 ? ReminderKind.review : ReminderKind.study,
+          dueCards: due,
+        ),
+      );
+    }
+    return out;
   }
 }
