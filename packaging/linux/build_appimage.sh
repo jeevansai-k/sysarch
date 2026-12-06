@@ -24,5 +24,6 @@ exec "$HERE/sysarch" "$@"
 RUN
 chmod +x "$APPDIR/AppRun"
 mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)" # absolute: the next line changes directory
 cd "$WORK"
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$TOOL" --no-appstream "$APPDIR" "$OUT/Sysarch-${VERSION}-x86_64.AppImage"
